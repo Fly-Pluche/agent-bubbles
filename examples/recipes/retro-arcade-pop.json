@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 2,
+  "basePreset": "pixel-retro",
+  "backdrop": { "effect": "starlight" },
+  "typingFx": { "effect": "pixel-pop", "palette": "native" },
+  "mascot": {
+    "modelBindings": [
+      { "id": "qwen", "character": "qwen", "match": ["qwq", "arcade-mage"], "accent": "#7953b8" },
+      { "id": "grok", "character": "grok", "match": ["xai", "arcade-pilot"], "accent": "#35699a" }
+    ]
+  },
+  "policy": { "scope": "bubbles+composer" }
+}

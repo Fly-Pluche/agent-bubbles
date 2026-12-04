@@ -1,0 +1,42 @@
+/* Hide only full-viewport body-level backdrop overlays when a browser hole is open,
+   while keeping chat column bubbles, composer, ornaments, and mascots visible. */
+body[data-has-browser-hole="true"] > :is([data-ab-layer="backdrop"], [data-ab-snow]) {
+  display: none !important;
+}
+
+/* Layout belongs to the tagged content. Decoration lives in owned slots. */
+@scope ([data-ab-skin]) to ([data-ab-skin]) {
+  [data-ab-surface="active"] {
+    position: relative;
+    box-sizing: border-box;
+    min-width: 0;
+  }
+  [data-ab-surface="active"]:is([data-ab-role="user"], [data-ab-role="assistant"]) {
+    overflow-wrap: break-word;
+    word-break: normal;
+    line-height: 1.6;
+  }
+  [data-ab-surface="active"][data-ab-role="user"] {
+    width: fit-content;
+    margin-left: auto;
+    max-width: min(78%, 620px);
+    padding: 0.62em 1em;
+  }
+  [data-ab-surface="active"][data-ab-role="assistant"] {
+    width: 100%;
+    max-width: 100%;
+    margin-right: auto;
+    padding: 14px 18px;
+  }
+  [data-ab-surface="active"][data-ab-role="assistant"] :is(pre, table, details, [role="table"]) {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+  [data-ab-surface="active"][data-ab-role="assistant"] pre {
+    overflow-x: auto;
+    white-space: pre;
+    overflow-wrap: normal;
+  }
+  [data-ab-surface="active"][data-ab-role="assistant"] details > summary { cursor: pointer; }
+}

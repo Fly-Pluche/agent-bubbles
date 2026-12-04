@@ -1,0 +1,8 @@
+{
+  "customAvatars": {
+    "gemini": {
+      "default": "./avatars/guest-dragon.png",
+      "thinking": "./avatars/guest-dragon-thinking.gif"
+    }
+  }
+}

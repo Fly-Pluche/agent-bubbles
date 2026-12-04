@@ -1,0 +1,39 @@
+{
+  "credits": {
+    "source": "AI Gijinka / Q-version fan-art gallery",
+    "url": "https://genderswapai.com/zh-CN/ai-gijinka",
+    "design": "Community chibi designs inspired by the ZipZipPipe / CrossPet style",
+    "scope": "13 bundled WebP portraits in the builtin-chibi pack",
+    "notice": "See ATTRIBUTION.md for the artwork credits and license scope."
+  },
+  "customAvatars": {
+    "gemini": {
+      "default": "./gemini-idle.webp",
+      "idle": "./gemini-idle.webp",
+      "thinking": "./gemini-thinking.webp",
+      "done": "./gemini-idle.webp",
+      "error": "./gemini-idle.webp"
+    },
+    "claude": {
+      "default": "./claude-idle.webp",
+      "idle": "./claude-idle.webp",
+      "thinking": "./claude-thinking.webp",
+      "done": "./claude-done.webp",
+      "error": "./claude-error.webp"
+    },
+    "chatgpt": {
+      "default": "./chatgpt-idle.webp",
+      "idle": "./chatgpt-idle.webp",
+      "thinking": "./chatgpt-thinking.webp",
+      "done": "./chatgpt-done.webp",
+      "error": "./chatgpt-error.webp"
+    },
+    "deepseek": {
+      "default": "./deepseek-idle.webp",
+      "idle": "./deepseek-idle.webp",
+      "thinking": "./deepseek-thinking.webp",
+      "done": "./deepseek-idle.webp",
+      "error": "./deepseek-error.webp"
+    }
+  }
+}

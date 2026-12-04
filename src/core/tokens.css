@@ -1,0 +1,16 @@
+[data-ab-skin] {
+  --ab-accent: var(--ab-accent-light, #5b6cff);
+  --ab-stock: #fff;
+  --ab-card-text: #1f2330;
+  --ab-muted-text: #606775;
+  --ab-ambient-ink: #39435e;
+  --ab-lift: 0 2px 8px rgb(15 23 42 / 8%);
+}
+[data-ab-skin][data-ab-mode="dark"] {
+  --ab-accent: var(--ab-accent-dark, #8fa3ff);
+  --ab-stock: #262937;
+  --ab-card-text: #eceef4;
+  --ab-muted-text: #b1b8c7;
+  --ab-ambient-ink: #d7e6ff;
+  --ab-lift: 0 2px 9px rgb(0 0 0 / 20%);
+}

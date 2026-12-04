@@ -1,0 +1,60 @@
+[data-ab-managed="true"][data-ab-badge] {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  pointer-events: none;
+  user-select: none;
+  color: var(--ab-card-text, currentColor);
+  font: 600 12px/1.2 system-ui, sans-serif;
+}
+[data-ab-badge][data-ab-managed]::after { content: none; }
+[data-ab-badge][data-ab-managed] > img {
+  display: block;
+  width: calc(34px * var(--ab-mascot-scale, 1));
+  height: calc(34px * var(--ab-mascot-scale, 1));
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 22%));
+}
+[data-ab-badge="assistant"][data-ab-managed] { margin: -2px 0 8px; }
+[data-ab-badge="assistant"][data-ab-placement="pop-out"] {
+  margin: calc(-30px * var(--ab-mascot-scale, 1)) 0 8px -5px;
+  align-items: flex-end;
+}
+[data-ab-role="assistant"]:has(> [data-ab-placement="pop-out"]) { margin-top: calc(16px * var(--ab-mascot-scale, 1)); }
+[data-ab-badge][data-ab-placement="pop-out"] > img {
+  width: calc(48px * var(--ab-mascot-scale, 1)); height: calc(48px * var(--ab-mascot-scale, 1));
+}
+[data-ab-managed][data-ab-badge="composer"] {
+  position: absolute;
+  bottom: calc(100% - 10px);
+}
+[data-ab-badge="composer"][data-ab-placement="top-right"] { right: 14px; left: auto; }
+[data-ab-badge="composer"][data-ab-placement="top-left"] { left: 14px; right: auto; }
+[data-ab-managed][data-ab-badge="composer"] > img {
+  width: calc(46px * var(--ab-mascot-scale, 1)); height: calc(46px * var(--ab-mascot-scale, 1));
+}
+[data-ab-badge] > span { color: color-mix(in srgb, var(--ab-accent) 65%, var(--ab-card-text, currentColor)); }
+[data-ab-badge][data-ab-nameplate="none"] > span,
+[data-ab-badge="composer"] > span { display: none; }
+[data-ab-badge]:is([data-ab-nameplate="pill"], [data-ab-nameplate="pixel"], [data-ab-nameplate="stamp"]) > span {
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--ab-accent) 13%, var(--ab-stock, Canvas));
+  border: 1px solid color-mix(in srgb, var(--ab-accent) 44%, transparent);
+}
+[data-ab-badge][data-ab-nameplate="pill"] > span { border-radius: 99px; }
+[data-ab-badge][data-ab-nameplate="pixel"] > span { font-family: ui-monospace, monospace; box-shadow: 2px 2px var(--ab-accent); }
+[data-ab-badge][data-ab-nameplate="stamp"] > span { border-style: dashed; border-radius: 3px; transform: rotate(-2deg); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-ab-badge][data-ab-motion="reactive"][data-ab-expression="thinking"] > img { animation: ab-mascot-think 1.6s ease-in-out infinite; }
+  [data-ab-badge][data-ab-motion="reactive"][data-ab-expression="done"] > img { animation: ab-mascot-nod 400ms ease-out; }
+}
+@keyframes ab-mascot-think { 50% { transform: translateY(-2px) rotate(2.5deg); } }
+@keyframes ab-mascot-nod { 40% { transform: translateY(-3px) rotate(-4deg); } }
+@scope ([data-ab-effects-paused="true"]) to ([data-ab-skin]) {
+  [data-ab-badge][data-ab-managed] > img { animation-play-state: paused !important; }
+}

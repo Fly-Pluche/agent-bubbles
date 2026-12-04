@@ -1,0 +1,20 @@
+[data-ab-persona="gemini"] {
+  --ab-persona-label: "Gemini";
+  --ab-accent-light: #5B6CFF;
+  --ab-accent-dark: #8FA3FF;
+}
+[data-ab-persona="claude"] {
+  --ab-persona-label: "Claude";
+  --ab-accent-light: #D97757;
+  --ab-accent-dark: #E89578;
+}
+[data-ab-persona="chatgpt"] {
+  --ab-persona-label: "ChatGPT";
+  --ab-accent-light: #10A37F;
+  --ab-accent-dark: #38C9A4;
+}
+[data-ab-persona="deepseek"] {
+  --ab-persona-label: "DeepSeek";
+  --ab-accent-light: #2E6BFF;
+  --ab-accent-dark: #6AA1FF;
+}

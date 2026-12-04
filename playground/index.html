@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Customizer Studio · Agent Bubbles</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/playground/theme.css">
+  <link rel="stylesheet" href="/playground/playground.css">
+</head>
+<body>
+  <aside id="fallback" hidden><h1>Agent Bubbles Studio</h1><p>Run <code>npm run preview</code> in your local checkout and open the address printed in the terminal.</p><p id="load-error"></p></aside>
+  <div id="app">
+    <header class="mast"><div class="shell mast-inner">
+      <a class="wordmark" href="#main"><span class="logo" aria-hidden="true"></span>Agent Bubbles</a>
+      <div class="mast-controls">
+        <fieldset class="mode" aria-label="Language"><legend class="sr" data-i18n="langLegend">Language</legend>
+          <label><input type="radio" name="lang" value="zh"><span>中文</span></label>
+          <label><input type="radio" name="lang" value="en"><span>EN</span></label>
+        </fieldset>
+        <fieldset class="mode"><legend class="sr" data-i18n="colorModeLegend">Preview color mode</legend>
+          <label><input type="radio" name="mode" value="light"><span data-i18n="modeLight">☼ Light</span></label>
+          <label><input type="radio" name="mode" value="dark"><span data-i18n="modeDark">☾ Dark</span></label>
+        </fieldset>
+      </div>
+    </div></header>
+    <main id="main" class="shell">
+      <div class="heading"><h1 data-i18n="studioTitle">Customizer Studio</h1><div class="actions">
+        <button type="button" class="primary" data-apply-live data-i18n="applyLive">Apply to Antigravity</button>
+        <button type="button" id="import" data-i18n="importRecipe">Import recipe</button><input type="file" id="recipe-file" accept=".json,application/json" hidden>
+        <button type="button" data-export data-i18n="exportRecipe">Export recipe</button>
+        <button type="button" id="reset" data-i18n="reset" title="Restore the selected preset">Reset</button>
+      </div></div>
+      <p id="notice" role="status" aria-live="polite"></p>
+      <section class="presets" aria-labelledby="preset-title">
+        <div class="section-title"><h2 id="preset-title" data-i18n="quickPresets">Quick presets</h2><span id="custom" data-i18n="customBadge" hidden>Custom</span></div>
+        <div id="preset-strip" class="preset-strip"></div>
+      </section>
+
+      <nav class="mobile-nav" aria-label="Studio sections"><a href="#preview" data-i18n="livePreview">Live preview</a><a href="#inspector" data-i18n="inspector">Inspector</a><a href="#install-title" data-i18n="cliAndRecipe">CLI &amp; recipe</a></nav>
+      <div class="workbench">
+        <aside id="inspector" class="inspector" aria-label="Recipe inspector"><h2 data-i18n="inspector">Inspector</h2><div id="sections"></div></aside>
+        <section id="preview" class="window" aria-labelledby="preview-title">
+          <header class="window-bar"><h2 id="preview-title"><i class="chat-icon" aria-hidden="true"></i> <span data-i18n="livePreview">Live preview</span></h2>
+            <label class="active-model"><span data-i18n="activeModel">Active model</span> <select id="active-model"></select></label></header>
+          <div id="chat" class="chat">
+            <div class="transcript" id="transcript">
+              <div data-ab-role="user" data-i18n="sampleUser1">Can we give this conversation a little more character?</div>
+              <article data-ab-role="assistant" data-ab-turn-persona="gemini" data-ab-badge-host="true">
+                <p data-i18n="sampleAssistant1">Try a different material for the bubbles, then add a little motion when you type. Every part of the conversation follows the same recipe.</p>
+                <pre><code>engine.<b>setSurface</b>({ opacity: <em>0.65</em> })
+engine.<b>setTypingFx</b>({ effect: <em>'sparkles'</em> })</code></pre>
+              </article>
+              <div id="progress" class="progress-turn" data-ab-turn-persona="claude" data-ab-badge-host="false" data-i18n="sampleProgress">Checking the preview…</div>
+              <article data-ab-role="assistant" data-ab-turn-persona="claude" data-ab-badge-host="true" data-ab-live-turn="true">
+                <p data-i18n="sampleAssistant2">Here are two details you can try.</p>
+                <table><caption class="sr" data-i18n="tableCaption">Preview interactions</caption><thead><tr><th data-i18n="tableCol1">Try this</th><th data-i18n="tableCol2">Watch for</th></tr></thead>
+                  <tbody><tr><td data-i18n="tableRow1A">Type a message</td><td data-i18n="tableRow1B">Particles at the rim or caret</td></tr><tr><td data-i18n="tableRow2A">Switch the model</td><td data-i18n="tableRow2B">A new composer companion</td></tr></tbody></table>
+              </article>
+            </div>
+            <form class="composer" data-ab-role="composer" id="composer">
+              <div id="message" role="textbox" aria-multiline="true" aria-label="Preview message" contenteditable="plaintext-only" data-placeholder="Type to try your effects…" spellcheck="false"></div>
+              <button type="submit" aria-label="Send preview message" title="Send preview message">↑</button>
+            </form>
+          </div>
+        </section>
+      </div>
+      <section class="install" aria-labelledby="install-title">
+        <div class="section-title"><h2 id="install-title" data-i18n="cliAndRecipe">CLI &amp; recipe</h2><div class="actions">
+          <button type="button" class="primary" data-apply-live data-i18n="applyLive">Apply to Antigravity</button>
+          <button type="button" id="uninstall-live" data-i18n="uninstallLive">Uninstall</button>
+          <button type="button" data-export data-i18n="exportRecipeJson">Export recipe.json</button>
+        </div></div>
+        <p id="cli-hint" data-i18n="cliHint">Run the command in a macOS/Linux shell or Windows PowerShell to install this recipe.</p>
+        <div class="command-box"><code id="command"></code><button type="button" id="copy" data-i18n="copyCommand">Copy command</button></div>
+        <details id="recipe-source"><summary data-i18n="viewRecipeJson">View recipe.json</summary><pre id="json"></pre></details>
+      </section>
+    </main>
+  </div>
+  <script>
+    function showFallback(error) {
+      document.getElementById('app').hidden = true;
+      document.getElementById('fallback').hidden = false;
+      if (error) document.getElementById('load-error').textContent = error.message;
+    }
+    if (location.protocol === 'file:') showFallback();
+    else import('/playground/playground.mjs').catch(showFallback);
+  </script>
+</body>
+</html>

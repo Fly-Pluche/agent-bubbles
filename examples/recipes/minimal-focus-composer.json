@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 2,
+  "basePreset": "imessage",
+  "surface": {
+    "composer": { "shape": "pill", "radius": 32, "minHeight": 64, "focusGlow": 0.55 }
+  },
+  "mascot": {
+    "bindMode": "single",
+    "singlePersona": "claude",
+    "assistantPlacement": "off",
+    "composerPlacement": "top-right",
+    "motion": "static"
+  },
+  "policy": { "scope": "bubbles+composer", "assistantRestraint": "strict" }
+}

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 2,
+  "basePreset": "cyber-neon",
+  "surface": { "opacity": 0.65, "blur": 12 },
+  "backdrop": { "effect": "snowfall" },
+  "typingFx": { "effect": "sparkles" },
+  "ornaments": { "tail": "persona-chibi" },
+  "policy": { "scope": "bubbles+composer" }
+}

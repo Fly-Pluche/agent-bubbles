@@ -1,0 +1,95 @@
+/* The runtime tags one node per surface, including nested legacy/new host markup. */
+@scope ([data-ab-skin]) to ([data-ab-skin]) {
+  /* Remove the host's outer rectangular frame around user bubbles so the rounded bubble stands cleanly on its own. */
+  .agy-user-bubble-frame:has(> [data-ab-role="user"]):has(> [data-ab-surface="active"]) {
+    background: transparent !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  :is(.agy-user-bubble, [data-testid="user-message-content"])[data-ab-role="user"][data-ab-surface="active"] {
+    align-self: flex-end;
+    width: auto !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    background: var(--ab-fill) !important;
+    border-radius: var(--ab-radius) !important;
+    box-shadow: var(--ab-shadow) !important;
+    color: var(--ab-ink) !important;
+    padding: 9px 14px !important;
+    overflow: visible !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+  }
+  .agy-user-bubble[data-ab-role="user"][data-ab-surface="active"] [data-testid="user-message-content"] {
+    color: inherit;
+  }
+
+  [data-markdown-root][data-ab-role="assistant"][data-ab-surface="active"] {
+    align-self: flex-start;
+    color: var(--ab-ink);
+    margin-block: 4px;
+  }
+
+  /* Prevent Antigravity's wide full-bleed markdown table breakout from overflowing the assistant card. */
+  [data-ab-role="assistant"][data-ab-surface="active"] .md-table-host {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    left: auto !important;
+    right: auto !important;
+    transform: none !important;
+  }
+  [data-ab-role="assistant"][data-ab-surface="active"] .md-table-scroll {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+  }
+  [data-ab-role="assistant"][data-ab-surface="active"] .md-table-frame {
+    max-width: none !important;
+  }
+  [data-ab-role="assistant"][data-ab-surface="active"] table.md-table-el {
+    display: table !important;
+    width: 100% !important;
+  }
+
+  /* Give the composer tray breathing room so perched chibi mascots, ears, and typing FX are never clipped. */
+  :has(> :is(#antigravity\.agentSidePanelInputBox, .surface-composer)[data-ab-role="composer"][data-ab-surface="active"]) {
+    overflow: visible !important;
+  }
+
+  /* The outer host owns the themed surface. Use ID specificity to cleanly beat codex-theme's
+     flat gray tray/inner-card !important rules while preserving all native controls. */
+  :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer-card)[data-ab-role="composer"][data-ab-surface="active"] {
+    overflow: visible !important;
+    margin-top: 28px !important;
+    padding: 0 !important;
+    min-height: var(--ab-composer-min-height, auto) !important;
+    background: var(--ab-fill) !important;
+    color: var(--ab-ink) !important;
+    border: var(--ab-border-width) var(--ab-border-style) var(--ab-line) !important;
+    border-radius: var(--ab-composer-custom-radius, var(--ab-radius)) !important;
+    box-shadow: var(--ab-shadow) !important;
+    transition: border-color 180ms ease, box-shadow 220ms ease !important;
+  }
+  :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer-card)[data-ab-role="composer"][data-ab-surface="active"][data-ab-blur="true"] {
+    -webkit-backdrop-filter: blur(var(--ab-composer-blur, 0px)) !important;
+    backdrop-filter: blur(var(--ab-composer-blur, 0px)) !important;
+  }
+  :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer-card)[data-ab-role="composer"][data-ab-surface="active"]:focus-within {
+    border-color: var(--ab-focus) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ab-tint, var(--ab-accent)) calc(var(--ab-composer-focus-glow, 0.25) * 100%), transparent),
+      0 0 18px color-mix(in srgb, var(--ab-tint, var(--ab-accent)) calc(var(--ab-composer-focus-glow, 0.25) * 55%), transparent),
+      var(--ab-shadow) !important;
+  }
+  :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer)[data-ab-role="composer"][data-ab-surface="active"] :is(.surface-composer-card, div.bg-card),
+  :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer)[data-ab-role="composer"][data-ab-surface="active"]:focus-within :is(.surface-composer-card, div.bg-card) {
+    background: transparent !important;
+    background-color: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    border-radius: inherit !important;
+  }
+}

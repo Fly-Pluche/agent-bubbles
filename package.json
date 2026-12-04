@@ -1,0 +1,71 @@
+{
+  "name": "agent-bubbles",
+  "version": "0.1.0",
+  "description": "Zero-dependency modular AI chat customization engine with portable ThemeRecipe v2 presets and Antigravity integration.",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "bin/",
+    "src/",
+    "assets/",
+    "playground/",
+    "examples/",
+    "docs/personas.png",
+    "docs/recipe-gallery.png",
+    "theme-pack.json",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md"
+  ],
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./manifest": "./theme-pack.json",
+    "./detect": "./src/core/detect.mjs",
+    "./skins": "./src/skins/index.mjs",
+    "./personas": "./src/personas/index.mjs",
+    "./chibi-svg": "./src/personas/chibi-svg.mjs",
+    "./effects/snow": "./src/effects/snow-effect.mjs",
+    "./effects/frost": "./src/effects/frost-effect.mjs",
+    "./effects/sakura": "./src/effects/sakura-effect.mjs",
+    "./effects/sparkle": "./src/effects/sogou-sparkle.mjs",
+    "./adapters/codex-theme": "./src/adapters/antigravity/codex-theme.mjs",
+    "./adapters/standalone-cdp": "./src/adapters/antigravity/standalone-cdp.mjs",
+    "./engine": "./src/core/engine.mjs",
+    "./recipe": "./src/core/recipe.mjs",
+    "./presets": "./src/presets/index.mjs",
+    "./registry": "./src/core/registry.mjs",
+    "./signals": "./src/core/signals.mjs",
+    "./slots": "./src/core/slots.mjs",
+    "./matcher": "./src/modules/mascot/matcher.mjs"
+  },
+  "bin": {
+    "agent-bubbles": "./bin/cli.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "check": "node -e \"import('node:fs').then(fs => { import('node:child_process').then(({execFileSync}) => { const walk = d => fs.existsSync(d) ? fs.readdirSync(d, {withFileTypes:true}).flatMap(e => e.isDirectory() ? walk(d+'/'+e.name) : (/\\.mjs$/.test(e.name) ? [d+'/'+e.name] : [])) : []; for (const f of [...walk('src'), ...walk('bin'), ...walk('examples'), ...walk('playground'), ...walk('tests')]) execFileSync(process.execPath, ['--check', f], {stdio:'inherit'}); console.log('Syntax check passed.'); }); })\"",
+    "test": "node --test tests/*.test.mjs",
+    "preview": "node bin/cli.mjs preview",
+    "build": "node bin/cli.mjs build",
+    "install-codex": "node bin/cli.mjs install-codex-theme",
+    "uninstall-codex": "node bin/cli.mjs uninstall-codex-theme"
+  },
+  "keywords": [
+    "ai-chat",
+    "chat-bubbles",
+    "theme-engine",
+    "antigravity",
+    "antigravity-codex-theme",
+    "imessage",
+    "winter-snow",
+    "chibi",
+    "gemini",
+    "claude",
+    "chatgpt",
+    "deepseek"
+  ]
+}

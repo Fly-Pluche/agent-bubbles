@@ -1,0 +1,18 @@
+export * from './core/compile.mjs';
+export * from './core/detect.mjs';
+export { createBubbleEngine } from './core/engine.mjs';
+export * from './skins/index.mjs';
+export * from './personas/index.mjs';
+export * from './effects/snow-effect.mjs';
+export * from './effects/frost-effect.mjs';
+export * from './effects/sogou-sparkle.mjs';
+export * from './effects/sakura-effect.mjs';
+export * from './adapters/antigravity/codex-theme.mjs';
+export * from './core/recipe.mjs';
+export * from './core/registry.mjs';
+export * from './core/signals.mjs';
+export * from './core/slots.mjs';
+export * from './modules/mascot/matcher.mjs';
+export { renderChibiSvg } from './personas/chibi-svg.mjs';
+export { generateRuntimeScript } from './adapters/antigravity/runtime.mjs';
+export { injectIntoAntigravity } from './adapters/antigravity/standalone-cdp.mjs';

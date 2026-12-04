@@ -1,0 +1,203 @@
+/* Palette tokens are evaluated on each surface to pick up its local model ink. */
+@scope ([data-ab-skin]) to ([data-ab-skin]) {
+  [data-ab-surface="active"] {
+    --ab-tint: var(--ab-accent);
+    --ab-paper: var(--ab-stock);
+    --ab-ink: var(--ab-card-text);
+    --ab-card-start: color-mix(in srgb, var(--ab-tint) 4%, var(--ab-paper));
+    --ab-card-end: var(--ab-paper);
+    --ab-bubble-start: color-mix(in srgb, var(--ab-tint) 80%, #202848);
+    --ab-bubble-end: color-mix(in srgb, var(--ab-tint) 65%, #171e3c);
+    --ab-bubble-ink: white;
+    --ab-edge: color-mix(in srgb, var(--ab-tint) 27%, var(--ab-stock));
+    --ab-radius: 18px;
+    --ab-border-width: 1px;
+    --ab-border-style: solid;
+    --ab-shadow: var(--ab-lift);
+    --ab-focus: color-mix(in srgb, var(--ab-tint) calc(var(--ab-edge-alpha) * 100%), transparent);
+    --ab-user-fill: var(--ab-fill);
+    --ab-card-fill: var(--ab-fill);
+    --ab-card-shadow: var(--ab-shadow);
+    --ab-user-shadow: var(--ab-shadow);
+    background: var(--ab-fill);
+    color: var(--ab-ink);
+    box-shadow: var(--ab-shadow);
+    border: var(--ab-border-width) var(--ab-border-style) var(--ab-line);
+    border-radius: var(--ab-radius);
+  }
+  [data-ab-surface="active"][data-ab-palette="default"] {
+    --ab-bubble-start: color-mix(in srgb, var(--ab-tint) 82%, #1d2547);
+    --ab-bubble-end: color-mix(in srgb, var(--ab-tint) 68%, #151c3a);
+    --ab-card-start: white;
+    --ab-card-end: white;
+    --ab-edge: rgb(15 23 42 / 8%);
+    --ab-angle: 165deg;
+    --ab-end-at: 92%;
+  }
+  [data-ab-palette="default"][data-ab-role="user"] {
+    --ab-shadow: inset 0 1px rgb(255 255 255 / 28%), 0 2px 5px rgb(22 30 65 / 12%);
+  }
+  :scope[data-ab-mode="dark"] [data-ab-palette="default"] {
+    --ab-bubble-start: color-mix(in srgb, var(--ab-tint) 44%, #1e2438);
+    --ab-bubble-end: color-mix(in srgb, var(--ab-tint) 30%, #191f31);
+    --ab-bubble-ink: #f3f5fb;
+    --ab-card-start: rgb(255 255 255 / 3.2%);
+    --ab-card-end: rgb(255 255 255 / 3.2%);
+    --ab-edge: rgb(255 255 255 / 7.5%);
+  }
+  [data-ab-surface="active"][data-ab-palette="frost"] {
+    --ab-card-start: color-mix(in srgb, #c7e8ff 10%, var(--ab-paper));
+    --ab-bubble-start: color-mix(in srgb, var(--ab-tint) 70%, #6e9fc4);
+    --ab-shadow: inset 0 1px rgb(214 240 255 / 22%), var(--ab-lift);
+  }
+  [data-ab-surface="active"][data-ab-palette="pastel-velvet"] {
+    --ab-bubble-start: color-mix(in srgb, var(--ab-tint) 7%, var(--ab-paper));
+    --ab-bubble-end: color-mix(in srgb, var(--ab-tint) 15%, var(--ab-paper));
+    --ab-bubble-ink: var(--ab-card-text);
+    --ab-card-start: color-mix(in srgb, var(--ab-tint) 5%, var(--ab-paper));
+    --ab-edge: color-mix(in srgb, var(--ab-tint) 48%, var(--ab-paper));
+  }
+  [data-ab-surface="active"][data-ab-palette="sakura"] {
+    --ab-paper: #fffbf5;
+    --ab-bubble-start: color-mix(in srgb, var(--ab-tint) 5%, #f9e3e7);
+    --ab-bubble-end: #f9e3e7;
+    --ab-bubble-ink: #472b36;
+    --ab-card-start: color-mix(in srgb, var(--ab-tint) 3%, var(--ab-paper));
+    --ab-ink: #472b36;
+    --ab-edge: color-mix(in srgb, var(--ab-tint) 22%, #e2bdb2);
+  }
+  [data-ab-surface="active"]:is([data-ab-palette="journal"], [data-ab-palette="pixel"], [data-ab-palette="cyber"]) {
+    --ab-paper: #fcf9f2;
+    --ab-bubble-start: color-mix(in srgb, var(--ab-tint) 9%, var(--ab-paper));
+    --ab-bubble-end: var(--ab-paper);
+    --ab-bubble-ink: var(--ab-card-text);
+    --ab-card-start: color-mix(in srgb, var(--ab-tint) 3%, var(--ab-paper));
+    --ab-edge: color-mix(in srgb, var(--ab-tint) 18%, #bca88e);
+  }
+  [data-ab-surface="active"][data-ab-palette="pixel"] {
+    --ab-paper: #fbf7ec;
+    --ab-edge: color-mix(in srgb, var(--ab-tint) 26%, #383443);
+  }
+  [data-ab-surface="active"][data-ab-palette="cyber"] {
+    --ab-paper: #f9fbfe;
+    --ab-card-start: color-mix(in srgb, var(--ab-tint) 7%, var(--ab-paper));
+    --ab-edge: color-mix(in srgb, var(--ab-tint) 48%, #d9e2ed);
+  }
+  :scope[data-ab-mode="dark"] [data-ab-palette="pastel-velvet"] {
+    --ab-card-start: color-mix(in srgb, var(--ab-tint) 8%, transparent);
+    --ab-card-end: rgb(255 255 255 / 2.8%);
+    --ab-bubble-start: color-mix(in srgb, var(--ab-tint) 19%, #181a2d);
+    --ab-bubble-end: color-mix(in srgb, var(--ab-tint) 13%, #181a2d);
+  }
+  :scope[data-ab-mode="dark"] [data-ab-palette="pastel-velvet"][data-ab-role="composer"] {
+    --ab-card-start: color-mix(in srgb, var(--ab-tint) 11%, #1c1e2c);
+    --ab-card-end: rgb(28 30 44 / 92%);
+  }
+  :scope[data-ab-mode="dark"] [data-ab-palette="frost"] {
+    --ab-card-start: rgb(192 224 255 / 3.8%);
+    --ab-card-end: rgb(255 255 255 / 2.4%);
+    --ab-bubble-start: color-mix(in srgb, var(--ab-tint) 44%, #2b3d52);
+    --ab-bubble-end: color-mix(in srgb, var(--ab-tint) 30%, #191f31);
+  }
+  :scope[data-ab-mode="dark"] [data-ab-palette="sakura"] {
+    --ab-paper: #2a2029;
+    --ab-bubble-start: color-mix(in srgb, var(--ab-tint) 5%, #422c3a);
+    --ab-bubble-end: #422c3a;
+    --ab-bubble-ink: #f9e8ec;
+    --ab-ink: #f9e8ec;
+    --ab-edge: color-mix(in srgb, var(--ab-tint) 22%, #76545b);
+  }
+  :scope[data-ab-mode="dark"] [data-ab-palette="journal"] { --ab-paper: #221f1c; }
+  :scope[data-ab-mode="dark"] [data-ab-palette="pixel"] { --ab-paper: #151c33; }
+  :scope[data-ab-mode="dark"] [data-ab-palette="cyber"] { --ab-paper: #0e141f; }
+
+  [data-ab-surface="active"][data-ab-role="user"] {
+    --ab-tint: var(--ab-user-accent, var(--ab-accent));
+    --ab-edge-alpha: var(--ab-user-border-opacity, 1);
+    --ab-fill-alpha: var(--ab-user-opacity, 1);
+    --ab-line: color-mix(in srgb, var(--ab-edge) calc(var(--ab-user-border-opacity, 1) * 100%), transparent);
+    --ab-stop1: color-mix(in srgb, var(--ab-bubble-start) calc(var(--ab-user-opacity, 1) * 100%), transparent);
+    --ab-stop2: color-mix(in srgb, var(--ab-bubble-end) calc(var(--ab-user-opacity, 1) * 100%), transparent);
+    --ab-fill: linear-gradient(var(--ab-angle, 155deg), var(--ab-stop1), var(--ab-stop2) var(--ab-end-at, 100%));
+    --ab-user-radius: var(--ab-radius);
+  }
+  [data-ab-surface="active"][data-ab-role="user"][data-ab-blur="true"] {
+    backdrop-filter: blur(var(--ab-user-blur, 0px));
+  }
+
+  [data-ab-surface="active"][data-ab-role="assistant"] {
+    --ab-tint: var(--ab-assistant-accent, var(--ab-accent));
+    --ab-edge-alpha: var(--ab-assistant-border-opacity, 1);
+    --ab-fill-alpha: var(--ab-assistant-opacity, 1);
+    --ab-line: color-mix(in srgb, var(--ab-edge) calc(var(--ab-assistant-border-opacity, 1) * 100%), transparent);
+    --ab-stop1: color-mix(in srgb, var(--ab-card-start) calc(var(--ab-assistant-opacity, 1) * 100%), transparent);
+    --ab-stop2: color-mix(in srgb, var(--ab-card-end) calc(var(--ab-assistant-opacity, 1) * 100%), transparent);
+    --ab-fill: linear-gradient(var(--ab-angle, 155deg), var(--ab-stop1), var(--ab-stop2) var(--ab-end-at, 100%));
+    --ab-assistant-radius: var(--ab-radius);
+  }
+  [data-ab-surface="active"][data-ab-role="assistant"][data-ab-blur="true"] {
+    backdrop-filter: blur(var(--ab-assistant-blur, 0px));
+  }
+
+  [data-ab-surface="active"][data-ab-role="composer"] {
+    --ab-tint: var(--ab-composer-accent, var(--ab-accent));
+    --ab-edge-alpha: var(--ab-composer-border-opacity, 1);
+    --ab-fill-alpha: var(--ab-composer-opacity, 1);
+    --ab-line: color-mix(in srgb, var(--ab-edge) calc(var(--ab-composer-border-opacity, 1) * 100%), transparent);
+    --ab-stop1: color-mix(in srgb, var(--ab-card-start) calc(var(--ab-composer-opacity, 1) * 100%), transparent);
+    --ab-stop2: color-mix(in srgb, var(--ab-card-end) calc(var(--ab-composer-opacity, 1) * 100%), transparent);
+    --ab-fill: linear-gradient(var(--ab-angle, 155deg), var(--ab-stop1), var(--ab-stop2) var(--ab-end-at, 100%));
+    --ab-composer-radius: var(--ab-composer-custom-radius, var(--ab-radius));
+    border-radius: var(--ab-composer-radius);
+    min-height: var(--ab-composer-min-height, auto);
+  }
+  [data-ab-surface="active"][data-ab-role="composer"][data-ab-blur="true"] {
+    backdrop-filter: blur(var(--ab-composer-blur, 0px));
+  }
+  [data-ab-surface="active"][data-ab-role="user"] { --ab-ink: var(--ab-user-opacity-ink, var(--ab-bubble-ink)); --ab-user-text: var(--ab-ink); }
+  [data-ab-shape="rounded"][data-ab-role="user"] { --ab-radius: 18px 18px 5px 18px; }
+  [data-ab-shape="rounded"][data-ab-role="assistant"] { --ab-radius: 16px 16px 16px 5px; }
+  [data-ab-shape="pill"][data-ab-role] { --ab-radius: 32px; }
+  [data-ab-shape="sharp"][data-ab-role] { --ab-radius: 7px 7px 2px 7px; }
+  [data-ab-shape="pixel"][data-ab-role] { --ab-radius: 0px; }
+  [data-ab-shape="paper"][data-ab-role] { --ab-radius: 12px 8px 12px 8px; }
+  [data-ab-border="none"][data-ab-role] { --ab-border-width: 0px; }
+  [data-ab-border="double"][data-ab-role] { --ab-border-style: double; --ab-border-width: 3px; }
+  [data-ab-border="pixel"][data-ab-role] {
+    --ab-shadow: -3px 0 var(--ab-line), 3px 0 var(--ab-line), 0 -3px var(--ab-line), 0 3px var(--ab-line), inset 0 0 0 1px var(--ab-line);
+  }
+  [data-ab-border="glow-thin"][data-ab-role] {
+    --ab-shadow: 0 0 6px color-mix(in srgb, var(--ab-line) 40%, transparent), var(--ab-lift);
+  }
+  [data-ab-palette="journal"][data-ab-role] {
+    --ab-dot: color-mix(in srgb, var(--ab-ambient-ink) 12%, var(--ab-paper));
+    --ab-dot-stop: color-mix(in srgb, var(--ab-dot) calc(var(--ab-fill-alpha) * 100%), transparent);
+    --ab-fill: radial-gradient(circle, var(--ab-dot-stop) .65px, var(--ab-stop1) .95px) 2px 3px / 12px 12px;
+  }
+  [data-ab-surface="active"][data-ab-role="composer"]:focus-within {
+    border-color: var(--ab-focus);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ab-tint) calc(var(--ab-composer-focus-glow, 0.25) * 100%), transparent),
+      0 0 16px color-mix(in srgb, var(--ab-tint) calc(var(--ab-composer-focus-glow, 0.25) * 55%), transparent),
+      var(--ab-shadow);
+  }
+  [data-ab-surface="active"][data-ab-color-source="neutral"][data-ab-role] {
+    --ab-paper: var(--ab-stock);
+    --ab-card-start: color-mix(in srgb, var(--ab-tint) 5%, var(--ab-paper));
+    --ab-card-end: var(--ab-paper);
+    --ab-bubble-start: color-mix(in srgb, var(--ab-tint) 16%, var(--ab-paper));
+    --ab-bubble-end: var(--ab-paper);
+    --ab-ink: var(--ab-card-text);
+    --ab-edge: color-mix(in srgb, var(--ab-tint) 38%, var(--ab-paper));
+  }
+  [data-ab-surface="active"][data-ab-color-source="custom"][data-ab-role] {
+    --ab-paper: var(--ab-tint);
+    --ab-card-start: var(--ab-tint);
+    --ab-card-end: var(--ab-tint);
+    --ab-bubble-start: var(--ab-tint);
+    --ab-bubble-end: var(--ab-tint);
+    --ab-edge: color-mix(in srgb, var(--ab-tint) 75%, var(--ab-ambient-ink));
+  }
+  [data-ab-surface="active"][data-ab-color-source="custom"][data-ab-role="user"] { --ab-ink: var(--ab-user-custom-ink, var(--ab-card-text)); }
+  [data-ab-surface="active"][data-ab-color-source="custom"][data-ab-role="assistant"] { --ab-ink: var(--ab-assistant-custom-ink, var(--ab-card-text)); }
+  [data-ab-surface="active"][data-ab-color-source="custom"][data-ab-role="composer"] { --ab-ink: var(--ab-composer-custom-ink, var(--ab-card-text)); }
+}

@@ -1,0 +1,540 @@
+{
+  "schemaVersion": 2,
+  "id": "agent-bubbles",
+  "name": "Agent Bubbles",
+  "version": "0.1.0",
+  "description": "Modular recipe-driven chat surfaces, backdrops, ornaments, typing effects and model companions.",
+  "entry": {
+    "esm": "./src/index.mjs",
+    "codexThemeAdapter": "./src/adapters/antigravity/codex-theme.mjs",
+    "standaloneCdp": "./src/adapters/antigravity/standalone-cdp.mjs"
+  },
+  "scopes": [
+    {
+      "id": "bubbles-only",
+      "label": "Bubbles Only",
+      "description": "Style user & assistant message bubbles + chibi mascot without overriding host composer/sidebar."
+    },
+    {
+      "id": "bubbles+composer",
+      "label": "Bubbles + Composer",
+      "description": "Style message bubbles, chibi mascot, and floating bottom input composer."
+    },
+    {
+      "id": "composer-only",
+      "label": "Composer Only",
+      "description": "Theme only the input composer."
+    }
+  ],
+  "skins": [
+    {
+      "id": "imessage",
+      "name": "iMessage Modern",
+      "nameZh": "iMessage 现代气泡",
+      "modes": [
+        "light",
+        "dark"
+      ],
+      "css": "./src/skins/imessage.css",
+      "supportsEffects": []
+    },
+    {
+      "id": "winter-snow",
+      "name": "Winter Snow Cap",
+      "nameZh": "冬日积雪限定",
+      "modes": [
+        "light",
+        "dark"
+      ],
+      "css": "./src/skins/winter-snow.css",
+      "supportsEffects": [
+        "snowfall",
+        "frost"
+      ]
+    },
+    {
+      "id": "qq-chibi",
+      "name": "QQ Chibi & Sogou Skin",
+      "nameZh": "QQ 萌宠气泡 · 搜狗皮肤风",
+      "modes": [
+        "light",
+        "dark"
+      ],
+      "css": "./src/skins/qq-chibi.css",
+      "supportsEffects": [
+        "sparkles"
+      ]
+    },
+    {
+      "id": "sakura-breeze",
+      "name": "Sakura Breeze",
+      "nameZh": "春樱飘落 · 和风手账",
+      "modes": [
+        "light",
+        "dark"
+      ],
+      "css": "./src/skins/sakura-breeze.css",
+      "supportsEffects": [
+        "petals"
+      ]
+    },
+    {
+      "id": "pixel-retro",
+      "name": "Pixel Retro",
+      "nameZh": "复古像素 · RPG 对话框",
+      "modes": [
+        "light",
+        "dark"
+      ],
+      "css": "./src/skins/pixel-retro.css",
+      "supportsEffects": []
+    },
+    {
+      "id": "cyber-neon",
+      "name": "Cyber Neon",
+      "nameZh": "赛博霓虹 · 暗夜流光终端",
+      "modes": [
+        "light",
+        "dark"
+      ],
+      "css": "./src/skins/cyber-neon.css",
+      "supportsEffects": []
+    },
+    {
+      "id": "paper-journal",
+      "name": "Paper Journal",
+      "nameZh": "奶油手账 · 纸胶带便签",
+      "modes": [
+        "light",
+        "dark"
+      ],
+      "css": "./src/skins/paper-journal.css",
+      "supportsEffects": []
+    }
+  ],
+  "personas": [
+    {
+      "id": "gemini",
+      "name": "Gemini",
+      "label": "Gemini · Starlight Cat",
+      "labelZh": "Gemini · 星辰猫耳",
+      "harnesses": [
+        "antigravity",
+        "gemini",
+        "google",
+        "gemini-4",
+        "gemini-3"
+      ],
+      "accent": "#5B6CFF",
+      "accentDark": "#8FA3FF"
+    },
+    {
+      "id": "claude",
+      "name": "Claude",
+      "label": "Claude · Apricot Blossom",
+      "labelZh": "Claude · 暖橙书花",
+      "harnesses": [
+        "claude-code",
+        "claude",
+        "anthropic",
+        "sonnet",
+        "opus",
+        "haiku"
+      ],
+      "accent": "#D97757",
+      "accentDark": "#E89578"
+    },
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT",
+      "label": "ChatGPT · Silver Dragon",
+      "labelZh": "ChatGPT · 银白龙角",
+      "harnesses": [
+        "codex",
+        "chatgpt",
+        "openai",
+        "gpt",
+        "o1",
+        "o3",
+        "o4"
+      ],
+      "accent": "#10A37F",
+      "accentDark": "#38C9A4"
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "label": "DeepSeek · Azure Whale",
+      "labelZh": "DeepSeek · 湛蓝鲸鱼",
+      "harnesses": [
+        "deepseek",
+        "ds",
+        "r1",
+        "v3"
+      ],
+      "accent": "#2E6BFF",
+      "accentDark": "#6AA1FF"
+    }
+  ],
+  "hostCompatibility": {
+    "antigravity": ">=2.30.0",
+    "antigravity-codex-theme": ">=1.4.0"
+  },
+  "defaults": {
+    "skin": "imessage",
+    "persona": "auto",
+    "scope": "bubbles-only",
+    "mascotPosition": "assistant-badge",
+    "showComposerMascot": true,
+    "snowIntensity": "gentle"
+  },
+  "presets": [
+    {
+      "id": "imessage",
+      "name": "iMessage Modern",
+      "nameZh": "iMessage 现代气泡",
+      "recipe": {
+        "basePreset": "imessage",
+        "ornaments": {
+          "tail": "imessage"
+        }
+      }
+    },
+    {
+      "id": "winter-snow",
+      "name": "Winter Snow Cap",
+      "nameZh": "冬日积雪限定",
+      "recipe": {
+        "basePreset": "winter-snow",
+        "surface": {
+          "palette": "frost"
+        },
+        "backdrop": {
+          "effect": "snowfall"
+        },
+        "typingFx": {
+          "effect": "frost-melt"
+        },
+        "ornaments": {
+          "innerFx": "corner-frost",
+          "composerTop": "snow-drift"
+        }
+      }
+    },
+    {
+      "id": "qq-chibi",
+      "name": "QQ Chibi & Sogou Skin",
+      "nameZh": "QQ 萌宠气泡 · 搜狗皮肤风",
+      "recipe": {
+        "basePreset": "qq-chibi",
+        "surface": {
+          "palette": "pastel-velvet",
+          "border": "double"
+        },
+        "typingFx": {
+          "effect": "sparkles"
+        },
+        "mascot": {
+          "nameplate": "pill",
+          "assistantPlacement": "pop-out"
+        },
+        "ornaments": {
+          "tail": "persona-chibi",
+          "cornerCharm": "persona-charm",
+          "composerTop": "persona-ears"
+        }
+      }
+    },
+    {
+      "id": "sakura-breeze",
+      "name": "Sakura Breeze",
+      "nameZh": "春樱飘落 · 和风手账",
+      "recipe": {
+        "basePreset": "sakura-breeze",
+        "surface": {
+          "palette": "sakura"
+        },
+        "typingFx": {
+          "effect": "sakura-burst",
+          "palette": "native"
+        },
+        "ornaments": {
+          "cornerCharm": "sakura-blossom",
+          "composerTop": "sakura-twig"
+        },
+        "mascot": {
+          "nameplate": "stamp"
+        }
+      }
+    },
+    {
+      "id": "pixel-retro",
+      "name": "Pixel Retro",
+      "nameZh": "复古像素 · RPG 对话框",
+      "recipe": {
+        "basePreset": "pixel-retro",
+        "surface": {
+          "palette": "pixel",
+          "shape": "pixel",
+          "border": "pixel"
+        },
+        "typingFx": {
+          "effect": "pixel-pop"
+        },
+        "ornaments": {
+          "cornerCharm": "pixel-cursor"
+        },
+        "mascot": {
+          "nameplate": "pixel"
+        }
+      }
+    },
+    {
+      "id": "cyber-neon",
+      "name": "Cyber Neon",
+      "nameZh": "赛博霓虹 · 暗夜流光终端",
+      "recipe": {
+        "basePreset": "cyber-neon",
+        "surface": {
+          "palette": "cyber",
+          "shape": "sharp",
+          "border": "glow-thin"
+        },
+        "typingFx": {
+          "effect": "neon-pulse"
+        },
+        "ornaments": {
+          "innerFx": "hud-reticle"
+        }
+      }
+    },
+    {
+      "id": "paper-journal",
+      "name": "Paper Journal",
+      "nameZh": "奶油手账 · 纸胶带便签",
+      "recipe": {
+        "basePreset": "paper-journal",
+        "surface": {
+          "palette": "journal",
+          "shape": "paper"
+        },
+        "ornaments": {
+          "innerFx": "paper-stitch",
+          "cornerCharm": "washi-tape"
+        },
+        "mascot": {
+          "nameplate": "stamp"
+        }
+      }
+    }
+  ],
+  "surfaces": {
+    "shapes": [
+      "rounded",
+      "pill",
+      "sharp",
+      "pixel",
+      "paper"
+    ],
+    "borders": [
+      "none",
+      "hairline",
+      "double",
+      "pixel",
+      "glow-thin"
+    ],
+    "colorSources": [
+      "follow-model",
+      "custom",
+      "neutral"
+    ],
+    "palettes": [
+      "default",
+      "frost",
+      "pastel-velvet",
+      "sakura",
+      "pixel",
+      "cyber",
+      "journal",
+      "custom"
+    ]
+  },
+  "backdrops": {
+    "effects": [
+      "none",
+      "snowfall",
+      "sakura-rain",
+      "starlight"
+    ],
+    "ambient": [
+      "none",
+      "aurora-glow",
+      "dot-grid",
+      "wallpaper"
+    ]
+  },
+  "typingFx": {
+    "effects": [
+      "none",
+      "sparkles",
+      "sakura-burst",
+      "frost-melt",
+      "pixel-pop",
+      "neon-pulse"
+    ],
+    "anchors": [
+      "composer-rim",
+      "caret"
+    ],
+    "palettes": [
+      "follow-model",
+      "native",
+      "custom"
+    ]
+  },
+  "ornaments": {
+    "tail": [
+      "none",
+      "imessage",
+      "persona-chibi"
+    ],
+    "innerFx": [
+      "none",
+      "corner-frost",
+      "paper-stitch",
+      "hud-reticle"
+    ],
+    "cornerCharm": [
+      "none",
+      "persona-charm",
+      "sakura-blossom",
+      "washi-tape",
+      "pixel-cursor"
+    ],
+    "composerTop": [
+      "none",
+      "persona-ears",
+      "sakura-twig",
+      "snow-drift"
+    ]
+  },
+  "mascot": {
+    "assetPacks": [
+      "builtin-chibi",
+      "builtin-svg",
+      "custom"
+    ],
+    "bindModes": [
+      "per-model",
+      "single"
+    ],
+    "assistantPlacements": [
+      "pop-out",
+      "inline",
+      "off"
+    ],
+    "composerPlacements": [
+      "top-right",
+      "top-left",
+      "off"
+    ],
+    "nameplates": [
+      "none",
+      "minimal",
+      "pill",
+      "pixel",
+      "stamp"
+    ],
+    "motions": [
+      "reactive",
+      "static"
+    ]
+  },
+  "restraints": [
+    "strict",
+    "balanced",
+    "full"
+  ],
+  "modelBindings": [
+    {
+      "id": "qwen",
+      "name": "Qwen",
+      "character": "qwen",
+      "match": [
+        "qwen",
+        "通义千问",
+        "qwq"
+      ],
+      "accent": "#7764cf",
+      "accentDark": "#b9a9ff"
+    },
+    {
+      "id": "grok",
+      "name": "Grok",
+      "character": "grok",
+      "match": [
+        "grok",
+        "xai",
+        "x-ai"
+      ],
+      "accent": "#43566d",
+      "accentDark": "#b7c8dc"
+    },
+    {
+      "id": "kimi",
+      "name": "Kimi",
+      "character": "kimi",
+      "match": [
+        "kimi",
+        "moonshot",
+        "月之暗面"
+      ],
+      "accent": "#3479ab",
+      "accentDark": "#87c6fb"
+    }
+  ],
+  "recipeFields": {
+    "surface.composer.radius": {
+      "type": "number",
+      "min": 0,
+      "max": 36,
+      "unit": "px",
+      "cli": "--composer-radius",
+      "description": "Corner radius. Omit or reset to null to use the selected composer shape."
+    },
+    "surface.composer.minHeight": {
+      "type": "number",
+      "min": 40,
+      "max": 180,
+      "unit": "px",
+      "cli": "--composer-min-height",
+      "description": "Minimum composer height. Omit or reset to null to use its default height."
+    },
+    "surface.composer.focusGlow": {
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "default": 0.25,
+      "cli": "--composer-focus-glow",
+      "description": "Focus glow intensity. Zero disables the glow."
+    },
+    "mascot.singlePersona": {
+      "type": "model id",
+      "default": "gemini",
+      "cli": "--single-persona",
+      "description": "Model companion displayed with --mascot-bind single."
+    },
+    "policy.quietOnDialog": {
+      "type": "boolean",
+      "default": true,
+      "cli": "--quiet-on-dialog",
+      "description": "Quiet composer decoration while a host dialog is open. CLI accepts true or false."
+    },
+    "policy.dedupeTurnMascot": {
+      "type": "boolean",
+      "default": true,
+      "cli": "--dedupe-turn-mascot",
+      "description": "Limit a turn to one mascot. CLI accepts true or false."
+    }
+  }
+}

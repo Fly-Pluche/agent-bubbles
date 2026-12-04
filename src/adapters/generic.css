@@ -1,0 +1,8 @@
+@scope ([data-ab-skin]) to ([data-ab-skin]) {
+  [data-ab-surface="active"][data-ab-role="user"] { align-self: flex-end; }
+  [data-ab-surface="active"][data-ab-role="assistant"] { align-self: flex-start; }
+  :scope:not([data-ab-scope="bubbles-only"]) [data-ab-surface="active"][data-ab-role="composer"] {
+    max-width: 100%;
+    overflow: visible !important;
+  }
+}

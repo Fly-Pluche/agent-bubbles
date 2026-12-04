@@ -1,0 +1,2 @@
+/* Legacy stylesheet entry point. The engine selects the preset through its recipe. */
+@import url("../modules/theme.css");

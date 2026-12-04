@@ -1,0 +1,252 @@
+import { normalizeRecipe, patchRecipe, resolveSurfaceVars } from './recipe.mjs';
+import { createSignalHub } from './signals.mjs';
+import { createSlotManager, hasHostMutation } from './slots.mjs';
+import { normalizeStatus } from './detect.mjs';
+import { matchModel } from '../modules/mascot/matcher.mjs';
+import { renderMascot } from '../modules/mascot/mascot.mjs';
+import { mountBackdrop, mountTypingFx, mountOrnament } from '../modules/visual.mjs';
+
+const mountedEngines = new WeakMap();
+
+export function createBubbleEngine(root, options = {}) {
+  if (root?.nodeType === 9) root = root.documentElement;
+  if (!root?.querySelectorAll) throw new TypeError('A DOM root element is required.');
+  const doc = root.ownerDocument;
+  const view = doc.defaultView;
+  const { effectRoot, observe, builtinAvatars, ...initial } = options;
+  const settings = { effectRoot, observe, builtinAvatars, target: options.target };
+  let recipe = normalizeRecipe(initial);
+  const slots = createSlotManager(doc);
+  const paint = new Map();
+  const effects = new Map();
+  let hostState = {};
+  let signals, observer, timer;
+  let mounted = false;
+  let rendering = false;
+  let mascotRevision = 0;
+  const roles = ['user', 'assistant', 'composer'];
+
+  // Keep each host's original inline paint and attributes for scope changes and unmount.
+  function write(node, key, value) {
+    const property = key.startsWith('--');
+    const get = () => property ? node.style.getPropertyValue(key) : node.getAttribute(key);
+    let previous = paint.get(node);
+    if (!previous) paint.set(node, previous = new Map());
+    if (!previous.has(key)) previous.set(key, { value: get(), priority: property && node.style.getPropertyPriority(key) });
+    if (property && value == null) {
+      node.style.removeProperty(key);
+      return;
+    }
+    const v = String(value);
+    if (get() === v) return;
+    if (property) node.style.setProperty(key, v);
+    else node.setAttribute(key, v);
+  }
+  function restore(node) {
+    for (const [key, original] of paint.get(node) || []) {
+      if (key.startsWith('--')) {
+        if (original.value) node.style.setProperty(key, original.value, original.priority);
+        else node.style.removeProperty(key);
+      } else if (original.value === null) node.removeAttribute(key);
+      else node.setAttribute(key, original.value);
+    }
+    paint.delete(node);
+  }
+  function schedule() {
+    if (!mounted || timer !== undefined) return;
+    timer = view.setTimeout(() => {
+      timer = undefined;
+      render();
+    }, 32);
+  }
+
+  // Mount a module only when its own inputs changed. Host edits sometimes remove
+  // decorations with replaceChildren(), so verify that its owned slot still exists.
+  function reconcile(ctx, slot, key, mount, active, reuse = false) {
+    let map = effects.get(ctx.host);
+    if (!map) effects.set(ctx.host, map = new Map());
+    if (!active.has(ctx.host)) active.set(ctx.host, new Set());
+    active.get(ctx.host).add(slot);
+    const prev = map.get(slot);
+    if (prev?.key === key && (!prev.element || prev.element.parentNode === ctx.host)) return;
+    if (reuse && prev?.element?.parentNode === ctx.host) {
+      mount();
+      prev.key = key;
+      return;
+    }
+    prev?.destroy();
+    const handle = mount();
+    const element = Array.from(ctx.host.children).find(child => child.getAttribute('data-ab-slot') === slot);
+    map.set(slot, { key, element, destroy() {
+      if (typeof handle === 'function') handle();
+      else handle?.destroy?.();
+      slots.removeSlot(ctx.host, slot);
+    } });
+  }
+  function cleanEffects(active) {
+    for (const [host, map] of effects) {
+      for (const [slot, item] of map) {
+        if (!active.get(host)?.has(slot)) {
+          item.destroy();
+          map.delete(slot);
+        }
+      }
+      if (!map.size) effects.delete(host);
+    }
+  }
+
+  function writePaused({ reducedMotion, pageVisible, composerQuiet }) {
+    write(root, 'data-ab-effects-paused', reducedMotion || !pageVisible || composerQuiet);
+  }
+  function render() {
+    if (!mounted || rendering) return;
+    rendering = true;
+    try {
+      const { surface, backdrop, typingFx, ornaments, mascot, policy } = recipe;
+      const model = matchModel(recipe.persona === 'auto' ? hostState.persona : recipe.persona, mascot.modelBindings);
+      const status = normalizeStatus(recipe.status === 'auto' ? hostState.status : recipe.status);
+      signals.sync({ mode: recipe.mode, persona: model.id, activeModel: model.id, status, agentStatus: status, quietOnDialog: policy.quietOnDialog });
+      const { mode, browserHole } = signals.state;
+      writePaused(signals.state);
+      const accentOf = binding => mode === 'dark' ? binding.accentDark || binding.accent : binding.accent;
+      const vars = resolveSurfaceVars(recipe, mode, accentOf(model));
+      for (const [key, value] of Object.entries(vars)) write(root, key, value);
+      const attrs = { skin: recipe.basePreset, shape: surface.shape, border: surface.border, palette: surface.palette,
+        scope: policy.scope, mode, persona: model.id, status, nameplate: mascot.nameplate,
+        'mascot-motion': mascot.motion, 'mascot-placement': mascot.assistantPlacement,
+        'composer-placement': mascot.composerPlacement, restraint: policy.assistantRestraint };
+      for (const [attr, value] of Object.entries(attrs)) write(root, 'data-ab-' + attr, value);
+      const active = new Map();
+      const painted = new Set([root]);
+      const base = { root, doc, view, signals, slots, recipe, target: settings.target || 'generic',
+        model, binding: model, persona: model.id, mode, status, builtinAvatars: settings.builtinAvatars };
+      const backdropHost = hostState.effectRoot !== undefined ? hostState.effectRoot
+        : settings.effectRoot !== undefined ? settings.effectRoot : root === doc.documentElement ? doc.body : root;
+      const skipSnow = base.target === 'antigravity' && backdrop.respectHostNative && !backdrop.forceEffect;
+      const background = backdrop.effect === 'snowfall' && skipSnow ? { ...backdrop, effect: 'none' } : backdrop;
+      const blockBodyBackdrop = browserHole && backdropHost === doc.body;
+      if (!blockBodyBackdrop && backdropHost && (background.effect !== 'none' || background.ambient !== 'none')) {
+        const ctx = { ...base, host: backdropHost, role: 'backdrop' };
+        reconcile(ctx, 'backdrop', JSON.stringify([background, mode, model.id]), () => mountBackdrop(ctx, background), active);
+      }
+
+      for (const host of root.querySelectorAll('[data-ab-role]')) {
+        if (host.closest('[data-ab-skin]') !== root) continue;
+        const role = host.getAttribute('data-ab-role');
+        if (!roles.includes(role) || (role === 'composer' ? policy.scope === 'bubbles-only' : policy.scope === 'composer-only')) continue;
+        painted.add(host);
+        const turn = role === 'assistant' && host.getAttribute('data-ab-turn-persona');
+        const binding = turn ? matchModel(turn, mascot.modelBindings, model.id) : model;
+        const nodeStatus = role === 'composer' || host.getAttribute('data-ab-live-turn') === 'true' ? status : 'idle';
+        const ctx = { ...base, host, role, model: binding, binding, persona: binding.id, status: nodeStatus };
+        const local = { ...surface, ...surface[role] };
+        write(host, 'data-ab-surface', 'active');
+        for (const attr of ['shape', 'border', 'palette']) write(host, 'data-ab-' + attr, local[attr]);
+        write(host, 'data-ab-blur', String(local.blur > 0));
+        write(host, 'data-ab-color-source', local.colorSource);
+        write(host, '--ab-accent', accentOf(binding));
+        write(host, '--ab-' + role + '-accent', vars['--ab-' + role + '-accent']);
+        const quiet = role === 'composer' && policy.quietOnDialog && host.getAttribute('data-ab-composer-quiet') === 'true';
+        if (quiet) continue;
+        const nativeFrost = role === 'composer' && base.target === 'antigravity' && backdrop.respectHostNative &&
+          host.querySelector('[data-testid="holiday-frost-overlay"]');
+        const decorations = [
+          ['tail', ornaments.tail, role === 'user' || (role === 'assistant' && ornaments.tail !== 'imessage')],
+          ['inner-fx', ornaments.innerFx, !(nativeFrost && ornaments.innerFx === 'corner-frost')],
+          ['corner-charm', ornaments.cornerCharm, true],
+          ['composer-top', ornaments.composerTop, role === 'composer' && !(nativeFrost && ornaments.composerTop === 'snow-drift')],
+        ];
+        for (const [slot, effect, eligible] of decorations) {
+          if (eligible && effect !== 'none') reconcile(ctx, slot, [role, effect, mode, binding.id].join('|'),
+            () => mountOrnament(ctx, { slot, effect }), active);
+        }
+        if (role === 'composer' && typingFx.effect !== 'none' && typingFx.intensity > 0) {
+          reconcile(ctx, 'typing-fx', JSON.stringify([typingFx, mode, binding.id]), () => mountTypingFx(ctx, typingFx), active);
+        }
+        const showBadge = role === 'composer' ? mascot.composerPlacement !== 'off'
+          : role === 'assistant' && mascot.assistantPlacement !== 'off' &&
+            (!policy.dedupeTurnMascot || host.getAttribute('data-ab-badge-host') !== 'false');
+        if (mascot.enabled && showBadge) {
+          reconcile(ctx, 'mascot', [mascotRevision, role, binding.id, nodeStatus, mode].join('|'),
+            () => { renderMascot(ctx, mascot); }, active, true);
+        }
+      }
+      cleanEffects(active);
+      for (const host of paint.keys()) if (!painted.has(host)) restore(host);
+    } finally {
+      rendering = false;
+    }
+  }
+  function parentEngine() {
+    for (let node = root.parentElement; node; node = node.parentElement) {
+      if (mountedEngines.has(node)) return mountedEngines.get(node);
+    }
+  }
+  function mount() {
+    if (mounted) return api;
+    mountedEngines.get(root)?.destroy();
+    // An ancestor may currently own these slots. Release them before the child
+    // adopts any DOM, and return ownership when the child unmounts.
+    write(root, 'data-ab-skin', recipe.basePreset);
+    parentEngine()?.refresh();
+    mountedEngines.set(root, api);
+    mounted = true;
+    write(root, 'data-ab-runtime', 'mounted');
+    signals = createSignalHub(root, { mode: recipe.mode, observe: settings.observe });
+    let hostKey;
+    signals.on('change', state => {
+      writePaused(state);
+      const key = [state.mode, state.browserHole, state.composerQuiet].join('/');
+      if (!rendering && hostKey !== key) schedule();
+      hostKey = key;
+    });
+    render();
+    if (settings.observe !== false && view.MutationObserver) {
+      observer = new view.MutationObserver(records => {
+        if (hasHostMutation(records)) schedule();
+      });
+      observer.observe(root, { subtree: true, childList: true, attributes: true,
+        attributeFilter: ['data-ab-role', 'data-ab-turn-persona', 'data-ab-live-turn', 'data-ab-badge-host', 'data-ab-composer-quiet'] });
+    }
+    return api;
+  }
+  function update(patch = {}) {
+    if (patch.recipe) recipe = normalizeRecipe(patch);
+    else recipe = patchRecipe(recipe, patch);
+    if ('builtinAvatars' in patch) settings.builtinAvatars = patch.builtinAvatars;
+    if ('effectRoot' in patch) settings.effectRoot = patch.effectRoot;
+    mascotRevision++;
+    render();
+    return api;
+  }
+  function destroy() {
+    if (!mounted) return;
+    mounted = false;
+    mountedEngines.delete(root);
+    observer?.disconnect();
+    view.clearTimeout(timer);
+    timer = undefined;
+    cleanEffects(new Map());
+    signals?.destroy();
+    slots.clearAll();
+    for (const host of paint.keys()) restore(host);
+    parentEngine()?.refresh();
+  }
+  const api = {
+    mount, update, destroy, applyRecipe: update, getRecipe: () => structuredClone(recipe),
+    refresh(state = {}, patch) {
+      hostState = { ...hostState, ...state };
+      if (patch) return update(patch);
+      render();
+      return api;
+    },
+    setPreset: basePreset => update({ basePreset }), setSkin: skin => update({ skin }),
+    setScope: scope => update({ scope }), setPersona: persona => update({ persona }),
+    setStatus: status => update({ status }), setMode: mode => update({ mode }),
+    setCustomAvatars: customAvatars => update({ customAvatars }),
+    setSurface: surface => update({ surface }), setBackdrop: backdrop => update({ backdrop }),
+    setTypingFx: typingFx => update({ typingFx }), setOrnaments: ornaments => update({ ornaments }),
+    setMascot: mascot => update({ mascot }), setPolicy: policy => update({ policy }),
+  };
+  return api;
+}

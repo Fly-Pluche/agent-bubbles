@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 2,
+  "basePreset": "sakura-breeze",
+  "surface": { "opacity": 0.75, "blur": 10 },
+  "backdrop": { "effect": "sakura-rain" },
+  "typingFx": { "effect": "sakura-burst", "anchor": "caret" },
+  "policy": { "scope": "bubbles+composer" }
+}

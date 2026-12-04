@@ -4,6 +4,14 @@
   "description": "Zero-dependency modular AI chat customization engine with portable ThemeRecipe v2 presets and Antigravity integration.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Fly-Pluche/agent-bubbles.git"
+  },
+  "homepage": "https://github.com/Fly-Pluche/agent-bubbles#readme",
+  "bugs": {
+    "url": "https://github.com/Fly-Pluche/agent-bubbles/issues"
+  },
   "files": [
     "bin/",
     "src/",

@@ -1,6 +1,14 @@
 # Agent Bubbles
 
-Agent Bubbles styles AI conversations from one portable JSON recipe. Start with one of seven presets, then change the surface, backdrop, typing effects, ornaments, model companions and scope independently. The same recipe runs in a browser, the Customizer Studio and Antigravity.
+Agent Bubbles styles AI conversations from one portable JSON recipe. Start with one of seven presets, then independently mix the surface material, color & true opacity, glass blur, backdrop particles, typing effects, ornaments, main composer, model companions, and scope. The same recipe runs in any browser, the built-in Customizer Studio, and Antigravity.
+
+![Agent Bubbles Customizer Studio — Dark Mode live preview with modular inspector, QQ Chibi velvet bubbles, starlight backdrop, and typing sparkles](docs/hero-studio.png)
+
+## Presets Showcase / 预设风格一览
+
+Start from any of the **7 built-in presets** (Light & Dark modes) and customize every layer freely:
+
+![Six flagship presets rendered live: QQ Chibi, Winter Snow, Sakura Breeze, Cyber Neon, Pixel Retro, and Paper Journal](docs/presets-showcase.png)
 
 ## Quickstart / 快速开始
 
@@ -14,7 +22,7 @@ Open the address printed in your terminal. Select **Import recipe** and open `ex
 
 打开终端显示的本地地址，切换到**简体中文**。点击**导入配方**，选择 `examples/recipes/sakura-glass-caret.json`，在预览框中输入文字即可看到光标处的花瓣。拖动气泡不透明度滑块可单独改变背景材质。点击**导出配方**保存你的搭配。
 
-![The same conversation with its base appearance, a changed surface, then added effects and a mascot.](docs/recipe-gallery.png)
+![Modular mix-and-match recipes: Cyber Frosted Snow, Sakura Glass Caret, and Minimal Focus Composer](docs/recipe-gallery.png)
 
 ## Recipe gallery / 配方示例
 
@@ -178,7 +186,9 @@ chat.destroy();
 
 The full bundle supports live switching across every preset. Use `chat.setPreset(id)` for a fresh preset, `chat.applyRecipe({ typingFx: { effect: 'pixel-pop' } })` for a partial update and `chat.getRecipe()` to export the current settings. Hosts that only need a fixed set of features can use `--lean` or `{ lean: true }` when building or installing. A lean runtime rejects a live update that requests an omitted module. Rebuild with that module or use the full bundle for unrestricted switching. Use the Node entry point `agent-bubbles` to call `compileThemeCss`, `compileRuntimeScript`, `buildArtifacts`, or `getThemePackManifest`. Run `node bin/cli.mjs list` for the installed catalog and `--help` for CLI flags.
 
-## Bring your own character
+## Bring your own character / 模型人偶与自定义角色包
+
+![Per-model transparent Q-version chibi companions for Gemini, Claude, ChatGPT, and DeepSeek with live state expressions](docs/personas.png)
 
 A state-specific image wins over the persona's default image. Slots without either use the original expression. The following pack expects both image files next to the JSON:
 

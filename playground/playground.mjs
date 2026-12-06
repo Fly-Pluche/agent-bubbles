@@ -566,12 +566,30 @@ function refresh() {
       if (field.format) field.output.value = field.format(value);
     }
   }
-  const { command, needsRecipeFile } = commandFor(recipe, studioInfo);
-  $('command').textContent = command;
-  const hint = $('cli-hint');
-  if (hint) hint.textContent = needsRecipeFile ? dict().cliHintWithFile : dict().cliHint;
+  refreshCommands();
   if ($('recipe-source').open) $('json').textContent = JSON.stringify(recipe, null, 2);
 }
+function refreshCommands() {
+  const target = $('target-host').value;
+  const antigravity = target === 'antigravity';
+  const { command, needsRecipeFile, launchCommand, standaloneCommand } = commandFor(recipe, studioInfo, target);
+  for (const button of document.querySelectorAll('[data-apply-live], #uninstall-live')) button.hidden = !antigravity;
+  $('launch-instructions').hidden = antigravity || !launchCommand;
+  $('launch-command').textContent = launchCommand;
+  $('launch-hint').textContent = studioInfo.platform === 'darwin' ? dict().launchHint : dict().launchPathHint;
+  $('standalone-instructions').hidden = !antigravity;
+  $('standalone-command').textContent = standaloneCommand;
+  $('command').textContent = command;
+  const exportRequired = needsRecipeFile && !studioInfo.hasSavedFile;
+  const hint = antigravity
+    ? (exportRequired ? dict().cliHintWithFile : dict().cliHint)
+    : (exportRequired ? dict().injectFileHint : dict().injectHint);
+  $('cli-hint').textContent = hint;
+}
+$('target-host').addEventListener('change', () => {
+  refreshCommands();
+  notify('');
+});
 $('recipe-source').addEventListener('toggle', () => {
   $('json').textContent = $('recipe-source').open ? JSON.stringify(recipe, null, 2) : '';
 });
@@ -607,14 +625,15 @@ for (const trigger of document.querySelectorAll('[data-export]')) trigger.addEve
   download.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
-$('copy').addEventListener('click', async () => {
+for (const button of document.querySelectorAll('[data-copy]')) button.addEventListener('click', async () => {
+  const code = $(button.dataset.copy);
   try {
-    await navigator.clipboard.writeText($('command').textContent);
-    $('copy').textContent = dict().copied;
-    setTimeout(() => { $('copy').textContent = dict().copyCommand; }, 1300);
+    await navigator.clipboard.writeText(code.textContent);
+    button.textContent = dict().copied;
+    setTimeout(() => { button.textContent = dict().copyCommand; }, 1300);
   } catch {
     const range = document.createRange();
-    range.selectNodeContents($('command'));
+    range.selectNodeContents(code);
     const selection = getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
@@ -644,7 +663,7 @@ fetch('/api/studio-info')
   .then(r => (r.ok ? r.json() : null))
   .then(info => {
     if (!info?.cliPath) return;
-    studioInfo = { ...studioInfo, cliPath: info.cliPath, savedRecipePath: info.savedRecipePath, codexThemeInstalled: info.codexThemeInstalled };
+    studioInfo = { ...studioInfo, cliPath: info.cliPath, platform: info.platform, savedRecipePath: info.savedRecipePath, codexThemeInstalled: info.codexThemeInstalled };
     refresh();
   })
   .catch(() => {});

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { getHost } from '../adapters/hosts.mjs';
 import { loadCharacterPack } from '../personas/index.mjs';
 import { normalizeRecipe, patchRecipe } from './recipe.mjs';
 
@@ -36,8 +37,7 @@ export function resolveCompileRecipe(options = {}) {
 }
 
 export function resolveBuildOptions(options) {
-  const target = options.target ?? 'generic';
-  if (!['generic', 'antigravity'].includes(target)) throw new TypeError('Unknown target: ' + target);
+  const target = getHost(options.target ?? 'generic').id;
   return {
     target,
     recipe: resolveCompileRecipe(options),

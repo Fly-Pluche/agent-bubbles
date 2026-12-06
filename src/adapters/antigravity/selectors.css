@@ -55,16 +55,17 @@
     width: 100% !important;
   }
 
-  /* Give the composer tray breathing room so perched chibi mascots, ears, and typing FX are never clipped. */
+  /* Keep the composer tray unclipped and above the scroll-area bottom fade (z-10) without adding a top gap. */
   :has(> :is(#antigravity\.agentSidePanelInputBox, .surface-composer)[data-ab-role="composer"][data-ab-surface="active"]) {
     overflow: visible !important;
+    position: relative;
+    z-index: 20;
   }
 
   /* The outer host owns the themed surface. Use ID specificity to cleanly beat codex-theme's
      flat gray tray/inner-card !important rules while preserving all native controls. */
   :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer-card)[data-ab-role="composer"][data-ab-surface="active"] {
     overflow: visible !important;
-    margin-top: 28px !important;
     padding: 0 !important;
     min-height: var(--ab-composer-min-height, auto) !important;
     background: var(--ab-fill) !important;
@@ -84,8 +85,11 @@
       0 0 18px color-mix(in srgb, var(--ab-tint, var(--ab-accent)) calc(var(--ab-composer-focus-glow, 0.25) * 55%), transparent),
       var(--ab-shadow) !important;
   }
-  :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer)[data-ab-role="composer"][data-ab-surface="active"] :is(.surface-composer-card, div.bg-card),
-  :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer)[data-ab-role="composer"][data-ab-surface="active"]:focus-within :is(.surface-composer-card, div.bg-card) {
+  /* Only clear the composer's own editor card — never sibling/nested slash-command or @mention .bg-card popovers. */
+  :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer)[data-ab-role="composer"][data-ab-surface="active"] > .surface-composer-card,
+  :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer)[data-ab-role="composer"][data-ab-surface="active"]:focus-within > .surface-composer-card,
+  :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer)[data-ab-role="composer"][data-ab-surface="active"] > div.bg-card:has([data-lexical-editor="true"], textarea),
+  :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer)[data-ab-role="composer"][data-ab-surface="active"]:focus-within > div.bg-card:has([data-lexical-editor="true"], textarea) {
     background: transparent !important;
     background-color: transparent !important;
     border-color: transparent !important;

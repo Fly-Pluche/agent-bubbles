@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { renderRuntimeScript } from '../adapters/antigravity/runtime.mjs';
+import { renderRuntimeScript } from '../adapters/runtime.mjs';
+import { getHost } from '../adapters/hosts.mjs';
 import { licenseBanner, resolveBuildOptions } from './compile-options.mjs';
 export { resolveCompileRecipe } from './compile-options.mjs';
 import { recipeToCssVars } from './recipe.mjs';
@@ -14,7 +15,8 @@ function themeCss({ target, recipe }) {
   const entry = new URL('../modules/theme.css', import.meta.url);
   const css = readFileSync(entry, 'utf8').replace(/@import url\("([^"]+)"\);/g,
     (_, file) => readFileSync(new URL(file, entry), 'utf8').trimEnd());
-  const adapter = target === 'antigravity' ? read('../adapters/antigravity/selectors.css') : '';
+  const { selectors } = getHost(target);
+  const adapter = selectors ? read('../adapters/' + selectors) : '';
   // Give a pre-tagged host the compiled recipe's initial values before the runtime mounts.
   const vars = Object.entries(recipeToCssVars(recipe))
     .filter(([, value]) => value != null)

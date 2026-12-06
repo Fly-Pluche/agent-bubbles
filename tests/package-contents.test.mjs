@@ -1,13 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const root = new URL('../', import.meta.url);
 const pkg = JSON.parse(readFileSync(new URL('package.json', root)));
 
-test('npm tarball includes the public API, Studio, gallery and linked documentation', () => {
-  const [pack] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: root, encoding: 'utf8' }));
+test('npm tarball includes the public API, Studio, gallery and linked documentation', t => {
+  const cache = mkdtempSync(join(tmpdir(), 'ab-pack-'));
+  t.after(() => rmSync(cache, { recursive: true, force: true }));
+  const [pack] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', {
+    cwd: root, encoding: 'utf8', env: { ...process.env, npm_config_cache: cache },
+  }));
   const paths = new Set(pack.files.map(file => file.path));
   const readme = readFileSync(new URL('README.md', root), 'utf8');
   const relativeLinks = [...readme.matchAll(/\[[^\]]*\]\(([^)\s#]+)(?:#[^)\s]*)?\)/g)]

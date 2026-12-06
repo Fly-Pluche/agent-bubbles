@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
 import { buildArtifacts, getThemePackManifest, resolveCompileRecipe } from '../src/core/compile.mjs';
 import { installToCodexTheme, uninstallFromCodexTheme } from '../src/adapters/antigravity/codex-theme.mjs';
-import { injectIntoAntigravity } from '../src/adapters/antigravity/standalone-cdp.mjs';
+import { injectIntoHost } from '../src/adapters/cdp.mjs';
+import { getHost, TARGETS } from '../src/adapters/hosts.mjs';
 import { moduleFlags, optionsFromFlags } from '../src/core/cli-flags.mjs';
 import { preview } from './preview.mjs';
 
@@ -19,17 +20,24 @@ const commands = {
   preview: ['port'],
   'install-codex-theme': [...themeFlags, ...bundleFlags, 'user-dir'],
   'uninstall-codex-theme': ['user-dir'],
-  inject: [...themeFlags, ...bundleFlags, 'port-file', 'clean'],
-  'clean-inject': ['port-file'],
+  inject: [...themeFlags, ...bundleFlags, 'target', 'port', 'port-file', 'clean'],
+  'clean-inject': ['target', 'port', 'port-file'],
 };
 
 function help() {
   console.log('agent-bubbles <command> [options]\n\n' + Object.keys(commands).join(' | ') +
     '\n\nRecipe options\n' + themeFlags.map(f => '--' + f).join(' ') +
-    '\n\nBuild supports --out <dir>, --target generic|antigravity and --lean.' +
+    '\n\nBuild supports --out <dir>, --target ' + TARGETS.join('|') + ' and --lean.' +
     '\nExport JSON to stdout or use --out <file>.\n' +
     'Use --mascot on|off|builtin-chibi|builtin-svg|custom. Use --opacity 0..1 and --blur 0..24.' +
-    '\nInstall accepts --user-dir <dir>. Inject accepts --port-file <file>. Preview accepts --port <number>.' +
+    '\nInstall accepts --user-dir <dir>. Preview accepts --port <number>.\n' +
+    'Inject and clean-inject default to Antigravity. Use --port <number> or --port-file <file> to select an endpoint.\n' +
+    '  agent-bubbles inject --target codex --port 9223 --preset cyber-neon\n' +
+    '  agent-bubbles inject --target dsh --port 9224 --preset qq-chibi\n' +
+    '  agent-bubbles clean-inject --target codex --port 9223\n' +
+    '  agent-bubbles clean-inject --target dsh --port 9224\n' +
+    '  agent-bubbles build --target codex --out dist-codex\n' +
+    '  agent-bubbles build --target dsh --out dist-dsh' +
     '\nRun agent-bubbles list for the module catalog.');
 }
 
@@ -54,7 +62,7 @@ function catalog() {
   const m = getThemePackManifest();
   const ids = list => list.map(item => item.id ?? item).join(', ');
   const rows = [
-    ['Presets', m.presets], ['Skins', m.skins], ['Shapes', m.surfaces.shapes], ['Borders', m.surfaces.borders],
+    ['Targets', m.targets], ['Presets', m.presets], ['Skins', m.skins], ['Shapes', m.surfaces.shapes], ['Borders', m.surfaces.borders],
     ['Color sources', m.surfaces.colorSources], ['Palettes', m.surfaces.palettes],
     ['Backdrop particles', m.backdrops.effects], ['Ambient layers', m.backdrops.ambient],
     ['Typing FX', m.typingFx.effects], ['Typing anchors', m.typingFx.anchors], ['Typing palettes', m.typingFx.palettes],
@@ -96,8 +104,9 @@ async function main([command, ...args]) {
       console.log('Removed agent-bubbles integration blocks.');
       break;
     default: {
-      const result = await injectIntoAntigravity({ ...options, clean: command === 'clean-inject' || options.clean });
-      console.log(`Antigravity windows: ${result.updated.length} updated, ${result.skipped.length} skipped, ${result.failed.length} failed.`);
+      const target = options.target ?? 'antigravity';
+      const result = await injectIntoHost({ ...options, target, clean: command === 'clean-inject' || options.clean });
+      console.log(`${getHost(target).name} windows: ${result.updated.length} updated, ${result.skipped.length} skipped, ${result.failed.length} failed.`);
       for (const failure of result.failed) console.error(failure.id + ': ' + failure.error);
       if (result.failed.length || (!result.clean && !result.updated.length)) process.exitCode = 1;
     }

@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { browser, browserRequired } from './chromium.mjs';
+import { browser, openTestPage, browserRequired } from './chromium.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -133,17 +133,11 @@ test('export-recipe loads a JSON base, applies flags and accepts the exported re
 
 if (process.env.CI === 'true') assert.ok(browser, 'CI requires Chromium. Install it or set CHROME_BINARY.');
 
-function runBrowserProbe(dir) {
-  const html = execFileSync(browser, [
-    '--headless=new', '--allow-file-access-from-files', '--disable-gpu', '--no-sandbox', '--no-first-run', '--disable-background-networking',
-    '--disable-component-update', '--no-default-browser-check', '--user-data-dir=' + join(dir, 'profile'),
-    '--virtual-time-budget=3500', '--dump-dom', pathToFileURL(join(dir, 'fixture.html')).href,
-  ], { encoding: 'utf8', timeout: 35_000, maxBuffer: 4 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
-  const result = html.match(/<output\b[^>]*\bdata-result="([^"]*)"/);
-  assert.ok(result, 'browser probe did not complete');
-  assert.deepEqual(JSON.parse(decodeURIComponent(result[1])), []);
+async function runBrowserProbe(t, dir) {
+  const page = await openTestPage(t, pathToFileURL(join(dir, 'fixture.html')).href);
+  const result = await page.waitFor('document.querySelector("output")?.dataset.result');
+  assert.deepEqual(JSON.parse(decodeURIComponent(result)), []);
 }
-
 
 // This probe runs in a disposable real browser, so selectors, painting, events and
 // MutationObservers exercise the exact standalone file that would be installed.
@@ -286,7 +280,7 @@ async function browserChecks() {
     root.style.getPropertyPriority('--ab-composer-custom-radius') === 'important', 'destroy lost original inline radius');
 }
 
-test('mounted inline runtime isolates layers, retags Antigravity turns, switches live and cleans up', browserRequired, t => {
+test('mounted inline runtime isolates layers, retags Antigravity turns, switches live and cleans up', browserRequired, async t => {
   const dir = temporary(t);
   const options = { target: 'antigravity', recipe };
   // A reset also needs to work when a previously compiled stylesheet supplied a custom radius.
@@ -310,7 +304,7 @@ test('mounted inline runtime isolates layers, retags Antigravity turns, switches
       </div></section>
       <div data-testid="agent-input-box"><div class="surface-composer" style="transition:none !important"><textarea></textarea></div></div>
     </main><output></output><script src="runtime.js"></script><script src="probe.js"></script>`);
-  runBrowserProbe(dir);
+  await runBrowserProbe(t, dir);
 });
 
 test('lean bundles omit disabled feature code while bundleAllModules retains it', () => {
@@ -420,7 +414,7 @@ async function genericChecks(createBubbleEngine, createSignalHub) {
   check(root.querySelectorAll('[data-ab-managed="true"]').length === 0, 'ESM engine destroy leaked managed nodes');
 }
 
-test('generic ESM and lean IIFE handle isolated composers, IME, caret, send deduplication and teardown', browserRequired, t => {
+test('generic ESM and lean IIFE handle isolated composers, IME, caret, send deduplication and teardown', browserRequired, async t => {
   const dir = temporary(t);
   const recipe = { basePreset: 'imessage', mascot: { enabled: false }, policy: { scope: 'composer-only' } };
   writeFileSync(join(dir, 'lean.js'), compileRuntimeScript({ recipe, target: 'generic', lean: true, characterPack: false }));
@@ -436,5 +430,5 @@ test('generic ESM and lean IIFE handle isolated composers, IME, caret, send dedu
     <main><form data-ab-role="composer"><div contenteditable="true"></div></form>
       <form data-ab-role="composer"><div contenteditable="true"></div></form></main>
     <output></output><script src="lean.js"></script><script type="module" src="probe.mjs"></script>`);
-  runBrowserProbe(dir);
+  await runBrowserProbe(t, dir);
 });

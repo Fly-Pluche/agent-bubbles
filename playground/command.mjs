@@ -1,5 +1,6 @@
 import { moduleFlags, optionsFromFlags } from '../src/core/cli-flags.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
+import { getHost } from '../src/adapters/hosts.mjs';
 
 export function sameValues(a, b) {
   if (a === b) return true;
@@ -42,16 +43,26 @@ function flagsFor(recipe) {
   return sameValues(restored, recipe) ? flags : null;
 }
 
-export function commandFor(recipe, studioInfo) {
+export function commandFor(recipe, studioInfo, target = 'antigravity') {
+  const host = getHost(target);
+  if (target === 'generic') throw new Error('Choose a desktop host for the Studio install command.');
   const cliPath = studioInfo.cliPath || 'bin/cli.mjs';
-  const windows = /^(?:[a-z]:[\\/]|\\\\)/i.test(cliPath);
-  const args = ['node', cliPath, 'install-codex-theme'];
+  const windows = studioInfo.platform === 'win32' || /^(?:[a-z]:[\\/]|\\\\)/i.test(cliPath);
+  const themeArgs = [];
   const flags = flagsFor(recipe);
   if (flags) {
-    for (const [flag, value] of Object.entries(flags)) args.push('--' + flag, value);
+    for (const [flag, value] of Object.entries(flags)) themeArgs.push('--' + flag, value);
   } else {
     const useSavedFile = studioInfo.hasSavedFile && studioInfo.savedRecipePath;
-    args.push('--recipe', useSavedFile ? studioInfo.savedRecipePath : 'recipe.json');
+    themeArgs.push('--recipe', useSavedFile ? studioInfo.savedRecipePath : 'recipe.json');
   }
-  return { command: args.map(arg => shellQuote(arg, windows)).join(' '), needsRecipeFile: !flags };
+  const format = (...args) => ['node', cliPath, ...args, ...themeArgs].map(arg => shellQuote(arg, windows)).join(' ');
+  const portArgs = target === 'antigravity' ? [] : ['--port', String(host.defaultPort)];
+  const standaloneCommand = format('inject', '--target', target, ...portArgs);
+  return {
+    command: target === 'antigravity' ? format('install-codex-theme') : standaloneCommand,
+    needsRecipeFile: !flags,
+    standaloneCommand,
+    launchCommand: host.launch[studioInfo.platform] || '',
+  };
 }

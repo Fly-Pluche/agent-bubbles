@@ -7,6 +7,7 @@
   "entry": {
     "esm": "./src/index.mjs",
     "codexThemeAdapter": "./src/adapters/antigravity/codex-theme.mjs",
+    "cdp": "./src/adapters/cdp.mjs",
     "standaloneCdp": "./src/adapters/antigravity/standalone-cdp.mjs"
   },
   "scopes": [
@@ -176,7 +177,11 @@
       "accentDark": "#6AA1FF"
     }
   ],
+  "targets": ["generic", "antigravity", "codex", "dsh"],
   "hostCompatibility": {
+    "generic": "Web chat with data-ab-role markup",
+    "codex": "26.1123.101703",
+    "dsh": "0.14.0",
     "antigravity": ">=2.30.0",
     "antigravity-codex-theme": ">=1.4.0"
   },

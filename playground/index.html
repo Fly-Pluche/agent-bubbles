@@ -68,12 +68,25 @@ engine.<b>setTypingFx</b>({ effect: <em>'sparkles'</em> })</code></pre>
       </div>
       <section class="install" aria-labelledby="install-title">
         <div class="section-title"><h2 id="install-title" data-i18n="cliAndRecipe">CLI &amp; recipe</h2><div class="actions">
+          <label class="active-model"><span data-i18n="targetHost">Target host</span>
+            <select id="target-host">
+              <option value="antigravity">Antigravity</option><option value="codex">Codex</option><option value="dsh">DSH Harness</option>
+            </select>
+          </label>
           <button type="button" class="primary" data-apply-live data-i18n="applyLive">Apply to Antigravity</button>
           <button type="button" id="uninstall-live" data-i18n="uninstallLive">Uninstall</button>
           <button type="button" data-export data-i18n="exportRecipeJson">Export recipe.json</button>
         </div></div>
+        <div id="launch-instructions" hidden>
+          <p id="launch-hint" data-i18n="launchHint">Quit the desktop app, then launch it with local debugging enabled.</p>
+          <div class="command-box"><code id="launch-command"></code><button type="button" data-copy="launch-command" aria-describedby="launch-hint" data-i18n="copyCommand">Copy command</button></div>
+        </div>
         <p id="cli-hint" data-i18n="cliHint">Run the command in a macOS/Linux shell or Windows PowerShell to install this recipe.</p>
-        <div class="command-box"><code id="command"></code><button type="button" id="copy" data-i18n="copyCommand">Copy command</button></div>
+        <div class="command-box"><code id="command"></code><button type="button" id="copy" data-copy="command" aria-describedby="cli-hint" data-i18n="copyCommand">Copy command</button></div>
+        <div id="standalone-instructions">
+          <p id="standalone-hint" data-i18n="standaloneHint">Apply through standalone CDP to a running Antigravity debug session.</p>
+          <div class="command-box"><code id="standalone-command"></code><button type="button" data-copy="standalone-command" aria-describedby="standalone-hint" data-i18n="copyCommand">Copy command</button></div>
+        </div>
         <details id="recipe-source"><summary data-i18n="viewRecipeJson">View recipe.json</summary><pre id="json"></pre></details>
       </section>
     </main>

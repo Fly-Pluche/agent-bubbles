@@ -1,7 +1,7 @@
 {
   "name": "agent-bubbles",
   "version": "0.1.0",
-  "description": "Zero-dependency modular AI chat customization engine with portable ThemeRecipe v2 presets and Antigravity integration.",
+  "description": "Zero-dependency modular AI chat customization engine with portable ThemeRecipe v2 presets for web chat, Antigravity, Codex Desktop and DSH Harness Desktop.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -18,8 +18,6 @@
     "assets/",
     "playground/",
     "examples/",
-    "docs/hero-studio.png",
-    "docs/presets-showcase.png",
     "docs/personas.png",
     "docs/recipe-gallery.png",
     "theme-pack.json",
@@ -41,6 +39,9 @@
     "./effects/sakura": "./src/effects/sakura-effect.mjs",
     "./effects/sparkle": "./src/effects/sogou-sparkle.mjs",
     "./adapters/codex-theme": "./src/adapters/antigravity/codex-theme.mjs",
+    "./adapters/codex": "./src/adapters/codex/attach.mjs",
+    "./adapters/dsh": "./src/adapters/dsh/attach.mjs",
+    "./adapters/cdp": "./src/adapters/cdp.mjs",
     "./adapters/standalone-cdp": "./src/adapters/antigravity/standalone-cdp.mjs",
     "./engine": "./src/core/engine.mjs",
     "./recipe": "./src/core/recipe.mjs",

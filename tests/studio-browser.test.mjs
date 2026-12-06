@@ -1,12 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
 import { preview } from '../bin/preview.mjs';
-import { browser, browserRequired } from './chromium.mjs';
+import { openTestPage, browserRequired } from './chromium.mjs';
 
 // This function runs inside the actual Studio page on its ephemeral loopback port.
 async function useStudio() {
@@ -71,12 +69,8 @@ test('Studio applies and removes through browser controls and invalidates stale 
       return end(String(html).replace('</body>', probe + '</body>'));
     };
   });
-  const { stdout } = await promisify(execFile)(browser, [
-    '--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    '--disable-background-networking', '--disable-component-update', '--user-data-dir=' + join(dir, 'profile'),
-    '--virtual-time-budget=20000', '--dump-dom', 'http://127.0.0.1:' + server.address().port + '/',
-  ], { encoding: 'utf8', timeout: 45_000, maxBuffer: 4 * 1024 * 1024 });
-  assert.equal(stdout.match(/<output id="probe">([^<]*)<\/output>/)?.[1], 'passed');
+  const page = await openTestPage(t, 'http://127.0.0.1:' + server.address().port + '/');
+  assert.equal(await page.waitFor('document.getElementById("probe")?.textContent'), 'passed');
   const saved = JSON.parse(await readFile(join(userDir, 'agent-bubbles.recipe.json')));
   assert.equal(saved.surface.blur, 7);
   for (const name of ['custom.css', 'custom.js']) await assert.rejects(readFile(join(userDir, name)), { code: 'ENOENT' });

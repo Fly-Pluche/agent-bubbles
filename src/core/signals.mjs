@@ -66,8 +66,12 @@ export function createSignalHub(root, options = {}) {
     const composer = target?.closest?.('[data-ab-role="composer"]');
     return composer && scoped(composer) ? composer : null;
   }
+  const editorSelector = options.editorSelector || 'textarea, input:not([type]), input[type="text"], [contenteditable]:not([contenteditable="false"])';
+  function inputComposer(target) {
+    if (options.editorSelector && !target?.closest?.(options.editorSelector)) return null;
+    return composerOf(target);
+  }
   function textLengthFor(composerEl, target) {
-    const editorSelector = 'textarea, input:not([type]), input[type="text"], [contenteditable]:not([contenteditable="false"])';
     const editor = target?.closest?.(editorSelector) || composerEl.querySelector(editorSelector);
     return String(editor?.value ?? editor?.textContent ?? '').length;
   }
@@ -102,18 +106,18 @@ export function createSignalHub(root, options = {}) {
     }, 35));
   }
   listen(root, 'input', event => {
-    const composer = composerOf(event.target);
+    const composer = inputComposer(event.target);
     if (!composer) return;
     view.clearTimeout(pendingInputs.get(composer));
     pendingInputs.delete(composer);
     emit('composer:input', payload(composer, event.target));
   }, true);
   listen(root, 'beforeinput', event => {
-    const composer = composerOf(event.target);
+    const composer = inputComposer(event.target);
     if (composer && !event.isComposing) scheduleFallback(composer, event.target);
   }, true);
   listen(root, 'keydown', event => {
-    const composer = composerOf(event.target);
+    const composer = inputComposer(event.target);
     if (!composer) return;
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
       enterComposer = composer;

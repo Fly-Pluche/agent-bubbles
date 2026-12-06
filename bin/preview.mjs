@@ -66,7 +66,7 @@ export async function preview(port = 4173, { userDir = defaultUserDir() } = {}) 
       const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
       if (path === '/api/studio-info' && req.method === 'GET') {
         const installed = codexThemeInstalled(userDir);
-        sendJson(res, 200, { cliPath, savedRecipePath: recipePath, codexThemeInstalled: installed, canApplyLive: installed });
+        sendJson(res, 200, { cliPath, platform: process.platform, savedRecipePath: recipePath, codexThemeInstalled: installed, canApplyLive: installed });
         return;
       }
       if ((path === '/api/apply-codex-theme' || path === '/api/uninstall-codex-theme') && req.method === 'POST') {

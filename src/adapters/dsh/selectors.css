@@ -1,0 +1,64 @@
+/* The DSH user stack also owns attachments and actions. Keep its native width
+   limit and theme only the text bubble inside it. */
+@scope ([data-ab-skin]) to ([data-ab-skin]) {
+  .Sixlwa_userStack:has(> [data-message-bubble][data-ab-surface="active"]) {
+    min-inline-size: 0;
+  }
+  [data-message-bubble][data-ab-role="user"][data-ab-surface="active"] {
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    margin-inline-start: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    color: var(--ab-ink);
+    background: var(--ab-fill);
+    border-radius: var(--ab-radius);
+    box-shadow: var(--ab-shadow);
+  }
+  .hWmORq_body > [data-ab-role="assistant"][data-ab-surface="active"] {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    color: var(--ab-ink);
+  }
+  [data-ab-role="assistant"][data-ab-surface="active"] ._tableScroll_rve47_199 {
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+  /* The seat spans the full column. Align the themed InputBar wrapper with
+     the native card and leave Lexical's own scrolling editor intact. */
+  [data-composer-seat]:has([data-ab-role="composer"][data-ab-surface="active"]) {
+    overflow: visible;
+  }
+  [data-composer-seat] [data-ab-role="composer"][data-ab-surface="active"] {
+    box-sizing: border-box;
+    width: calc(100% - 2 * var(--dsh-composer-side-clearance, 16px));
+    max-width: var(--dsh-composer-card-max-width, 100%);
+    margin-inline: auto;
+    padding: 0;
+    overflow: visible;
+    color: var(--ab-ink);
+    background: var(--ab-fill);
+    border: var(--ab-border-width) var(--ab-border-style) var(--ab-line);
+    border-radius: var(--ab-composer-radius);
+    box-shadow: var(--ab-shadow);
+  }
+  [data-composer-seat] [data-ab-role="composer"][data-ab-surface="active"]:focus-within {
+    border-color: var(--ab-focus);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ab-focus) calc(var(--ab-composer-focus-glow, .25) * 100%), transparent), var(--ab-shadow);
+  }
+  [data-ab-role="composer"][data-ab-surface="active"] > [data-composer-card] {
+    background: transparent;
+    box-shadow: none;
+    border-color: transparent;
+    border-radius: inherit;
+    overflow: visible;
+  }
+  /* Anchor the particles to the visible conversation as its scroll position changes. */
+  [data-conversation-content]:has(> [data-conversation-scroll] > [data-ab-layer="backdrop"]) {
+    contain: layout;
+  }
+  [data-conversation-scroll] > [data-ab-layer="backdrop"] {
+    position: fixed !important;
+  }
+}

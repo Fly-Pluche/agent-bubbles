@@ -13,7 +13,7 @@ export function createBubbleEngine(root, options = {}) {
   if (!root?.querySelectorAll) throw new TypeError('A DOM root element is required.');
   const doc = root.ownerDocument;
   const view = doc.defaultView;
-  const { effectRoot, observe, builtinAvatars, ...initial } = options;
+  const { effectRoot, observe, builtinAvatars, editorSelector, ...initial } = options;
   const settings = { effectRoot, observe, builtinAvatars, target: options.target };
   let recipe = normalizeRecipe(initial);
   const slots = createSlotManager(doc);
@@ -105,7 +105,7 @@ export function createBubbleEngine(root, options = {}) {
       const { surface, backdrop, typingFx, ornaments, mascot, policy } = recipe;
       const model = matchModel(recipe.persona === 'auto' ? hostState.persona : recipe.persona, mascot.modelBindings);
       const status = normalizeStatus(recipe.status === 'auto' ? hostState.status : recipe.status);
-      signals.sync({ mode: recipe.mode, persona: model.id, activeModel: model.id, status, agentStatus: status, quietOnDialog: policy.quietOnDialog });
+      signals.sync({ mode: recipe.mode === 'auto' ? hostState.mode || 'auto' : recipe.mode, persona: model.id, activeModel: model.id, status, agentStatus: status, quietOnDialog: policy.quietOnDialog });
       const { mode, browserHole } = signals.state;
       writePaused(signals.state);
       const accentOf = binding => mode === 'dark' ? binding.accentDark || binding.accent : binding.accent;
@@ -192,7 +192,7 @@ export function createBubbleEngine(root, options = {}) {
     mountedEngines.set(root, api);
     mounted = true;
     write(root, 'data-ab-runtime', 'mounted');
-    signals = createSignalHub(root, { mode: recipe.mode, observe: settings.observe });
+    signals = createSignalHub(root, { mode: recipe.mode, observe: settings.observe, editorSelector });
     let hostKey;
     signals.on('change', state => {
       writePaused(state);

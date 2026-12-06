@@ -1,14 +1,6 @@
 # Agent Bubbles
 
-Agent Bubbles styles AI conversations from one portable JSON recipe. Start with one of seven presets, then independently mix the surface material, color & true opacity, glass blur, backdrop particles, typing effects, ornaments, main composer, model companions, and scope. The same recipe runs in any browser, the built-in Customizer Studio, and Antigravity.
-
-![Agent Bubbles Customizer Studio — Dark Mode live preview with modular inspector, QQ Chibi velvet bubbles, starlight backdrop, and typing sparkles](docs/hero-studio.png)
-
-## Presets Showcase / 预设风格一览
-
-Start from any of the **7 built-in presets** (Light & Dark modes) and customize every layer freely:
-
-![Six flagship presets rendered live: QQ Chibi, Winter Snow, Sakura Breeze, Cyber Neon, Pixel Retro, and Paper Journal](docs/presets-showcase.png)
+Agent Bubbles styles AI conversations from one portable JSON recipe. Start with one of seven presets, then change the surface, backdrop, typing effects, ornaments, model companions and scope independently. The same recipe runs in a browser, the Customizer Studio, Antigravity, Codex Desktop and DSH Harness Desktop.
 
 ## Quickstart / 快速开始
 
@@ -22,7 +14,7 @@ Open the address printed in your terminal. Select **Import recipe** and open `ex
 
 打开终端显示的本地地址，切换到**简体中文**。点击**导入配方**，选择 `examples/recipes/sakura-glass-caret.json`，在预览框中输入文字即可看到光标处的花瓣。拖动气泡不透明度滑块可单独改变背景材质。点击**导出配方**保存你的搭配。
 
-![Modular mix-and-match recipes: Cyber Frosted Snow, Sakura Glass Caret, and Minimal Focus Composer](docs/recipe-gallery.png)
+![The same conversation with its base appearance, a changed surface, then added effects and a mascot.](docs/recipe-gallery.png)
 
 ## Recipe gallery / 配方示例
 
@@ -134,7 +126,58 @@ The adapter reads Antigravity's local `DevToolsActivePort` file. Supply `--port-
 
 The live handle supports `window.__AGENT_BUBBLES__.setPersona('deepseek')`, `setSkin`, `setStatus`, and `destroy`. The declared compatibility targets are Antigravity 2.30.0+ and, for persistent installation, antigravity-codex-theme 1.4.0+. [Compatibility manifest](theme-pack.json)
 
-### Native host integration
+## Codex Desktop and DSH Harness Desktop / 桌面聊天主题
+
+Select **Target host** in Studio’s **CLI & recipe** section to copy the launch and injection commands for your system. Fully quit the desktop app, launch it with a local debugging port, and open a conversation. From this checkout, run the corresponding injection command below. Reloading the window clears the theme.
+
+在 Studio 的 **CLI 与配方** 中选择目标宿主，可复制当前系统的启动命令和当前配方的注入命令。先完全退出目标应用，再用调试端口启动并打开一个聊天窗口。在项目目录运行下方对应命令即可应用。窗口刷新后需重新注入。
+
+| Platform / 平台 | Codex Desktop | DSH Harness Desktop |
+| --- | --- | --- |
+| macOS | `open -a "/Applications/ChatGPT.app" --args --remote-debugging-port=9223` | `open -a "/Applications/DSH Desktop.app" --args --remote-debugging-port=9224` |
+| Windows (PowerShell) | `& "C:\path\to\Codex.exe" --remote-debugging-port=9223` | `& "C:\path\to\DSH Desktop.exe" --remote-debugging-port=9224` |
+| Linux | `/path/to/codex-desktop --remote-debugging-port=9223` | `/path/to/dsh-desktop --remote-debugging-port=9224` |
+
+Windows and Linux commands illustrate the flags for a compatible Electron desktop build. Substitute the path of your installed desktop executable. Windows 和 Linux 示例中的路径需要替换为实际安装的桌面程序路径。
+
+```sh
+node bin/cli.mjs inject --target codex --port 9223 --preset cyber-neon --scope bubbles+composer
+node bin/cli.mjs inject --target dsh --port 9224 --preset qq-chibi --scope bubbles+composer
+
+node bin/cli.mjs clean-inject --target codex --port 9223
+node bin/cli.mjs clean-inject --target dsh --port 9224
+
+node bin/cli.mjs build --target codex --out dist-codex
+node bin/cli.mjs build --target dsh --out dist-dsh
+```
+
+For an automatically allocated port, launch with `--remote-debugging-port=0` and omit `--port` from the CLI. The injector looks for `DevToolsActivePort` in the selected app’s profile, then tries its default port. The profile names are `Codex` and `dsh-desktop`, under `~/Library/Application Support` on macOS, `%APPDATA%` on Windows and `$XDG_CONFIG_HOME` (default `~/.config`) on Linux. For a custom profile, pass `--port-file <path>`. Results count updated, skipped and failed windows separately.
+
+使用随机端口时，以 `--remote-debugging-port=0` 启动，注入时省略 `--port`。程序先读取对应宿主配置目录里的 `DevToolsActivePort`，再尝试宿主默认端口。自定义配置目录可用 `--port-file` 指定端口文件。注入与清理均通过本机 CDP 操作页面，应用包和用户配置文件保持只读。
+
+### Renderer signals / 聊天界面识别依据
+
+The Node entry point `agent-bubbles/adapters/cdp` exports `injectIntoHost`, `injectIntoCodex`, `injectIntoDsh` and `injectIntoAntigravity`. For example, `await injectIntoDsh({ port: 9224, clean: true })` returns the per-window results. The browser entry points `agent-bubbles/adapters/codex` and `agent-bubbles/adapters/dsh` export `attachRuntime`.
+
+The selectors below come from the installed macOS builds. CDP checks the page URL, the renderer’s document marker and a mounted chat surface before applying a theme. Chromium tests exercise matching and cleanup against fixtures based on these renderers. 下表来自 macOS 安装包的只读核验。注入同时核对窗口网址、页面标记、聊天组件，工具卡片和审批界面保留宿主原样。
+
+| | Codex Desktop 26.1123.101703 | DSH Desktop 0.14.0 |
+| --- | --- | --- |
+| Page / 页面 | `app://-/`, `meta[name="codex-primary-runtime-preload"]`, chat under `#root` | `dsh-app://app/`, `meta[name="apple-mobile-web-app-title"][content="DSH"]`, chat under `#root` |
+| Scroll and user / 滚动区与用户消息 | `[data-app-action-timeline-scroll]`, `[data-user-message-bubble]` | `[data-conversation-scroll]`, `[data-chat-flow-kind="user"] [data-message-bubble]` |
+| Reply / 回复正文 | `[data-local-conversation-final-assistant] [data-markdown-text-style="assistant-message"]` | `[data-chat-flow-kind="assistant-step"]` → `.hWmORq_body > ._markdown_rve47_5`, or the reply body’s `[data-text-interaction-source]` marker. |
+| Composer and quiet controls / 输入区与避让 | `[data-codex-composer-root]`, `[data-composer-input]`, `[data-codex-approval-surface]`, `[data-question-for-user]` | `[data-composer-card]`, `[data-composer-input]`, `[data-approval-key]`, `[data-question-key]`, `[data-plan-review-key]` |
+| Model and appearance / 模型与外观 | `[data-model-selection-label]`, `html[data-theme]`. Auto fallback / 默认角色 `chatgpt`. | `[data-model-id]`, `body[data-ds-dark-theme]`. Auto fallback / 默认角色 `deepseek`. |
+
+Codex anchors particles to the timeline’s stationary `[data-request-input-activity-root]` when present. A visible Stop button or `data-talvt-turn-state="in_progress"` signals activity. A final turn state or the disappearance of the running signal marks completion. DSH reads the running indicator and turn-tail/error rows. Codex can identify a turn from its English or Chinese model-change notice. DSH can identify a historical model after the user opens that turn’s usage details. Neither adapter reads ordinary chat text to guess the model.
+
+Codex 优先把粒子挂在滚动区的固定外层，读取停止按钮、轮次状态和错误提示。中英文模型变更提示可标识该轮使用的模型。DSH 读取运行标记、轮次末尾和错误行。打开某轮用量详情后，适配器可记住该轮显示的模型。工具输出、审批卡、差异视图与菜单不会被当成回复正文。
+
+Codex’s main process is packaged in `app.asar`. Its primary HTML and renderer chunks are in the adjacent `webview.asar`. DSH ships the renderer and its client plugins in `app.asar`. DSH’s bundled `@deepseek-ai/dsh-client-ui-theme` documents `ctx.theme.register` for a plugin’s theme tokens and icons. Client plugins can also bundle styles tied to their own lifecycle. The desktop patch lists enabled plugins. Agent Bubbles uses CDP for the complete recipe, including typing effects and mascots.
+
+Codex 的聊天页面位于 `webview.asar`。DSH 在 `app.asar` 中同时提供界面和插件。其主题插件允许通过 `ctx.theme.register` 注册颜色令牌、替换图标，插件随包加载的 CSS 会在插件卸载时移除。Agent Bubbles 通过 CDP 临时加载完整配方，包含打字特效与人偶。选择器实现见 [Codex adapter](src/adapters/codex/attach.mjs) 和 [DSH adapter](src/adapters/dsh/attach.mjs)。
+
+### Native Antigravity host integration
 
 Generate a payload on the **Node side** and pass its CSS and JavaScript to the host's existing style injector and custom script runner:
 
@@ -186,9 +229,7 @@ chat.destroy();
 
 The full bundle supports live switching across every preset. Use `chat.setPreset(id)` for a fresh preset, `chat.applyRecipe({ typingFx: { effect: 'pixel-pop' } })` for a partial update and `chat.getRecipe()` to export the current settings. Hosts that only need a fixed set of features can use `--lean` or `{ lean: true }` when building or installing. A lean runtime rejects a live update that requests an omitted module. Rebuild with that module or use the full bundle for unrestricted switching. Use the Node entry point `agent-bubbles` to call `compileThemeCss`, `compileRuntimeScript`, `buildArtifacts`, or `getThemePackManifest`. Run `node bin/cli.mjs list` for the installed catalog and `--help` for CLI flags.
 
-## Bring your own character / 模型人偶与自定义角色包
-
-![Per-model transparent Q-version chibi companions for Gemini, Claude, ChatGPT, and DeepSeek with live state expressions](docs/personas.png)
+## Bring your own character
 
 A state-specific image wins over the persona's default image. Slots without either use the original expression. The following pack expects both image files next to the JSON:
 
@@ -219,7 +260,7 @@ npm run check
 npm test
 ```
 
-Browser-safe recipe normalization, signals, slots and lifecycle management live in `src/core/`. The seven recipes are in `src/presets/`, with visual modules in `src/modules/` and Antigravity DOM discovery in `src/adapters/`. The Node compiler links the same browser modules into a self-contained IIFE and embeds the character assets for installation. Tests use temporary installations. The rendered integration test runs with a detected Chromium browser or the executable specified by `CHROME_BINARY`.
+Browser-safe recipe normalization, signals, slots and lifecycle management live in `src/core/`. The seven recipes are in `src/presets/`, with visual modules in `src/modules/` and desktop host discovery in `src/adapters/`. The Node compiler links the same browser modules into a self-contained IIFE and embeds the character assets for installation. Tests use temporary installations. The rendered integration test runs with a detected Chromium browser or the executable specified by `CHROME_BINARY`.
 
 The legacy skin stylesheets and `readSkinCss()` remain compatibility entry points. The `agent-bubbles/effects/{snow,frost,sakura,sparkle}` package exports also remain available to existing integrations. New recipes can select those effects through their module fields. For the contribution workflow and version history, see [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
 

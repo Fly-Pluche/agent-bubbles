@@ -3,8 +3,7 @@
 // accepted. Unexpected syntax fails at build time instead of leaking into custom.js.
 import { readFileSync } from 'node:fs';
 import { leanModuleIds } from './bundle-profile.mjs';
-
-const entry = new URL('../adapters/antigravity/attach.mjs', import.meta.url);
+import { getHost } from '../adapters/hosts.mjs';
 const sourceRoot = new URL('../', import.meta.url);
 const bindings = list => list.split(',').map(item => item.trim()).filter(Boolean)
   .map(item => item.split(/\s+as\s+/));
@@ -84,6 +83,7 @@ export function bundleRuntime(options = {}) {
     blocks.push('const ' + id + ' = (() => {\n' + source.trim() + '\nreturn { ' + exports.join(', ') + ' };\n})();');
     return id;
   }
-  const main = link(entry);
+  const { attach } = getHost(options.target ?? 'generic');
+  const main = link(new URL('../adapters/' + attach, import.meta.url));
   return blocks.join('\n') + '\nconst attachRuntime = ' + main + '.attachRuntime;';
 }

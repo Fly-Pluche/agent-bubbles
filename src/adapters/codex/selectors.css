@@ -1,0 +1,60 @@
+@scope ([data-ab-skin]) to ([data-ab-skin]) {
+  /* The thread owns alignment and its virtualized wrapper owns measurement. */
+  [data-conversation-bubble]:has(> [data-user-message-bubble][data-ab-surface="active"]) {
+    min-width: 0;
+    max-width: 100%;
+    background: transparent;
+  }
+  [data-user-message-bubble][data-ab-surface="active"] {
+    width: fit-content;
+    max-width: min(100%, var(--user-chat-width, 78ch));
+    overflow: visible;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    background: var(--ab-fill);
+    color: var(--ab-ink);
+  }
+  [data-user-message-bubble][data-ab-surface="active"] :is(.break-words, .rich-text-user-turn) {
+    overflow-wrap: anywhere;
+    color: inherit;
+  }
+
+  [data-markdown-text-style="assistant-message"][data-ab-surface="active"] {
+    min-width: 0;
+    max-width: 100%;
+    color: var(--ab-ink);
+  }
+  /* Wide tables use negative transcript gutters plus a separate horizontal viewport. */
+  [data-ab-role="assistant"][data-ab-surface="active"] [data-markdown-table] {
+    --table-inline-gutter-start: 0px;
+    --table-inline-gutter-end: 0px;
+    --table-inline-content-end: 0px;
+    width: 100%;
+    max-width: 100%;
+    margin-inline: 0;
+    overflow-x: auto;
+  }
+
+  :is([data-codex-composer-root], form[data-chatgpt-composer])[data-ab-surface="active"] {
+    position: relative;
+    overflow: visible !important;
+    background: var(--ab-fill);
+    color: var(--ab-ink);
+    border-radius: var(--ab-composer-custom-radius, var(--ab-radius));
+  }
+  :is([data-codex-composer-root], form[data-chatgpt-composer])[data-ab-surface="active"]:focus-within {
+    border-color: var(--ab-focus);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ab-tint) calc(var(--ab-composer-focus-glow, .25) * 100%), transparent), var(--ab-shadow);
+  }
+  :is([data-codex-composer-root], form[data-chatgpt-composer])[data-ab-surface="active"]
+    :is([data-composer-input], [data-composer-surface-variant], [data-composer-input-layout]) {
+    --composer-layout-surface-fill: transparent;
+    --composer-layout-surface-shadow: none;
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  [data-thread-scroll-footer]:has([data-ab-role="composer"][data-ab-surface="active"]) {
+    overflow: visible;
+  }
+}

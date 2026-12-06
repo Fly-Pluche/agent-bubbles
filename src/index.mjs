@@ -15,4 +15,5 @@ export * from './core/slots.mjs';
 export * from './modules/mascot/matcher.mjs';
 export { renderChibiSvg } from './personas/chibi-svg.mjs';
 export { generateRuntimeScript } from './adapters/antigravity/runtime.mjs';
-export { injectIntoAntigravity } from './adapters/antigravity/standalone-cdp.mjs';
+export { injectIntoHost, injectIntoCodex, injectIntoDsh, injectIntoAntigravity } from './adapters/cdp.mjs';
+export { HOSTS, TARGETS, getHost } from './adapters/hosts.mjs';

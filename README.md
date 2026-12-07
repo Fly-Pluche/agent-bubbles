@@ -6,6 +6,8 @@
 
 ![三端主力主题同框：Antigravity 星夜黑曜石、Codex Desktop 夜樱物语、DSH Harness 极地鲸霜](docs/showcase-triptych.png)
 
+> 🎬 **观看 1080p 宣传演示视频（46s）**：[点击播放 `agent-bubbles-promo.mp4`](https://github.com/Fly-Pluche/agent-bubbles/blob/main/docs/agent-bubbles-promo.mp4)
+
 ---
 
 ## 🤖 让 AI Agent 一句话帮你安装

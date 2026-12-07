@@ -7,6 +7,8 @@ Freely mix bubble surfaces, glass blur, ambient backdrops, caret typing effects,
 
 ![One engine across Antigravity, Codex Desktop and DSH Harness with three distinct themes.](docs/showcase-triptych.png)
 
+> 🎬 **Watch the 1080p Promo Video (46s)**: [Play `agent-bubbles-promo.mp4`](https://github.com/Fly-Pluche/agent-bubbles/blob/main/docs/agent-bubbles-promo.mp4)
+
 ---
 
 ## 🤖 Install with an AI Agent

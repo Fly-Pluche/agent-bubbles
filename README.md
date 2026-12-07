@@ -1,12 +1,43 @@
-# Agent Bubbles
+<div align="center">
 
-**简体中文** | [English](README.en.md)
+<h1>agent-bubbles</h1>
 
-**零依赖模块化 AI 对话美化引擎**——一份便携 JSON 主题配方，即可自由混搭气泡材质、毛玻璃模糊、背景粒子、光标打字特效、挂件与按模型自动切换的 Q 版小人，一套通用 **Antigravity / Codex Desktop / DSH Harness Desktop**（如需适配其他客户端，**欢迎提 PR**！）。
+<p><strong>零依赖模块化 AI 对话美化引擎 — 支持 Antigravity、Codex Desktop 与 DSH Harness</strong></p>
 
-![三端主力主题同框：Antigravity 星夜黑曜石、Codex Desktop 夜樱物语、DSH Harness 极地鲸霜](docs/showcase-triptych.png)
+<p>
+  <a href="#-让-ai-agent-一句话帮你安装">AI 一键安装</a> ·
+  <a href="#-快速开始">快速开始</a> ·
+  <a href="#-内置预设与精选配方">预设与配方</a> ·
+  <a href="#-桌面端命令行用法">桌面端用法</a> ·
+  <a href="#素材出处与开源协议">致谢与协议</a> ·
+  <a href="README.en.md">English</a>
+</p>
+
+<p>
+  一份便携 JSON 主题配方，自由混搭气泡材质、毛玻璃模糊、背景粒子、光标打字特效与按模型自动切换的 Q 版小人。<br>
+  不修改安装包，通过本地 CDP 或 <code>antigravity-codex-theme</code> 实时注入，覆盖 7 套预设与 83 项自动化测试（欢迎提 PR 适配更多客户端）。
+</p>
+
+<p>
+  <a href="https://github.com/Fly-Pluche/agent-bubbles/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Fly-Pluche/agent-bubbles/ci.yml?branch=main&label=CI&labelColor=363636&logo=githubactions&logoColor=white" alt="CI"></a>
+  <img src="https://img.shields.io/static/v1?label=Hosts&message=Antigravity%20%C2%B7%20Codex%20%C2%B7%20DSH&color=2B7FFF&labelColor=363636" alt="Antigravity · Codex · DSH">
+  <img src="https://img.shields.io/static/v1?label=Node.js&message=%3E%3D%2022.13.0&color=339933&labelColor=363636&logo=nodedotjs&logoColor=white" alt="Node.js >= 22.13.0">
+  <img src="https://img.shields.io/static/v1?label=platform&message=macOS%20%C2%B7%20Windows%20%C2%B7%20Linux&color=4B5563&labelColor=363636" alt="macOS · Windows · Linux">
+  <img src="https://img.shields.io/static/v1?label=deps&message=zero&color=6366F1&labelColor=363636" alt="zero dependencies">
+  <a href="LICENSE"><img src="https://img.shields.io/static/v1?label=license&message=MIT&color=10B981&labelColor=363636" alt="MIT License"></a>
+</p>
+
+<p>
+  <a href="#-快速开始"><img src="https://img.shields.io/static/v1?label=STUDIO&message=npm%20run%20preview&color=2B7FFF&style=for-the-badge&labelColor=181818&logo=gnubash&logoColor=white" alt="Studio Preview"></a>
+  <a href="#-让-ai-agent-一句话帮你安装"><img src="https://img.shields.io/static/v1?label=AI%20ONE-CLICK&message=AGENT%20PROMPT&color=0D9488&style=for-the-badge&labelColor=181818&logo=googlegemini&logoColor=white" alt="AI One-Click Install"></a>
+  <a href="#-内置预设与精选配方"><img src="https://img.shields.io/static/v1?label=RECIPES&message=7%20PRESETS&color=6366F1&style=for-the-badge&labelColor=181818&logo=codesandbox&logoColor=white" alt="7 Presets & Recipes"></a>
+</p>
+
+</div>
 
 > 🎬 **观看 1080p 宣传演示视频（46s）**：[点击播放 `agent-bubbles-promo.mp4`](https://github.com/Fly-Pluche/agent-bubbles/blob/main/docs/agent-bubbles-promo.mp4)
+
+![三端主力主题同框：Antigravity 星夜黑曜石、Codex Desktop 夜樱物语、DSH Harness 极地鲸霜](docs/showcase-triptych.png)
 
 ---
 

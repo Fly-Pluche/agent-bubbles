@@ -14,7 +14,8 @@
     --ab-border-width: 1px;
     --ab-border-style: solid;
     --ab-shadow: var(--ab-lift);
-    --ab-focus: color-mix(in srgb, var(--ab-tint) calc(var(--ab-edge-alpha) * 100%), transparent);
+    --ab-focus-color: var(--ab-tint);
+    --ab-focus: color-mix(in srgb, var(--ab-focus-color) calc(var(--ab-edge-alpha) * 100%), transparent);
     --ab-user-fill: var(--ab-fill);
     --ab-card-fill: var(--ab-fill);
     --ab-card-shadow: var(--ab-shadow);
@@ -64,7 +65,8 @@
     --ab-bubble-ink: #472b36;
     --ab-card-start: color-mix(in srgb, var(--ab-tint) 3%, var(--ab-paper));
     --ab-ink: #472b36;
-    --ab-edge: color-mix(in srgb, var(--ab-tint) 22%, #e2bdb2);
+    --ab-focus-color: #d87a98;
+    --ab-edge: color-mix(in srgb, #d87a98 28%, #e2bdb2);
   }
   [data-ab-surface="active"]:is([data-ab-palette="journal"], [data-ab-palette="pixel"], [data-ab-palette="cyber"]) {
     --ab-paper: #fcf9f2;
@@ -105,7 +107,8 @@
     --ab-bubble-end: #422c3a;
     --ab-bubble-ink: #f9e8ec;
     --ab-ink: #f9e8ec;
-    --ab-edge: color-mix(in srgb, var(--ab-tint) 22%, #76545b);
+    --ab-focus-color: #e49bb4;
+    --ab-edge: color-mix(in srgb, #e49bb4 30%, #6e4e58);
   }
   :scope[data-ab-mode="dark"] [data-ab-palette="journal"] { --ab-paper: #221f1c; }
   :scope[data-ab-mode="dark"] [data-ab-palette="pixel"] { --ab-paper: #151c33; }
@@ -176,8 +179,8 @@
   }
   [data-ab-surface="active"][data-ab-role="composer"]:focus-within {
     border-color: var(--ab-focus);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ab-tint) calc(var(--ab-composer-focus-glow, 0.25) * 100%), transparent),
-      0 0 16px color-mix(in srgb, var(--ab-tint) calc(var(--ab-composer-focus-glow, 0.25) * 55%), transparent),
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ab-focus-color) calc(var(--ab-composer-focus-glow, 0.25) * 100%), transparent),
+      0 0 16px color-mix(in srgb, var(--ab-focus-color) calc(var(--ab-composer-focus-glow, 0.25) * 55%), transparent),
       var(--ab-shadow);
   }
   [data-ab-surface="active"][data-ab-color-source="neutral"][data-ab-role] {

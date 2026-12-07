@@ -8,54 +8,80 @@
     inline-size: fit-content;
     max-inline-size: 100%;
     margin-inline-start: auto;
+    overflow: visible !important;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
-    color: var(--ab-ink);
-    background: var(--ab-fill);
-    border-radius: var(--ab-radius);
-    box-shadow: var(--ab-shadow);
+    padding: 10px 16px !important;
+    color: var(--ab-ink) !important;
+    background: var(--ab-fill) !important;
+    border: var(--ab-border-width) var(--ab-border-style) var(--ab-line) !important;
+    border-radius: var(--ab-radius) !important;
+    box-shadow: var(--ab-shadow) !important;
   }
   .hWmORq_body > [data-ab-role="assistant"][data-ab-surface="active"] {
     min-inline-size: 0;
     max-inline-size: 100%;
+    overflow: visible !important;
+    padding: 16px 22px !important;
+    margin-block: 10px;
     overflow-wrap: anywhere;
     color: var(--ab-ink);
+  }
+  .hWmORq_body > [data-ab-role="assistant"][data-ab-surface="active"][data-ab-badge-host="true"] {
+    margin-top: calc(22px * var(--ab-mascot-scale, 1)) !important;
   }
   [data-ab-role="assistant"][data-ab-surface="active"] ._tableScroll_rve47_199 {
     max-inline-size: 100%;
     overflow-x: auto;
   }
-  /* The seat spans the full column. Align the themed InputBar wrapper with
-     the native card and leave Lexical's own scrolling editor intact. */
-  [data-composer-seat]:has([data-ab-role="composer"][data-ab-surface="active"]) {
-    overflow: visible;
+  [data-ab-role="assistant"][data-ab-surface="active"] :not(pre) > code {
+    background: color-mix(in srgb, var(--ab-edge) 22%, rgb(255 255 255 / 6%)) !important;
+    border: 1px solid color-mix(in srgb, var(--ab-edge) 38%, transparent) !important;
+  }
+  /* Give the transcript extra bottom clearance so the last card never collides with the composer & ears. */
+  :scope:not([data-ab-scope="composer-only"]) [data-conversation-scroll] [data-chat-flow] {
+    padding-bottom: 56px !important;
+  }
+  /* Keep DSH's sticky composer seat elevated cleanly above scrolled cards with a soft dissolve before the ears. */
+  :scope:not([data-ab-scope="bubbles-only"]) [data-composer-seat] {
+    z-index: 20 !important;
+    padding-top: 34px !important;
+    overflow: visible !important;
+  }
+  :scope[data-ab-mode="dark"][data-ab-ambient-mode="none"]:not([data-ab-scope="bubbles-only"])
+    [data-composer-seat] {
+    background: linear-gradient(to bottom, transparent 0px, rgb(21 21 23 / 88%) 12px, rgb(21 21 23) 26px) !important;
+  }
+  :scope:not([data-ab-scope="bubbles-only"]) [data-composer-seat] :is(.wSkVaW_composerStack, .uV2eYG_root) {
+    overflow: visible !important;
   }
   [data-composer-seat] [data-ab-role="composer"][data-ab-surface="active"] {
+    position: relative;
+    z-index: 20;
     box-sizing: border-box;
-    width: calc(100% - 2 * var(--dsh-composer-side-clearance, 16px));
-    max-width: var(--dsh-composer-card-max-width, 100%);
+    width: 100%;
+    max-width: var(--dsh-composer-card-max-width, 100%) !important;
     margin-inline: auto;
-    padding: 0;
-    overflow: visible;
+    overflow: visible !important;
     color: var(--ab-ink);
-    background: var(--ab-fill);
-    border: var(--ab-border-width) var(--ab-border-style) var(--ab-line);
-    border-radius: var(--ab-composer-radius);
-    box-shadow: var(--ab-shadow);
+    background: var(--ab-fill) !important;
+    border: var(--ab-border-width) var(--ab-border-style) var(--ab-line) !important;
+    border-radius: var(--ab-composer-radius) !important;
+    box-shadow: 0 10px 30px rgb(0 0 0 / 42%), var(--ab-shadow) !important;
+    transition: border-color 180ms ease, box-shadow 220ms ease !important;
+  }
+  [data-composer-seat] [data-ab-role="composer"][data-ab-surface="active"][data-ab-blur="true"] {
+    -webkit-backdrop-filter: blur(var(--ab-composer-blur, 0px)) !important;
+    backdrop-filter: blur(var(--ab-composer-blur, 0px)) !important;
   }
   [data-composer-seat] [data-ab-role="composer"][data-ab-surface="active"]:focus-within {
-    border-color: var(--ab-focus);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ab-focus) calc(var(--ab-composer-focus-glow, .25) * 100%), transparent), var(--ab-shadow);
-  }
-  [data-ab-role="composer"][data-ab-surface="active"] > [data-composer-card] {
-    background: transparent;
-    box-shadow: none;
-    border-color: transparent;
-    border-radius: inherit;
-    overflow: visible;
+    border-color: var(--ab-focus) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ab-focus) calc(var(--ab-composer-focus-glow, .25) * 100%), transparent),
+      0 0 20px color-mix(in srgb, var(--ab-focus) calc(var(--ab-composer-focus-glow, .25) * 50%), transparent),
+      0 10px 30px rgb(0 0 0 / 42%), var(--ab-shadow) !important;
   }
   /* Anchor the particles to the visible conversation as its scroll position changes. */
-  [data-conversation-content]:has(> [data-conversation-scroll] > [data-ab-layer="backdrop"]) {
+  :scope[data-ab-backdrop="active"] [data-conversation-content] {
     contain: layout;
   }
   [data-conversation-scroll] > [data-ab-layer="backdrop"] {

@@ -101,12 +101,130 @@ let editingModel = 'gemini';
 let modelSignature = '';
 let avatarState = 'default';
 let generation = 0;
-let studioInfo = { cliPath: 'bin/cli.mjs', savedRecipePath: null, hasSavedFile: false };
+let userEdited = false;
+const TARGET_KEY = 'agent-bubbles.studio.target';
+const HISTORY_KEY = 'agent-bubbles.studio.history';
+const HOST_NAMES = { antigravity: 'Antigravity', codex: 'Codex Desktop', dsh: 'DSH Harness' };
+let studioInfo = { cliPath: 'bin/cli.mjs', savedRecipePath: null, savedRecipePaths: {}, savedRecipes: {}, hasSavedFile: false };
+let themeHistory = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter(item => item?.recipe) : [];
+  } catch { return []; }
+})();
+function persistHistory() {
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(themeHistory.slice(0, 8))); } catch {}
+}
+function recordThemeHistory(target, savedRecipe) {
+  const sig = JSON.stringify(savedRecipe);
+  const now = new Date();
+  const stamp = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const name = `${hostLabel(target)} · ${stamp}`;
+  themeHistory = [
+    { id: String(Date.now()), target, name, sig, recipe: structuredClone(savedRecipe) },
+    ...themeHistory.filter(item => item.sig !== sig),
+  ].slice(0, 8);
+  persistHistory();
+}
+function swatchNodeFor(basePreset) {
+  const id = Object.hasOwn(materials, basePreset) ? basePreset : 'imessage';
+  const swatch = el('span', undefined, 'swatch');
+  swatch.setAttribute('aria-hidden', 'true');
+  for (const [i, prop] of ['--ground', '--swatch', '--edge', '--reply'].entries()) swatch.style.setProperty(prop, materials[id][i]);
+  if (id === 'pixel-retro' || id === 'cyber-neon') swatch.style.setProperty('--curve', '0');
+  if (id === 'paper-journal') swatch.style.setProperty('--stroke', 'dashed');
+  return swatch;
+}
+function renderMyThemes() {
+  const strip = $('my-theme-strip');
+  if (!strip) return;
+  const target = activeTarget();
+  const currentSig = JSON.stringify(recipe);
+  const items = [];
+  const hostSaved = studioInfo.savedRecipes?.[target];
+  let hostSavedSig = null;
+  if (hostSaved) {
+    const normalized = normalizeRecipe(hostSaved, { strict: false });
+    hostSavedSig = JSON.stringify(normalized);
+    const card = button('', () => loadSavedForTarget(target, false));
+    card.className = 'my-theme-card';
+    card.setAttribute('aria-pressed', String(currentSig === hostSavedSig));
+    const meta = el('span');
+    meta.append(
+      el('b', dict().currentHostTheme(hostLabel(target))),
+      el('small', dict().savedThemeSub(human(normalized.basePreset), normalized.surface.opacity, human(normalized.typingFx.effect)))
+    );
+    card.append(swatchNodeFor(normalized.basePreset), meta);
+    items.push(card);
+  }
+  for (const entry of themeHistory) {
+    if (hostSavedSig && entry.sig === hostSavedSig) continue;
+    const wrap = el('span', undefined, 'my-theme-item');
+    const norm = normalizeRecipe(entry.recipe, { strict: false });
+    const card = button('', () => {
+      userEdited = true;
+      engine.applyRecipe({ recipe: norm });
+      recipe = engine.getRecipe();
+      studioInfo.hasSavedFile = false;
+      refresh();
+      notify(dict().loadedHistoryTheme(entry.name));
+    });
+    card.className = 'my-theme-card';
+    card.setAttribute('aria-pressed', String(currentSig === entry.sig));
+    const meta = el('span');
+    meta.append(
+      el('b', entry.name),
+      el('small', dict().savedThemeSub(human(norm.basePreset), norm.surface.opacity, human(norm.typingFx.effect)))
+    );
+    card.append(swatchNodeFor(norm.basePreset), meta);
+    const del = button('×', () => {
+      themeHistory = themeHistory.filter(item => item.id !== entry.id);
+      persistHistory();
+      renderMyThemes();
+    });
+    del.className = 'my-theme-del';
+    del.title = dict().deleteSavedTitle;
+    del.setAttribute('aria-label', dict().deleteSavedTitle);
+    wrap.append(card, del);
+    items.push(wrap);
+  }
+  if (!items.length) {
+    strip.replaceChildren(el('span', dict().myThemesEmpty, 'my-theme-empty'));
+  } else {
+    strip.replaceChildren(...items);
+  }
+}
 const fileRequests = new Map();
 const swatchButtons = new Map();
 const svgCache = new Map();
 
+function activeTarget() {
+  return $('target-host')?.value || 'antigravity';
+}
+function hostLabel(target = activeTarget()) {
+  return HOST_NAMES[target] || target;
+}
+function syncTargetSelectors(target) {
+  if ($('target-host')) $('target-host').value = target;
+  if ($('target-host-top')) $('target-host-top').value = target;
+  try { localStorage.setItem(TARGET_KEY, target); } catch {}
+}
+function loadSavedForTarget(target, silent = false) {
+  const saved = studioInfo.savedRecipes?.[target];
+  if (!saved) return false;
+  const normalized = normalizeRecipe(saved, { strict: false });
+  engine.applyRecipe({ recipe: normalized });
+  recipe = engine.getRecipe();
+  editingModel = BUILTIN_MODEL_BINDINGS.some(m => m.id === recipe.persona) ? recipe.persona : editingModel;
+  studioInfo.savedRecipePath = studioInfo.savedRecipePaths?.[target] || studioInfo.savedRecipePath;
+  studioInfo.hasSavedFile = true;
+  refresh();
+  if (!silent) notify(dict().loadedSavedHost(hostLabel(target)));
+  return true;
+}
+
 function commit(patch) {
+  userEdited = true;
   engine.applyRecipe(patch);
   recipe = engine.getRecipe();
   studioInfo.hasSavedFile = false;
@@ -114,8 +232,8 @@ function commit(patch) {
 }
 function pickPreset(id) {
   generation++;
-  editingModel = BUILTIN_MODEL_BINDINGS.some(m => m.id === recipe.persona) ? recipe.persona : 'gemini';
-  commit({ recipe: studioPreset(id, recipe.mode, editingModel, recipe.status) });
+  const keepPersona = recipe.persona === 'auto' ? 'auto' : (BUILTIN_MODEL_BINDINGS.some(m => m.id === recipe.persona) ? recipe.persona : 'gemini');
+  commit({ recipe: studioPreset(id, recipe.mode, keepPersona, recipe.status) });
   notify('');
 }
 for (const id of Object.keys(materials)) {
@@ -548,9 +666,11 @@ function refresh() {
   const mode = recipe.mode === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : recipe.mode;
   document.documentElement.dataset.uiMode = mode;
   for (const radio of document.querySelectorAll('[name=mode]')) radio.checked = radio.value === mode;
-  for (const [id, choice] of swatchButtons) choice.setAttribute('aria-pressed', String(recipe.basePreset === id));
   const baseline = studioPreset(recipe.basePreset, recipe.mode, recipe.persona, recipe.status);
-  $('custom').hidden = ['surface', 'backdrop', 'typingFx', 'ornaments', 'mascot', 'policy'].every(key => sameValues(recipe[key], baseline[key]));
+  const matchesBuiltin = ['surface', 'backdrop', 'typingFx', 'ornaments', 'mascot', 'policy'].every(key => sameValues(recipe[key], baseline[key]));
+  $('custom').hidden = matchesBuiltin;
+  for (const [id, choice] of swatchButtons) choice.setAttribute('aria-pressed', String(matchesBuiltin && recipe.basePreset === id));
+  renderMyThemes();
   if (recipe.policy.assistantRestraint === 'full') $('progress').dataset.abRole = 'assistant';
   else $('progress').removeAttribute('data-ab-role');
   syncModels();
@@ -570,10 +690,15 @@ function refresh() {
   if ($('recipe-source').open) $('json').textContent = JSON.stringify(recipe, null, 2);
 }
 function refreshCommands() {
-  const target = $('target-host').value;
+  const target = activeTarget();
   const antigravity = target === 'antigravity';
+  studioInfo.savedRecipePath = studioInfo.savedRecipePaths?.[target] || studioInfo.savedRecipePath;
   const { command, needsRecipeFile, launchCommand, standaloneCommand } = commandFor(recipe, studioInfo, target);
-  for (const button of document.querySelectorAll('[data-apply-live], #uninstall-live')) button.hidden = !antigravity;
+  for (const button of document.querySelectorAll('[data-apply-live]')) {
+    button.hidden = false;
+    if (!button.disabled) button.textContent = dict().applyLiveFor(hostLabel(target));
+  }
+  if ($('uninstall-live')) $('uninstall-live').hidden = false;
   $('launch-instructions').hidden = antigravity || !launchCommand;
   $('launch-command').textContent = launchCommand;
   $('launch-hint').textContent = studioInfo.platform === 'darwin' ? dict().launchHint : dict().launchPathHint;
@@ -586,10 +711,16 @@ function refreshCommands() {
     : (exportRequired ? dict().injectFileHint : dict().injectHint);
   $('cli-hint').textContent = hint;
 }
-$('target-host').addEventListener('change', () => {
-  refreshCommands();
-  notify('');
-});
+function onTargetChange(target) {
+  syncTargetSelectors(target);
+  if (!loadSavedForTarget(target, false)) {
+    studioInfo.hasSavedFile = false;
+    refreshCommands();
+    notify('');
+  }
+}
+$('target-host').addEventListener('change', event => onTargetChange(event.target.value));
+$('target-host-top')?.addEventListener('change', event => onTargetChange(event.target.value));
 $('recipe-source').addEventListener('toggle', () => {
   $('json').textContent = $('recipe-source').open ? JSON.stringify(recipe, null, 2) : '';
 });
@@ -600,7 +731,15 @@ $('active-model').addEventListener('change', event => {
 });
 for (const radio of document.querySelectorAll('[name=mode]')) radio.addEventListener('change', () => commit({ mode: radio.value }));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (recipe.mode === 'auto') refresh(); });
-$('reset').addEventListener('click', () => pickPreset(recipe.basePreset));
+$('reset').addEventListener('click', () => {
+  const target = activeTarget();
+  const saved = studioInfo.savedRecipes?.[target];
+  if (saved && !sameValues(recipe, normalizeRecipe(saved, { strict: false }))) {
+    loadSavedForTarget(target, false);
+  } else {
+    pickPreset(recipe.basePreset);
+  }
+});
 $('import').addEventListener('click', () => $('recipe-file').click());
 $('recipe-file').addEventListener('change', async event => {
   const file = event.target.files[0];
@@ -659,12 +798,30 @@ $('chat').addEventListener('submit', event => {
   $('message').focus();
 });
 
+try {
+  const rememberedTarget = localStorage.getItem(TARGET_KEY);
+  if (rememberedTarget && Object.hasOwn(HOST_NAMES, rememberedTarget)) syncTargetSelectors(rememberedTarget);
+} catch {}
+
 fetch('/api/studio-info')
   .then(r => (r.ok ? r.json() : null))
   .then(info => {
     if (!info?.cliPath) return;
-    studioInfo = { ...studioInfo, cliPath: info.cliPath, platform: info.platform, savedRecipePath: info.savedRecipePath, codexThemeInstalled: info.codexThemeInstalled };
-    refresh();
+    studioInfo = {
+      ...studioInfo,
+      cliPath: info.cliPath,
+      platform: info.platform,
+      savedRecipePath: info.savedRecipePath,
+      savedRecipePaths: info.savedRecipePaths || {},
+      savedRecipes: info.savedRecipes || {},
+      codexThemeInstalled: info.codexThemeInstalled,
+    };
+    const target = activeTarget();
+    if (!userEdited && studioInfo.savedRecipes?.[target]) {
+      loadSavedForTarget(target, false);
+    } else {
+      refresh();
+    }
   })
   .catch(() => {});
 
@@ -675,39 +832,87 @@ const studioHeaders = {
 
 for (const trigger of document.querySelectorAll('[data-apply-live]')) {
   trigger.addEventListener('click', async () => {
+    const target = activeTarget();
     const buttons = [...document.querySelectorAll('[data-apply-live]')];
     for (const b of buttons) { b.disabled = true; b.textContent = dict().applyingLive; }
     try {
       const submittedRecipe = recipe;
-      const res = await fetch('/api/apply-codex-theme', {
+      const endpoint = target === 'antigravity' ? '/api/apply-codex-theme' : '/api/apply-host';
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: studioHeaders,
-        body: JSON.stringify({ recipe: submittedRecipe }),
+        body: JSON.stringify({ target, recipe: submittedRecipe }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      studioInfo.savedRecipes = { ...studioInfo.savedRecipes, [target]: submittedRecipe };
+      recordThemeHistory(target, submittedRecipe);
       studioInfo.hasSavedFile = recipe === submittedRecipe;
-      if (data.recipePath) studioInfo.savedRecipePath = data.recipePath;
-      studioInfo.codexThemeInstalled = data.codexThemeInstalled;
-      notify(studioInfo.codexThemeInstalled ? dict().appliedLive : dict().savedForHost);
+      if (data.recipePath) {
+        studioInfo.savedRecipePath = data.recipePath;
+        studioInfo.savedRecipePaths = { ...studioInfo.savedRecipePaths, [target]: data.recipePath };
+      }
+      if (target === 'antigravity') {
+        studioInfo.codexThemeInstalled = data.codexThemeInstalled;
+        notify(studioInfo.codexThemeInstalled ? dict().appliedLive : dict().savedForHost);
+      } else {
+        const count = Array.isArray(data.updated) ? data.updated.length : Number(data.updated || 0);
+        notify(dict().appliedHost(hostLabel(target), count));
+      }
       refresh();
     } catch (error) {
       notify(dict().applyFailed(error.message));
     } finally {
-      for (const b of buttons) { b.disabled = false; b.textContent = dict().applyLive; }
+      for (const b of buttons) { b.disabled = false; b.textContent = dict().applyLiveFor(hostLabel(activeTarget())); }
     }
   });
 }
 
+$('save-recipe')?.addEventListener('click', async () => {
+  const target = activeTarget();
+  const btn = $('save-recipe');
+  btn.disabled = true;
+  btn.textContent = dict().savingRecipe;
+  try {
+    const submittedRecipe = recipe;
+    const res = await fetch('/api/save-recipe', {
+      method: 'POST',
+      headers: studioHeaders,
+      body: JSON.stringify({ target, recipe: submittedRecipe }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    studioInfo.savedRecipes = { ...studioInfo.savedRecipes, [target]: submittedRecipe };
+    studioInfo.hasSavedFile = recipe === submittedRecipe;
+    if (data.recipePath) {
+      studioInfo.savedRecipePath = data.recipePath;
+      studioInfo.savedRecipePaths = { ...studioInfo.savedRecipePaths, [target]: data.recipePath };
+    }
+    notify(dict().savedRecipeOk(hostLabel(target)));
+    refresh();
+  } catch (error) {
+    notify(dict().applyFailed(error.message));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = dict().saveRecipe;
+  }
+});
+
 $('uninstall-live')?.addEventListener('click', async () => {
+  const target = activeTarget();
   const btn = $('uninstall-live');
   btn.disabled = true;
   btn.textContent = dict().uninstallingLive;
   try {
-    const res = await fetch('/api/uninstall-codex-theme', { method: 'POST', headers: studioHeaders, body: '{}' });
+    const endpoint = target === 'antigravity' ? '/api/uninstall-codex-theme' : '/api/uninstall-host';
+    const res = await fetch(endpoint, { method: 'POST', headers: studioHeaders, body: JSON.stringify({ target }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
-    notify(data.codexThemeInstalled ? dict().uninstalledLive : dict().removedLocal);
+    if (target === 'antigravity') {
+      notify(data.codexThemeInstalled ? dict().uninstalledLive : dict().removedLocal);
+    } else {
+      notify(dict().uninstalledHost(hostLabel(target)));
+    }
   } catch (error) {
     notify(dict().applyFailed(error.message));
   } finally {

@@ -155,8 +155,17 @@ export function attachHostRuntime(config, host, adapter) {
   function schedule() {
     if (timer === undefined) timer = window.setTimeout(refresh, 40);
   }
+  function isEditorOnlyMutation(mutations) {
+    if (!adapter?.editorSelector || !mutations.length) return false;
+    for (const m of mutations) {
+      if (isManagedNode(m.target)) continue;
+      const el = m.target?.nodeType === 1 ? m.target : m.target?.parentElement;
+      if (!el || !el.closest?.(adapter.editorSelector)) return false;
+    }
+    return true;
+  }
   const observer = new window.MutationObserver(mutations => {
-    if (!hasHostMutation(mutations)) return;
+    if (!hasHostMutation(mutations) || isEditorOnlyMutation(mutations)) return;
     if (mutations.some(m => m.attributeName === 'data-has-browser-hole' && m.target === document.body)) {
       window.clearTimeout(timer);
       refresh();

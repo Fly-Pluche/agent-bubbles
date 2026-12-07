@@ -185,7 +185,7 @@ async function checkDecorations(target, fixture) {
   await wait(() => root.dataset.abStatus === 'error', 'Error signal was not detected');
   error.remove();
 
-  append(target === 'dsh' ? composer.querySelector('[data-composer-card]') : composer, fixture.model);
+  append(composer, fixture.model);
   await wait(() => root.dataset.abPersona === 'gemini', 'Model picker did not override host fallback');
   if (target === 'codex') {
     const turn = reply.closest('[data-turn-key]');
@@ -266,7 +266,8 @@ test('Studio switches the launch and inject commands using the visible target se
     await page.waitFor(`document.querySelector("#command").textContent.includes("inject --target ${id} --port ${fixture.port}")`);
     assert.ok(await page.evaluate('document.getElementById("launch-command").checkVisibility()'));
     assert.ok((await page.evaluate('document.getElementById("launch-command").textContent')).includes('--remote-debugging-port=' + fixture.port));
-    assert.equal(await page.evaluate('[...document.querySelectorAll("[data-apply-live]")].some(node => node.checkVisibility())'), false);
+    assert.equal(await page.evaluate('[...document.querySelectorAll("[data-apply-live]")].some(node => node.checkVisibility())'), true);
+    assert.match(await page.evaluate('document.querySelector("[data-apply-live]").textContent'), id === 'codex' ? /Codex/ : /DSH Harness/);
   }
 });
 

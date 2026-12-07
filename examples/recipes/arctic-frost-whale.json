@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 2,
+  "basePreset": "winter-snow",
+  "mode": "auto",
+  "status": "auto",
+  "surface": {
+    "shape": "rounded",
+    "border": "hairline",
+    "palette": "frost",
+    "colorSource": "follow-model",
+    "accent": "#6aa1ff",
+    "opacity": 0.92,
+    "blur": 14,
+    "borderOpacity": 0.82,
+    "user": {
+      "opacity": 0.88,
+      "blur": 10
+    },
+    "assistant": {
+      "opacity": 0.95,
+      "blur": 14
+    },
+    "composer": {
+      "opacity": 0.95,
+      "blur": 18,
+      "radius": 20,
+      "focusGlow": 0.42
+    }
+  },
+  "backdrop": {
+    "ambient": "none",
+    "effect": "snowfall",
+    "intensity": 0.34,
+    "wallpaper": "",
+    "dim": 0.25,
+    "blur": 0,
+    "respectHostNative": true,
+    "forceEffect": true
+  },
+  "typingFx": {
+    "effect": "frost-melt",
+    "anchor": "caret",
+    "palette": "follow-model",
+    "accent": "#8ec5ff",
+    "intensity": 0.88
+  },
+  "ornaments": {
+    "tail": "persona-chibi",
+    "innerFx": "corner-frost",
+    "cornerCharm": "none",
+    "composerTop": "snow-drift"
+  },
+  "mascot": {
+    "enabled": true,
+    "scale": 1.25,
+    "modelBindings": [],
+    "customAvatars": {},
+    "bindMode": "per-model",
+    "assetPack": "builtin-chibi",
+    "assistantPlacement": "pop-out",
+    "composerPlacement": "top-right",
+    "nameplate": "pill",
+    "motion": "reactive",
+    "singlePersona": "deepseek"
+  },
+  "persona": "auto",
+  "policy": {
+    "scope": "bubbles+composer",
+    "assistantRestraint": "balanced",
+    "dedupeTurnMascot": true,
+    "quietOnDialog": true
+  }
+}

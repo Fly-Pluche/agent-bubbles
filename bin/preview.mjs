@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
-import { randomBytes } from 'node:crypto';
-import { statSync } from 'node:fs';
-import { readFile, realpath } from 'node:fs/promises';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { lstatSync, readFileSync, statSync } from 'node:fs';
+import { mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { compileThemeCss } from '../src/core/compile.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
 import { installToCodexTheme, uninstallFromCodexTheme } from '../src/adapters/antigravity/codex-theme.mjs';
+import { injectIntoHost } from '../src/adapters/cdp.mjs';
+
+const DESKTOP_TARGETS = ['antigravity', 'codex', 'dsh'];
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const cliPath = resolve(root, 'bin/cli.mjs');
@@ -28,6 +31,42 @@ const types = {
 function codexThemeInstalled(userDir) {
   // Studio itself creates user/custom.css. Only the host ships the core directory.
   return statSync(resolve(userDir, '../core'), { throwIfNoEntry: false })?.isDirectory() === true;
+}
+
+function recipePathForTarget(userDir, target) {
+  return join(userDir, target === 'antigravity' ? 'agent-bubbles.recipe.json' : `agent-bubbles.${target}.recipe.json`);
+}
+
+function readSavedRecipes(userDir) {
+  const savedRecipes = {};
+  const savedRecipePaths = {};
+  for (const target of DESKTOP_TARGETS) {
+    const file = recipePathForTarget(userDir, target);
+    savedRecipePaths[target] = file;
+    try {
+      const lst = lstatSync(file, { throwIfNoEntry: false });
+      if (!lst || lst.isSymbolicLink() || !lst.isFile()) continue;
+      const parsed = JSON.parse(readFileSync(file, 'utf8'));
+      savedRecipes[target] = normalizeRecipe(parsed, { strict: false });
+    } catch { /* Ignore unreadable or malformed recipe files */ }
+  }
+  return { savedRecipes, savedRecipePaths };
+}
+
+async function writeSavedRecipeAtomic(userDir, target, recipe) {
+  const file = recipePathForTarget(userDir, target);
+  await mkdir(userDir, { recursive: true });
+  const lst = lstatSync(file, { throwIfNoEntry: false });
+  if (lst?.isSymbolicLink()) throw new Error(`Refusing to write recipe through symbolic link: ${file}`);
+  if (lst && !lst.isFile()) throw new Error(`Expected a regular file at ${file}`);
+  const temp = `${file}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temp, JSON.stringify(recipe, null, 2) + '\n', { flag: 'wx', encoding: 'utf8' });
+    await rename(temp, file);
+  } finally {
+    await rm(temp, { force: true }).catch(() => {});
+  }
+  return file;
 }
 
 async function readJsonBody(req) {
@@ -66,10 +105,18 @@ export async function preview(port = 4173, { userDir = defaultUserDir() } = {}) 
       const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
       if (path === '/api/studio-info' && req.method === 'GET') {
         const installed = codexThemeInstalled(userDir);
-        sendJson(res, 200, { cliPath, platform: process.platform, savedRecipePath: recipePath, codexThemeInstalled: installed, canApplyLive: installed });
+        const { savedRecipes, savedRecipePaths } = readSavedRecipes(userDir);
+        sendJson(res, 200, {
+          cliPath, platform: process.platform, savedRecipePath: recipePath,
+          savedRecipePaths, savedRecipes, codexThemeInstalled: installed, canApplyLive: installed,
+        });
         return;
       }
-      if ((path === '/api/apply-codex-theme' || path === '/api/uninstall-codex-theme') && req.method === 'POST') {
+      const mutationRoutes = new Set([
+        '/api/apply-codex-theme', '/api/uninstall-codex-theme',
+        '/api/apply-host', '/api/uninstall-host', '/api/save-recipe',
+      ]);
+      if (mutationRoutes.has(path) && req.method === 'POST') {
         if (!origins.has(req.headers.origin) || req.headers['x-ab-studio-token'] !== studioToken) {
           sendJson(res, 403, { ok: false, error: 'Invalid Studio origin or session token.' });
           return;
@@ -81,14 +128,34 @@ export async function preview(port = 4173, { userDir = defaultUserDir() } = {}) 
         try {
           const body = await readJsonBody(req);
           const installed = codexThemeInstalled(userDir);
-          if (path === '/api/uninstall-codex-theme') {
+          const target = body?.target ?? 'antigravity';
+          if (!DESKTOP_TARGETS.includes(target)) {
+            throw Object.assign(new Error(`Unsupported target host: ${target}`), { statusCode: 400 });
+          }
+          if (path === '/api/uninstall-codex-theme' || (path === '/api/uninstall-host' && target === 'antigravity')) {
             const result = uninstallFromCodexTheme({ userDir, studio: true });
-            sendJson(res, 200, { ok: true, codexThemeInstalled: installed, ...result });
+            sendJson(res, 200, { ok: true, target: 'antigravity', codexThemeInstalled: installed, ...result });
+            return;
+          }
+          if (path === '/api/uninstall-host') {
+            const result = await injectIntoHost({ target, port: body?.port, clean: true });
+            sendJson(res, 200, { ok: true, target, ...result });
             return;
           }
           const recipe = normalizeRecipe(body?.recipe ?? body, { strict: true });
-          const result = installToCodexTheme({ userDir, recipe, studio: true });
-          sendJson(res, 200, { ok: true, recipePath, codexThemeInstalled: installed, ...result });
+          if (path === '/api/save-recipe') {
+            const savedPath = await writeSavedRecipeAtomic(userDir, target, recipe);
+            sendJson(res, 200, { ok: true, target, recipePath: savedPath, recipe });
+            return;
+          }
+          if (path === '/api/apply-codex-theme' || target === 'antigravity') {
+            const result = installToCodexTheme({ userDir, recipe, studio: true });
+            sendJson(res, 200, { ok: true, target: 'antigravity', recipePath, codexThemeInstalled: installed, recipe, ...result });
+            return;
+          }
+          const result = await injectIntoHost({ target, port: body?.port, recipe });
+          const savedPath = await writeSavedRecipeAtomic(userDir, target, recipe);
+          sendJson(res, 200, { ok: true, target, recipePath: savedPath, recipe, ...result });
         } catch (error) {
           sendJson(res, error.statusCode ?? 400, { ok: false, error: error.message || 'Apply failed.' });
         }

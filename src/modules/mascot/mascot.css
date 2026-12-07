@@ -22,7 +22,7 @@
 }
 [data-ab-badge="assistant"][data-ab-managed] { margin: -2px 0 8px; }
 [data-ab-badge="assistant"][data-ab-placement="pop-out"] {
-  margin: calc(-30px * var(--ab-mascot-scale, 1)) 0 8px -5px;
+  margin: calc(-30px * var(--ab-mascot-scale, 1)) 0 8px -5px !important;
   align-items: flex-end;
 }
 [data-ab-role="assistant"]:has(> [data-ab-placement="pop-out"]) { margin-top: calc(16px * var(--ab-mascot-scale, 1)); }

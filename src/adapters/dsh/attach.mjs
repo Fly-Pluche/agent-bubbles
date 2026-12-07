@@ -52,7 +52,7 @@ function syncConversation(ctx, chat, routeCache) {
     .some(node => inScope(node) && isVisible(node));
   const quiet = modal || [...chat.querySelectorAll(questions)].some(node => inScope(node) && isVisible(node));
   for (const card of chat.querySelectorAll('[data-composer-seat] [data-composer-card]')) {
-    if (inScope(card) && card.querySelector('[data-composer-input]')) composer(card.parentElement, quiet);
+    if (inScope(card) && card.querySelector('[data-composer-input]')) composer(card, quiet);
   }
 
   const labels = new Map();

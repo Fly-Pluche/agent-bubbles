@@ -8,8 +8,9 @@
   user-select: none;
 }
 [data-ab-ambient="aurora-glow"] {
-  background: radial-gradient(ellipse at 12% 8%, color-mix(in srgb, var(--ab-accent) 24%, transparent), transparent 54%),
-              radial-gradient(ellipse at 86% 82%, rgb(61 191 159 / 15%), transparent 44%);
+  background:
+    radial-gradient(ellipse 64% 44% at 14% 8%, color-mix(in srgb, var(--ab-accent) 10%, transparent), transparent 62%),
+    radial-gradient(ellipse 56% 40% at 86% 86%, color-mix(in srgb, var(--ab-accent) 6%, rgb(99 102 241 / 6%)), transparent 58%);
 }
 [data-ab-ambient="dot-grid"] {
   background: radial-gradient(circle, color-mix(in srgb, var(--ab-ambient-ink) 22%, transparent) .8px, transparent 1px) 0 0 / 14px 14px;

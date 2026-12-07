@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 2,
+  "basePreset": "sakura-breeze",
+  "mode": "auto",
+  "status": "auto",
+  "surface": {
+    "shape": "rounded",
+    "border": "hairline",
+    "palette": "sakura",
+    "colorSource": "follow-model",
+    "accent": "#e89bb4",
+    "opacity": 0.86,
+    "blur": 16,
+    "borderOpacity": 0.8,
+    "user": {
+      "opacity": 0.9
+    },
+    "assistant": {
+      "opacity": 0.84,
+      "blur": 16
+    },
+    "composer": {
+      "opacity": 0.9,
+      "blur": 18,
+      "radius": 20,
+      "focusGlow": 0.36
+    }
+  },
+  "backdrop": {
+    "ambient": "none",
+    "effect": "sakura-rain",
+    "intensity": 0.34,
+    "wallpaper": "",
+    "dim": 0.25,
+    "blur": 0,
+    "respectHostNative": true,
+    "forceEffect": true
+  },
+  "typingFx": {
+    "effect": "sakura-burst",
+    "anchor": "caret",
+    "palette": "native",
+    "accent": "#e89bb4",
+    "intensity": 0.9
+  },
+  "ornaments": {
+    "tail": "none",
+    "innerFx": "none",
+    "cornerCharm": "sakura-blossom",
+    "composerTop": "sakura-twig"
+  },
+  "mascot": {
+    "enabled": true,
+    "scale": 1.25,
+    "modelBindings": [],
+    "customAvatars": {},
+    "bindMode": "per-model",
+    "assetPack": "builtin-chibi",
+    "assistantPlacement": "pop-out",
+    "composerPlacement": "top-right",
+    "nameplate": "pill",
+    "motion": "reactive",
+    "singlePersona": "chatgpt"
+  },
+  "persona": "auto",
+  "policy": {
+    "scope": "bubbles+composer",
+    "assistantRestraint": "balanced",
+    "dedupeTurnMascot": true,
+    "quietOnDialog": true
+  }
+}

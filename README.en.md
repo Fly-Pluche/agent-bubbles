@@ -1,0 +1,167 @@
+# Agent Bubbles
+
+[简体中文](README.md) | **English**
+
+**Zero-dependency modular AI chat theme engine** driven by one portable JSON recipe (`ThemeRecipe v2`).  
+Freely mix bubble surfaces, glass blur, ambient backdrops, caret typing effects, ornaments, and per-model chibi companions across **Antigravity**, **Codex Desktop**, and **DSH Harness Desktop** (want support for another client? **PRs are welcome!**).
+
+![One engine across Antigravity, Codex Desktop and DSH Harness with three distinct themes.](docs/showcase-triptych.png)
+
+---
+
+## 🤖 Install with an AI Agent
+
+Copy and paste the prompt below to your agent in **Antigravity, Codex Desktop, or DSH Harness** — it will clone, configure, and apply a theme automatically:
+
+```text
+Please install and set up Agent Bubbles (https://github.com/Fly-Pluche/agent-bubbles.git) on my machine:
+1. Check that Node.js >= 22.13 is available (zero npm dependencies needed), then clone the repo locally.
+2. Detect which desktop harness I am using (or ask me if unclear) and apply the matching showcase recipe:
+   - Antigravity (persistent via antigravity-codex-theme):
+     node bin/cli.mjs install-codex-theme --recipe examples/recipes/obsidian-starlight-cyber.json
+     (or standalone CDP: launch Antigravity with --remote-debugging-port=0, then run `node bin/cli.mjs inject --recipe examples/recipes/obsidian-starlight-cyber.json`)
+   - Codex Desktop (macOS: open -a "/Applications/ChatGPT.app" --args --remote-debugging-port=9223):
+     node bin/cli.mjs inject --target codex --port 9223 --recipe examples/recipes/night-sakura-velvet.json
+   - DSH Harness Desktop (macOS: open -a "/Applications/DSH Desktop.app" --args --remote-debugging-port=9224):
+     node bin/cli.mjs inject --target dsh --port 9224 --recipe examples/recipes/arctic-frost-whale.json
+3. Start the local Customizer Studio (`npm run preview`) and give me the http://127.0.0.1:4173/ link so I can tweak and 1-click apply themes across hosts.
+Note: Never modify signed .app bundles or app.asar files.
+```
+
+---
+
+## ⚡ Quickstart
+
+Requires **Node.js 22.13+** (zero dependencies). Clone and launch the visual **Customizer Studio**:
+
+```sh
+git clone https://github.com/Fly-Pluche/agent-bubbles.git
+cd agent-bubbles
+npm run preview
+```
+
+Open `http://127.0.0.1:4173/` (supports **EN / 中文** and **Light / Dark**). Pick a target host at the top, mix any preset or module live, then click **Apply** or **Export recipe**.
+
+![Agent Bubbles Customizer Studio with multi-host selector, saved themes, and live preview.](docs/hero-studio.png)
+
+---
+
+## 🎨 Presets & Ready-to-Use Recipes
+
+Start from **7 built-in presets** — every visual layer (`surface`, `backdrop`, `typingFx`, `ornaments`, `mascot`, `policy`) can be toggled and mixed independently:
+
+![Seven built-in presets showing dark/light materials, snow frost, sakura petals, cyber HUD, pixel frame and paper journal.](docs/presets-showcase.png)
+
+![Modular recipe gallery showing frosted glass opacity, caret sakura burst, and minimal pill composer.](docs/recipe-gallery.png)
+
+Import any JSON below in Studio or pass it via `--recipe`:
+
+| Recipe | Highlights |
+| --- | --- |
+| [Obsidian Starlight Cyber](examples/recipes/obsidian-starlight-cyber.json) | Antigravity showcase: obsidian frosted glass, violet glow rim, HUD reticles, starlight & 1.25× pop-out chibi. |
+| [Night Sakura Velvet](examples/recipes/night-sakura-velvet.json) | Codex showcase: smoked plum velvet, theme-tinted code blocks, falling petals, cherry twig & rose focus glow. |
+| [Arctic Frost Whale](examples/recipes/arctic-frost-whale.json) | DSH showcase: frosted crystal glass, seamless corner frost, organic snow drift, snowfall & cute whale tail. |
+| [Cyber Frosted Snow](examples/recipes/cyber-frosted-snow.json) | 65% opacity + 12 px blur Cyber Neon mixed with snowfall, sparkles & persona tail. |
+| [Sakura Glass Caret](examples/recipes/sakura-glass-caret.json) | Light translucent Sakura Breeze with falling petals & caret blossom bursts. |
+| [Minimal Focus Composer](examples/recipes/minimal-focus-composer.json) | Clean iMessage bubbles, glowing 32 px pill composer & single fixed Claude companion. |
+| [Retro Arcade Pop](examples/recipes/retro-arcade-pop.json) | Pixel Retro with starlight, pixel-pop keystrokes & custom `qwen` / `grok` model rules. |
+
+---
+
+## 🐾 Per-Model Companions
+
+Built-in routing automatically detects **Gemini, Claude, ChatGPT, and DeepSeek** (plus **Qwen, Grok, Kimi** or custom keyword/regex rules in Studio) and reacts live to `idle`, `thinking`, `done`, and `error` states.
+
+![Per-model chibi companions for Gemini, Claude, ChatGPT and DeepSeek with live status expressions.](docs/personas.png)
+
+Switch to original MIT SVGs (`--mascot builtin-svg`) or drop in your own PNG / WebP / GIF pack ([custom-character-pack.json](examples/custom-character-pack.json)).
+
+---
+
+## 🖥️ Desktop CLI Usage
+
+### 1. Antigravity
+
+- **Persistent (recommended, with `antigravity-codex-theme` enabled)**:
+  ```sh
+  node bin/cli.mjs install-codex-theme --recipe examples/recipes/obsidian-starlight-cyber.json
+  node bin/cli.mjs uninstall-codex-theme
+  ```
+- **Standalone CDP (no host plugin needed)**: quit Antigravity, relaunch with `--remote-debugging-port=0`, then run:
+  ```sh
+  node bin/cli.mjs inject --recipe examples/recipes/obsidian-starlight-cyber.json
+  node bin/cli.mjs clean-inject
+  ```
+
+### 2. Codex Desktop & DSH Harness Desktop
+
+Fully quit the app, relaunch with a local debugging port, then inject (reloading a window clears the standalone theme):
+
+| Platform | Codex Desktop | DSH Harness Desktop |
+| --- | --- | --- |
+| **macOS** | `open -a "/Applications/ChatGPT.app" --args --remote-debugging-port=9223` | `open -a "/Applications/DSH Desktop.app" --args --remote-debugging-port=9224` |
+| **Windows (PS)** | `& "C:\path\to\Codex.exe" --remote-debugging-port=9223` | `& "C:\path\to\DSH Desktop.exe" --remote-debugging-port=9224` |
+| **Linux** | `/path/to/codex-desktop --remote-debugging-port=9223` | `/path/to/dsh-desktop --remote-debugging-port=9224` |
+
+```sh
+# Inject themes
+node bin/cli.mjs inject --target codex --port 9223 --recipe examples/recipes/night-sakura-velvet.json
+node bin/cli.mjs inject --target dsh   --port 9224 --recipe examples/recipes/arctic-frost-whale.json
+
+# Clean up cleanly
+node bin/cli.mjs clean-inject --target codex --port 9223
+node bin/cli.mjs clean-inject --target dsh   --port 9224
+```
+
+---
+
+<details>
+<summary>⚙️ Advanced: Web SDK, Custom Avatars, CLI &amp; Development</summary>
+
+### Embed in Your Own Web Chat (Web SDK)
+If you are building your own web-based AI chat frontend, tag `data-ab-role="user" | "assistant" | "composer"` and mount the zero-dependency engine directly:
+```js
+import { createBubbleEngine } from 'agent-bubbles/engine';
+
+const chat = createBubbleEngine(document.querySelector('#chat'), {
+  skin: 'cyber-neon', persona: 'gemini', scope: 'bubbles+composer',
+});
+chat.mount();
+chat.applyRecipe({ surface: { opacity: 0.82, blur: 14 }, typingFx: { effect: 'sparkles' } });
+```
+
+### Build & Export Recipes
+```sh
+node bin/cli.mjs list
+node bin/cli.mjs export-recipe --preset cyber-neon --scope bubbles+composer \
+  --opacity 0.82 --blur 14 --backdrop starlight --typing-fx sparkles --out recipe.json
+node bin/cli.mjs build --recipe recipe.json --out dist --target antigravity # generic | antigravity | codex | dsh
+```
+
+### Custom Character Pack
+Use [examples/custom-character-pack.json](examples/custom-character-pack.json) as a template (`PNG`, `WebP`, `GIF`, `SVG`, or HTTP(S) URLs):
+```sh
+node bin/cli.mjs build --character-pack examples/custom-character-pack.json
+node bin/cli.mjs install-codex-theme --character-pack examples/custom-character-pack.json
+```
+
+### Programmatic Host & CDP APIs
+- Antigravity `codex-theme` boot payload: `import { getCodexThemeIntegrationPayload } from 'agent-bubbles/adapters/codex-theme'` (see [examples/codex-theme-host-integration.mjs](examples/codex-theme-host-integration.mjs)).
+- Multi-host CDP controller: `import { injectIntoHost, injectIntoCodex, injectIntoDsh, injectIntoAntigravity } from 'agent-bubbles/adapters/cdp'`.
+- Compatibility manifest: [theme-pack.json](theme-pack.json).
+
+### Contributing & Tests
+Want to add an adapter for another desktop client? **PRs are very welcome!** See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
+```sh
+npm run check
+npm test
+```
+
+</details>
+
+---
+
+## Credits & License
+
+- **Source code & original SVG portraits** ([chibi-svg.mjs](src/personas/chibi-svg.mjs)): [MIT License](LICENSE).
+- **Default `builtin-chibi` WebP pack** (`assets/chibi/`): credited to [AI Gijinka Gallery](https://genderswapai.com/zh-CN/ai-gijinka) (ZipZipPipe / CrossPet style). See [ATTRIBUTION.md](assets/chibi/ATTRIBUTION.md) for details; switch anytime via `--mascot builtin-svg` or a custom pack.

@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 2,
+  "basePreset": "cyber-neon",
+  "mode": "auto",
+  "status": "auto",
+  "surface": {
+    "shape": "rounded",
+    "border": "glow-thin",
+    "palette": "cyber",
+    "colorSource": "follow-model",
+    "accent": "#5b6cff",
+    "opacity": 0.82,
+    "blur": 14,
+    "borderOpacity": 0.72,
+    "user": {},
+    "assistant": {},
+    "composer": {
+      "opacity": 0.86,
+      "blur": 16,
+      "radius": 20,
+      "focusGlow": 0.45
+    }
+  },
+  "backdrop": {
+    "ambient": "none",
+    "effect": "starlight",
+    "intensity": 0.42,
+    "wallpaper": "",
+    "dim": 0.25,
+    "blur": 0,
+    "respectHostNative": true,
+    "forceEffect": true
+  },
+  "typingFx": {
+    "effect": "sparkles",
+    "anchor": "caret",
+    "palette": "follow-model",
+    "accent": "#a89aff",
+    "intensity": 0.85
+  },
+  "ornaments": {
+    "tail": "persona-chibi",
+    "innerFx": "hud-reticle",
+    "cornerCharm": "none",
+    "composerTop": "persona-ears"
+  },
+  "mascot": {
+    "enabled": true,
+    "scale": 1.25,
+    "modelBindings": [],
+    "customAvatars": {},
+    "bindMode": "per-model",
+    "assetPack": "builtin-chibi",
+    "assistantPlacement": "pop-out",
+    "composerPlacement": "top-right",
+    "nameplate": "pill",
+    "motion": "reactive",
+    "singlePersona": "gemini"
+  },
+  "persona": "auto",
+  "policy": {
+    "scope": "bubbles+composer",
+    "assistantRestraint": "balanced",
+    "dedupeTurnMascot": true,
+    "quietOnDialog": true
+  }
+}

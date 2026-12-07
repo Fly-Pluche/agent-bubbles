@@ -112,7 +112,7 @@ export function createBubbleEngine(root, options = {}) {
       const vars = resolveSurfaceVars(recipe, mode, accentOf(model));
       for (const [key, value] of Object.entries(vars)) write(root, key, value);
       const attrs = { skin: recipe.basePreset, shape: surface.shape, border: surface.border, palette: surface.palette,
-        scope: policy.scope, mode, persona: model.id, status, nameplate: mascot.nameplate,
+        scope: policy.scope, 'ambient-mode': backdrop.ambient, mode, persona: model.id, status, nameplate: mascot.nameplate,
         'mascot-motion': mascot.motion, 'mascot-placement': mascot.assistantPlacement,
         'composer-placement': mascot.composerPlacement, restraint: policy.assistantRestraint };
       for (const [attr, value] of Object.entries(attrs)) write(root, 'data-ab-' + attr, value);
@@ -125,7 +125,9 @@ export function createBubbleEngine(root, options = {}) {
       const skipSnow = base.target === 'antigravity' && backdrop.respectHostNative && !backdrop.forceEffect;
       const background = backdrop.effect === 'snowfall' && skipSnow ? { ...backdrop, effect: 'none' } : backdrop;
       const blockBodyBackdrop = browserHole && backdropHost === doc.body;
-      if (!blockBodyBackdrop && backdropHost && (background.effect !== 'none' || background.ambient !== 'none')) {
+      const hasBackdrop = !blockBodyBackdrop && Boolean(backdropHost) && (background.effect !== 'none' || background.ambient !== 'none');
+      write(root, 'data-ab-backdrop', hasBackdrop ? 'active' : 'none');
+      if (hasBackdrop) {
         const ctx = { ...base, host: backdropHost, role: 'backdrop' };
         reconcile(ctx, 'backdrop', JSON.stringify([background, mode, model.id]), () => mountBackdrop(ctx, background), active);
       }

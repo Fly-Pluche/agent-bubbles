@@ -41,9 +41,18 @@ h2 { font-size: 1.14rem; letter-spacing: -.035em; line-height: 1.2 }
 .primary { background: var(--ink); border-color: var(--ink); color: var(--paper) }
 #notice { color: var(--active); font-size: .9rem; overflow-wrap: anywhere }
 #notice:not(:empty) { margin-block: 8px }
-.presets .section-title { justify-content: flex-start; margin-bottom: 9px }
+.my-themes { margin-bottom: 14px }
+.my-themes .section-title, .presets .section-title { justify-content: flex-start; margin-bottom: 9px }
+.my-themes h2, .presets h2 { font-size: .92rem }
+.my-theme-strip { display: flex; flex-wrap: wrap; gap: 7px; align-items: stretch }
+.my-theme-empty { color: var(--muted); font-size: .8rem; padding: 6px 2px }
+.my-theme-item { display: inline-flex; align-items: stretch; border-radius: 8px }
+.my-theme-card { display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; font-size: .81rem; text-align: left; line-height: 1.2 }
+.my-theme-card[aria-pressed=true] { border-color: var(--active); background: var(--tint); box-shadow: inset 0 0 0 1px var(--active) }
+.my-theme-card small { display: block; color: var(--muted); font-size: .7rem; font-weight: 500; margin-top: 1px }
+.my-theme-del { padding: 0 7px; margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; color: var(--muted); font-size: .82rem }
+.my-theme-item:has(.my-theme-del) .my-theme-card { border-top-right-radius: 0; border-bottom-right-radius: 0 }
 .mobile-nav { display: none }
-.presets h2 { font-size: .92rem }
 #custom { font-size: .71rem; font-weight: 700; border-radius: 4px; padding: 1px 6px; color: var(--active); background: var(--tint) }
 .preset-strip { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 7px }
 .preset { display: flex; align-items: center; gap: 9px; padding: 9px 10px; font-size: .81rem; text-align: left; line-height: 1.15 }

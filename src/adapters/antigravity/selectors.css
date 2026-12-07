@@ -55,6 +55,12 @@
     width: 100% !important;
   }
 
+  /* Hide Antigravity's opaque-background bottom fade bar so aurora/wallpaper backdrops stay seamless across the full width. */
+  div.absolute.bottom-0.pointer-events-none[style*="linear-gradient(to top, var(--background)"] {
+    background: transparent !important;
+    background-image: none !important;
+  }
+
   /* Keep the composer tray unclipped and above the scroll-area bottom fade (z-10) without adding a top gap. */
   :has(> :is(#antigravity\.agentSidePanelInputBox, .surface-composer)[data-ab-role="composer"][data-ab-surface="active"]) {
     overflow: visible !important;
@@ -81,8 +87,8 @@
   }
   :is(#antigravity\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer-card)[data-ab-role="composer"][data-ab-surface="active"]:focus-within {
     border-color: var(--ab-focus) !important;
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ab-tint, var(--ab-accent)) calc(var(--ab-composer-focus-glow, 0.25) * 100%), transparent),
-      0 0 18px color-mix(in srgb, var(--ab-tint, var(--ab-accent)) calc(var(--ab-composer-focus-glow, 0.25) * 55%), transparent),
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ab-focus-color, var(--ab-tint, var(--ab-accent))) calc(var(--ab-composer-focus-glow, 0.25) * 100%), transparent),
+      0 0 18px color-mix(in srgb, var(--ab-focus-color, var(--ab-tint, var(--ab-accent))) calc(var(--ab-composer-focus-glow, 0.25) * 55%), transparent),
       var(--ab-shadow) !important;
   }
   /* Only clear the composer's own editor card — never sibling/nested slash-command or @mention .bg-card popovers. */

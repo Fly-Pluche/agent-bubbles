@@ -3,12 +3,12 @@ import { manageLayer } from '../layer.mjs';
 const PALETTES = {
   dark: {
     mistRgb: '192, 224, 255',
-    mistA0: 0.125,
-    mistA1: 0.045,
+    mistA0: 0.092,
+    mistA1: 0.026,
     speckRgb: '232, 244, 255',
-    speckScale: 0.95,
+    speckScale: 0.85,
     fernRgb: '222, 239, 255',
-    fernScale: 0.95,
+    fernScale: 0.92,
     rimRgb: '234, 246, 255',
     rimAlpha: 0.38,
     flakeRgb: '240, 248, 255',
@@ -162,8 +162,8 @@ function drawFernBranch(ctx, seed, x0, y0, angle, len, depth, alpha, progress) {
   }
 }
 
-function drawCorner(ctx, ox, oy, sx, sy, scale, seed, grow, radius, pal) {
-  const reach = 152 * scale * (0.28 + 0.72 * grow);
+function drawCorner(ctx, ox, oy, sx, sy, scale, seed, grow, radius, pal, maxReach = Infinity) {
+  const reach = Math.min(152 * scale * (0.28 + 0.72 * grow), maxReach);
   if (reach <= 2) return;
   const r = Math.max(2, Math.min(radius, reach));
   const pat = getCornerPattern(seed, scale, r);
@@ -171,9 +171,10 @@ function drawCorner(ctx, ox, oy, sx, sy, scale, seed, grow, radius, pal) {
   ctx.translate(ox, oy);
   ctx.scale(sx, sy);
 
-  const haze = ctx.createRadialGradient(0, 0, 0, 0, 0, reach);
+  const haze = ctx.createRadialGradient(0, 0, 0, 0, 0, reach * 0.9);
   haze.addColorStop(0, 'rgba(' + pal.mistRgb + ',' + (pal.mistA0 * grow).toFixed(4) + ')');
-  haze.addColorStop(0.46, 'rgba(' + pal.mistRgb + ',' + (pal.mistA1 * grow).toFixed(4) + ')');
+  haze.addColorStop(0.42, 'rgba(' + pal.mistRgb + ',' + (pal.mistA1 * grow).toFixed(4) + ')');
+  haze.addColorStop(0.85, 'rgba(' + pal.mistRgb + ',0)');
   haze.addColorStop(1, 'rgba(' + pal.mistRgb + ',0)');
   ctx.fillStyle = haze;
   ctx.fillRect(0, 0, reach, reach);
@@ -181,9 +182,10 @@ function drawCorner(ctx, ox, oy, sx, sy, scale, seed, grow, radius, pal) {
   const maxSpeckA = 0.32 * pal.speckScale * grow;
   if (maxSpeckA > 0.004) {
     ctx.fillStyle = 'rgb(' + pal.speckRgb + ')';
+    const speckReach = reach * 0.88;
     for (const sp of pat.specks) {
-      if (sp.d > reach) continue;
-      const a = (1 - sp.d / reach) * sp.a * pal.speckScale * grow;
+      if (sp.d >= speckReach) continue;
+      const a = Math.pow(1 - sp.d / speckReach, 1.7) * sp.a * pal.speckScale * grow;
       if (a < 0.015) continue;
       ctx.globalAlpha = clamp01(a);
       ctx.fillRect(sp.x, sp.y, sp.s, sp.s);
@@ -266,13 +268,16 @@ export function mountCornerFrost(ctx, layer) {
     const pal = PALETTES[signals.state.mode] || PALETTES.light;
     const radius = view.getComputedStyle(host);
     function corner(el, scale, seed, lower) {
-      const box = Math.min(Math.ceil(158 * scale), width, height);
-      if (!el || box < 4) return;
-      const brush = resizeCanvas(el, box, box);
+      const boxW = Math.min(Math.ceil(168 * scale), width);
+      const boxH = Math.min(Math.ceil(168 * scale), height);
+      if (!el || boxW < 4 || boxH < 4) return;
+      const brush = resizeCanvas(el, boxW, boxH);
       if (!brush) return;
-      brush.clearRect(0, 0, box, box);
-      drawCorner(brush, lower ? 0 : box, lower ? box : 0, lower ? 1 : -1, lower ? -1 : 1,
-        scale, seed, grow, parseRadius(radius, lower ? 'borderBottomLeftRadius' : 'borderTopRightRadius'), pal);
+      brush.clearRect(0, 0, boxW, boxH);
+      const maxX = boxW < width ? boxW - 4 : boxW;
+      const maxReach = boxH < height ? Math.min(maxX, boxH - 4) : maxX;
+      drawCorner(brush, lower ? 0 : boxW, lower ? boxH : 0, lower ? 1 : -1, lower ? -1 : 1,
+        scale, seed, grow, parseRadius(radius, lower ? 'borderBottomLeftRadius' : 'borderTopRightRadius'), pal, maxReach);
     }
     corner(top, k, role === 'user' ? 11 : 7, false);
     corner(bottom, k * .42, 29, true);

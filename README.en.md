@@ -35,7 +35,7 @@
 
 </div>
 
-> 🎬 **Watch the 1080p Promo Video (46s)**: [Play `agent-bubbles-promo.mp4`](https://github.com/Fly-Pluche/agent-bubbles/blob/main/docs/agent-bubbles-promo.mp4)
+https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
 
 ![One engine across Antigravity, Codex Desktop and DSH Harness with three distinct themes.](docs/showcase-triptych.png)
 

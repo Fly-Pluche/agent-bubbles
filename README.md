@@ -35,7 +35,7 @@
 
 </div>
 
-> 🎬 **观看 1080p 宣传演示视频（46s）**：[点击播放 `agent-bubbles-promo.mp4`](https://github.com/Fly-Pluche/agent-bubbles/blob/main/docs/agent-bubbles-promo.mp4)
+https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
 
 ![三端主力主题同框：Antigravity 星夜黑曜石、Codex Desktop 夜樱物语、DSH Harness 极地鲸霜](docs/showcase-triptych.png)
 

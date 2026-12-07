@@ -2,7 +2,7 @@
 
 **简体中文** | [English](README.en.md)
 
-**零依赖模块化 AI 对话美化引擎**——一份便携 JSON 配方（`ThemeRecipe v2`），即可自由混搭气泡材质、毛玻璃模糊、背景粒子、光标打字特效、挂件与按模型自动切换的 Q 版小人，一套通用 **Antigravity / Codex Desktop / DSH Harness Desktop**（如需适配其他客户端，**欢迎提 PR**！）。
+**零依赖模块化 AI 对话美化引擎**——一份便携 JSON 主题配方，即可自由混搭气泡材质、毛玻璃模糊、背景粒子、光标打字特效、挂件与按模型自动切换的 Q 版小人，一套通用 **Antigravity / Codex Desktop / DSH Harness Desktop**（如需适配其他客户端，**欢迎提 PR**！）。
 
 ![三端主力主题同框：Antigravity 星夜黑曜石、Codex Desktop 夜樱物语、DSH Harness 极地鲸霜](docs/showcase-triptych.png)
 

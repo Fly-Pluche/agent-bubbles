@@ -1,7 +1,7 @@
 {
   "name": "agent-bubbles",
   "version": "0.1.0",
-  "description": "Zero-dependency modular AI chat customization engine with portable ThemeRecipe v2 presets for web chat, Antigravity, Codex Desktop and DSH Harness Desktop.",
+  "description": "Zero-dependency modular AI chat customization engine with portable JSON theme recipes for web chat, Antigravity, Codex Desktop and DSH Harness Desktop.",
   "type": "module",
   "license": "MIT",
   "repository": {

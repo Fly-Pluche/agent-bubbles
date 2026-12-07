@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | **English**
 
-**Zero-dependency modular AI chat theme engine** driven by one portable JSON recipe (`ThemeRecipe v2`).  
+**Zero-dependency modular AI chat theme engine** driven by one portable JSON recipe.  
 Freely mix bubble surfaces, glass blur, ambient backdrops, caret typing effects, ornaments, and per-model chibi companions across **Antigravity**, **Codex Desktop**, and **DSH Harness Desktop** (want support for another client? **PRs are welcome!**).
 
 ![One engine across Antigravity, Codex Desktop and DSH Harness with three distinct themes.](docs/showcase-triptych.png)

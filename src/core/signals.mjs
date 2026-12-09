@@ -17,7 +17,7 @@ export function createSignalHub(root, options = {}) {
   let enterTimer;
   const state = {
     mode: 'light', persona: 'gemini', activeModel: 'gemini', status: 'idle', agentStatus: 'idle',
-    composerTextLength: 0, composerQuiet: false, browserHole: false, reducedMotion: false, pageVisible: true,
+    zen: false, composerTextLength: 0, composerQuiet: false, browserHole: false, reducedMotion: false, pageVisible: true,
   };
   function on(type, callback) {
     if (!events.has(type)) events.set(type, new Set());
@@ -116,6 +116,18 @@ export function createSignalHub(root, options = {}) {
     const composer = inputComposer(event.target);
     if (composer && !event.isComposing) scheduleFallback(composer, event.target);
   }, true);
+  listen(doc, 'keydown', event => {
+    if (event.code !== 'KeyZ' || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey ||
+        event.repeat || event.isComposing || event.defaultPrevented) return;
+    const target = event.composedPath()[0];
+    if (target.closest && (!scoped(target) || target.closest('textarea,input,select,[contenteditable]:not([contenteditable="false"])'))) return;
+    // With multiple chat roots, only the focused chat owns the shortcut.
+    if (!root.contains(event.target) && doc.querySelectorAll('[data-ab-runtime="mounted"]').length !== 1) return;
+    if (events.get('zen:toggle')?.size) {
+      event.preventDefault();
+      emit('zen:toggle');
+    }
+  });
   listen(root, 'keydown', event => {
     const composer = inputComposer(event.target);
     if (!composer) return;

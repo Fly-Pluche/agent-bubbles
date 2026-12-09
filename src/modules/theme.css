@@ -7,3 +7,9 @@
 @import url("./typing-fx/typing-fx.css");
 @import url("./mascot/mascot.css");
 @import url("../adapters/generic.css");
+
+@scope ([data-ab-zen="true"]) to ([data-ab-runtime]) {
+  [data-ab-managed="true"]:is([data-ab-badge], [data-ab-ornament], [data-ab-slot="typing-fx"], [data-ab-slot="inner-fx"], [data-ab-particles]) {
+    display: none !important;
+  }
+}

@@ -22,6 +22,7 @@ export function createBubbleEngine(root, options = {}) {
   let hostState = {};
   let signals, observer, timer;
   let mounted = false;
+  let zen = false;
   let rendering = false;
   let mascotRevision = 0;
   const roles = ['user', 'assistant', 'composer'];
@@ -33,8 +34,9 @@ export function createBubbleEngine(root, options = {}) {
     let previous = paint.get(node);
     if (!previous) paint.set(node, previous = new Map());
     if (!previous.has(key)) previous.set(key, { value: get(), priority: property && node.style.getPropertyPriority(key) });
-    if (property && value == null) {
-      node.style.removeProperty(key);
+    if (value == null) {
+      if (property) node.style.removeProperty(key);
+      else if (get() !== null) node.removeAttribute(key);
       return;
     }
     const v = String(value);
@@ -179,6 +181,14 @@ export function createBubbleEngine(root, options = {}) {
       rendering = false;
     }
   }
+  function setZen(enabled) {
+    zen = Boolean(enabled);
+    if (mounted) {
+      write(root, 'data-ab-zen', zen ? 'true' : null);
+      signals.set({ zen });
+    }
+    return zen;
+  }
   function parentEngine() {
     for (let node = root.parentElement; node; node = node.parentElement) {
       if (mountedEngines.has(node)) return mountedEngines.get(node);
@@ -195,6 +205,8 @@ export function createBubbleEngine(root, options = {}) {
     mounted = true;
     write(root, 'data-ab-runtime', 'mounted');
     signals = createSignalHub(root, { mode: recipe.mode, observe: settings.observe, editorSelector });
+    signals.on('zen:toggle', () => setZen(!zen));
+    setZen(zen);
     let hostKey;
     signals.on('change', state => {
       writePaused(state);
@@ -224,6 +236,7 @@ export function createBubbleEngine(root, options = {}) {
   function destroy() {
     if (!mounted) return;
     mounted = false;
+    zen = false;
     mountedEngines.delete(root);
     observer?.disconnect();
     view.clearTimeout(timer);
@@ -235,6 +248,7 @@ export function createBubbleEngine(root, options = {}) {
     parentEngine()?.refresh();
   }
   const api = {
+    setZen, toggleZen: () => setZen(!zen), isZen: () => zen,
     mount, update, destroy, applyRecipe: update, getRecipe: () => structuredClone(recipe),
     refresh(state = {}, patch) {
       hostState = { ...hostState, ...state };

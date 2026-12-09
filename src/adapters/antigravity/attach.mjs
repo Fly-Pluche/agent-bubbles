@@ -89,6 +89,7 @@ function status(root, isVisible) {
 }
 
 const adapter = {
+  editorSelector: '[data-lexical-editor="true"], [id="antigravity.agentSidePanelInputBox"] [contenteditable="true"], [id="antigravity.agentSidePanelInputBox"] textarea, .surface-composer [contenteditable="true"], .surface-composer textarea',
   defaultPersona: 'gemini', syncRoles, personaSources, status,
   effectRoot: root => root.querySelector('[data-testid="conversation-view"]') || root.ownerDocument.body,
   attributes: ['data-testid', 'data-markdown-root', 'data-status', 'data-state', 'data-model-label'],

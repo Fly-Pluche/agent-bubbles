@@ -96,7 +96,7 @@ for (const target of ['generic', 'antigravity']) {
     const options = { recipe, target };
     const js = compileRuntimeScript(options);
     assert.match(js, /^\/\*! agent-bubbles v0\.1\.0 \| MIT License \*\//);
-    assert.ok(js.includes('https://genderswapai.com/zh-CN/ai-gijinka'));
+    assert.doesNotMatch(js, /data:image\/webp|Bundled WebP portraits: AI Gijinka/);
     assert.doesNotThrow(() => new Script(js));
     assert.doesNotMatch(js, /^\s*(?:export\s|import\s)|\b(?:require|import)\s*\(|(?:from\s*|['"])node:/m);
     const css = compileThemeCss(options);
@@ -109,6 +109,17 @@ for (const target of ['generic', 'antigravity']) {
     assert.ok(css.includes('color-mix('));
   });
 }
+
+test('WebP assets and their attribution follow the selected mascot pack', () => {
+  for (const [enabled, assetPack, bundleAllModules, expected] of [
+    [false, 'builtin-chibi', false, false], [true, 'builtin-svg', false, false],
+    [true, 'builtin-chibi', false, true], [false, 'builtin-svg', true, true],
+  ]) {
+    const js = compileRuntimeScript({ recipe: { mascot: { enabled, assetPack } }, bundleAllModules });
+    assert.equal(js.includes('data:image/webp'), expected);
+    assert.equal(js.includes('Bundled WebP portraits: AI Gijinka'), expected);
+  }
+});
 
 test('export-recipe loads a JSON base, applies flags and accepts the exported recipe again', t => {
   const dir = temporary(t);
@@ -270,8 +281,12 @@ async function browserChecks() {
   decoration.textContent = 'spark';
   decoration.remove();
   await waitForObserver();
-  delete root.querySelectorAll;
   check(sweeps === 0, 'managed-only mutations caused ' + sweeps + ' reconciliation queries');
+  input.textContent = 'editing';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await waitForObserver();
+  delete root.querySelectorAll;
+  check(sweeps === 0, 'Antigravity editor input caused ' + sweeps + ' reconciliation queries');
   api.destroy();
   await waitForObserver();
   check(!document.querySelector('[data-ab-managed="true"]'), 'destroy left managed nodes');
@@ -341,7 +356,8 @@ async function genericChecks(createBubbleEngine, createSignalHub) {
   signals.on('composer:input', event => events.push(['input', event]));
   signals.on('composer:send', event => events.push(['send', event]));
   const engine = createBubbleEngine(root, {
-    basePreset: 'imessage', policy: { scope: 'composer-only' },
+    basePreset: 'imessage', policy: { scope: 'composer-only' }, effectRoot: document.body,
+    backdrop: { ambient: 'aurora-glow', effect: 'snowfall', intensity: 0.4 },
     mascot: { enabled: false }, typingFx: { effect: 'pixel-pop', intensity: 1, anchor: 'caret' },
   }).mount();
   const layers = hosts.map(host => host.querySelector('[data-ab-slot="typing-fx"]'));
@@ -393,9 +409,13 @@ async function genericChecks(createBubbleEngine, createSignalHub) {
   check(events.filter(([name]) => name === 'send').length === 1, 'keydown+submit emitted duplicate sends');
   check(layers[1].childElementCount > initialBurst, 'send burst missing');
 
+  const ambient = document.querySelector('[data-ab-layer="backdrop"]');
+  const particles = ambient.querySelector('[data-ab-particles="snowfall"]');
+  check(ambient.checkVisibility() && particles?.firstChild?.checkVisibility(), 'backdrop or snowfall missing');
   reduceMotion.matches = true;
   reduceMotion.dispatchEvent(new Event('change'));
   check(layers.every(layer => layer.hidden && !layer.childElementCount), 'reduced motion left active particles');
+  check(ambient.checkVisibility() && !particles.checkVisibility(), 'reduced motion must hide only particles');
   reduceMotion.matches = false;
   reduceMotion.dispatchEvent(new Event('change'));
   check(layers.every(layer => !layer.hidden), 'effects did not resume');
@@ -404,6 +424,11 @@ async function genericChecks(createBubbleEngine, createSignalHub) {
   const frozen = layers[0].childElementCount;
   edit(0);
   check(layers[0].hidden || layers[0].childElementCount <= frozen, 'quiet composer still emits particles');
+  check(ambient.checkVisibility() && particles.checkVisibility(), 'quiet composer hid the backdrop');
+  document.body.dataset.hasBrowserHole = 'true';
+  engine.refresh();
+  check(!ambient.isConnected, 'body backdrop remained in a browser hole');
+  delete document.body.dataset.hasBrowserHole;
   signals.destroy();
   engine.destroy();
   window.matchMedia = nativeMedia;

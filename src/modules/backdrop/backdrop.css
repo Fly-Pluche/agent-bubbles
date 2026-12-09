@@ -22,6 +22,11 @@
   background: linear-gradient(rgb(0 0 0 / var(--ab-wallpaper-dim, 0)), rgb(0 0 0 / var(--ab-wallpaper-dim, 0))), var(--ab-wallpaper) center / cover no-repeat;
   filter: blur(var(--ab-wallpaper-blur, 0px));
 }
+[data-ab-managed="true"][data-ab-particles] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 [data-ab-particles] > i {
   position: absolute;
   top: -12px;

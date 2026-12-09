@@ -12,7 +12,6 @@ export function mountBackdrop(ctx, config) {
   const slot = slots.ensureSlot(host, 'backdrop', { layer: 'backdrop', prepend: true });
   slot.setAttribute('data-ab-layer', 'backdrop');
   slot.setAttribute('data-ab-ambient', config.ambient);
-  slot.setAttribute('data-ab-particles', config.effect);
   const viewport = host === doc.body || host === doc.documentElement;
   const wasStatic = !viewport && view.getComputedStyle?.(host)?.position === 'static';
   const prior = host.style.position;
@@ -25,7 +24,14 @@ export function mountBackdrop(ctx, config) {
     slot.style.setProperty('--ab-wallpaper-dim', String(config.dim));
     slot.style.setProperty('--ab-wallpaper-blur', config.blur + 'px');
   }
+  const off = manageLayer(ctx, slot, undefined, { respectQuiet: false, respectReducedMotion: false, respectZen: false });
+  let offParticles;
   if (paint && config.intensity > 0) {
+    const wrapper = doc.createElement('span');
+    wrapper.dataset.abManaged = 'true';
+    wrapper.dataset.abParticles = config.effect;
+    slot.append(wrapper);
+    offParticles = manageLayer(ctx, wrapper, undefined, { respectQuiet: false });
     const count = Math.ceil(config.intensity * 54);
     for (let i = 0; i < count; i++) {
       const particle = doc.createElement('i');
@@ -35,11 +41,11 @@ export function mountBackdrop(ctx, config) {
       particle.style.setProperty('--ab-delay', -Math.random() * duration + 's');
       particle.style.setProperty('--ab-drift', Math.round(Math.random() * 72 - 24) + 'px');
       particle.style.opacity = String((0.35 + Math.random() * 0.5) * (0.45 + config.intensity * 0.55));
-      slot.append(particle);
+      wrapper.append(particle);
     }
   }
-  const off = manageLayer(ctx, slot);
   return () => {
+    offParticles?.();
     off();
     slots.removeSlot(host, 'backdrop');
     if (wasStatic && host.style.position === 'relative') host.style.position = prior;

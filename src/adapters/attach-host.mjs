@@ -196,6 +196,7 @@ export function attachHostRuntime(config, host, adapter) {
   }
   const handle = {
     update, applyRecipe: update, destroy, getRecipe: engine.getRecipe,
+    setZen: engine.setZen, toggleZen: engine.toggleZen, isZen: engine.isZen,
     setPreset: basePreset => update({ basePreset }),
     setSurface: surface => update({ surface }), setBackdrop: backdrop => update({ backdrop }),
     setTypingFx: typingFx => update({ typingFx }), setOrnaments: ornaments => update({ ornaments }),

@@ -47,8 +47,8 @@ export function resolveBuildOptions(options) {
 }
 
 export function runtimeAssets(settings, options) {
-  const { recipe, lean, bundleAllModules } = settings;
-  const needsPack = options.characterPack !== false && (!lean || bundleAllModules ||
+  const { recipe, bundleAllModules } = settings;
+  const needsPack = options.characterPack !== false && (bundleAllModules ||
     (recipe.mascot.enabled && recipe.mascot.assetPack === 'builtin-chibi'));
   return options.builtinAvatars ?? (needsPack ? loadCharacterPack(defaultPackPath) : {});
 }

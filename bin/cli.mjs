@@ -8,6 +8,9 @@ import { installToCodexTheme, uninstallFromCodexTheme } from '../src/adapters/an
 import { injectIntoHost } from '../src/adapters/cdp.mjs';
 import { getHost, TARGETS } from '../src/adapters/hosts.mjs';
 import { moduleFlags, optionsFromFlags } from '../src/core/cli-flags.mjs';
+import { runDoctor, formatDoctorReport } from '../src/adapters/doctor.mjs';
+import { launchHost } from '../src/adapters/launch.mjs';
+import { watchHost } from '../src/adapters/watch.mjs';
 import { preview } from './preview.mjs';
 
 const themeFlags = ['recipe', 'preset', 'skin', 'persona', 'mode', 'status', 'snowfall', 'character-pack',
@@ -15,6 +18,9 @@ const themeFlags = ['recipe', 'preset', 'skin', 'persona', 'mode', 'status', 'sn
 const bundleFlags = ['lean', 'bundle-all-modules'];
 const commands = {
   list: [],
+  doctor: ['target', 'port', 'port-file', 'user-dir', 'json'],
+  launch: [...themeFlags, ...bundleFlags, 'target', 'port', 'app-path', 'user-dir', 'wait', 'no-inject', 'dry-run'],
+  watch: [...themeFlags, ...bundleFlags, 'target', 'port', 'port-file', 'user-dir', 'interval', 'clean-on-stop'],
   build: [...themeFlags, ...bundleFlags, 'out', 'target'],
   'export-recipe': [...themeFlags, 'out'],
   preview: ['port'],
@@ -26,6 +32,12 @@ const commands = {
 
 function help() {
   console.log('agent-bubbles <command> [options]\n\n' + Object.keys(commands).join(' | ') +
+    '\n\n  doctor [--target <host>] [--json]     Check Node, saved themes and desktop connections.' +
+    '\n  launch [--target <host>]             Reuse or start a desktop host and apply its theme.' +
+    '\n    --dry-run prints the command. --no-inject only connects. --wait <ms> defaults to 15000.' +
+    '\n    Use --app-path <executable> for a custom desktop install.' +
+    '\n  watch [--target codex,dsh]            Restore themes until Ctrl+C (default target: antigravity).' +
+    '\n    --interval <250..60000> defaults to 2000 ms. --clean-on-stop also removes the theme.' +
     '\n\nRecipe options\n' + themeFlags.map(f => '--' + f).join(' ') +
     '\n\nBuild supports --out <dir>, --target ' + TARGETS.join('|') + ' and --lean.' +
     '\nExport JSON to stdout or use --out <file>.\n' +
@@ -52,7 +64,7 @@ function wallpaperSource(value) {
 
 function parseOptions(command, args) {
   const schema = Object.fromEntries(commands[command].map(key => [key,
-    { type: ['clean', ...bundleFlags].includes(key) ? 'boolean' : 'string' }]));
+    { type: ['clean', 'clean-on-stop', 'json', 'no-inject', 'dry-run', ...bundleFlags].includes(key) ? 'boolean' : 'string' }]));
   const { values } = parseArgs({ args, options: schema });
   if (values.wallpaper !== undefined) values.wallpaper = wallpaperSource(values.wallpaper);
   return optionsFromFlags(values);
@@ -78,6 +90,44 @@ async function main([command, ...args]) {
   const options = parseOptions(command, args);
   switch (command) {
     case 'list': return catalog();
+    case 'doctor': {
+      const report = await runDoctor(options);
+      console.log(options.json ? JSON.stringify(report, null, 2) : formatDoctorReport(report));
+      if (!report.ok) process.exitCode = 1;
+      break;
+    }
+    case 'launch': {
+      const result = await launchHost(options);
+      if (result.action === 'dry-run') console.log(result.displayCommand);
+      else {
+        console.log(`${getHost(result.target).name}: ${result.action} on port ${result.port}.`);
+        if (result.injected) {
+          const { updated, skipped, failed } = result.injection;
+          console.log(`${updated.length} updated, ${skipped.length} skipped, ${failed.length} failed.`);
+          for (const failure of failed) console.error(failure.id + ': ' + failure.error);
+          if (!updated.length || failed.length) process.exitCode = 1;
+        }
+      }
+      break;
+    }
+    case 'watch': {
+      const watcher = watchHost({ ...options, onEvent(event) {
+        if (event.type === 'stopped') console.log('Watch stopped.');
+        else {
+          const detail = event.updated ? event.updated.length + ' window(s)' : event.error;
+          console.log(`${event.target}: ${event.type} ${detail ?? ''}`.replace(/\s+/g, ' ').trim());
+        }
+      } });
+      console.log('Watching ' + watcher.targets.join(', ') + '. Press Ctrl+C to stop.');
+      const stop = () => watcher.stop();
+      process.on('SIGINT', stop);
+      process.on('SIGTERM', stop);
+      try { await watcher.done; } finally {
+        process.off('SIGINT', stop);
+        process.off('SIGTERM', stop);
+      }
+      break;
+    }
     case 'build':
       console.log((await buildArtifacts(options)).join('\n'));
       break;

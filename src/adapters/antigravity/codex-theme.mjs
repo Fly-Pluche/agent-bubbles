@@ -1,17 +1,15 @@
 import fs from 'node:fs';
-import { homedir } from 'node:os';
+import { defaultUserDir } from '../desktop-files.mjs';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { compileThemeCss, compileRuntimeScript } from '../../core/compile.mjs';
-
-const defaultUserDir = () => join(homedir(), '.gemini', 'antigravity', 'codex-theme', 'user');
 
 export function getCodexThemeIntegrationPayload(options = {}) {
   const settings = { ...options, target: 'antigravity' };
   return { css: compileThemeCss(settings), js: compileRuntimeScript(settings) };
 }
 
-function planFile(userDir, type, body) {
+function readMarkedFile(userDir, type) {
   const path = join(userDir, `custom.${type}`);
   const stat = fs.statSync(path, { throwIfNoEntry: false });
   if (stat && !stat.isFile()) throw new Error(`Expected a regular file at ${path}`);
@@ -31,6 +29,20 @@ function planFile(userDir, type, body) {
   const installed = starts.length === 1;
   if (starts.length !== ends.length || starts.length > 1 || first > last) throw new Error(`Ambiguous agent-bubbles markers in ${path}; repair the marked block before retrying.`);
 
+  return { path, stat, source, comment, start, end, first, last, installed };
+}
+
+export function inspectIntegrationFile(userDir, type) {
+  try {
+    const { path, stat, installed } = readMarkedFile(userDir, type);
+    return { path, exists: Boolean(stat), installed, error: null };
+  } catch (error) {
+    return { path: join(userDir, 'custom.' + type), installed: false, error: error.message };
+  }
+}
+
+function planFile(userDir, type, body) {
+  const { path, stat, source, comment, start, end, first, last, installed } = readMarkedFile(userDir, type);
   let prefix = installed ? source.slice(0, first) : source;
   let suffix = installed ? source.slice(last + end.length) : '';
   // Record only bytes we added so files without a final newline round-trip exactly.

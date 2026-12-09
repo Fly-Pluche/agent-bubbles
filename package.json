@@ -45,9 +45,14 @@
     "./adapters/codex-theme": "./src/adapters/antigravity/codex-theme.mjs",
     "./adapters/codex": "./src/adapters/codex/attach.mjs",
     "./adapters/dsh": "./src/adapters/dsh/attach.mjs",
+    "./adapters/doctor": "./src/adapters/doctor.mjs",
+    "./adapters/launch": "./src/adapters/launch.mjs",
     "./adapters/cdp": "./src/adapters/cdp.mjs",
     "./adapters/standalone-cdp": "./src/adapters/antigravity/standalone-cdp.mjs",
+    "./adapters/watch": "./src/adapters/watch.mjs",
+    "./theme.css": "./src/modules/theme.css",
     "./engine": "./src/core/engine.mjs",
+    "./share": "./src/core/share.mjs",
     "./recipe": "./src/core/recipe.mjs",
     "./presets": "./src/presets/index.mjs",
     "./registry": "./src/core/registry.mjs",
@@ -62,9 +67,10 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "check": "node -e \"import('node:fs').then(fs => { import('node:child_process').then(({execFileSync}) => { const walk = d => fs.existsSync(d) ? fs.readdirSync(d, {withFileTypes:true}).flatMap(e => e.isDirectory() ? walk(d+'/'+e.name) : (/\\.mjs$/.test(e.name) ? [d+'/'+e.name] : [])) : []; for (const f of [...walk('src'), ...walk('bin'), ...walk('examples'), ...walk('playground'), ...walk('tests')]) execFileSync(process.execPath, ['--check', f], {stdio:'inherit'}); console.log('Syntax check passed.'); }); })\"",
+    "check": "node -e \"import('node:fs').then(fs => { import('node:child_process').then(({execFileSync}) => { const walk = d => fs.existsSync(d) ? fs.readdirSync(d, {withFileTypes:true}).flatMap(e => e.isDirectory() ? walk(d+'/'+e.name) : (/\\.mjs$/.test(e.name) ? [d+'/'+e.name] : [])) : []; for (const f of [...walk('src'), ...walk('bin'), ...walk('examples'), ...walk('playground'), ...walk('scripts'), ...walk('tests')]) execFileSync(process.execPath, ['--check', f], {stdio:'inherit'}); console.log('Syntax check passed.'); }); })\"",
     "test": "node --test tests/*.test.mjs",
     "preview": "node bin/cli.mjs preview",
+    "build:studio": "node scripts/build-studio.mjs",
     "build": "node bin/cli.mjs build",
     "install-codex": "node bin/cli.mjs install-codex-theme",
     "uninstall-codex": "node bin/cli.mjs uninstall-codex-theme"

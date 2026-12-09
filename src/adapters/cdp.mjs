@@ -15,7 +15,7 @@ export function getDefaultPortFile(target = 'antigravity') {
   return getPortFileCandidates(target)[0];
 }
 
-function parsePort(value) {
+export function parsePort(value) {
   if (!['number', 'string'].includes(typeof value) || !/^\d+$/.test(value) || +value < 1 || +value > 65535) {
     throw new TypeError('Invalid debugging port (expected 1–65535)');
   }
@@ -26,9 +26,9 @@ async function portFromFile(file) {
   return parsePort((await readFile(file, 'utf8')).split(/\r?\n/, 1)[0].trim());
 }
 
-async function listTargets(port) {
+async function listTargets(port, signal = AbortSignal.timeout(5000)) {
   const response = await fetch(`http://127.0.0.1:${port}/json/list`, {
-    redirect: 'error', signal: AbortSignal.timeout(5000),
+    redirect: 'error', signal,
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const targets = await response.json();
@@ -36,7 +36,7 @@ async function listTargets(port) {
   return { port, targets };
 }
 
-async function discover(host, options) {
+async function discover(host, options, signal) {
   if (options.port != null && options.portFile != null) throw new TypeError('Choose either --port or --port-file.');
   const automatic = options.port == null && options.portFile == null;
   let sources;
@@ -54,27 +54,34 @@ async function discover(host, options) {
       const candidate = file !== undefined ? await portFromFile(file) : parsePort(port);
       if (tried.has(candidate)) continue;
       tried.add(candidate);
-      const result = await listTargets(candidate);
+      const result = await listTargets(candidate, signal);
       if (!automatic || result.targets.some(page => pageEndpoint(page, host, candidate))) return result;
       // Electron can leave a port file behind; its port may now belong to another browser.
       firstReachable ??= result;
     } catch (error) {
+      options.signal?.throwIfAborted();
       errors.push(`${file ?? port}: ${error.message}`);
     }
   }
   if (firstReachable) return firstReachable;
-  throw new Error(`Cannot reach ${host.name} using ${errors.join(', ')}. Start ${host.name} with --remote-debugging-port=${host.defaultPort ?? 0}.`);
+  const error = new Error(`Cannot reach ${host.name} using ${errors.join(', ')}. Start ${host.name} with --remote-debugging-port=${host.defaultPort ?? 0}.`);
+  error.code = 'HOST_UNREACHABLE';
+  throw error;
 }
 
-function evaluate(endpoint, expression, hostName) {
+function evaluate(endpoint, expression, hostName, signal, probe = false) {
   return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
     const ws = new WebSocket(endpoint);
+    const abort = () => finish(signal.reason);
+    signal?.addEventListener('abort', abort, { once: true });
     let settled = false;
     const timer = setTimeout(() => finish(new Error(`${hostName} did not answer within 5 seconds.`)), 5000);
     function finish(err, value) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
       if (ws.readyState !== WebSocket.CLOSED) ws.close();
       if (err) reject(err);
       else resolve(value);
@@ -83,6 +90,10 @@ function evaluate(endpoint, expression, hostName) {
     ws.onerror = () => finish(new Error(`Could not connect to the ${hostName} window.`));
     ws.onopen = () => {
       try {
+        if (settled) return;
+        signal?.throwIfAborted();
+        // A dispatched mutation must settle before stop can clean this window.
+        if (!probe) signal?.removeEventListener('abort', abort);
         ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
       } catch (error) { finish(error); }
     };
@@ -100,7 +111,7 @@ function evaluate(endpoint, expression, hostName) {
   });
 }
 
-function themeExpression(host, payload, type) {
+function themeExpression(host, payload, type, digest, probe = false) {
   const hostCheck = `
     if (!(${host.matchesUrl})(location, ${JSON.stringify(type)}, globalThis.document?.title)) return false;
     const target = ${JSON.stringify(host.id)};
@@ -108,7 +119,7 @@ function themeExpression(host, payload, type) {
     if (owned && (owned.target ?? 'antigravity') !== target) return false;
     const styleId = 'agent-bubbles-style';
   `;
-  if (!payload) return `(() => {
+  if (!payload && !probe) return `(() => {
     ${hostCheck}
     if (!owned) return false;
     const hadHandle = Boolean(owned.handle && owned.handle === window.__AGENT_BUBBLES__);
@@ -118,20 +129,29 @@ function themeExpression(host, payload, type) {
     delete window.__AGENT_BUBBLES_STANDALONE__;
     return hadHandle || hadStyle;
   })()`;
-  return `(() => {
+  const legacyOwner = digest ? '' : " && !(owned && target === 'antigravity')";
+  const currentCheck = digest ? `if (owned && owned.digest === ${JSON.stringify(digest)} && owned.style?.isConnected &&
+      owned.handle && owned.handle === window.__AGENT_BUBBLES__) return 'unchanged';` : '';
+  const verified = `
     ${hostCheck}
-    if (!(${host.matchesDocument})() && !(owned && target === 'antigravity')) return false;
+    if (!(${host.matchesDocument})()${legacyOwner}) return false;
+    ${currentCheck}
     if ((window.__AGENT_BUBBLES__ && window.__AGENT_BUBBLES__ !== owned?.handle)
         || (document.getElementById(styleId) && document.getElementById(styleId) !== owned?.style)) {
       throw new Error('An existing Agent Bubbles integration already owns this window.');
-    }
+    }`;
+  if (probe) return `(() => { ${verified} return 'stale'; })()`;
+  return `(() => {
+    ${verified}
     const style = owned?.style ?? document.createElement('style');
     style.id = styleId;
     style.textContent = ${JSON.stringify(payload.css)};
     document.head.append(style);
     try {
+      ${digest ? 'const zen = owned?.handle?.isZen?.();' : ''}
       ${payload.js}
-      window.__AGENT_BUBBLES_STANDALONE__ = { style, handle: window.__AGENT_BUBBLES__, target };
+      ${digest ? 'if (zen) window.__AGENT_BUBBLES__.setZen(true);' : ''}
+      window.__AGENT_BUBBLES_STANDALONE__ = { style, handle: window.__AGENT_BUBBLES__, target${digest ? ', digest: ' + JSON.stringify(digest) : ''} };
     } catch (error) {
       style.remove();
       throw error;
@@ -151,12 +171,34 @@ function pageEndpoint(page, host, port) {
   return endpoint;
 }
 
+export async function probeHost(options = {}) {
+  const host = getHost(options.target ?? 'antigravity');
+  if (!host.matchesUrl) throw new TypeError('Choose a desktop host to probe.');
+  try {
+    const { port, targets } = await discover(host, options, AbortSignal.timeout(1200));
+    const windowCount = targets.filter(page => pageEndpoint(page, host, port)).length;
+    return { target: host.id, reachable: true, port, windowCount, totalTargets: targets.length,
+      status: windowCount ? 'ready' : 'no-chat-window', error: null };
+  } catch (error) {
+    return { target: host.id, reachable: false, port: options.port == null ? host.defaultPort : Number(options.port),
+      windowCount: 0, totalTargets: 0, status: 'unreachable', error: error.message };
+  }
+}
+
 export async function injectIntoHost(options = {}) {
   const host = getHost(options.target ?? 'antigravity');
   if (!host.matchesUrl) throw new TypeError(`CDP injection requires a desktop target, received ${host.id}.`);
-  const { port, targets } = await discover(host, options);
+  const { signal } = options;
+  const digest = options.clean ? undefined : options.watchDigest;
+  if (digest !== undefined && (typeof digest !== 'string' || !digest.length)) {
+    throw new TypeError('watchDigest must be a non-empty string.');
+  }
+  const { port, targets } = await discover(host, options, signal && AbortSignal.any([signal, AbortSignal.timeout(5000)]));
   const settings = { ...options, target: host.id };
-  const payload = options.clean ? null : { css: compileThemeCss(settings), js: compileRuntimeScript(settings) };
+  const compile = () => ({ css: compileThemeCss(settings), js: compileRuntimeScript(settings) });
+  // Ordinary injection keeps its eager validation. Watch compiles only on a stale page.
+  let payload = options.clean || digest ? null : compile();
+  const unchanged = [];
   const expressions = new Map();
   const updated = [];
   const skipped = [];
@@ -168,15 +210,27 @@ export async function injectIntoHost(options = {}) {
       continue;
     }
     try {
-      if (!expressions.has(page.type)) expressions.set(page.type, themeExpression(host, payload, page.type));
-      const changed = await evaluate(endpoint, expressions.get(page.type), host.name);
-      if (changed) updated.push(page.id);
+      if (digest) {
+        const probe = themeExpression(host, null, page.type, digest, true);
+        const state = await evaluate(endpoint, probe, host.name, signal, true);
+        signal?.throwIfAborted();
+        if (state !== 'stale') {
+          (state === 'unchanged' ? unchanged : skipped).push(page.id);
+          continue;
+        }
+        payload ??= compile();
+      }
+      if (!expressions.has(page.type)) expressions.set(page.type, themeExpression(host, payload, page.type, digest));
+      const changed = await evaluate(endpoint, expressions.get(page.type), host.name, signal);
+      if (changed === 'unchanged') unchanged.push(page.id);
+      else if (changed) updated.push(page.id);
       else skipped.push(page.id);
     } catch (error) {
+      signal?.throwIfAborted();
       failed.push({ id: page.id, error: error.message });
     }
   }
-  return { targets: updated, clean: Boolean(options.clean), updated, skipped, failed };
+  return { port, targets: updated, clean: Boolean(options.clean), updated, ...(digest && { unchanged }), skipped, failed };
 }
 
 export const injectIntoAntigravity = (options = {}) => injectIntoHost({ ...options, target: 'antigravity' });

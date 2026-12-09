@@ -42,3 +42,14 @@ export function optionsFromFlags(values) {
   if (values.accent !== undefined && values['color-source'] === undefined) options.surface.colorSource = 'custom';
   return options;
 }
+
+export function shellQuote(value, windows) {
+  if (/^[a-zA-Z0-9_./:=+-]+$/.test(value)) return value;
+  if (windows) {
+    // PowerShell treats typographic quotes as delimiters too.
+    if (/["“”„`$]/u.test(value)) return "'" + value.replace(/['‘’‚‛]/gu, "'$&") + "'";
+    return '"' + value + '"';
+  }
+  if (value.includes('!')) return "'" + value.replaceAll("'", "'\\''") + "'";
+  return '"' + value.replace(/["\\$`]/g, '\\$&') + '"';
+}

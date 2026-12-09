@@ -17,3 +17,6 @@ export { renderChibiSvg } from './personas/chibi-svg.mjs';
 export { generateRuntimeScript } from './adapters/antigravity/runtime.mjs';
 export { injectIntoHost, injectIntoCodex, injectIntoDsh, injectIntoAntigravity } from './adapters/cdp.mjs';
 export { HOSTS, TARGETS, getHost } from './adapters/hosts.mjs';
+export { runDoctor } from './adapters/doctor.mjs';
+export { launchHost } from './adapters/launch.mjs';
+export { watchHost } from './adapters/watch.mjs';

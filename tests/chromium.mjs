@@ -41,7 +41,8 @@ function browserEnv(directory) {
 }
 
 // Each test owns a loopback endpoint, an ephemeral profile and the browser process.
-export async function openTestPage(t, url) {
+export async function openTestPage(t, url, { monitor = false } = {}) {
+  const startUrl = monitor ? 'about:blank' : url;
   const dir = await mkdtemp(join(tmpdir(), 'ab-renderer-'));
   const profile = join(dir, 'profile');
   const cache = join(dir, 'cache');
@@ -49,7 +50,7 @@ export async function openTestPage(t, url) {
   const child = spawn(browser, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run',
     '--disable-background-networking', '--disable-component-update', '--no-default-browser-check',
     '--disable-crash-reporter', '--disable-sync', '--password-store=basic', '--use-mock-keychain',
-    '--user-data-dir=' + profile, '--disk-cache-dir=' + cache, '--remote-debugging-port=0', ...flags, url], {
+    '--user-data-dir=' + profile, '--disk-cache-dir=' + cache, '--remote-debugging-port=0', ...flags, startUrl], {
     env: browserEnv(dir), stdio: 'ignore',
   });
   const closed = once(child, 'close');
@@ -64,24 +65,39 @@ export async function openTestPage(t, url) {
     }
   });
   let port, page;
-  for (let n = 0; n < 150 && !page; n++) {
+  let targets = [];
+  const deadline = Date.now() + 30_000;
+  while (!page && Date.now() < deadline) {
     if (child.exitCode !== null) throw new Error('Headless Chromium exited with ' + child.exitCode);
     try {
       port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0];
-      const targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
-      page = targets.find(item => item.url === url);
+      targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
+      // A fresh browser may substitute its own new-tab URL for about:blank.
+      // Monitored tests navigate explicitly after attaching to this isolated profile.
+      page = targets.find(item => item.url === startUrl) || (monitor && targets.find(item => item.type === 'page'));
     } catch (error) {
       if (!['ENOENT', 'ECONNREFUSED'].includes(error.code ?? error.cause?.code)) throw error;
     }
     if (!page) await delay(100);
   }
-  assert.ok(page, 'Chromium did not open the fixture');
+  assert.ok(page, 'Chromium did not open the fixture (debugging port ' + (port || 'unavailable') +
+    ', targets: ' + JSON.stringify(targets.map(item => [item.type, item.url])) + ')');
   ws = new WebSocket(page.webSocketDebuggerUrl);
   await once(ws, 'open');
   const pending = new Map();
   let id = 0;
+  const errors = [];
   ws.addEventListener('message', event => {
     const reply = JSON.parse(event.data);
+    if (reply.method === 'Runtime.exceptionThrown') {
+      const details = reply.params.exceptionDetails;
+      errors.push(details.exception?.description || details.text);
+    }
+    if (reply.method === 'Network.responseReceived' && reply.params.response.status >= 400) {
+      const { status, url } = reply.params.response;
+      errors.push(status + ' ' + url);
+    }
+    if (reply.method === 'Log.entryAdded' && reply.params.entry.source === 'security') errors.push(reply.params.entry.text);
     if (!pending.has(reply.id)) return;
     const { resolve, reject, timeout } = pending.get(reply.id);
     clearTimeout(timeout);
@@ -90,17 +106,18 @@ export async function openTestPage(t, url) {
     if (error) reject(new Error(error));
     else resolve(reply.result?.result?.value);
   });
-  function evaluate(expression) {
+  function send(method, params = {}) {
     return new Promise((resolve, reject) => {
       const request = ++id;
       const timeout = setTimeout(() => {
         pending.delete(request);
-        reject(new Error('Chromium did not answer Runtime.evaluate'));
+        reject(new Error('Chromium did not answer ' + method));
       }, 10_000);
       pending.set(request, { resolve, reject, timeout });
-      ws.send(JSON.stringify({ id: request, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+      ws.send(JSON.stringify({ id: request, method, params }));
     });
   }
+  const evaluate = expression => send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
   async function waitFor(expression) {
     for (let n = 0; n < 200; n++) {
       const result = await evaluate(expression);
@@ -109,5 +126,11 @@ export async function openTestPage(t, url) {
     }
     throw new Error('Timed out waiting for ' + expression);
   }
-  return { evaluate, waitFor };
+  if (monitor) {
+    await send('Runtime.enable');
+    await send('Network.enable');
+    await send('Log.enable');
+    await send('Page.navigate', { url });
+  }
+  return { evaluate, waitFor, errors, debuggingPort: Number(port) };
 }

@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { request } from 'node:http';
+import { createServer, request } from 'node:http';
 import { once } from 'node:events';
 import fs, { existsSync } from 'node:fs';
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { probeHost } from '../src/adapters/cdp.mjs';
 import { preview } from '../bin/preview.mjs';
 
 const applyRoute = '/api/apply-codex-theme';
@@ -169,4 +170,132 @@ test('Studio refuses symbolic links for a saved recipe or a host customization f
     await rm(link);
   }
   assert.equal(existsSync(join(s.userDir, 'custom.css')), false);
+});
+
+test('Studio serves the seven recipe JSON files with GET and HEAD', async t => {
+  const s = await studio(t);
+  const directory = new URL('../examples/recipes/', import.meta.url);
+  const files = fs.readdirSync(directory);
+  assert.equal(files.length, 7);
+  for (const file of files) {
+    const path = '/examples/recipes/' + file;
+    const response = await s.http(path);
+    assert.equal(response.status, 200);
+    assert.match(response.headers['content-type'], /application\/json/);
+    assert.equal(response.body, await readFile(new URL(file, directory), 'utf8'));
+    const head = await s.http(path, { method: 'HEAD' });
+    assert.equal(head.status, 200);
+    assert.equal(head.body, '');
+    assert.equal((await s.post(path)).status, 405);
+  }
+  assert.equal((await s.http('/examples/custom-character-pack.json')).status, 404);
+});
+
+test('host-status probes discovery only and Apply reports each window on the selected port', async t => {
+  const s = await studio(t);
+  const port = 54329;
+  const status = target => s.http('/api/host-status?target=' + target + '&port=' + port);
+  const post = (target, route = 'apply-host', selectedPort = port) => s.post('/api/' + route, {},
+    JSON.stringify({ target, port: selectedPort, recipe: { basePreset: 'winter-snow' } }));
+  const info = body => JSON.parse(body.body);
+  for (const invalid of ['generic', 'unknown']) assert.equal((await status(invalid)).status, 400);
+  for (const invalid of ['', '-1', '65536', '0', '22.2', 'abc']) {
+    assert.equal((await s.http('/api/host-status?target=dsh&port=' + invalid)).status, 400);
+    if (invalid) {
+      assert.equal((await post('dsh', 'apply-host', invalid)).status, 400);
+      assert.equal((await post('dsh', 'uninstall-host', invalid)).status, 400);
+    }
+  }
+  assert.equal((await s.http('/api/host-status?target=codex', { headers: { host: 'foreign.invalid' } })).status, 403);
+  let pages = [];
+  let offline = false;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'http://127.0.0.1:' + port + '/json/list');
+    assert.equal(options.redirect, 'error');
+    if (offline) throw new Error('Offline fixture');
+    return Response.json(pages);
+  });
+  const sockets = [];
+  const previous = globalThis.WebSocket;
+  globalThis.WebSocket = class {
+    constructor(endpoint) {
+      this.id = endpoint.pathname.split('/').at(-1);
+      sockets.push(this.id);
+      queueMicrotask(() => this.onopen());
+    }
+    send() {
+      const reply = this.id === 'closed' ? { error: { message: 'Fixture window closed' } } : { result: { result: { value: true } } };
+      this.onmessage({ data: JSON.stringify({ id: 1, ...reply }) });
+    }
+    close() {}
+  };
+  t.after(() => { globalThis.WebSocket = previous; });
+  const ag = info(await status('antigravity'));
+  assert.equal(ag.codexThemeInstalled, false);
+  assert.equal(ag.cdp.status, 'no-chat-window');
+  for (const [target, url, defaultPort] of [['dsh', 'dsh-app://app/', 9224], ['codex', 'app://-/', 9223]]) {
+    const page = id => ({ id, url, type: 'page', webSocketDebuggerUrl: 'ws://localhost:' + port + '/devtools/page/' + id });
+    pages = [{ ...page('helper'), type: 'worker' }];
+    assert.deepEqual(info(await status(target)), { ok: true, target, defaultPort, port, reachable: true,
+      windowCount: 0, totalTargets: 1, status: 'no-chat-window', error: null });
+    const zero = await post(target);
+    assert.equal(zero.status, 200);
+    const saved = info(zero);
+    assert.equal(saved.ok, false);
+    assert.equal(saved.applied, false);
+    assert.equal(saved.saved, true);
+    assert.deepEqual(saved.skipped, ['helper']);
+    assert.deepEqual(saved.updated, []);
+    assert.deepEqual(JSON.parse(await readFile(saved.recipePath)), saved.recipe);
+
+    pages.push(page('closed'));
+    const failed = info(await post(target));
+    assert.equal(failed.ok, false);
+    assert.deepEqual(failed.failed, [{ id: 'closed', error: 'Fixture window closed' }]);
+    pages.push(page('chat'));
+    const before = sockets.length;
+    const ready = info(await status(target));
+    assert.equal(ready.status, 'ready');
+    assert.equal(ready.windowCount, 2);
+    assert.equal(ready.totalTargets, 3);
+    assert.equal(sockets.length, before, 'probe opened a WebSocket');
+    const partial = info(await post(target));
+    assert.ok(partial.applied && partial.ok && partial.partial && partial.saved);
+    assert.deepEqual(partial.updated, ['chat']);
+    assert.deepEqual(partial.failed, failed.failed);
+    assert.equal(partial.port, port);
+
+    pages = [page('chat')];
+    const full = info(await post(target));
+    assert.ok(full.applied && full.ok && full.saved);
+    assert.equal(full.partial, false);
+    assert.deepEqual(full.updated, ['chat']);
+    assert.deepEqual(full.failed, []);
+    const clean = info(await post(target, 'uninstall-host'));
+    assert.equal(clean.clean, true);
+    assert.equal(clean.port, port);
+    assert.deepEqual(clean.updated, ['chat']);
+  }
+  offline = true;
+  const unreachable = info(await status('codex'));
+  assert.equal(unreachable.status, 'unreachable');
+  assert.equal(unreachable.reachable, false);
+  assert.match(unreachable.error, /Offline fixture/);
+  const failure = await post('codex');
+  assert.equal(failure.status, 400);
+  assert.equal(info(failure).ok, false);
+});
+
+test('probeHost times out when a loopback discovery endpoint leaves the response open', { timeout: 4500 }, async t => {
+  const calls = [];
+  const server = createServer(req => calls.push([req.method, req.url]));
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const port = server.address().port;
+  const result = await probeHost({ target: 'dsh', port });
+  assert.deepEqual(calls, [['GET', '/json/list']]);
+  assert.equal(result.status, 'unreachable');
+  assert.equal(result.reachable, false);
+  assert.equal(result.port, port);
+  assert.match(result.error, /timeout/i);
 });

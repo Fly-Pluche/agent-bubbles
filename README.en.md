@@ -15,7 +15,7 @@
 
 <p>
   Mix bubble surfaces, glass blur, ambient backdrops, caret typing effects, ornaments &amp; per-model chibi companions from one portable JSON recipe.<br>
-  Never modifies signed app bundles — applies live via local CDP or <code>antigravity-codex-theme</code>, with 7 presets and 83 automated tests (PRs welcome for more clients).
+  Never modifies signed app bundles — applies live via local CDP or <code>antigravity-codex-theme</code>, with 7 presets and 120+ automated tests (PRs welcome for more clients).
 </p>
 
 <p>
@@ -28,9 +28,9 @@
 </p>
 
 <p>
-  <a href="#-quickstart"><img src="https://img.shields.io/static/v1?label=STUDIO&message=npm%20run%20preview&color=2B7FFF&style=for-the-badge&labelColor=181818&logo=gnubash&logoColor=white" alt="Studio Preview"></a>
+  <a href="https://fly-pluche.github.io/agent-bubbles/"><img src="https://img.shields.io/static/v1?label=ONLINE%20STUDIO&message=TRY%20LIVE&color=2B7FFF&style=for-the-badge&labelColor=181818&logo=googlechrome&logoColor=white" alt="Online Studio"></a>
   <a href="#-install-with-an-ai-agent"><img src="https://img.shields.io/static/v1?label=AI%20ONE-CLICK&message=AGENT%20PROMPT&color=0D9488&style=for-the-badge&labelColor=181818&logo=googlegemini&logoColor=white" alt="AI One-Click Install"></a>
-  <a href="#-presets--ready-to-use-recipes"><img src="https://img.shields.io/static/v1?label=RECIPES&message=7%20PRESETS&color=6366F1&style=for-the-badge&labelColor=181818&logo=codesandbox&logoColor=white" alt="7 Presets & Recipes"></a>
+  <a href="#-presets--ready-to-use-recipes"><img src="https://img.shields.io/static/v1?label=THEMES&message=9%20FEATURED&color=6366F1&style=for-the-badge&labelColor=181818&logo=codesandbox&logoColor=white" alt="9 Featured Themes"></a>
 </p>
 
 </div>
@@ -46,18 +46,11 @@ https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
 Copy and paste the prompt below to your agent in **Antigravity, Codex Desktop, or DSH Harness** — it will clone, configure, and apply a theme automatically:
 
 ```text
-Please install and set up Agent Bubbles (https://github.com/Fly-Pluche/agent-bubbles.git) on my machine:
-1. Check that Node.js >= 22.13 is available (zero npm dependencies needed), then clone the repo locally.
-2. Detect which desktop harness I am using (or ask me if unclear) and apply the matching showcase recipe:
-   - Antigravity (persistent via antigravity-codex-theme):
-     node bin/cli.mjs install-codex-theme --recipe examples/recipes/obsidian-starlight-cyber.json
-     (or standalone CDP: launch Antigravity with --remote-debugging-port=0, then run `node bin/cli.mjs inject --recipe examples/recipes/obsidian-starlight-cyber.json`)
-   - Codex Desktop (macOS: open -a "/Applications/ChatGPT.app" --args --remote-debugging-port=9223):
-     node bin/cli.mjs inject --target codex --port 9223 --recipe examples/recipes/night-sakura-velvet.json
-   - DSH Harness Desktop (macOS: open -a "/Applications/DSH Desktop.app" --args --remote-debugging-port=9224):
-     node bin/cli.mjs inject --target dsh --port 9224 --recipe examples/recipes/arctic-frost-whale.json
-3. Start the local Customizer Studio (`npm run preview`) and give me the http://127.0.0.1:4173/ link so I can tweak and 1-click apply themes across hosts.
-Note: Never modify signed .app bundles or app.asar files.
+Clone https://github.com/Fly-Pluche/agent-bubbles.git and check for Node.js 22.13+.
+Identify my desktop host (antigravity, codex or dsh) and run node bin/cli.mjs doctor --target <host>.
+Use node bin/cli.mjs launch --target <host> to apply my saved theme or the default.
+If I use Antigravity with the codex-theme plugin, use install-codex-theme for persistence.
+Start npm run preview -- --port 0 and give me the local Studio address printed in the terminal.
 ```
 
 ---
@@ -72,7 +65,9 @@ cd agent-bubbles
 npm run preview
 ```
 
-Open `http://127.0.0.1:4173/` (supports **EN / 中文** and **Light / Dark**). Pick a target host at the top, mix any preset or module live, then click **Apply** or **Export recipe**.
+Open the address Studio prints (default port `4173`, or use `npm run preview -- --port 0` for an available port), or try the zero-install **[Online Studio](https://fly-pluche.github.io/agent-bubbles/)**. Pick from **9 featured themes** covering all 7 visual styles, then edit with **Undo/Redo** and a separate draft for each host. Toggle **Zen mode** in Live Preview to see just the bubbles and static backdrop. Save or apply the recipe locally, export JSON, or copy a shareable `#r=v1.…` link.
+
+From a source checkout, `npm run build:studio` builds the static Online Studio in `dist-studio/` for GitHub Pages via `.github/workflows/pages.yml`. The online version supports preview, sharing and export. Use local Studio for desktop Apply.
 
 ![Agent Bubbles Customizer Studio with multi-host selector, saved themes, and live preview.](docs/hero-studio.png)
 
@@ -112,37 +107,23 @@ Switch to original MIT SVGs (`--mascot builtin-svg`) or drop in your own PNG / W
 
 ## 🖥️ Desktop CLI Usage
 
-### 1. Antigravity
-
-- **Persistent (recommended, with `antigravity-codex-theme` enabled)**:
-  ```sh
-  node bin/cli.mjs install-codex-theme --recipe examples/recipes/obsidian-starlight-cyber.json
-  node bin/cli.mjs uninstall-codex-theme
-  ```
-- **Standalone CDP (no host plugin needed)**: quit Antigravity, relaunch with `--remote-debugging-port=0`, then run:
-  ```sh
-  node bin/cli.mjs inject --recipe examples/recipes/obsidian-starlight-cyber.json
-  node bin/cli.mjs clean-inject
-  ```
-
-### 2. Codex Desktop & DSH Harness Desktop
-
-Fully quit the app, relaunch with a local debugging port, then inject (reloading a window clears the standalone theme):
-
-| Platform | Codex Desktop | DSH Harness Desktop |
-| --- | --- | --- |
-| **macOS** | `open -a "/Applications/ChatGPT.app" --args --remote-debugging-port=9223` | `open -a "/Applications/DSH Desktop.app" --args --remote-debugging-port=9224` |
-| **Windows (PS)** | `& "C:\path\to\Codex.exe" --remote-debugging-port=9223` | `& "C:\path\to\DSH Desktop.exe" --remote-debugging-port=9224` |
-| **Linux** | `/path/to/codex-desktop --remote-debugging-port=9223` | `/path/to/dsh-desktop --remote-debugging-port=9224` |
+Use `doctor` to check the connection. `launch` starts or reuses the desktop app and applies its saved recipe in one command. If the app is already running without debugging, save your work and quit it before launching. Use `--app-path` for a custom install.
 
 ```sh
-# Inject themes
-node bin/cli.mjs inject --target codex --port 9223 --recipe examples/recipes/night-sakura-velvet.json
-node bin/cli.mjs inject --target dsh   --port 9224 --recipe examples/recipes/arctic-frost-whale.json
+node bin/cli.mjs doctor --target codex
+node bin/cli.mjs launch --target codex
+node bin/cli.mjs watch --target codex,dsh
+```
 
-# Clean up cleanly
-node bin/cli.mjs clean-inject --target codex --port 9223
-node bin/cli.mjs clean-inject --target dsh   --port 9224
+Keep `watch` running to recover after reloads, new windows and app restarts with debugging enabled. Without theme flags it follows the recipe saved for each host in Studio. Ctrl+C stops recovery. Add `--clean-on-stop` to remove the standalone theme on exit.
+
+For a single application or removal, use `inject` and `clean-inject`. For persistent Antigravity integration, enable custom CSS/JS in `antigravity-codex-theme` and use the installer.
+
+```sh
+node bin/cli.mjs inject --target dsh --port 9224 --recipe examples/recipes/arctic-frost-whale.json
+node bin/cli.mjs clean-inject --target dsh --port 9224
+node bin/cli.mjs install-codex-theme --recipe examples/recipes/obsidian-starlight-cyber.json
+node bin/cli.mjs uninstall-codex-theme
 ```
 
 ---
@@ -153,6 +134,7 @@ node bin/cli.mjs clean-inject --target dsh   --port 9224
 ### Embed in Your Own Web Chat (Web SDK)
 If you are building your own web-based AI chat frontend, tag `data-ab-role="user" | "assistant" | "composer"` and mount the zero-dependency engine directly:
 ```js
+import 'agent-bubbles/theme.css';
 import { createBubbleEngine } from 'agent-bubbles/engine';
 
 const chat = createBubbleEngine(document.querySelector('#chat'), {
@@ -160,7 +142,10 @@ const chat = createBubbleEngine(document.querySelector('#chat'), {
 });
 chat.mount();
 chat.applyRecipe({ surface: { opacity: 0.82, blur: 14 }, typingFx: { effect: 'sparkles' } });
+chat.setZen(true);
 ```
+
+Use `chat.toggleZen()`, `chat.isZen()` or **Alt+Shift+Z** outside an editor. Zen applies to the current window and preserves the recipe. The `agent-bubbles/share` entry point exports `encodeShareRecipe` and `decodeShareRecipe` for Studio-compatible links.
 
 ### Build & Export Recipes
 ```sh

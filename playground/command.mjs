@@ -1,4 +1,4 @@
-import { moduleFlags, optionsFromFlags } from '../src/core/cli-flags.mjs';
+import { moduleFlags, optionsFromFlags, shellQuote } from '../src/core/cli-flags.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
 import { getHost } from '../src/adapters/hosts.mjs';
 
@@ -7,17 +7,6 @@ export function sameValues(a, b) {
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && sameValues(a[key], b[key]));
-}
-
-function shellQuote(value, windows) {
-  if (/^[a-zA-Z0-9_./:=+-]+$/.test(value)) return value;
-  if (windows) {
-    // PowerShell treats typographic quotes as delimiters too.
-    if (/["“”„`$]/u.test(value)) return "'" + value.replace(/['‘’‚‛]/gu, "'$&") + "'";
-    return '"' + value + '"';
-  }
-  if (value.includes('!')) return "'" + value.replaceAll("'", "'\\''") + "'";
-  return '"' + value.replace(/["\\$`]/g, '\\$&') + '"';
 }
 
 function flagsFor(recipe) {
@@ -43,7 +32,7 @@ function flagsFor(recipe) {
   return sameValues(restored, recipe) ? flags : null;
 }
 
-export function commandFor(recipe, studioInfo, target = 'antigravity') {
+export function commandFor(recipe, studioInfo, target = 'antigravity', { port } = {}) {
   const host = getHost(target);
   if (target === 'generic') throw new Error('Choose a desktop host for the Studio install command.');
   const cliPath = studioInfo.cliPath || 'bin/cli.mjs';
@@ -57,12 +46,16 @@ export function commandFor(recipe, studioInfo, target = 'antigravity') {
     themeArgs.push('--recipe', useSavedFile ? studioInfo.savedRecipePath : 'recipe.json');
   }
   const format = (...args) => ['node', cliPath, ...args, ...themeArgs].map(arg => shellQuote(arg, windows)).join(' ');
-  const portArgs = target === 'antigravity' ? [] : ['--port', String(host.defaultPort)];
+  const debugPort = port || host.defaultPort;
+  if (debugPort != null && (!/^\d+$/.test(debugPort) || +debugPort < 1 || +debugPort > 65535)) {
+    throw new TypeError('Invalid debugging port (expected 1–65535)');
+  }
+  const portArgs = debugPort == null ? [] : ['--port', String(debugPort)];
   const standaloneCommand = format('inject', '--target', target, ...portArgs);
   return {
     command: target === 'antigravity' ? format('install-codex-theme') : standaloneCommand,
     needsRecipeFile: !flags,
     standaloneCommand,
-    launchCommand: host.launch[studioInfo.platform] || '',
+    launchCommand: (host.launch[studioInfo.platform] || '').replace(/--remote-debugging-port=\d+/, '--remote-debugging-port=' + (debugPort ?? 0)),
   };
 }

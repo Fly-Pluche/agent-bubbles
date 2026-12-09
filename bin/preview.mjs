@@ -1,21 +1,21 @@
 import { createServer } from 'node:http';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { lstatSync, readFileSync, statSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { defaultUserDir, codexThemeInstalled, recipePathForTarget } from '../src/adapters/desktop-files.mjs';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { compileThemeCss } from '../src/core/compile.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
 import { installToCodexTheme, uninstallFromCodexTheme } from '../src/adapters/antigravity/codex-theme.mjs';
-import { injectIntoHost } from '../src/adapters/cdp.mjs';
+import { getHost } from '../src/adapters/hosts.mjs';
+import { injectIntoHost, parsePort, probeHost } from '../src/adapters/cdp.mjs';
 
 const DESKTOP_TARGETS = ['antigravity', 'codex', 'dsh'];
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const cliPath = resolve(root, 'bin/cli.mjs');
-const defaultUserDir = () => join(homedir(), '.gemini', 'antigravity', 'codex-theme', 'user');
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
 const types = {
   '.mjs': 'text/javascript; charset=utf-8',
@@ -27,15 +27,6 @@ const types = {
   '.gif': 'image/gif',
   '.svg': 'image/svg+xml',
 };
-
-function codexThemeInstalled(userDir) {
-  // Studio itself creates user/custom.css. Only the host ships the core directory.
-  return statSync(resolve(userDir, '../core'), { throwIfNoEntry: false })?.isDirectory() === true;
-}
-
-function recipePathForTarget(userDir, target) {
-  return join(userDir, target === 'antigravity' ? 'agent-bubbles.recipe.json' : `agent-bubbles.${target}.recipe.json`);
-}
 
 function readSavedRecipes(userDir) {
   const savedRecipes = {};
@@ -102,7 +93,22 @@ export async function preview(port = 4173, { userDir = defaultUserDir() } = {}) 
         sendJson(res, 403, { ok: false, error: 'Invalid Studio host.' });
         return;
       }
-      const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      const url = new URL(req.url, 'http://localhost');
+      const path = decodeURIComponent(url.pathname);
+      if (path === '/api/host-status' && req.method === 'GET') {
+        try {
+          const target = url.searchParams.get('target');
+          if (!DESKTOP_TARGETS.includes(target)) throw new Error('Unsupported target host: ' + target);
+          const port = url.searchParams.has('port') ? parsePort(url.searchParams.get('port')) : undefined;
+          const cdp = await probeHost({ target, port });
+          sendJson(res, 200, target === 'antigravity'
+            ? { ok: true, target, codexThemeInstalled: codexThemeInstalled(userDir), cdp }
+            : { ok: true, defaultPort: getHost(target).defaultPort, ...cdp });
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: error.message });
+        }
+        return;
+      }
       if (path === '/api/studio-info' && req.method === 'GET') {
         const installed = codexThemeInstalled(userDir);
         const { savedRecipes, savedRecipePaths } = readSavedRecipes(userDir);
@@ -132,13 +138,14 @@ export async function preview(port = 4173, { userDir = defaultUserDir() } = {}) 
           if (!DESKTOP_TARGETS.includes(target)) {
             throw Object.assign(new Error(`Unsupported target host: ${target}`), { statusCode: 400 });
           }
+          const port = body?.port == null || body.port === '' ? undefined : parsePort(body.port);
           if (path === '/api/uninstall-codex-theme' || (path === '/api/uninstall-host' && target === 'antigravity')) {
             const result = uninstallFromCodexTheme({ userDir, studio: true });
             sendJson(res, 200, { ok: true, target: 'antigravity', codexThemeInstalled: installed, ...result });
             return;
           }
           if (path === '/api/uninstall-host') {
-            const result = await injectIntoHost({ target, port: body?.port, clean: true });
+            const result = await injectIntoHost({ target, port, clean: true });
             sendJson(res, 200, { ok: true, target, ...result });
             return;
           }
@@ -153,9 +160,12 @@ export async function preview(port = 4173, { userDir = defaultUserDir() } = {}) 
             sendJson(res, 200, { ok: true, target: 'antigravity', recipePath, codexThemeInstalled: installed, recipe, ...result });
             return;
           }
-          const result = await injectIntoHost({ target, port: body?.port, recipe });
           const savedPath = await writeSavedRecipeAtomic(userDir, target, recipe);
-          sendJson(res, 200, { ok: true, target, recipePath: savedPath, recipe, ...result });
+          const result = await injectIntoHost({ target, port, recipe });
+          const applied = result.updated.length > 0;
+          sendJson(res, 200, { ok: applied, applied, partial: applied && result.failed.length > 0,
+            saved: true, target, recipePath: savedPath, recipe, ...result,
+            ...(!applied && { error: 'No chat windows were updated. Open a chat and check the debugging port.' }) });
         } catch (error) {
           sendJson(res, error.statusCode ?? 400, { ok: false, error: error.message || 'Apply failed.' });
         }
@@ -173,9 +183,12 @@ export async function preview(port = 4173, { userDir = defaultUserDir() } = {}) 
       }
       const routePath = path === '/' ? '/playground/index.html' : path;
       const type = types[extname(routePath)];
-      if (!type || !/^\/(src|playground|assets)\//.test(routePath)) throw new Error('Missing route');
+      const recipeRoute = /^\/examples\/recipes\/[a-z0-9-]+\.json$/.test(routePath);
+      if (!type || (!recipeRoute && !/^\/(src|playground|assets)\//.test(routePath))) throw new Error('Missing route');
       const file = await realpath(resolve(root, '.' + routePath));
-      if (!['src', 'playground', 'assets'].some(dir => file.startsWith(resolve(root, dir) + sep))) throw new Error('Missing file');
+      if (recipeRoute && !file.endsWith('.json')) throw new Error('Missing recipe');
+      const allowedDirs = recipeRoute ? ['examples/recipes'] : ['src', 'playground', 'assets'];
+      if (!allowedDirs.some(dir => file.startsWith(resolve(root, dir) + sep))) throw new Error('Missing file');
       let data = await readFile(file);
       const headers = { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
       if (type === types['.html']) {

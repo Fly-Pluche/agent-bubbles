@@ -21,6 +21,8 @@ button:disabled, input:disabled { opacity: .55; cursor: default }
 :focus-visible, label:has(> input:focus-visible) { outline: 3px solid var(--active); outline-offset: 3px }
 .sr, .mode input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 [hidden] { display: none !important }
+html[data-studio-mode="online"] [data-local-only], html:not([data-studio-mode="online"]) #online-badge { display: none }
+#online-badge { display: inline-block; margin-top: 6px; color: var(--active); font-size: .85rem }
 .shell, #fallback { width: min(1220px, calc(100% - 64px)); margin-inline: auto }
 .mast { background: var(--paper); border-bottom: 1px solid var(--line) }
 .mast-inner, .heading, .section-title, .window-bar, .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px }
@@ -34,9 +36,11 @@ button:disabled, input:disabled { opacity: .55; cursor: default }
 .mode label { position: relative; cursor: pointer }
 .mode span { display: block; padding: 3px 9px; border-radius: 6px; color: var(--muted); font-size: 13px }
 .mode input:checked + span { background: var(--paper); color: var(--ink); box-shadow: 0 1px 4px #25233f22 }
-.heading { margin: 30px 0 24px }
-h1 { font: 680 clamp(30px, 5vw, 52px)/1 "Bricolage Grotesque", "Avenir Next", sans-serif; letter-spacing: -.065em }
+.heading { margin: 26px 0 20px; flex-wrap: wrap; gap: 12px 20px }
+h1 { font: 680 clamp(30px, 5vw, 52px)/1.05 "Bricolage Grotesque", "Avenir Next", sans-serif; letter-spacing: -.065em; white-space: nowrap }
 h2 { font-size: 1.14rem; letter-spacing: -.035em; line-height: 1.2 }
+#undo-recipe, #redo-recipe { padding-inline: .55em; font-size: 1.05rem }
+#recipe-size { margin-inline-start: .35em; font-variant-numeric: tabular-nums }
 .actions { justify-content: flex-start; gap: 6px; flex-wrap: wrap }
 .primary { background: var(--ink); border-color: var(--ink); color: var(--paper) }
 #notice { color: var(--active); font-size: .9rem; overflow-wrap: anywhere }
@@ -148,3 +152,15 @@ code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
 @media (prefers-reduced-motion: reduce) {
   .panel > summary::after { transition: none }
 }
+
+.window-bar { flex-wrap: wrap; gap: 8px }
+.window-bar h2 { margin-right: auto }
+.host-probe, .port-field { display: inline-flex; align-items: center; gap: 4px; font-size: .78rem }
+#target-port { width: 6ch; box-sizing: content-box; padding: 5px; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); background: var(--paper) }
+#host-status { background: var(--tint); padding: 4px 7px; border-radius: 10px }
+#refresh-host-status { padding: 3px 6px }
+#notice[data-tone="success"] { color: light-dark(#21693c, #8edca5) }
+#notice[data-tone="warning"] { color: light-dark(#845309, #ffd58a) }
+
+#toggle-zen { padding: 4px 9px; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: .8rem; color: inherit; background: transparent; cursor: pointer }
+#toggle-zen[aria-pressed=true] { border-color: var(--active); background: var(--tint) }

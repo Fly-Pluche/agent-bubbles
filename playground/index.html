@@ -26,26 +26,37 @@
       </div>
     </div></header>
     <main id="main" class="shell">
-      <div class="heading"><h1 data-i18n="studioTitle">Customizer Studio</h1><div class="actions">
+      <div class="heading"><div><h1 data-i18n="studioTitle">Customizer Studio</h1>
+        <span id="online-badge" data-i18n="onlineBadge">Online Studio · Share &amp; Export</span>
+      </div><div class="actions">
+        <button type="button" id="undo-recipe" aria-label="Undo theme edit" title="Undo theme edit" disabled>↶</button>
+        <button type="button" id="redo-recipe" aria-label="Redo theme edit" title="Redo theme edit" disabled>↷</button>
         <select id="target-host-top" aria-label="Target host">
           <option value="antigravity">Antigravity</option>
           <option value="codex">Codex Desktop</option>
           <option value="dsh">DSH Harness</option>
         </select>
-        <button type="button" class="primary" data-apply-live data-i18n="applyLive">Apply to Antigravity</button>
-        <button type="button" id="save-recipe" data-i18n="saveRecipe">Save theme</button>
+        <label class="port-field" data-local-only hidden><span data-i18n="portLabel">Port</span>
+          <input id="target-port" type="text" inputmode="numeric" pattern="[0-9]+" size="5">
+        </label>
+        <span class="host-probe" data-local-only><output id="host-status" aria-live="polite"></output>
+          <button id="refresh-host-status" type="button">↻</button>
+        </span>
+        <button type="button" class="primary" data-apply-live data-local-only data-i18n="applyLive">Apply to Antigravity</button>
+        <button type="button" id="save-recipe" data-local-only data-i18n="saveRecipe">Save theme</button>
+        <button type="button" id="share-link" data-i18n="shareLink">Share link</button>
         <button type="button" id="import" data-i18n="importRecipe">Import recipe</button><input type="file" id="recipe-file" accept=".json,application/json" hidden>
         <button type="button" data-export data-i18n="exportRecipe">Export recipe</button>
         <button type="button" id="reset" data-i18n="reset" title="Restore the selected preset">Reset</button>
       </div></div>
       <p id="notice" role="status" aria-live="polite"></p>
-      <section class="my-themes" id="my-themes" aria-labelledby="my-themes-title">
+      <section class="my-themes" id="my-themes" data-local-only aria-labelledby="my-themes-title">
         <div class="section-title"><h2 id="my-themes-title" data-i18n="myThemesTitle">Current &amp; My Themes</h2><span id="custom" data-i18n="customBadge" hidden>Custom</span></div>
         <div id="my-theme-strip" class="my-theme-strip"></div>
       </section>
-      <section class="presets" aria-labelledby="preset-title">
-        <div class="section-title"><h2 id="preset-title" data-i18n="quickPresets">Quick presets</h2></div>
-        <div id="preset-strip" class="preset-strip"></div>
+      <section class="presets" aria-labelledby="featured-title">
+        <div class="section-title"><h2 id="featured-title" data-i18n="featuredTitle">Featured themes</h2></div>
+        <div id="featured-strip" class="my-theme-strip"></div>
       </section>
 
       <nav class="mobile-nav" aria-label="Studio sections"><a href="#preview" data-i18n="livePreview">Live preview</a><a href="#inspector" data-i18n="inspector">Inspector</a><a href="#install-title" data-i18n="cliAndRecipe">CLI &amp; recipe</a></nav>
@@ -53,7 +64,10 @@
         <aside id="inspector" class="inspector" aria-label="Recipe inspector"><h2 data-i18n="inspector">Inspector</h2><div id="sections"></div></aside>
         <section id="preview" class="window" aria-labelledby="preview-title">
           <header class="window-bar"><h2 id="preview-title"><i class="chat-icon" aria-hidden="true"></i> <span data-i18n="livePreview">Live preview</span></h2>
-            <label class="active-model"><span data-i18n="activeModel">Active model</span> <select id="active-model"></select></label></header>
+            <label class="active-model"><span data-i18n="activeModel">Active model</span> <select id="active-model"></select></label>
+            <label class="active-model"><span data-i18n="previewStatus">Preview status</span> <select id="preview-status"></select></label>
+            <button type="button" id="toggle-zen" aria-pressed="false" data-i18n="zenMode">Zen mode</button>
+          </header>
           <div id="chat" class="chat">
             <div class="transcript" id="transcript">
               <div data-ab-role="user" data-i18n="sampleUser1">Can we give this conversation a little more character?</div>
@@ -83,8 +97,8 @@ engine.<b>setTypingFx</b>({ effect: <em>'sparkles'</em> })</code></pre>
               <option value="antigravity">Antigravity</option><option value="codex">Codex</option><option value="dsh">DSH Harness</option>
             </select>
           </label>
-          <button type="button" class="primary" data-apply-live data-i18n="applyLive">Apply to Antigravity</button>
-          <button type="button" id="uninstall-live" data-i18n="uninstallLive">Uninstall</button>
+          <button type="button" class="primary" data-apply-live data-local-only data-i18n="applyLive">Apply to Antigravity</button>
+          <button type="button" id="uninstall-live" data-local-only data-i18n="uninstallLive">Uninstall</button>
           <button type="button" data-export data-i18n="exportRecipeJson">Export recipe.json</button>
         </div></div>
         <div id="launch-instructions" hidden>
@@ -97,7 +111,7 @@ engine.<b>setTypingFx</b>({ effect: <em>'sparkles'</em> })</code></pre>
           <p id="standalone-hint" data-i18n="standaloneHint">Apply through standalone CDP to a running Antigravity debug session.</p>
           <div class="command-box"><code id="standalone-command"></code><button type="button" data-copy="standalone-command" aria-describedby="standalone-hint" data-i18n="copyCommand">Copy command</button></div>
         </div>
-        <details id="recipe-source"><summary data-i18n="viewRecipeJson">View recipe.json</summary><pre id="json"></pre></details>
+        <details id="recipe-source"><summary><span data-i18n="viewRecipeJson">View recipe.json</span> <small id="recipe-size" hidden></small></summary><pre id="json"></pre></details>
       </section>
     </main>
   </div>

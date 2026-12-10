@@ -379,3 +379,100 @@ test('Studio Zen button and keyboard share preview state without changing histor
   await page.waitFor("button.getAttribute('aria-pressed') === 'false' && !chat.hasAttribute('data-ab-zen')");
   assert.deepEqual(await page.evaluate('snapshot()'), before);
 });
+
+test('auto-relaunch watch backs off to 3s, yields promptly, then fast-polls until an attached window', async t => {
+  const intervals = [];
+  const realDelay = delay;
+  const timer = t.mock.method(timers, 'setTimeout', (ms, value, opts) => {
+    intervals.push(ms);
+    return realDelay(1, value, opts);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { timer.mock.restore(); syncBuiltinESMExports(); });
+  let polls = 0, attached = 0;
+  const outcomes = ['idle', 'wait', 'relaunched', 'idle', 'idle'];
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (++polls <= outcomes.length) throw Error('Offline');
+    return Response.json([listed('chat', 41001, 'http://localhost/chat')]);
+  });
+  stubSocket(t, (_id, expr) => expr.length > 2500 ? true : 'stale');
+  const events = [];
+  const watcher = watchHost({ target: 'antigravity', port: 41001, basePreset: 'qq-chibi', autoRelaunch: true,
+    deferToHostIntegration: true, relaunchController: {
+      maybeAutoRelaunch(args) {
+        assert.deepEqual(args, { hasActivePort: false });
+        return { action: outcomes[polls - 1], pid: 123, elapsedSec: 56, reason: 'boot-race-unflagged' };
+      },
+      markCdpAttached() { attached++; },
+    }, onEvent(event) { events.push(event); if (event.type === 'applied') watcher.stop(); } });
+  await watcher.done;
+  assert.deepEqual(intervals.slice(0, 5), [3000, 1000, 400, 400, 400]);
+  assert.equal(attached, 1);
+  assert.deepEqual(events.find(e => e.type === 'relaunched'), { type: 'relaunched', target: 'antigravity', pid: 123,
+    elapsedSec: 56, reason: 'boot-race-unflagged' });
+  assert.deepEqual(events.find(e => e.type === 'applied').updated, ['chat']);
+});
+
+test('a host-owned window yields on probe or apply, removing only stale standalone style', async t => {
+  const port = 41002;
+  t.mock.method(globalThis, 'fetch', async () => Response.json([listed('chat', port, 'http://localhost/chat')]));
+  let window, style, marker, deferOnApply, full;
+  stubSocket(t, (_id, expr) => {
+    if (expr.length > 10000) full++;
+    if (deferOnApply && !full) return 'stale';
+    const document = { querySelector: () => true, getElementById: id => id === 'ag-user-custom-style' && marker };
+    return runInNewContext(expr, { window, document, location: new URL('http://localhost/chat') });
+  });
+  for (const mode of ['style', 'context', 'takeover-between-probe-and-apply', 'strict']) {
+    style = { isConnected: true, remove() { this.isConnected = false; } };
+    const hostHandle = {};
+    const owned = { target: 'antigravity', style, handle: {} };
+    window = { __AGENT_BUBBLES__: hostHandle, __AGENT_BUBBLES_STANDALONE__: owned };
+    marker = mode !== 'context';
+    if (!marker) window.__AG_CODEX_CTX__ = {};
+    deferOnApply = mode === 'takeover-between-probe-and-apply';
+    full = 0;
+    const result = await injectIntoHost({ port, watchDigest: 'fixture', deferToHostIntegration: mode !== 'strict' });
+    if (mode === 'strict') {
+      assert.match(result.failed[0].error, /already owns/);
+      assert.ok(style.isConnected && window.__AGENT_BUBBLES_STANDALONE__ === owned);
+      assert.ok(!('hostManaged' in result));
+    } else {
+      assert.deepEqual(result.failed, []);
+      assert.deepEqual(result.updated, []);
+      assert.deepEqual(result.unchanged, ['chat']);
+      assert.deepEqual(result.hostManaged, ['chat']);
+      assert.equal(style.isConnected, false);
+      assert.equal(window.__AGENT_BUBBLES_STANDALONE__, undefined);
+    }
+    assert.equal(window.__AGENT_BUBBLES__, hostHandle);
+    assert.equal(full, deferOnApply ? 1 : 0);
+  }
+});
+
+test('a host-managed attachment acknowledges the relay and relay errors and exemptions are deduplicated', async t => {
+  const userDir = await temp(t);
+  let polls = 0, attached = 0;
+  const outcomes = [{ action: 'error', error: 'relay unavailable' }, { action: 'error', error: 'relay unavailable' },
+    { action: 'exempt', firstNotice: true }, { action: 'exempt', firstNotice: false }];
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (++polls <= outcomes.length) throw Error('Offline');
+    return Response.json([listed('chat', 41001, 'http://localhost/chat')]);
+  });
+  stubSocket(t, (_id, expr) => { assert.ok(expr.length < 10000); return 'host-managed'; });
+  const events = [];
+  const watcher = watchHost({ port: 41001, userDir, autoRelaunch: true, deferToHostIntegration: true, intervalMs: 250, maxBackoffMs: 250,
+    relaunchController: { maybeAutoRelaunch: () => ({ ...outcomes[polls - 1], pid: 123, elapsedSec: 56, reason: 'active-wal-write' }),
+      markCdpAttached() { attached++; watcher.stop(); } }, onEvent: event => events.push(event) });
+  await watcher.done;
+  assert.equal(attached, 1);
+  assert.deepEqual(events.map(e => e.type), ['waiting', 'error', 'exempt', 'stopped']);
+});
+
+test('stopping on an unreachable endpoint fences the pending relaunch', async t => {
+  t.mock.method(globalThis, 'fetch', async () => { throw Error('Offline'); });
+  const watcher = watchHost({ port: 41003, basePreset: 'imessage', autoRelaunch: true,
+    relaunchController: { maybeAutoRelaunch: () => assert.fail('Watch stopped before relay') },
+    onEvent: e => { if (e.type === 'waiting') watcher.stop(); } });
+  await watcher.done;
+});

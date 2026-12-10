@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { defaultUserDir } from '../desktop-files.mjs';
 import { join, resolve } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { atomicWrite } from '../atomic-write.mjs';
 import { compileThemeCss, compileRuntimeScript } from '../../core/compile.mjs';
 
 export function getCodexThemeIntegrationPayload(options = {}) {
@@ -67,16 +67,6 @@ function planFile(userDir, type, body) {
   }
   const remove = body == null && installed && created && !next;
   return { path, stat, source, next, remove, changed: remove || next !== source };
-}
-
-function atomicWrite(path, contents, mode) {
-  const temp = path + '.' + randomUUID() + '.tmp';
-  try {
-    fs.writeFileSync(temp, contents, { flag: 'wx', mode });
-    fs.renameSync(temp, path);
-  } finally {
-    fs.rmSync(temp, { force: true });
-  }
 }
 
 function rejectSymlink(path) {

@@ -20,3 +20,5 @@ export { HOSTS, TARGETS, getHost } from './adapters/hosts.mjs';
 export { runDoctor } from './adapters/doctor.mjs';
 export { launchHost } from './adapters/launch.mjs';
 export { watchHost } from './adapters/watch.mjs';
+export { installAutostart, uninstallAutostart, inspectAutostart } from './adapters/autostart.mjs';
+export { createAntigravityRelaunchController, evaluateColdStartDecision } from './adapters/antigravity/relaunch.mjs';

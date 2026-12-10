@@ -49,6 +49,8 @@
     "./adapters/launch": "./src/adapters/launch.mjs",
     "./adapters/cdp": "./src/adapters/cdp.mjs",
     "./adapters/standalone-cdp": "./src/adapters/antigravity/standalone-cdp.mjs",
+    "./adapters/autostart": "./src/adapters/autostart.mjs",
+    "./adapters/relaunch": "./src/adapters/antigravity/relaunch.mjs",
     "./adapters/watch": "./src/adapters/watch.mjs",
     "./theme.css": "./src/modules/theme.css",
     "./engine": "./src/core/engine.mjs",
@@ -72,6 +74,8 @@
     "preview": "node bin/cli.mjs preview",
     "build:studio": "node scripts/build-studio.mjs",
     "build": "node bin/cli.mjs build",
+    "install-autostart": "node bin/cli.mjs install-autostart",
+    "uninstall-autostart": "node bin/cli.mjs uninstall-autostart",
     "install-codex": "node bin/cli.mjs install-codex-theme",
     "uninstall-codex": "node bin/cli.mjs uninstall-codex-theme"
   },

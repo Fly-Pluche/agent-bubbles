@@ -115,6 +115,18 @@ node bin/cli.mjs launch --target codex
 node bin/cli.mjs watch --target codex,dsh
 ```
 
+**让 Antigravity 每次打开都使用保存的气泡主题**。运行一次 `install-autostart` 即可。之后从 Dock、Spotlight、开始菜单或应用菜单打开，更新后重启，以及 macOS 重启登录后恢复窗口，后台 watcher 都会自动接手。
+
+```sh
+node bin/cli.mjs install-autostart
+node bin/cli.mjs doctor --target antigravity
+node bin/cli.mjs uninstall-autostart
+```
+
+服务默认跟随 Studio 保存的配方；安装时加 `--preset winter-snow` 可指定新配方。先看服务配置可用 `--dry-run --json`。卸载会保留配方。
+
+前台使用同一机制可运行 `node bin/cli.mjs watch --auto-relaunch --defer-codex-theme`。若新启动的 Antigravity 缺少调试端口，watcher 会在短暂的启动窗口内用本地 CDP 参数重启一次，保持签名应用包完整。它会豁免超时或检测到活跃会话写入的进程，给 `antigravity-codex-theme` 优先接手的时间，并沿用它已接管的窗口。
+
 保持 `watch` 运行，刷新页面、打开新窗口或以调试模式重启客户端后都会自动恢复主题。不指定主题参数时，它会跟随 Studio 为各宿主保存的配方。按 Ctrl+C 停止自动恢复，加 `--clean-on-stop` 可在退出时一并移除临时主题。
 
 单次应用与清理使用 `inject` 和 `clean-inject`。Antigravity 用户也可以在 `antigravity-codex-theme` 启用自定义 CSS/JS 后持久安装。

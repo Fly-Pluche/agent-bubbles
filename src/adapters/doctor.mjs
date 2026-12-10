@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { shellQuote } from '../core/cli-flags.mjs';
 import { inspectIntegrationFile } from './antigravity/codex-theme.mjs';
+import { inspectAutostart } from './autostart.mjs';
 import { getPortFileCandidates, parsePort, probeHost } from './cdp.mjs';
 import { codexThemeInstalled, defaultUserDir, desktopHost, inspectSavedRecipe } from './desktop-files.mjs';
 
@@ -22,6 +23,7 @@ export async function runDoctor(options = {}) {
   const hosts = [];
   const dirFlag = options.userDir == null ? '' : ' --user-dir ' + shellQuote(userDir, process.platform === 'win32');
   const installCommand = 'agent-bubbles install-codex-theme' + dirFlag;
+  const autostart = await (options.inspectAutostart ?? inspectAutostart)({ ...options, userDir });
   for (const id of target == null ? ['antigravity', 'codex', 'dsh'] : [target]) {
     desktopHost(id);
     const savedRecipe = inspectSavedRecipe(userDir, id);
@@ -30,6 +32,7 @@ export async function runDoctor(options = {}) {
     const portFiles = [...candidates].map(path => ({ path, exists: existsSync(path) }));
     const cdp = await probe({ target: id, port, portFile });
     const host = { target: id, savedRecipe, portFiles, cdp, status: 'not-connected', nextSteps: [] };
+    if (autostart.installed && autostart.matchesUserDir && autostart.targets.includes(id)) host.autostart = autostart;
     if (id === 'antigravity') {
       host.codexThemeInstalled = codexThemeInstalled(userDir);
       host.markers = ['css', 'js'].map(type => inspectIntegrationFile(userDir, type));
@@ -41,13 +44,16 @@ export async function runDoctor(options = {}) {
     if (host.markersOk === false) {
       host.status = 'corrupt';
       host.nextSteps.push('Repair the indicated files, then run ' + installCommand + '.');
-    } else if (cdp.status === 'ready' || (host.codexThemeInstalled && host.installedInFiles)) {
+    } else if (cdp.status === 'ready' || host.autostart?.running || (host.codexThemeInstalled && host.installedInFiles)) {
       host.status = 'ready';
     } else if (cdp.status === 'no-chat-window') {
       host.status = 'no-chat-window';
       host.nextSteps.push('Open a chat window, then run ' + launch + portFlag + '.');
     } else {
       host.nextSteps.push('Run ' + launch + (port != null ? portFlag : '') + '.');
+      if (id === 'antigravity' && !host.autostart?.running) {
+        host.nextSteps.push('For automatic startup with Antigravity, run agent-bubbles install-autostart' + dirFlag + '.');
+      }
       if (host.codexThemeInstalled) host.nextSteps.push('For file integration, run ' + installCommand + '.');
     }
     hosts.push(host);
@@ -60,6 +66,7 @@ export function formatDoctorReport({ node, hosts }) {
   for (const host of hosts) {
     const icon = host.status === 'ready' ? '✔' : host.status === 'corrupt' ? '!' : '·';
     lines.push(`${icon} ${desktopHost(host.target).name} — ${host.status}`);
+    if (host.autostart) lines.push('  Autostart ' + (host.autostart.running ? 'running' : 'installed, stopped') + ' (' + host.autostart.servicePath + ')');
     for (const file of host.markers || []) if (file.error) lines.push('  ! ' + file.error);
     if (host.savedRecipe.error) lines.push('  ! ' + host.savedRecipe.path + ': ' + host.savedRecipe.error);
     for (const step of host.nextSteps) lines.push('  ' + step);

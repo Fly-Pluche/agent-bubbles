@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { resolveCompileRecipe } from '../core/compile-options.mjs';
+import { createAntigravityRelaunchController } from './antigravity/relaunch.mjs';
 import { injectIntoHost, parsePort } from './cdp.mjs';
 import { defaultUserDir, desktopHost, inspectSavedRecipe } from './desktop-files.mjs';
 
 export function watchHost(options = {}) {
   const { target = 'antigravity', port, portFile, userDir = defaultUserDir(), interval = 2000,
-    intervalMs = interval, maxBackoffMs = Math.max(10000, Number(intervalMs)),
+    autoRelaunch = false, appPath, relaunchController, deferToHostIntegration = false,
+    fastWatchMs = 400, fastWatchDurationMs = 20000,
+    intervalMs = interval, maxBackoffMs = Math.max(autoRelaunch ? 3000 : 10000, Number(intervalMs)),
     cleanOnStop = false, onEvent = () => {}, lean = false, bundleAllModules = false, ...theme } = options;
   const targets = [...new Set(target.split(',').map(id => desktopHost(id.trim()).id))];
   if (targets.length > 1 && (port != null || portFile != null)) {
@@ -21,6 +24,8 @@ export function watchHost(options = {}) {
     throw new TypeError('maxBackoffMs must be a valid timer interval at least as large as intervalMs.');
   }
 
+  const relaunchCtrl = autoRelaunch && targets.includes('antigravity')
+    ? relaunchController ?? createAntigravityRelaunchController({ appPath }) : null;
   const followSaved = !Object.keys(theme).length;
   const initial = resolveCompileRecipe(theme);
   const bundle = { lean, bundleAllModules, builtinAvatars: theme.builtinAvatars,
@@ -32,7 +37,7 @@ export function watchHost(options = {}) {
 
   async function follow(target) {
     let recipe = initial, digest = initialDigest;
-    let waiting = false, waitMs = +intervalMs, lastError, recipeError;
+    let waiting = false, waitMs = +intervalMs, lastError, recipeError, fastWatchUntil = 0;
     while (!signal.aborted) {
       try {
         if (followSaved) {
@@ -45,8 +50,13 @@ export function watchHost(options = {}) {
             digest = saved.valid ? digestOf(recipe) : initialDigest;
           }
         }
-        const result = await injectIntoHost({ ...bundle, recipe, target, port, portFile, watchDigest: digest, signal });
+        const result = await injectIntoHost({ ...bundle, recipe, target, port, portFile, appPath,
+          watchDigest: digest, deferToHostIntegration, signal });
         if (signal.aborted) break;
+        if (result.updated.length || result.unchanged.length) {
+          if (target === 'antigravity') await relaunchCtrl?.markCdpAttached();
+          fastWatchUntil = 0;
+        }
         const noWindows = !result.updated.length && !result.unchanged.length && !result.failed.length;
         if (noWindows && !waiting) onEvent({ type: 'waiting', target, error: 'No matching chat window.' });
         waiting = noWindows;
@@ -58,14 +68,31 @@ export function watchHost(options = {}) {
         if (signal.aborted) break;
         if (error.code === 'HOST_UNREACHABLE') {
           if (!waiting) onEvent({ type: 'waiting', target, error: error.message });
+          if (signal.aborted) break;
           waiting = true;
           waitMs = Math.min(maxBackoffMs, waitMs * 2);
-          lastError = undefined;
+          const outcome = target === 'antigravity' && await relaunchCtrl?.maybeAutoRelaunch({ hasActivePort: false });
+          if (signal.aborted) break;
+          if (outcome?.action === 'relaunched') {
+            onEvent({ type: 'relaunched', target, pid: outcome.pid, elapsedSec: outcome.elapsedSec, reason: outcome.reason });
+            fastWatchUntil = Date.now() + fastWatchDurationMs;
+            waitMs = fastWatchMs;
+            waiting = false;
+          } else if (outcome?.action === 'wait') {
+            waitMs = Math.min(1000, +intervalMs);
+          } else if (outcome?.action === 'exempt' && outcome.firstNotice) {
+            onEvent({ type: 'exempt', target, pid: outcome.pid, elapsedSec: outcome.elapsedSec, reason: outcome.reason });
+          }
+          if (outcome?.action === 'error' && outcome.error !== lastError) {
+            onEvent({ type: 'error', target, error: outcome.error });
+          }
+          lastError = outcome?.error;
         } else if (error.message !== lastError) {
           onEvent({ type: 'error', target, error: error.message });
           lastError = error.message;
         }
       }
+      if (Date.now() < fastWatchUntil) waitMs = Math.min(waitMs, fastWatchMs);
       try { await delay(waitMs, undefined, { signal }); }
       catch (error) { if (!signal.aborted) throw error; }
     }
@@ -75,7 +102,7 @@ export function watchHost(options = {}) {
     if (cleanOnStop === true) {
       for (const target of targets) {
         try {
-          const { failed } = await injectIntoHost({ target, port, portFile, clean: true });
+          const { failed } = await injectIntoHost({ target, port, portFile, appPath, clean: true });
           for (const failure of failed) onEvent({ type: 'error', target, error: failure.error });
         } catch (error) { onEvent({ type: 'error', target, error: error.message }); }
       }

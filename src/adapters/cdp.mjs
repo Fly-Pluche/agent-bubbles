@@ -4,11 +4,13 @@ import { join } from 'node:path';
 import { compileRuntimeScript, compileThemeCss } from '../core/compile.mjs';
 import { getHost } from './hosts.mjs';
 
-export function getPortFileCandidates(target = 'antigravity') {
+export function getPortFileCandidates(target = 'antigravity', appPath) {
   let base = process.env.XDG_CONFIG_HOME || join(homedir(), '.config');
   if (process.platform === 'darwin') base = join(homedir(), 'Library', 'Application Support');
   if (process.platform === 'win32') base = process.env.APPDATA || join(homedir(), 'AppData', 'Roaming');
-  return getHost(target).profileNames.map(name => join(base, name, 'DevToolsActivePort'));
+  const profiles = target === 'antigravity' && /antigravity\s*-\s*insiders\b/i.test(appPath ?? '')
+    ? ['Antigravity - Insiders', 'antigravity-insiders'] : getHost(target).profileNames;
+  return profiles.map(name => join(base, name, 'DevToolsActivePort'));
 }
 
 export function getDefaultPortFile(target = 'antigravity') {
@@ -43,7 +45,7 @@ async function discover(host, options, signal) {
   if (options.port != null) sources = [{ port: options.port }];
   else if (options.portFile != null) sources = [{ file: options.portFile }];
   else {
-    sources = getPortFileCandidates(host.id).map(file => ({ file }));
+    sources = getPortFileCandidates(host.id, options.appPath).map(file => ({ file }));
     if (host.defaultPort) sources.push({ port: host.defaultPort });
   }
   const errors = [];
@@ -111,7 +113,7 @@ function evaluate(endpoint, expression, hostName, signal, probe = false) {
   });
 }
 
-function themeExpression(host, payload, type, digest, probe = false) {
+function themeExpression(host, payload, type, digest, probe = false, deferToHostIntegration = false) {
   const hostCheck = `
     if (!(${host.matchesUrl})(location, ${JSON.stringify(type)}, globalThis.document?.title)) return false;
     const target = ${JSON.stringify(host.id)};
@@ -132,12 +134,21 @@ function themeExpression(host, payload, type, digest, probe = false) {
   const legacyOwner = digest ? '' : " && !(owned && target === 'antigravity')";
   const currentCheck = digest ? `if (owned && owned.digest === ${JSON.stringify(digest)} && owned.style?.isConnected &&
       owned.handle && owned.handle === window.__AGENT_BUBBLES__) return 'unchanged';` : '';
+  const hostOwner = deferToHostIntegration ? `
+      if (window.__AGENT_BUBBLES__ && window.__AGENT_BUBBLES__ !== owned?.handle &&
+          (document.getElementById('ag-user-custom-style') || window.__AG_CODEX_CTX__)) {
+        if (owned) {
+          if (owned.style?.isConnected) owned.style.remove();
+          delete window.__AGENT_BUBBLES_STANDALONE__;
+        }
+        return 'host-managed';
+      }` : '';
   const verified = `
     ${hostCheck}
     if (!(${host.matchesDocument})()${legacyOwner}) return false;
     ${currentCheck}
     if ((window.__AGENT_BUBBLES__ && window.__AGENT_BUBBLES__ !== owned?.handle)
-        || (document.getElementById(styleId) && document.getElementById(styleId) !== owned?.style)) {
+        || (document.getElementById(styleId) && document.getElementById(styleId) !== owned?.style)) {${hostOwner}
       throw new Error('An existing Agent Bubbles integration already owns this window.');
     }`;
   if (probe) return `(() => { ${verified} return 'stale'; })()`;
@@ -188,7 +199,7 @@ export async function probeHost(options = {}) {
 export async function injectIntoHost(options = {}) {
   const host = getHost(options.target ?? 'antigravity');
   if (!host.matchesUrl) throw new TypeError(`CDP injection requires a desktop target, received ${host.id}.`);
-  const { signal } = options;
+  const { signal, deferToHostIntegration = false } = options;
   const digest = options.clean ? undefined : options.watchDigest;
   if (digest !== undefined && (typeof digest !== 'string' || !digest.length)) {
     throw new TypeError('watchDigest must be a non-empty string.');
@@ -197,8 +208,10 @@ export async function injectIntoHost(options = {}) {
   const settings = { ...options, target: host.id };
   const compile = () => ({ css: compileThemeCss(settings), js: compileRuntimeScript(settings) });
   // Ordinary injection keeps its eager validation. Watch compiles only on a stale page.
-  let payload = options.clean || digest ? null : compile();
+  const probeFirst = !options.clean && (digest || deferToHostIntegration);
+  let payload = options.clean || probeFirst ? null : compile();
   const unchanged = [];
+  const hostManaged = [];
   const expressions = new Map();
   const updated = [];
   const skipped = [];
@@ -210,19 +223,27 @@ export async function injectIntoHost(options = {}) {
       continue;
     }
     try {
-      if (digest) {
-        const probe = themeExpression(host, null, page.type, digest, true);
-        const state = await evaluate(endpoint, probe, host.name, signal, true);
+      if (probeFirst) {
+        const probe = themeExpression(host, null, page.type, digest, true, deferToHostIntegration);
+        const state = await evaluate(endpoint, probe, host.name, signal, !deferToHostIntegration);
         signal?.throwIfAborted();
         if (state !== 'stale') {
-          (state === 'unchanged' ? unchanged : skipped).push(page.id);
+          if (deferToHostIntegration && state === 'host-managed') {
+            hostManaged.push(page.id);
+            unchanged.push(page.id);
+          } else (state === 'unchanged' ? unchanged : skipped).push(page.id);
           continue;
         }
         payload ??= compile();
       }
-      if (!expressions.has(page.type)) expressions.set(page.type, themeExpression(host, payload, page.type, digest));
+      if (!expressions.has(page.type)) {
+        expressions.set(page.type, themeExpression(host, payload, page.type, digest, false, deferToHostIntegration));
+      }
       const changed = await evaluate(endpoint, expressions.get(page.type), host.name, signal);
-      if (changed === 'unchanged') unchanged.push(page.id);
+      if (deferToHostIntegration && changed === 'host-managed') {
+        hostManaged.push(page.id);
+        unchanged.push(page.id);
+      } else if (changed === 'unchanged') unchanged.push(page.id);
       else if (changed) updated.push(page.id);
       else skipped.push(page.id);
     } catch (error) {
@@ -230,7 +251,8 @@ export async function injectIntoHost(options = {}) {
       failed.push({ id: page.id, error: error.message });
     }
   }
-  return { port, targets: updated, clean: Boolean(options.clean), updated, ...(digest && { unchanged }), skipped, failed };
+  return { port, targets: updated, clean: Boolean(options.clean), updated,
+    ...((digest || deferToHostIntegration) && { unchanged }), ...(deferToHostIntegration && { hostManaged }), skipped, failed };
 }
 
 export const injectIntoAntigravity = (options = {}) => injectIntoHost({ ...options, target: 'antigravity' });

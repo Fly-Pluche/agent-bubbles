@@ -10,6 +10,7 @@ import { getHost, TARGETS } from '../src/adapters/hosts.mjs';
 import { moduleFlags, optionsFromFlags } from '../src/core/cli-flags.mjs';
 import { runDoctor, formatDoctorReport } from '../src/adapters/doctor.mjs';
 import { launchHost } from '../src/adapters/launch.mjs';
+import { installAutostart, uninstallAutostart } from '../src/adapters/autostart.mjs';
 import { watchHost } from '../src/adapters/watch.mjs';
 import { preview } from './preview.mjs';
 
@@ -20,7 +21,10 @@ const commands = {
   list: [],
   doctor: ['target', 'port', 'port-file', 'user-dir', 'json'],
   launch: [...themeFlags, ...bundleFlags, 'target', 'port', 'app-path', 'user-dir', 'wait', 'no-inject', 'dry-run'],
-  watch: [...themeFlags, ...bundleFlags, 'target', 'port', 'port-file', 'user-dir', 'interval', 'clean-on-stop'],
+  watch: [...themeFlags, ...bundleFlags, 'target', 'port', 'port-file', 'user-dir', 'interval', 'clean-on-stop', 'auto-relaunch', 'defer-codex-theme', 'app-path'],
+  'install-autostart': [...themeFlags, ...bundleFlags, 'target', 'user-dir', 'interval', 'app-path',
+    'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'dry-run', 'json'],
+  'uninstall-autostart': ['user-dir', 'json'],
   build: [...themeFlags, ...bundleFlags, 'out', 'target'],
   'export-recipe': [...themeFlags, 'out'],
   preview: ['port'],
@@ -38,6 +42,10 @@ function help() {
     '\n    Use --app-path <executable> for a custom desktop install.' +
     '\n  watch [--target codex,dsh]            Restore themes until Ctrl+C (default target: antigravity).' +
     '\n    --interval <250..60000> defaults to 2000 ms. --clean-on-stop also removes the theme.' +
+    '\n    --auto-relaunch enables the Antigravity cold-start relay. --defer-codex-theme yields managed windows.' +
+    '\n  install-autostart [--dry-run] [--json]  Install the login watcher with both options enabled.' +
+    '\n    --no-auto-relaunch, --no-defer-codex-theme and --no-start override the defaults.' +
+    '\n  uninstall-autostart [--user-dir <dir>] [--json]  Remove the watcher and keep saved recipes.' +
     '\n\nRecipe options\n' + themeFlags.map(f => '--' + f).join(' ') +
     '\n\nBuild supports --out <dir>, --target ' + TARGETS.join('|') + ' and --lean.' +
     '\nExport JSON to stdout or use --out <file>.\n' +
@@ -64,7 +72,8 @@ function wallpaperSource(value) {
 
 function parseOptions(command, args) {
   const schema = Object.fromEntries(commands[command].map(key => [key,
-    { type: ['clean', 'clean-on-stop', 'json', 'no-inject', 'dry-run', ...bundleFlags].includes(key) ? 'boolean' : 'string' }]));
+    { type: ['clean', 'clean-on-stop', 'json', 'no-inject', 'dry-run', 'auto-relaunch', 'defer-codex-theme',
+      'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', ...bundleFlags].includes(key) ? 'boolean' : 'string' }]));
   const { values } = parseArgs({ args, options: schema });
   if (values.wallpaper !== undefined) values.wallpaper = wallpaperSource(values.wallpaper);
   return optionsFromFlags(values);
@@ -110,10 +119,26 @@ async function main([command, ...args]) {
       }
       break;
     }
+    case 'install-autostart':
+    case 'uninstall-autostart': {
+      const { json, noAutoRelaunch, noDeferCodexTheme, noStart, ...settings } = options;
+      const result = command === 'install-autostart'
+        ? installAutostart({ ...settings, autoRelaunch: !noAutoRelaunch, deferToHostIntegration: !noDeferCodexTheme, start: !noStart })
+        : uninstallAutostart(settings);
+      if (json) console.log(JSON.stringify(result, null, 2));
+      else {
+        console.log(`Autostart ${result.action}: ${result.servicePath}`);
+        if (result.content) console.log(result.content);
+      }
+      break;
+    }
     case 'watch': {
-      const watcher = watchHost({ ...options, onEvent(event) {
+      const { deferCodexTheme, ...settings } = options;
+      const watcher = watchHost({ ...settings, deferToHostIntegration: deferCodexTheme, onEvent(event) {
         if (event.type === 'stopped') console.log('Watch stopped.');
-        else {
+        else if (event.type === 'relaunched' || event.type === 'exempt') {
+          console.log(`${event.target}: ${event.type} PID ${event.pid} (${event.elapsedSec}s, ${event.reason}).`);
+        } else {
           const detail = event.updated ? event.updated.length + ' window(s)' : event.error;
           console.log(`${event.target}: ${event.type} ${detail ?? ''}`.replace(/\s+/g, ' ').trim());
         }

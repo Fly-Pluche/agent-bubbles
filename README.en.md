@@ -115,6 +115,18 @@ node bin/cli.mjs launch --target codex
 node bin/cli.mjs watch --target codex,dsh
 ```
 
+**Apply the saved bubble theme whenever Antigravity opens.** Run `install-autostart` once. The login watcher handles Dock, Spotlight, Start Menu and app-menu launches, post-update restarts and windows restored after a macOS reboot.
+
+```sh
+node bin/cli.mjs install-autostart
+node bin/cli.mjs doctor --target antigravity
+node bin/cli.mjs uninstall-autostart
+```
+
+The service follows the recipe saved by Studio. Pass a theme option such as `--preset winter-snow` at install time to save a new recipe. Use `--dry-run --json` to preview the registration. Uninstalling preserves saved recipes.
+
+For the same behavior in the foreground, run `node bin/cli.mjs watch --auto-relaunch --defer-codex-theme`. During a short startup window the watcher can restart a newly opened Antigravity once with local CDP enabled, leaving the signed app bundle intact. It exempts older processes and processes with detected active conversation writes. It gives `antigravity-codex-theme` time to handle startup and yields windows already managed by that integration.
+
 Keep `watch` running to recover after reloads, new windows and app restarts with debugging enabled. Without theme flags it follows the recipe saved for each host in Studio. Ctrl+C stops recovery. Add `--clean-on-stop` to remove the standalone theme on exit.
 
 For a single application or removal, use `inject` and `clean-inject`. For persistent Antigravity integration, enable custom CSS/JS in `antigravity-codex-theme` and use the installer.

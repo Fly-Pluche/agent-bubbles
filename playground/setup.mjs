@@ -45,11 +45,15 @@ function downloadRecipe(recipe) {
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-export function openSetup({ recipe, lang = 'en', target, online = true, port = '' }) {
+export function openSetup({ recipe, lang = 'en', target, online = true, port = '', studioInfo } = {}) {
   const snapshot = normalizeRecipe(recipe, { strict: true });
   const token = document.querySelector('meta[name="ab-studio-token"]')?.content;
   const local = online === false && Boolean(token);
   const system = local && document.querySelector('meta[name="ab-platform"]')?.content;
+  const installedApps = local && studioInfo?.installedApps && typeof studioInfo.installedApps === 'object'
+    ? studioInfo.installedApps
+    : null;
+  let backups = local && Array.isArray(studioInfo?.backups) ? [...studioInfo.backups] : [];
   const zh = lang.startsWith('zh');
   const t = (en, cn) => zh ? cn : en;
   const previous = document.getElementById('ab-setup');
@@ -74,6 +78,7 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
       <label>${t('Debug port', '调试端口')}<input id="setup-port" dir="ltr" inputmode="numeric" autocomplete="off" aria-describedby="setup-port-error"></label>
     </div>
     <p id="setup-port-error" role="alert" hidden>${t('Use a port from 1 to 65535, or leave it blank.', '端口请填 1 到 65535，或留空自动查找。')}</p>
+    ${local && installedApps ? `<div id="setup-detected-apps" class="setup-apps" aria-live="polite"></div>` : ''}
     ${local ? `<div class="setup-row">
       <button type="button" id="setup-apply" class="setup-primary">${t('Apply temporarily', '临时应用')}</button>
       <button type="button" id="setup-clean">${t('Remove temporary theme', '移除临时主题')}</button>
@@ -81,6 +86,13 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
     <section id="setup-launch-panel" hidden>
       <p id="setup-launch-help">${t('App closed? Start the default installation with local debugging, or reuse a connected window. This never closes an app or enables auto-start.', '应用还没打开？可从默认路径启用本机调试并启动应用，或复用已连接的窗口。不会关闭现有应用，也不会设置开机自启。')}</p>
       <button type="button" id="setup-launch" aria-describedby="setup-launch-help">${t('Launch & apply', '启动并临时应用')}</button>
+    </section>
+    <section id="setup-backup-panel" class="setup-backup">
+      <div class="setup-row">
+        <button type="button" id="setup-backup">${t('Create backup', '立即备份')}</button>
+        <button type="button" id="setup-restore" disabled>${t('Restore latest', '恢复最近备份')}</button>
+        <span id="setup-backup-info"></span>
+      </div>
     </section>
     <p id="setup-receipt" role="status" hidden></p>` : ''}
     <details id="setup-guide" ${local ? '' : 'open'}>
@@ -119,6 +131,31 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
   function canLaunch() {
     return local && platform.value === system && !path.value.trim() && $('method').value === 'launch' &&
       (system === 'darwin' || (system === 'win32' && hosts.value === 'antigravity'));
+  }
+
+  if (local && installedApps) {
+    const appsBox = $('detected-apps');
+    const label = document.createElement('span');
+    label.className = 'setup-apps-label';
+    label.textContent = t('Detected desktop apps:', '检测到本机客户端：');
+    appsBox.append(label);
+    const found = desktops.filter(id => installedApps[id]?.installed);
+    if (!found.length) {
+      const none = document.createElement('span');
+      none.className = 'setup-app-badge setup-app-none';
+      none.textContent = t('None in default locations', '默认路径未检测到');
+      appsBox.append(none);
+    } else {
+      for (const id of found) {
+        const info = installedApps[id];
+        const badge = document.createElement('span');
+        badge.className = 'setup-app-badge';
+        badge.dataset.app = id;
+        badge.textContent = getHost(id).name;
+        if (info.appPath) badge.title = info.appPath;
+        appsBox.append(badge);
+      }
+    }
   }
 
   for (const code of dialog.querySelectorAll('.setup-snippet code')) {
@@ -160,6 +197,15 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
       $('apply').disabled = $('clean').disabled = busy || invalidPort;
       $('launch-panel').hidden = !canLaunch();
       $('launch').disabled = busy || invalidPort || !canLaunch();
+      $('backup').disabled = busy;
+      $('restore').disabled = busy || !backups.length;
+      $('backup-info').textContent = backups.length
+        ? t(`${backups.length} backup${backups.length === 1 ? '' : 's'} · latest ${backups[0].id}`,
+            `已有 ${backups.length} 份备份 · 最新 ${backups[0].id}`)
+        : t('No backups yet.', '暂无备份。');
+      for (const badge of dialog.querySelectorAll('#setup-detected-apps [data-app]')) {
+        badge.dataset.selected = String(badge.dataset.app === hosts.value);
+      }
     }
     $('path-label').hidden = connect;
     $('launch-note').hidden = connect;
@@ -230,11 +276,81 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
       render();
     }
   }
+  async function runBackup() {
+    if (busy) return;
+    const receipt = $('receipt');
+    busy = true;
+    hosts.disabled = ports.disabled = path.disabled = platform.disabled = $('method').disabled = $('close').disabled = true;
+    render();
+    receipt.hidden = false;
+    receipt.dataset.state = 'busy';
+    receipt.textContent = t('Creating local backup…', '正在创建本地备份…');
+    try {
+      const result = await fetch('/api/backup-host', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-ab-studio-token': token },
+        body: '{}',
+        signal: AbortSignal.timeout(45000),
+      });
+      const data = await result.json().catch(() => ({}));
+      if (!result.ok || !data.ok) throw new Error(data.error || `HTTP ${result.status}`);
+      backups = Array.isArray(data.backups) ? data.backups : [{ id: data.id || 'latest', fileCount: data.count ?? 0 }];
+      if (studioInfo && typeof studioInfo === 'object') studioInfo.backups = backups;
+      receipt.dataset.state = 'success';
+      receipt.textContent = t(
+        `Backup created (${data.count ?? 0} file${data.count === 1 ? '' : 's'}).`,
+        `备份已创建（共 ${data.count ?? 0} 个文件）。`,
+      );
+    } catch (error) {
+      receipt.dataset.state = 'warning';
+      receipt.textContent = t('Backup failed. ', '备份失败：') + error.message;
+    } finally {
+      busy = false;
+      hosts.disabled = ports.disabled = path.disabled = platform.disabled = $('method').disabled = $('close').disabled = false;
+      render();
+    }
+  }
+
+  async function runRestore() {
+    if (busy || !backups.length) return;
+    const receipt = $('receipt');
+    busy = true;
+    hosts.disabled = ports.disabled = path.disabled = platform.disabled = $('method').disabled = $('close').disabled = true;
+    render();
+    receipt.hidden = false;
+    receipt.dataset.state = 'busy';
+    receipt.textContent = t('Restoring latest backup…', '正在恢复最近备份…');
+    try {
+      const result = await fetch('/api/restore-host', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-ab-studio-token': token },
+        body: '{}',
+        signal: AbortSignal.timeout(45000),
+      });
+      const data = await result.json().catch(() => ({}));
+      if (!result.ok || !data.ok) throw new Error(data.error || `HTTP ${result.status}`);
+      receipt.dataset.state = 'success';
+      receipt.textContent = t(
+        `Restored ${data.restoredCount ?? 0} file(s) from ${data.id}.`,
+        `已从备份 ${data.id} 恢复 ${data.restoredCount ?? 0} 个文件。`,
+      );
+    } catch (error) {
+      receipt.dataset.state = 'warning';
+      receipt.textContent = t('Restore failed. ', '恢复失败：') + error.message;
+    } finally {
+      busy = false;
+      hosts.disabled = ports.disabled = path.disabled = platform.disabled = $('method').disabled = $('close').disabled = false;
+      render();
+    }
+  }
+
   if (local) {
     dialog.oncancel = event => { if (busy) event.preventDefault(); };
     $('apply').onclick = () => apply(false);
     $('clean').onclick = () => apply(true);
     $('launch').onclick = () => apply(false, true);
+    $('backup').onclick = () => runBackup();
+    $('restore').onclick = () => runRestore();
   }
   render();
   document.body.append(dialog);

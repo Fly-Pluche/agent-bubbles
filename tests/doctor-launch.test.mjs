@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchHost, runDoctor } from 'agent-bubbles';
-import { formatDoctorReport } from 'agent-bubbles/adapters/doctor';
+import { formatDoctorReport, detectInstalledApp } from 'agent-bubbles/adapters/doctor';
 import { resolveLaunchCommand } from 'agent-bubbles/adapters/launch';
 
 const cli = fileURLToPath(new URL('../bin/cli.mjs', import.meta.url));
@@ -258,4 +258,104 @@ test('single-instance detection matches desktop processes, excluding helpers and
     assert.deepEqual(command.mock.calls.at(-1).arguments.slice(0, 2), platform === 'win32'
       ? ['tasklist', ['/FO', 'CSV', '/NH']] : ['ps', ['-axo', 'comm=']]);
   }
+});
+
+test('detectInstalledApp and runDoctor detect desktop clients across mocked darwin, win32 and linux', async t => {
+  const dir = await directory(t);
+  const userDir = join(dir, 'user');
+
+  // darwin bundle detection + explicit appPath override
+  assert.deepEqual(
+    detectInstalledApp('antigravity', { platform: 'darwin', exists: p => p === '/Applications/Antigravity.app' }),
+    { installed: true, appPath: '/Applications/Antigravity.app' },
+  );
+  assert.deepEqual(
+    detectInstalledApp('codex', { platform: 'darwin', exists: p => p === '/Applications/ChatGPT.app' }),
+    { installed: true, appPath: '/Applications/ChatGPT.app' },
+  );
+  assert.deepEqual(
+    detectInstalledApp('dsh', { platform: 'darwin', exists: () => false }),
+    { installed: false, appPath: null },
+  );
+  assert.deepEqual(
+    detectInstalledApp('dsh', { platform: 'darwin', appPath: '/Custom/DSH.app', exists: p => p === '/Custom/DSH.app' }),
+    { installed: true, appPath: '/Custom/DSH.app' },
+  );
+
+  // win32 LOCALAPPDATA + case-insensitive Path/PATHEXT with ';' delimiter
+  assert.deepEqual(
+    detectInstalledApp('codex', {
+      platform: 'win32',
+      env: { LocalAppData: 'C:\\Users\\Ada\\AppData\\Local' },
+      exists: p => p === 'C:\\Users\\Ada\\AppData\\Local\\Programs\\OpenAI\\ChatGPT\\ChatGPT.exe',
+    }),
+    { installed: true, appPath: 'C:\\Users\\Ada\\AppData\\Local\\Programs\\OpenAI\\ChatGPT\\ChatGPT.exe' },
+  );
+  assert.deepEqual(
+    detectInstalledApp('dsh', {
+      platform: 'win32',
+      env: { LOCALAPPDATA: 'D:\\Local' },
+      exists: p => p === 'D:\\Local\\Programs\\dsh-desktop\\DSH Desktop.exe',
+    }),
+    { installed: true, appPath: 'D:\\Local\\Programs\\dsh-desktop\\DSH Desktop.exe' },
+  );
+  assert.deepEqual(
+    detectInstalledApp('antigravity', {
+      platform: 'win32',
+      env: {
+        LOCALAPPDATA: 'C:\\Users\\Ada\\AppData\\Local',
+        Path: 'C:\\Windows\\System32;D:\\Tools\\bin',
+        Pathext: '.COM;.CMD;.EXE',
+      },
+      exists: p => p === 'D:\\Tools\\bin\\antigravity.cmd',
+    }),
+    { installed: true, appPath: 'D:\\Tools\\bin\\antigravity.cmd' },
+  );
+  assert.deepEqual(
+    detectInstalledApp('codex', { platform: 'win32', env: {}, exists: () => false }),
+    { installed: false, appPath: null },
+  );
+
+  // linux ':' PATH lookup and standard fallback paths
+  assert.deepEqual(
+    detectInstalledApp('codex', {
+      platform: 'linux',
+      env: { PATH: '/usr/local/bin:/opt/bin' },
+      exists: p => p === '/opt/bin/codex-desktop',
+    }),
+    { installed: true, appPath: '/opt/bin/codex-desktop' },
+  );
+  assert.deepEqual(
+    detectInstalledApp('antigravity', {
+      platform: 'linux',
+      env: { PATH: '' },
+      exists: p => p === '/opt/Antigravity/antigravity',
+    }),
+    { installed: true, appPath: '/opt/Antigravity/antigravity' },
+  );
+  assert.deepEqual(
+    detectInstalledApp('dsh', { platform: 'linux', env: { PATH: '/usr/bin' }, exists: () => false }),
+    { installed: false, appPath: null },
+  );
+
+  // runDoctor integrates installed/appPath deterministically and formats report cleanly
+  const report = await runDoctor({
+    userDir,
+    platform: 'win32',
+    env: { LOCALAPPDATA: 'C:\\Users\\Ada\\AppData\\Local', Path: '' },
+    exists: p => p === 'C:\\Users\\Ada\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe',
+    probe: () => unreachable,
+  });
+  assert.equal(report.ok, true);
+  assert.deepEqual(
+    report.hosts.map(h => ({ target: h.target, installed: h.installed, appPath: h.appPath, status: h.status })),
+    [
+      { target: 'antigravity', installed: true, appPath: 'C:\\Users\\Ada\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe', status: 'not-connected' },
+      { target: 'codex', installed: false, appPath: null, status: 'not-connected' },
+      { target: 'dsh', installed: false, appPath: null, status: 'not-connected' },
+    ],
+  );
+  const formatted = formatDoctorReport(report);
+  assert.match(formatted, /App: detected \(C:\\Users\\Ada\\AppData\\Local\\Programs\\Antigravity\\Antigravity\.exe\)/);
+  assert.match(formatted, /App: not detected/);
 });

@@ -189,3 +189,93 @@ test('launch needs an explicit local action, supported server platform and defau
   ]);
   assert.deepEqual(page.errors, []);
 });
+
+test('local setup renders detected apps and backup/restore without extra fetch on open, while online stays isolated', browserRequired, async t => {
+  const page = await setupPage(t);
+  await page.evaluate(`const meta = document.createElement('meta');
+    meta.name = 'ab-studio-token'; meta.content = 'sample'; document.head.append(meta);
+    window.calls = [];
+    window.failNext = false;
+    window.fetch = async (url, opts) => {
+      calls.push({ url, method: opts.method, token: opts.headers['x-ab-studio-token'], body: JSON.parse(opts.body) });
+      if (failNext) {
+        failNext = false;
+        return Response.json({ ok: false, error: 'Simulated failure' }, { status: 400 });
+      }
+      if (url === '/api/backup-host') {
+        return Response.json({
+          ok: true,
+          id: 'ab-20261212-001',
+          backupPath: '/tmp/backups/ab-20261212-001',
+          count: 2,
+          backups: [{ id: 'ab-20261212-001', createdAt: '2026-12-12T10:00:00.000Z', fileCount: 2 }],
+        });
+      }
+      if (url === '/api/restore-host') {
+        return Response.json({
+          ok: true,
+          id: 'ab-20261212-001',
+          restoredCount: 2,
+          from: '/tmp/backups/ab-20261212-001',
+        });
+      }
+      throw new Error('Unexpected fetch: ' + url);
+    };
+    window.sampleInfo = {
+      installedApps: {
+        antigravity: { installed: true, appPath: '/Applications/Antigravity.app' },
+        codex: { installed: false, appPath: null },
+        dsh: { installed: true, appPath: '/Applications/DSH Desktop.app' },
+      },
+      backups: [],
+    };
+    setup({ recipe: { basePreset: 'winter-snow' }, online: true, target: 'antigravity', studioInfo: sampleInfo });`);
+
+  assert.deepEqual(await page.evaluate('calls'), []);
+  assert.deepEqual(
+    await page.evaluate('[!!el("detected-apps"), !!el("backup-panel"), !!el("backup"), !!el("restore")]'),
+    [false, false, false, false],
+  );
+
+  await page.evaluate(`document.getElementById('ab-setup').close();
+    setup({ recipe: { basePreset: 'winter-snow' }, online: false, target: 'antigravity', studioInfo: sampleInfo });`);
+  assert.deepEqual(await page.evaluate('calls'), [], 'openSetup must not fetch on open');
+  assert.deepEqual(
+    await page.evaluate(`[...el('detected-apps').querySelectorAll('[data-app]')].map(n => [n.dataset.app, n.textContent, n.title, n.dataset.selected])`),
+    [
+      ['antigravity', 'Antigravity', '/Applications/Antigravity.app', 'true'],
+      ['dsh', 'DSH Harness Desktop', '/Applications/DSH Desktop.app', 'false'],
+    ],
+  );
+  await page.evaluate(`change('target', 'dsh')`);
+  assert.deepEqual(
+    await page.evaluate(`[...el('detected-apps').querySelectorAll('[data-app]')].map(n => [n.dataset.app, n.dataset.selected])`),
+    [['antigravity', 'false'], ['dsh', 'true']],
+  );
+  assert.equal(await page.evaluate('el("restore").disabled'), true);
+  assert.equal(await page.evaluate('el("backup").disabled'), false);
+
+  await page.evaluate('el("backup").click()');
+  await page.waitFor('el("receipt").dataset.state === "success"');
+  assert.equal(await page.evaluate('el("restore").disabled'), false);
+  assert.match(await page.evaluate('el("backup-info").textContent'), /ab-20261212-001/);
+
+  await page.evaluate('el("restore").click()');
+  await page.waitFor('el("receipt").textContent.includes("Restored 2 file(s)")');
+  assert.equal(await page.evaluate('el("receipt").dataset.state'), 'success');
+  assert.deepEqual(await page.evaluate('calls'), [
+    { url: '/api/backup-host', method: 'POST', token: 'sample', body: {} },
+    { url: '/api/restore-host', method: 'POST', token: 'sample', body: {} },
+  ]);
+
+  await page.evaluate('failNext = true; el("restore").click()');
+  await page.waitFor('el("receipt").dataset.state === "warning"');
+  assert.match(await page.evaluate('el("receipt").textContent'), /Simulated failure/);
+
+  await page.evaluate(`document.getElementById('ab-setup').close();
+    setup({ recipe: { basePreset: 'winter-snow' }, online: false, target: 'antigravity' });`);
+  assert.equal(await page.evaluate('el("detected-apps")'), null);
+  assert.equal(await page.evaluate('el("restore").disabled'), true);
+  assert.equal(await page.evaluate('calls.length'), 3);
+  assert.deepEqual(page.errors, []);
+});

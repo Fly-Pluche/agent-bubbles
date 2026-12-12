@@ -134,7 +134,14 @@ const MAX_UPLOAD_IMAGE_BYTES = 6 * 1024 * 1024;
 const TARGET_KEY = 'agent-bubbles.studio.target';
 const HISTORY_KEY = 'agent-bubbles.studio.history';
 const HOST_NAMES = { antigravity: 'Antigravity', codex: 'Codex Desktop', dsh: 'DSH Harness' };
-let studioInfo = { cliPath: 'bin/cli.mjs', savedRecipePath: null, savedRecipePaths: {}, savedRecipes: {} };
+let studioInfo = {
+  cliPath: 'bin/cli.mjs',
+  savedRecipePath: null,
+  savedRecipePaths: {},
+  savedRecipes: {},
+  installedApps: null,
+  backups: [],
+};
 if (isOnlineStudio) {
   const platform = navigator.userAgentData?.platform || navigator.platform;
   studioInfo.platform = /mac/i.test(platform) ? 'darwin' : /win/i.test(platform) ? 'win32' : 'linux';
@@ -1188,7 +1195,14 @@ window.addEventListener('hashchange', loadShareHash);
 $('desktop-setup').addEventListener('click', async () => {
   try {
     const { openSetup } = await import('./setup.mjs');
-    openSetup({ recipe, lang, target: activeTarget(), online: isOnlineStudio, port: targetPort() || '' });
+    openSetup({
+      recipe,
+      lang,
+      target: activeTarget(),
+      online: isOnlineStudio,
+      port: targetPort() || '',
+      ...(!isOnlineStudio && { studioInfo }),
+    });
   } catch { notify(dict().dialogError, 'warning'); }
 });
 $('share-card-open').addEventListener('click', async () => {
@@ -1352,6 +1366,8 @@ if (!isOnlineStudio) fetch('/api/studio-info')
       savedRecipePaths: { ...info.savedRecipePaths, ...studioInfo.savedRecipePaths },
       savedRecipes: { ...info.savedRecipes, ...studioInfo.savedRecipes },
       codexThemeInstalled: info.codexThemeInstalled,
+      installedApps: info.installedApps ?? null,
+      backups: Array.isArray(info.backups) ? info.backups : [],
     };
     const target = activeTarget();
     if (!draft.userEdited && studioInfo.savedRecipes?.[target]) {

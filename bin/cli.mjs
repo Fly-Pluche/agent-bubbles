@@ -2,14 +2,16 @@
 import { parseArgs } from 'node:util';
 import { writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
-import { resolve, extname } from 'node:path';
+import { join, resolve, extname } from 'node:path';
 import { buildArtifacts, getThemePackManifest, resolveCompileRecipe } from '../src/core/compile.mjs';
 import { installToCodexTheme, uninstallFromCodexTheme } from '../src/adapters/antigravity/codex-theme.mjs';
+import { createBackup, listBackups, restoreBackup } from '../src/adapters/backup.mjs';
 import { injectIntoHost } from '../src/adapters/cdp.mjs';
+import { defaultUserDir, desktopHost } from '../src/adapters/desktop-files.mjs';
 import { getHost, TARGETS } from '../src/adapters/hosts.mjs';
 import { moduleFlags, optionsFromFlags } from '../src/core/cli-flags.mjs';
 import { runDoctor, formatDoctorReport } from '../src/adapters/doctor.mjs';
-import { launchHost } from '../src/adapters/launch.mjs';
+import { launchHost, resolveLaunchCommand } from '../src/adapters/launch.mjs';
 import { installAutostart, uninstallAutostart } from '../src/adapters/autostart.mjs';
 import { watchHost } from '../src/adapters/watch.mjs';
 import { preview } from './preview.mjs';
@@ -20,6 +22,9 @@ const bundleFlags = ['lean', 'bundle-all-modules'];
 const commands = {
   list: [],
   doctor: ['target', 'port', 'port-file', 'user-dir', 'json'],
+  setup: [...themeFlags, ...bundleFlags, 'target', 'user-dir', 'backup', 'app-path', 'dry-run', 'json'],
+  backup: ['user-dir', 'out', 'json'],
+  restore: ['from', 'user-dir', 'dry-run', 'json'],
   launch: [...themeFlags, ...bundleFlags, 'target', 'port', 'app-path', 'user-dir', 'wait', 'no-inject', 'dry-run'],
   watch: [...themeFlags, ...bundleFlags, 'target', 'port', 'port-file', 'user-dir', 'interval', 'clean-on-stop', 'auto-relaunch', 'defer-codex-theme', 'app-path'],
   'install-autostart': [...themeFlags, ...bundleFlags, 'target', 'user-dir', 'interval', 'app-path',
@@ -37,7 +42,11 @@ const commands = {
 
 function help() {
   console.log('agent-bubbles <command> [options]\n\n' + Object.keys(commands).join(' | ') +
-    '\n\n  doctor [--target <host>] [--json]     Check Node, saved themes and desktop connections.' +
+    '\n\n  doctor [--target <host>] [--json]     Check Node, installed apps, saved themes and connections.' +
+    '\n  setup [--target <host>] [--backup]   Auto-detect installed clients, back up and apply a theme.' +
+    '\n    Supports --preset, --recipe, --user-dir, --app-path, --dry-run and --json.' +
+    '\n  backup [--user-dir <dir>] [--out <dir>] [--json]  Create a SHA-256 verified backup snapshot.' +
+    '\n  restore [--from <dir>] [--user-dir <dir>] [--dry-run] [--json]  Restore a backup snapshot (latest if --from omitted).' +
     '\n  launch [--target <host>]             Reuse or start a desktop host and apply its theme.' +
     '\n    --dry-run prints the command. --no-inject only connects. --wait <ms> defaults to 15000.' +
     '\n    Use --app-path <executable> for a custom desktop install.' +
@@ -76,7 +85,7 @@ function wallpaperSource(value) {
 function parseOptions(command, args) {
   const schema = Object.fromEntries(commands[command].map(key => [key,
     { type: ['clean', 'clean-on-stop', 'json', 'no-inject', 'dry-run', 'auto-relaunch', 'defer-codex-theme',
-      'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', ...bundleFlags].includes(key) ? 'boolean' : 'string' }]));
+      'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'backup', ...bundleFlags].includes(key) ? 'boolean' : 'string' }]));
   const { values } = parseArgs({ args, options: schema });
   if (values.wallpaper !== undefined) values.wallpaper = wallpaperSource(values.wallpaper);
   return optionsFromFlags(values);
@@ -106,6 +115,116 @@ async function main([command, ...args]) {
       const report = await runDoctor(options);
       console.log(options.json ? JSON.stringify(report, null, 2) : formatDoctorReport(report));
       if (!report.ok) process.exitCode = 1;
+      break;
+    }
+    case 'backup': {
+      const userDir = options.userDir ?? defaultUserDir();
+      const result = createBackup({ userDir, out: options.out });
+      if (options.json) console.log(JSON.stringify(result, null, 2));
+      else console.log(`Backup created: ${result.path} (${result.fileCount} file(s))`);
+      break;
+    }
+    case 'restore': {
+      const userDir = options.userDir ?? defaultUserDir();
+      let from = options.from;
+      if (!from) {
+        const snapshots = listBackups({ userDir });
+        if (!snapshots.length) {
+          throw new Error(`No backups found in ${join(userDir, 'backups')}. Run agent-bubbles backup first or pass --from <dir>.`);
+        }
+        from = snapshots[0].path;
+      }
+      const result = restoreBackup({ from, userDir, dryRun: Boolean(options.dryRun) });
+      if (options.json) console.log(JSON.stringify(result, null, 2));
+      else console.log(`Restored ${result.restoredCount} file(s) from ${result.from}${result.dryRun ? ' (dry-run)' : ''}.`);
+      break;
+    }
+    case 'setup': {
+      const { target: requestedTarget, userDir = defaultUserDir(), backup = false, appPath, dryRun = false, json = false, ...themeOptions } = options;
+      if (requestedTarget != null) desktopHost(requestedTarget);
+      const doctor = await runDoctor({
+        ...(requestedTarget != null && { target: requestedTarget }),
+        userDir,
+        ...(appPath !== undefined && { appPath }),
+      });
+      const chosen = requestedTarget != null
+        ? doctor.hosts[0]
+        : (doctor.hosts.find(host => host.status === 'ready') ?? doctor.hosts.find(host => host.installed));
+      if (!chosen) {
+        throw new Error('No supported AI desktop client detected. Pass --target <antigravity|codex|dsh> and --app-path <executable>.');
+      }
+      const target = chosen.target;
+      const resolvedAppPath = appPath ?? chosen.appPath ?? undefined;
+      const hasExplicitTheme = Object.keys(themeOptions).length > 0;
+      const effectiveTheme = hasExplicitTheme
+        ? themeOptions
+        : (chosen.savedRecipe?.valid ? { recipe: chosen.savedRecipe.path } : {});
+      const useCodexTheme = target === 'antigravity' && chosen.codexThemeInstalled;
+
+      if (dryRun) {
+        let command = null;
+        if (!useCodexTheme && chosen.cdp.status !== 'ready') {
+          try {
+            command = resolveLaunchCommand(target, { ...(resolvedAppPath && { appPath: resolvedAppPath }), dryRun: true }).displayCommand;
+          } catch {}
+        }
+        const plan = {
+          ok: true,
+          dryRun: true,
+          target,
+          userDir,
+          installed: chosen.installed,
+          appPath: resolvedAppPath ?? null,
+          codexThemeInstalled: Boolean(chosen.codexThemeInstalled),
+          method: useCodexTheme ? 'codex-theme' : (chosen.cdp.status === 'ready' ? 'cdp-inject' : 'launch'),
+          backupPlanned: Boolean(backup),
+          ...(command && { command }),
+        };
+        if (json) console.log(JSON.stringify(plan, null, 2));
+        else {
+          console.log(`Setup plan for ${getHost(target).name}: method=${plan.method}, installed=${plan.installed}${plan.appPath ? ` (${plan.appPath})` : ''}, backup=${plan.backupPlanned}`);
+          if (command) console.log(`Command: ${command}`);
+        }
+        break;
+      }
+
+      const backupResult = backup ? createBackup({ userDir }) : null;
+      let method;
+      let changed = [];
+      let launchResult = null;
+      if (useCodexTheme) {
+        method = 'codex-theme';
+        const applied = installToCodexTheme({ ...effectiveTheme, userDir });
+        changed = applied.changed;
+        if (chosen.cdp.status === 'ready') {
+          launchResult = await launchHost({ ...effectiveTheme, target, userDir, ...(resolvedAppPath && { appPath: resolvedAppPath }) });
+        }
+      } else {
+        launchResult = await launchHost({ ...effectiveTheme, target, userDir, ...(resolvedAppPath && { appPath: resolvedAppPath }) });
+        method = launchResult.action === 'reused' ? 'cdp-inject' : 'launch';
+      }
+
+      const injectionOk = !launchResult?.injected
+        || (useCodexTheme ? launchResult.injection.failed.length === 0 : (launchResult.injection.updated.length > 0 && launchResult.injection.failed.length === 0));
+      const result = {
+        ok: injectionOk,
+        dryRun: false,
+        target,
+        userDir,
+        installed: chosen.installed,
+        appPath: resolvedAppPath ?? null,
+        method,
+        ...(backupResult && { backup: { id: backupResult.id, path: backupResult.path, fileCount: backupResult.fileCount } }),
+        ...(useCodexTheme && { changed }),
+        ...(launchResult && { port: launchResult.port, action: launchResult.action, injected: launchResult.injected }),
+      };
+      if (json) console.log(JSON.stringify(result, null, 2));
+      else {
+        if (backupResult) console.log(`Backup created: ${backupResult.path} (${backupResult.fileCount} file(s))`);
+        if (useCodexTheme) console.log(`Setup applied ${getHost(target).name} codex-theme in ${userDir}.`);
+        if (launchResult) console.log(`${getHost(target).name}: ${launchResult.action} on port ${launchResult.port}.`);
+      }
+      if (!injectionOk) process.exitCode = 1;
       break;
     }
     case 'launch': {

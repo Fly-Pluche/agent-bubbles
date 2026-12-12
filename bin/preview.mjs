@@ -10,7 +10,9 @@ import { compileThemeCss } from '../src/core/compile.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
 import { installToCodexTheme, uninstallFromCodexTheme } from '../src/adapters/antigravity/codex-theme.mjs';
 import { getHost } from '../src/adapters/hosts.mjs';
+import { createBackup, listBackups, restoreBackup } from '../src/adapters/backup.mjs';
 import { injectIntoHost, parsePort, probeHost } from '../src/adapters/cdp.mjs';
+import { detectInstalledApp } from '../src/adapters/doctor.mjs';
 import { launchHost } from '../src/adapters/launch.mjs';
 import { studioBase, shareMeta, themePage, marketPage } from './studio-pages.mjs';
 import { DEFAULT_SHARE_BASE } from '../playground/share-link.mjs';
@@ -89,10 +91,25 @@ function sendJson(res, status, payload) {
 }
 
 export async function preview(port = 4173, { userDir = defaultUserDir(), shareBase = process.env.AGENT_BUBBLES_SHARE_BASE,
-  platform = process.platform, launch = launchHost } = {}) {
+  platform = process.platform, launch = launchHost, detectApp = detectInstalledApp } = {}) {
   const base = studioBase(shareBase) || DEFAULT_SHARE_BASE;
   const studioToken = randomBytes(24).toString('hex');
   const recipePath = join(userDir, 'agent-bubbles.recipe.json');
+  async function readInstalledApps() {
+    const apps = {};
+    for (const target of DESKTOP_TARGETS) {
+      try {
+        const result = await detectApp(target, { platform });
+        apps[target] = {
+          installed: Boolean(result?.installed),
+          appPath: result?.appPath ?? null,
+        };
+      } catch {
+        apps[target] = { installed: false, appPath: null };
+      }
+    }
+    return apps;
+  }
   const server = createServer({ requireHostHeader: false }, async (req, res) => {
     try {
       if (req.headersDistinct.host?.length !== 1 || !authorities.has(req.headers.host.toLowerCase())) {
@@ -118,15 +135,24 @@ export async function preview(port = 4173, { userDir = defaultUserDir(), shareBa
       if (path === '/api/studio-info' && req.method === 'GET') {
         const installed = codexThemeInstalled(userDir);
         const { savedRecipes, savedRecipePaths } = readSavedRecipes(userDir);
+        const installedApps = await readInstalledApps();
+        let backups = [];
+        try {
+          backups = listBackups({ userDir });
+        } catch {
+          backups = [];
+        }
         sendJson(res, 200, {
-          cliPath, platform: process.platform, savedRecipePath: recipePath,
+          cliPath, platform, savedRecipePath: recipePath,
           savedRecipePaths, savedRecipes, codexThemeInstalled: installed, canApplyLive: installed,
+          installedApps, backups,
         });
         return;
       }
       const mutationRoutes = new Set([
         '/api/apply-codex-theme', '/api/uninstall-codex-theme',
         '/api/apply-host', '/api/uninstall-host', '/api/save-recipe', '/api/temporary-host',
+        '/api/backup-host', '/api/restore-host',
       ]);
       if (mutationRoutes.has(path) && req.method === 'POST') {
         if (!origins.has(req.headers.origin) || req.headers['x-ab-studio-token'] !== studioToken) {
@@ -139,6 +165,50 @@ export async function preview(port = 4173, { userDir = defaultUserDir(), shareBa
         }
         try {
           const body = await readJsonBody(req);
+          if (path === '/api/backup-host') {
+            if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length > 0) {
+              throw Object.assign(new TypeError('Backup request does not accept parameters.'), { statusCode: 400 });
+            }
+            const created = createBackup({ userDir, platform });
+            const backups = listBackups({ userDir });
+            sendJson(res, 200, {
+              ok: true,
+              id: created.id,
+              backupPath: created.path,
+              count: created.fileCount,
+              backups,
+            });
+            return;
+          }
+          if (path === '/api/restore-host') {
+            if (!body || typeof body !== 'object' || Array.isArray(body) ||
+                Object.keys(body).some(key => key !== 'id')) {
+              throw Object.assign(new TypeError('Restore request only accepts an optional snapshot id.'), { statusCode: 400 });
+            }
+            const requestedId = body.id;
+            if (requestedId !== undefined && (typeof requestedId !== 'string' ||
+                requestedId === '.' || requestedId === '..' || !/^[A-Za-z0-9._-]+$/.test(requestedId))) {
+              throw Object.assign(new TypeError('Invalid backup snapshot id.'), { statusCode: 400 });
+            }
+            const backups = listBackups({ userDir });
+            if (!backups.length) {
+              throw Object.assign(new Error('No backups found.'), { statusCode: 404 });
+            }
+            const snapshot = requestedId !== undefined
+              ? backups.find(item => item.id === requestedId)
+              : backups[0];
+            if (!snapshot) {
+              throw Object.assign(new Error('Backup snapshot not found.'), { statusCode: 404 });
+            }
+            const restored = restoreBackup({ from: snapshot.path, userDir });
+            sendJson(res, 200, {
+              ok: true,
+              id: snapshot.id,
+              restoredCount: restored.restoredCount,
+              from: restored.from,
+            });
+            return;
+          }
           const target = body?.target ?? 'antigravity';
           if (!DESKTOP_TARGETS.includes(target)) {
             throw Object.assign(new Error(`Unsupported target host: ${target}`), { statusCode: 400 });

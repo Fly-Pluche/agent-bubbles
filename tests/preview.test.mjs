@@ -67,7 +67,7 @@ test('Studio checks the bound Host on every route and protects its token-bearing
 
 test('Studio mutations require the current origin, token and JSON media type before writing', async t => {
   const s = await studio(t);
-  for (const route of [applyRoute, uninstallRoute, '/api/temporary-host']) {
+  for (const route of [applyRoute, uninstallRoute, '/api/temporary-host', '/api/backup-host', '/api/restore-host']) {
     for (const headers of [
       { host: 'foreign.invalid' }, { origin: null }, { origin: 'null' },
       { origin: 'http://localhost:0' }, { origin: s.origin + '/' },
@@ -90,7 +90,7 @@ test('Studio mutations return 413 on streamed bodies over 10 MiB before changing
   assert.equal((await s.post(applyRoute)).status, 200);
   const before = await readFile(css, 'utf8');
   const oversized = Buffer.alloc(10 * 1024 * 1024 + 1, 32);
-  for (const route of [applyRoute, uninstallRoute, '/api/temporary-host']) {
+  for (const route of [applyRoute, uninstallRoute, '/api/temporary-host', '/api/backup-host', '/api/restore-host']) {
     const res = await s.post(route, { 'transfer-encoding': 'chunked' }, oversized);
     assert.equal(res.status, 413);
     assert.equal(await readFile(css, 'utf8'), before);
@@ -367,4 +367,83 @@ test('only an explicit, validated launch may start a default desktop app from lo
     }
     assert.equal(existsSync(s.userDir), false);
   }
+});
+
+test('studio-info reports injected app detection and backup-host/restore-host round-trip safely', async t => {
+  const s = await studio(t, {
+    platform: 'darwin',
+    detectApp: target => target === 'codex'
+      ? { installed: true, appPath: '/Applications/ChatGPT.app' }
+      : { installed: false, appPath: null },
+  });
+
+  const initialInfo = JSON.parse((await s.http(infoRoute)).body);
+  assert.equal(initialInfo.platform, 'darwin');
+  assert.deepEqual(initialInfo.installedApps, {
+    antigravity: { installed: false, appPath: null },
+    codex: { installed: true, appPath: '/Applications/ChatGPT.app' },
+    dsh: { installed: false, appPath: null },
+  });
+  assert.deepEqual(initialInfo.backups, []);
+
+  assert.equal((await s.post('/api/restore-host')).status, 404);
+  for (const badBackup of ['{"out":"/tmp/evil"}', '{"userDir":"/tmp/evil"}', '{"target":"codex"}', '[]', 'null']) {
+    assert.equal((await s.post('/api/backup-host', {}, badBackup)).status, 400);
+  }
+
+  await mkdir(s.userDir, { recursive: true });
+  const cssPath = join(s.userDir, 'custom.css');
+  const recipePath = join(s.userDir, 'agent-bubbles.recipe.json');
+  await writeFile(cssPath, '/* state v1 */\n', 'utf8');
+  await writeFile(recipePath, '{"basePreset":"winter-snow"}\n', 'utf8');
+
+  const firstRes = await s.post('/api/backup-host', {}, '{}');
+  assert.equal(firstRes.status, 200);
+  const firstBackup = JSON.parse(firstRes.body);
+  assert.equal(firstBackup.ok, true);
+  assert.equal(firstBackup.count, 2);
+  assert.equal(firstBackup.backups.length, 1);
+  assert.equal(firstBackup.backupPath, firstBackup.backups[0].path);
+
+  await writeFile(cssPath, '/* state v2 */\n', 'utf8');
+  await writeFile(recipePath, '{"basePreset":"cyber-neon"}\n', 'utf8');
+  await new Promise(resolve => setTimeout(resolve, 15));
+
+  const secondRes = await s.post('/api/backup-host', {}, '{}');
+  assert.equal(secondRes.status, 200);
+  const secondBackup = JSON.parse(secondRes.body);
+  assert.equal(secondBackup.backups.length, 2);
+  assert.equal(secondBackup.backups[0].id, secondBackup.id);
+
+  const infoAfterBackup = JSON.parse((await s.http(infoRoute)).body);
+  assert.deepEqual(infoAfterBackup.backups, secondBackup.backups);
+
+  for (const badRestore of [
+    '{"from":"/tmp/evil"}', '{"userDir":"/tmp/evil"}', '{"dryRun":true}', '[]', 'null',
+    '{"id":"../escape"}', '{"id":".."}', '{"id":"."}', '{"id":"a/b"}', '{"id":""}', '{"id":123}',
+  ]) {
+    assert.equal((await s.post('/api/restore-host', {}, badRestore)).status, 400);
+  }
+  assert.equal((await s.post('/api/restore-host', {}, '{"id":"missing-snapshot-id"}')).status, 404);
+
+  await writeFile(cssPath, '/* mutated */\n', 'utf8');
+  const restoreFirstRes = await s.post('/api/restore-host', {}, JSON.stringify({ id: firstBackup.id }));
+  assert.equal(restoreFirstRes.status, 200);
+  const restoreFirst = JSON.parse(restoreFirstRes.body);
+  assert.equal(restoreFirst.ok, true);
+  assert.equal(restoreFirst.id, firstBackup.id);
+  assert.equal(restoreFirst.restoredCount, 2);
+  assert.equal(restoreFirst.from, firstBackup.backupPath);
+  assert.equal(await readFile(cssPath, 'utf8'), '/* state v1 */\n');
+  assert.equal(await readFile(recipePath, 'utf8'), '{"basePreset":"winter-snow"}\n');
+
+  await writeFile(cssPath, '/* mutated again */\n', 'utf8');
+  const restoreLatestRes = await s.post('/api/restore-host', {}, '{}');
+  assert.equal(restoreLatestRes.status, 200);
+  const restoreLatest = JSON.parse(restoreLatestRes.body);
+  assert.equal(restoreLatest.ok, true);
+  assert.equal(restoreLatest.id, secondBackup.id);
+  assert.equal(restoreLatest.restoredCount, 2);
+  assert.equal(await readFile(cssPath, 'utf8'), '/* state v2 */\n');
+  assert.equal(await readFile(recipePath, 'utf8'), '{"basePreset":"cyber-neon"}\n');
 });

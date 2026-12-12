@@ -45,6 +45,24 @@
 #ab-setup .setup-row span { flex: 1 1 150px; font-size: 13px; color: var(--muted) }
 #setup-launch-panel { border-top: 1px solid var(--setup-border); margin-bottom: 12px }
 #setup-launch-help { font-size: 13px }
+#ab-setup .setup-apps {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin: 10px 0 4px; font-size: 12px; color: var(--muted);
+}
+#ab-setup .setup-apps-label { font-weight: 600 }
+#ab-setup .setup-app-badge {
+  display: inline-flex; align-items: center; padding: 2px 8px;
+  border-radius: 999px; border: 1px solid var(--setup-border);
+  background: var(--setup-code); color: var(--ink); font-weight: 600;
+}
+#ab-setup .setup-app-badge[data-selected="true"] {
+  border-color: var(--setup-action);
+  color: var(--setup-action);
+}
+#ab-setup .setup-app-none { color: var(--muted); font-weight: 500 }
+#ab-setup .setup-backup { border-top: 1px solid var(--setup-border); margin-top: 10px }
+#ab-setup .setup-backup .setup-row { margin-block: 10px }
+#setup-backup-info { font-size: 12px; color: var(--muted); overflow-wrap: anywhere }
 #ab-setup details { padding: 12px 0; border-block: 1px solid var(--setup-border) }
 #ab-setup summary { cursor: pointer; color: var(--setup-action); font-weight: 600 }
 #ab-setup .setup-snippet { justify-content: space-between; border-radius: 10px; background: var(--setup-code); padding: 10px 12px }

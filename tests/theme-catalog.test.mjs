@@ -19,10 +19,14 @@ const CLASSIC_IDS = [
   'nord-aurora',
   'gruvbox-warm',
   'dracula-prism',
+  'one-dark-pro',
+  'solarized-dusk',
+  'monokai-pro',
+  'everforest-moss',
 ];
 
-test('the preview catalog preserves Studio order, every base preset, all 6 classics and stable public links', () => {
-  assert.equal(THEME_PAGES.length, 26);
+test('the preview catalog preserves Studio order, every base preset, all 10 classics and stable public links', () => {
+  assert.equal(THEME_PAGES.length, 30);
   const featured = THEME_PAGES.filter(page => page.featured);
   const classics = THEME_PAGES.filter(page => page.classic);
   const presets = THEME_PAGES.filter(page => page.preset);
@@ -40,6 +44,8 @@ test('the preview catalog preserves Studio order, every base preset, all 6 class
     'catppuccin-mocha': 'catppuccin-mocha', 'tokyo-night-storm': 'tokyo-night-storm',
     'rose-pine-moon': 'rose-pine-moon', 'nord-aurora': 'nord-aurora',
     'gruvbox-warm': 'gruvbox-warm', 'dracula-prism': 'dracula-prism',
+    'one-dark-pro': 'one-dark-pro', 'solarized-dusk': 'solarized-dusk',
+    'monokai-pro': 'monokai-pro', 'everforest-moss': 'everforest-moss',
   });
   for (const page of THEME_PAGES) {
     assert.match(page.slug, /^[a-z0-9]+(-[a-z0-9]+)*$/);
@@ -104,7 +110,7 @@ test('market entries have public author metadata, searchable tags and traceable 
   }
 });
 
-test('all 6 developer-classic catalog entries match recipe metadata, pass strict validation, AA/AAA contrast and ship clean static SVG covers', async () => {
+test('all 10 developer-classic catalog entries match recipe metadata, pass strict validation, AA/AAA contrast and ship clean static SVG covers', async () => {
   for (const id of CLASSIC_IDS) {
     const entry = THEME_PAGES.find(page => page.id === id);
     assert.ok(entry && entry.classic, `Missing classic catalog entry: ${id}`);

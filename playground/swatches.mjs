@@ -30,6 +30,10 @@ const featuredSwatches = {
   'nord-aurora': ['#2e3440', '#4c566a', '#88c0d0', '#3b4252'],
   'gruvbox-warm': ['#282828', '#504945', '#fabd2f', '#3c3836'],
   'dracula-prism': ['#282a36', '#44475a', '#bd93f9', '#1e1f29'],
+  'one-dark-pro': ['#282c34', '#3e4451', '#61afef', '#21252b'],
+  'solarized-dusk': ['#002b36', '#073642', '#2aa198', '#268bd2'],
+  'monokai-pro': ['#2d2a2e', '#403e41', '#ffd866', '#ff6188'],
+  'everforest-moss': ['#2d353b', '#3d484d', '#a7c080', '#343f44'],
 };
 
 export function swatchColors(id, fallbackPreset = id) {

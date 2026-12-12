@@ -7,6 +7,8 @@ import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
 import { swatchColors } from './swatches.mjs';
 import { mountCommandPalette } from './command-palette.mjs';
 
+const CLASSIC_COUNT = THEME_PAGES.filter(page => page.classic).length;
+
 const copy = {
   en: {
     title: 'Theme market', intro: 'Try a conversation, save your favorites or remix a theme in Studio.',
@@ -15,7 +17,7 @@ const copy = {
     sort: 'Sort themes', curated: 'Recommended', latest: 'Newest', style: 'Style',
     all: 'All themes', classics: 'Classics', classicBadge: 'Classic',
     classicsBannerTitle: 'Developer Classics',
-    classicsBannerDesc: 'Six iconic developer color schemes crafted for AI chat with bespoke cover art and WCAG AA/AAA contrast.',
+    classicsBannerDesc: `${CLASSIC_COUNT} iconic developer color schemes crafted for AI chat with bespoke cover art and WCAG AA/AAA contrast.`,
     space: 'Space', nature: 'Nature', glass: 'Glass', neon: 'Neon',
     cozy: 'Cozy', minimal: 'Minimal', pixel: 'Pixel', typing: 'Typing',
     local: 'Saved themes stay in this browser.', guide: 'Contributor guide ↗',
@@ -57,7 +59,7 @@ const copy = {
     sort: '主题排序', curated: '编辑推荐', latest: '最新收录', style: '主题风格',
     all: '全部主题', classics: '经典配色', classicBadge: '经典',
     classicsBannerTitle: '开发者经典配色合集',
-    classicsBannerDesc: '六套源自经典编辑器与终端的标志性配色，配备定制矢量封面并通过 WCAG AA/AAA 对比度校验。',
+    classicsBannerDesc: `${CLASSIC_COUNT} 套源自经典编辑器与终端的标志性配色，配备定制矢量封面并通过 WCAG AA/AAA 对比度校验。`,
     space: '星空', nature: '自然', glass: '玻璃', neon: '霓虹',
     cozy: '治愈', minimal: '极简', pixel: '像素', typing: '打字特效',
     local: '收藏只保存在此浏览器中。', guide: '投稿说明 ↗',
@@ -107,6 +109,10 @@ const samples = {
   'nord-aurora': ['Clear Arctic sky?', 'Polar frost slate lit by northern lights.', '今晚有极光吗？', '极地石板灰映出北欧极光。'],
   'gruvbox-warm': ['Write on warm paper?', 'Retro amber tones on a quiet dot grid.', '换一张暖纸吗？', '复古琥珀暖棕，落在静谧点阵上。'],
   'dracula-prism': ['Refract the night?', 'Orchid glass with crisp prism keystrokes.', '折射今夜的光吗？', '德古拉紫罗兰玻璃与棱镜键入。'],
+  'one-dark-pro': ['Shipping a late commit?', 'Obsidian slate with sky-blue aurora trails.', '深夜提交代码吗？', '黑曜石板底色，伴随天蓝极光丝带。'],
+  'solarized-dusk': ['Calibrated for dusk?', 'Deep petrol slate and warm solarized balance.', '校准暮色对比度？', '精密深海蓝绿，日夜皆宜的视觉平衡。'],
+  'monokai-pro': ['Ready for a sprint?', 'Warm charcoal lit by gold and matrix glyphs.', '准备好冲刺了吗？', '暖炭灰剧场，明金高光与矩阵字符。'],
+  'everforest-moss': ['Rest your eyes?', 'Soft moss green with quiet forest fireflies.', '让眼睛歇会儿吧？', '护眼常青苔绿，林间萤火轻舞。'],
   starlight: ['Find me a planet.', 'Look for the violet rings.', '帮我找一颗行星。', '看，那颗带着紫色星环。'],
   sakura: ['When will it bloom?', 'With the first keystroke.', '什么时候开花？', '敲下第一个字的时候。'],
   frost: ['How cold is it?', 'Cold enough to frost the corners.', '外面有多冷？', '看，连边角都结霜了。'],
@@ -543,9 +549,9 @@ function buildMarketPaletteItems() {
       group: 'actions',
       icon: 'sparkle',
       title: zh
-        ? (tag === 'classics' ? '显示全部主题' : `筛选开发者经典配色 (${THEME_PAGES.filter(p => p.classic).length})`)
-        : (tag === 'classics' ? 'Show All Themes' : `Filter Developer Classics (${THEME_PAGES.filter(p => p.classic).length})`),
-      subtitle: zh ? '只看 6 套标志性开发者经典配色主题' : 'Show the 6 iconic developer color scheme themes',
+        ? (tag === 'classics' ? '显示全部主题' : `筛选开发者经典配色 (${CLASSIC_COUNT})`)
+        : (tag === 'classics' ? 'Show All Themes' : `Filter Developer Classics (${CLASSIC_COUNT})`),
+      subtitle: zh ? `只看 ${CLASSIC_COUNT} 套标志性开发者经典配色主题` : `Show the ${CLASSIC_COUNT} iconic developer color scheme themes`,
       keywords: ['classics', 'classic', 'developer', 'collection', 'filter', '经典', '经典配色', '合集', '筛选'],
       run: () => {
         tag = tag === 'classics' ? '' : 'classics';

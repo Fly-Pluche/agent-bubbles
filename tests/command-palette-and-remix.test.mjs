@@ -114,8 +114,8 @@ test('WCAG 2.1 contrast math, recipe evaluation, and 1-click remediation work ac
   assert.equal(wcagGrade(3.4), 'AA-Large');
   assert.equal(wcagGrade(2.1), 'Fail');
 
-  // All 26 catalog themes pass WCAG AA in their native preview modes
-  assert.equal(THEME_PAGES.length, 26);
+  // All 30 catalog themes pass WCAG AA in their native preview modes
+  assert.equal(THEME_PAGES.length, 30);
   for (const page of THEME_PAGES) {
     const raw = page.preset
       ? { basePreset: page.id, policy: { scope: 'bubbles+composer' } }
@@ -391,15 +391,15 @@ test('Online Studio & Theme Market ⌘K keyboard navigation, theme switching, an
   })()`);
   assert.equal(marketCheck.opened, true);
   assert.equal(marketCheck.themeCount, THEME_PAGES.length);
-  assert.equal(marketCheck.themeCount, 26);
+  assert.equal(marketCheck.themeCount, 30);
   assert.notEqual(marketCheck.toggledMode, marketCheck.startMode);
 
-  // Verify ⌘K search in Theme Market discovers Catppuccin, Dracula, and Nord developer classics
+  // Verify ⌘K search in Theme Market discovers existing & Wave 6 developer classics
   const classicCmdk = await market.evaluate(`(() => {
     document.getElementById('market-cmdk').click();
     const input = document.getElementById('ab-cmdk-input');
     const matches = {};
-    for (const q of ['Catppuccin', 'Dracula', 'Nord']) {
+    for (const q of ['Catppuccin', 'Dracula', 'Nord', 'One Dark', 'Solarized', 'Monokai', 'Everforest']) {
       input.value = q;
       input.dispatchEvent(new Event('input', { bubbles: true }));
       matches[q] = document.querySelector('#ab-cmdk-list [aria-selected="true"]')?.dataset.cmdkId || null;
@@ -411,6 +411,10 @@ test('Online Studio & Theme Market ⌘K keyboard navigation, theme switching, an
     Catppuccin: 'market-theme-catppuccin-mocha',
     Dracula: 'market-theme-dracula-prism',
     Nord: 'market-theme-nord-aurora',
+    'One Dark': 'market-theme-one-dark-pro',
+    Solarized: 'market-theme-solarized-dusk',
+    Monokai: 'market-theme-monokai-pro',
+    Everforest: 'market-theme-everforest-moss',
   });
 
   // Switch theme from Market via ⌘K (navigates to /themes/starship/)

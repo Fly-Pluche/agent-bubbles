@@ -32,6 +32,10 @@ const classicIds = [
   'nord-aurora',
   'gruvbox-warm',
   'dracula-prism',
+  'one-dark-pro',
+  'solarized-dusk',
+  'monokai-pro',
+  'everforest-moss',
 ];
 
 const flagshipIds = [
@@ -44,10 +48,10 @@ const flagshipIds = [
 ];
 
 // ---------------------------------------------------------------------------
-// 1. 6 Developer-Classic Flagship Recipes Validation, Schema & Contrast Audit
+// 1. 10 Developer-Classic Flagship Recipes Validation, Schema & Contrast Audit
 // ---------------------------------------------------------------------------
 
-test('all 6 developer-classic recipes include $schema, pass strict validateRecipe (0 errors/warnings), and pass AA/AAA contrast in both dark and light modes', async () => {
+test('all 10 developer-classic recipes include $schema, pass strict validateRecipe (0 errors/warnings), and pass AA/AAA contrast in both dark and light modes', async () => {
   for (const id of classicIds) {
     const fileUrl = new URL(`${id}.json`, recipesDir);
     assert.ok(existsSync(fileUrl), `Missing classic recipe: examples/recipes/${id}.json`);
@@ -252,7 +256,7 @@ test('<agent-bubbles-chat> mounts on web-component-demo, reacts to attributes & 
   assert.ok(['AA', 'AAA'].includes(initial.contrastGrade));
   assert.equal(initial.badgeOk, 'true');
 
-  // 2. Reactive HTML attribute changes across all 6 developer classics + mode + typing-fx + zen
+  // 2. Reactive HTML attribute changes across all 10 developer classics + mode + typing-fx + zen
   const attrFlow = await evaluate(`(() => {
     const chat = document.getElementById('chat');
     const events = [];
@@ -296,7 +300,7 @@ test('<agent-bubbles-chat> mounts on web-component-demo, reacts to attributes & 
     return { classicSnapshots, lightMode, fxSlotEffect, zenOn, zenOff, eventCount: events.length, lastEvent: events.at(-1) };
   })()`);
 
-  assert.equal(attrFlow.classicSnapshots.length, 6);
+  assert.equal(attrFlow.classicSnapshots.length, 10);
   for (const snap of attrFlow.classicSnapshots) {
     assert.equal(snap.theme, snap.id);
     assert.equal(snap.contrastOk, true, `Classic ${snap.id} failed live auditContrast()`);
@@ -308,6 +312,13 @@ test('<agent-bubbles-chat> mounts on web-component-demo, reacts to attributes & 
   assert.equal(attrFlow.classicSnapshots.find(s => s.id === 'nord-aurora').palette, 'frost');
   assert.equal(attrFlow.classicSnapshots.find(s => s.id === 'gruvbox-warm').palette, 'kyoto-autumn');
   assert.equal(attrFlow.classicSnapshots.find(s => s.id === 'dracula-prism').palette, 'liquid-glass');
+  assert.equal(attrFlow.classicSnapshots.find(s => s.id === 'one-dark-pro').palette, 'default');
+  assert.equal(attrFlow.classicSnapshots.find(s => s.id === 'one-dark-pro').typing, 'aurora-ribbon');
+  assert.equal(attrFlow.classicSnapshots.find(s => s.id === 'solarized-dusk').palette, 'whale-fall');
+  assert.equal(attrFlow.classicSnapshots.find(s => s.id === 'solarized-dusk').typing, 'aurora-ribbon');
+  assert.equal(attrFlow.classicSnapshots.find(s => s.id === 'monokai-pro').palette, 'tokyo-rain');
+  assert.equal(attrFlow.classicSnapshots.find(s => s.id === 'monokai-pro').typing, 'matrix-glyph');
+  assert.equal(attrFlow.classicSnapshots.find(s => s.id === 'everforest-moss').palette, 'firefly-forest');
 
   assert.equal(attrFlow.lightMode, 'light');
   assert.equal(attrFlow.fxSlotEffect, 'frost-melt');

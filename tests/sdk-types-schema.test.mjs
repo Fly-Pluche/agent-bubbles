@@ -190,7 +190,7 @@ test('schemas/recipe.schema.json is valid Draft 2020-12 JSON Schema matching src
 });
 
 // ---------------------------------------------------------------------------
-// 2. Built-in Presets, Example Recipes, and 26 Theme Pages Validation
+// 2. Built-in Presets, Example Recipes, and 30 Theme Pages Validation
 // ---------------------------------------------------------------------------
 
 test('src/core/validate.mjs has zero node:* imports (browser-safe ESM)', () => {
@@ -198,7 +198,7 @@ test('src/core/validate.mjs has zero node:* imports (browser-safe ESM)', () => {
   assert.doesNotMatch(source, /\b(?:from|import\s*\()\s*['"]node:/, 'validate.mjs must remain browser-compatible with no node:* imports');
 });
 
-test('all built-in presets, example recipes, and 26 theme pages pass schema and validateRecipe (default & strict)', async t => {
+test('all built-in presets, example recipes, and 30 theme pages pass schema and validateRecipe (default & strict)', async t => {
   for (const [id, preset] of Object.entries(BUILTIN_PRESETS)) {
     assert.deepEqual(evaluateSchema(preset, schema), [], `Schema failed for preset ${id}`);
     for (const strict of [false, true]) {
@@ -225,7 +225,7 @@ test('all built-in presets, example recipes, and 26 theme pages pass schema and 
   }
 
   t.mock.method(globalThis, 'fetch', async url => Response.json(JSON.parse(await readFile(url, 'utf8'))));
-  assert.equal(THEME_PAGES.length, 26);
+  assert.equal(THEME_PAGES.length, 30);
   for (const page of THEME_PAGES) {
     const recipe = await loadThemePage(page);
     assert.deepEqual(evaluateSchema(recipe, schema), [], `Schema failed for theme page ${page.id}`);

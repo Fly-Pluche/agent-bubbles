@@ -114,9 +114,9 @@ test('collection and author links only expose validated, deduped, catalog-capped
   const flyPlucheAuthored = THEME_PAGES.filter(p => p.author === 'Fly-Pluche');
   const agentBubblesAuthored = THEME_PAGES.filter(p => p.author === 'Agent Bubbles');
   const flyPlucheSlugs = new Set(flyPlucheAuthored.map(p => p.slug));
-  assert.equal(THEME_PAGES.length, 26);
+  assert.equal(THEME_PAGES.length, 30);
   assert.equal(flyPlucheAuthored.length, 20);
-  assert.equal(agentBubblesAuthored.length, 6);
+  assert.equal(agentBubblesAuthored.length, 10);
 
   const summary = authorSummary('Fly-Pluche', THEME_PAGES);
   assert.equal(summary.authored.length, flyPlucheAuthored.length);

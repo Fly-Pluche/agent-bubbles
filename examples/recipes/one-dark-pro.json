@@ -1,0 +1,89 @@
+{
+  "$schema": "../../schemas/recipe.schema.json",
+  "schemaVersion": 2,
+  "meta": {
+    "id": "one-dark-pro",
+    "name": "One Dark Pro",
+    "nameZh": "原子暗夜 One Dark",
+    "description": "Atom and VS Code's iconic cool obsidian slate surfaces with vibrant sky-blue highlights, quiet dot-grid backdrop, and aurora-ribbon caret trails.",
+    "descriptionZh": "致敬 Atom 与 VS Code 经典 One Dark 冷调黑曜石板质感，搭配天蓝高光、静谧点阵底幕与极光丝带光标轨迹。",
+    "author": "Agent Bubbles",
+    "authorUrl": "https://github.com/Fly-Pluche",
+    "license": "MIT",
+    "version": "1.0.0",
+    "published": "2026-12-12",
+    "tags": ["minimal", "glass", "typing"],
+    "previewMode": "dark",
+    "previewPersona": "chatgpt",
+    "sourcePreset": "imessage"
+  },
+  "basePreset": "imessage",
+  "mode": "auto",
+  "persona": "auto",
+  "status": "auto",
+  "surface": {
+    "shape": "rounded",
+    "border": "hairline",
+    "palette": "default",
+    "colorSource": "follow-model",
+    "accent": "#61afef",
+    "opacity": 0.94,
+    "blur": 12,
+    "borderOpacity": 0.84,
+    "user": {
+      "opacity": 0.96
+    },
+    "assistant": {
+      "opacity": 0.92
+    },
+    "composer": {
+      "opacity": 0.95,
+      "blur": 14,
+      "radius": 16,
+      "minHeight": 56,
+      "focusGlow": 0.44
+    }
+  },
+  "backdrop": {
+    "ambient": "dot-grid",
+    "effect": "none",
+    "intensity": 0.26,
+    "wallpaper": "",
+    "dim": 0.25,
+    "blur": 0,
+    "respectHostNative": true,
+    "forceEffect": false
+  },
+  "typingFx": {
+    "effect": "aurora-ribbon",
+    "anchor": "caret",
+    "palette": "custom",
+    "accent": "#61afef",
+    "intensity": 0.8
+  },
+  "ornaments": {
+    "tail": "none",
+    "innerFx": "none",
+    "cornerCharm": "none",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "enabled": true,
+    "bindMode": "per-model",
+    "singlePersona": "chatgpt",
+    "assetPack": "builtin-chibi",
+    "modelBindings": [],
+    "customAvatars": {},
+    "assistantPlacement": "inline",
+    "composerPlacement": "top-right",
+    "scale": 1.05,
+    "nameplate": "pill",
+    "motion": "reactive"
+  },
+  "policy": {
+    "scope": "bubbles+composer",
+    "assistantRestraint": "balanced",
+    "dedupeTurnMascot": true,
+    "quietOnDialog": true
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "$schema": "../../schemas/recipe.schema.json",
+  "schemaVersion": 2,
+  "meta": {
+    "id": "monokai-pro",
+    "name": "Monokai Pro",
+    "nameZh": "摩诺凯暗金 Monokai",
+    "description": "Iconic Monokai Pro warm charcoal surfaces lit by golden yellow, coral, and mint studio highlights, glow borders, and matrix-glyph keystrokes.",
+    "descriptionZh": "经典 Monokai Pro 暖炭灰基底交织明金、珊瑚粉与薄荷绿高光，搭配细微发光边框与代码矩阵键入动效。",
+    "author": "Agent Bubbles",
+    "authorUrl": "https://github.com/Fly-Pluche",
+    "license": "MIT",
+    "version": "1.0.0",
+    "published": "2026-12-12",
+    "tags": ["neon", "glass", "typing"],
+    "previewMode": "dark",
+    "previewPersona": "gemini",
+    "sourcePreset": "cyber-neon"
+  },
+  "basePreset": "cyber-neon",
+  "mode": "auto",
+  "persona": "auto",
+  "status": "auto",
+  "surface": {
+    "shape": "sharp",
+    "border": "glow-thin",
+    "palette": "tokyo-rain",
+    "colorSource": "follow-model",
+    "accent": "#ffd866",
+    "opacity": 0.91,
+    "blur": 14,
+    "borderOpacity": 0.84,
+    "user": {
+      "opacity": 0.93
+    },
+    "assistant": {
+      "opacity": 0.89
+    },
+    "composer": {
+      "opacity": 0.93,
+      "blur": 16,
+      "radius": 12,
+      "minHeight": 56,
+      "focusGlow": 0.46
+    }
+  },
+  "backdrop": {
+    "ambient": "dot-grid",
+    "effect": "starlight",
+    "intensity": 0.2,
+    "wallpaper": "",
+    "dim": 0.25,
+    "blur": 0,
+    "respectHostNative": true,
+    "forceEffect": true
+  },
+  "typingFx": {
+    "effect": "matrix-glyph",
+    "anchor": "caret",
+    "palette": "custom",
+    "accent": "#ffd866",
+    "intensity": 0.84
+  },
+  "ornaments": {
+    "tail": "none",
+    "innerFx": "hud-reticle",
+    "cornerCharm": "none",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "enabled": true,
+    "bindMode": "per-model",
+    "singlePersona": "gemini",
+    "assetPack": "builtin-chibi",
+    "modelBindings": [],
+    "customAvatars": {},
+    "assistantPlacement": "inline",
+    "composerPlacement": "top-right",
+    "scale": 1.05,
+    "nameplate": "pill",
+    "motion": "reactive"
+  },
+  "policy": {
+    "scope": "bubbles+composer",
+    "assistantRestraint": "balanced",
+    "dedupeTurnMascot": true,
+    "quietOnDialog": true
+  }
+}

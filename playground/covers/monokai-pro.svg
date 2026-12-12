@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Monokai Pro theme cover">
+  <defs>
+    <linearGradient id="mp-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1f1d20"/>
+      <stop offset="50%" stop-color="#2d2a2e"/>
+      <stop offset="100%" stop-color="#221f22"/>
+    </linearGradient>
+    <radialGradient id="mp-gold" cx="18%" cy="22%" r="54%">
+      <stop offset="0%" stop-color="#ffd866" stop-opacity=".34"/>
+      <stop offset="48%" stop-color="#fc9867" stop-opacity=".14"/>
+      <stop offset="100%" stop-color="#2d2a2e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mp-coral" cx="84%" cy="24%" r="52%">
+      <stop offset="0%" stop-color="#ff6188" stop-opacity=".34"/>
+      <stop offset="52%" stop-color="#ab9df2" stop-opacity=".12"/>
+      <stop offset="100%" stop-color="#221f22" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mp-mint" cx="82%" cy="84%" r="44%">
+      <stop offset="0%" stop-color="#a9dc76" stop-opacity=".2"/>
+      <stop offset="100%" stop-color="#221f22" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mp-beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffd866"/>
+      <stop offset="35%" stop-color="#ff6188"/>
+      <stop offset="70%" stop-color="#78dce8"/>
+      <stop offset="100%" stop-color="#a9dc76"/>
+    </linearGradient>
+    <pattern id="mp-dots" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="13" cy="13" r="1.2" fill="#fcfcfa" fill-opacity=".11"/>
+    </pattern>
+    <path id="mp-diamond" d="M0-11 L8 0 L0 11 L-8 0 Z"/>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#mp-bg)"/>
+  <rect width="1200" height="630" fill="url(#mp-gold)"/>
+  <rect width="1200" height="630" fill="url(#mp-coral)"/>
+  <rect width="1200" height="630" fill="url(#mp-mint)"/>
+  <rect x="28" y="28" width="1144" height="574" rx="22" fill="url(#mp-dots)"/>
+
+  <!-- Monokai Pro geometric studio prism emblem (upper-left) -->
+  <g transform="translate(166 168)">
+    <polygon points="0,-84 60,-60 84,0 60,60 0,84 -60,60 -84,0 -60,-60" fill="#221f22" fill-opacity=".7" stroke="#ffd866" stroke-opacity=".75" stroke-width="2.2"/>
+    <polygon points="0,-58 58,0 0,58 -58,0" fill="#ff6188" fill-opacity=".14" stroke="#ff6188" stroke-opacity=".82" stroke-width="2"/>
+    <polygon points="-32,-32 32,-32 32,32 -32,32" fill="#78dce8" fill-opacity=".12" stroke="#78dce8" stroke-opacity=".76" stroke-width="1.8"/>
+    <circle r="10" fill="#ffd866"/>
+    <circle r="20" fill="#ffd866" fill-opacity=".22"/>
+  </g>
+
+  <!-- Crisp Monokai Pro matrix-glyph vertical light streams (right & left margins) -->
+  <g stroke-linecap="round" opacity=".78">
+    <line x1="996" y1="68" x2="996" y2="118" stroke="#ffd866" stroke-width="3.2"/>
+    <line x1="996" y1="132" x2="996" y2="152" stroke="#ffd866" stroke-opacity=".55" stroke-width="3.2"/>
+    <line x1="1032" y1="54" x2="1032" y2="96" stroke="#ff6188" stroke-width="3.2"/>
+    <line x1="1032" y1="112" x2="1032" y2="176" stroke="#ff6188" stroke-opacity=".62" stroke-width="3.2"/>
+    <line x1="1068" y1="80" x2="1068" y2="158" stroke="#a9dc76" stroke-width="3.2"/>
+    <line x1="1068" y1="174" x2="1068" y2="206" stroke="#a9dc76" stroke-opacity=".5" stroke-width="3.2"/>
+    <line x1="1104" y1="64" x2="1104" y2="128" stroke="#78dce8" stroke-width="3.2"/>
+    <line x1="1104" y1="146" x2="1104" y2="232" stroke="#ab9df2" stroke-opacity=".68" stroke-width="3.2"/>
+    <line x1="1140" y1="102" x2="1140" y2="188" stroke="#fc9867" stroke-opacity=".66" stroke-width="3.2"/>
+
+    <line x1="68" y1="304" x2="68" y2="366" stroke="#a9dc76" stroke-opacity=".56" stroke-width="2.6"/>
+    <line x1="94" y1="332" x2="94" y2="412" stroke="#78dce8" stroke-opacity=".5" stroke-width="2.6"/>
+  </g>
+
+  <!-- Sharp angular charcoal horizon facets -->
+  <path d="M0 506 L196 446 L422 508 L688 466 L944 514 L1120 444 L1200 476 V630 H0Z" fill="#3a363c" fill-opacity=".68"/>
+  <path d="M0 506 L196 446 L422 508 L688 466 L944 514 L1120 444 L1200 476" fill="none" stroke="url(#mp-beam)" stroke-opacity=".62" stroke-width="2.2"/>
+  <path d="M0 554 L268 514 L574 558 L876 518 L1200 546 V630 H0Z" fill="#1b191c" fill-opacity=".95"/>
+  <path d="M0 554 L268 514 L574 558 L876 518 L1200 546" fill="none" stroke="#ff6188" stroke-opacity=".34" stroke-width="1.5"/>
+
+  <!-- Geometric studio sparks -->
+  <use href="#mp-diamond" transform="translate(298 92) scale(.85)" fill="#ffd866" opacity=".88"/>
+  <use href="#mp-diamond" transform="translate(940 124) scale(.75)" fill="#ff6188" opacity=".84"/>
+  <use href="#mp-diamond" transform="translate(1118 308) scale(.65)" fill="#78dce8" opacity=".76"/>
+  <use href="#mp-diamond" transform="translate(132 396) scale(.65)" fill="#a9dc76" opacity=".74"/>
+
+  <!-- HUD corner reticles matching Monokai Pro innerFx -->
+  <g fill="none" stroke="#ffd866" stroke-opacity=".72" stroke-width="2.2" stroke-linecap="round">
+    <path d="M36 68 V36 H68"/>
+    <path d="M1132 36 H1164 V68"/>
+    <path d="M36 562 V594 H68"/>
+    <path d="M1132 594 H1164 V562"/>
+  </g>
+
+  <!-- Outer hairline & authentic Monokai Pro palette strip -->
+  <rect x="20" y="20" width="1160" height="590" rx="28" fill="none" stroke="#5b595c" stroke-opacity=".78" stroke-width="1.5"/>
+  <g transform="translate(996 566)">
+    <rect x="-12" y="-12" width="164" height="36" rx="18" fill="#1b191c" fill-opacity=".9" stroke="#5b595c" stroke-opacity=".9" stroke-width="1.2"/>
+    <circle cx="12" cy="6" r="8" fill="#ffd866"/>
+    <circle cx="40" cy="6" r="8" fill="#ff6188"/>
+    <circle cx="68" cy="6" r="8" fill="#a9dc76"/>
+    <circle cx="96" cy="6" r="8" fill="#78dce8"/>
+    <circle cx="124" cy="6" r="8" fill="#ab9df2"/>
+  </g>
+</svg>

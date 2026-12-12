@@ -17,7 +17,7 @@ const unpack = text => JSON.parse(text.slice('codex-theme-v1:'.length));
 
 async function loadAllThemePages(t) {
   t.mock.method(globalThis, 'fetch', async url => Response.json(JSON.parse(await readFile(url, 'utf8'))));
-  assert.equal(THEME_PAGES.length, 26);
+  assert.equal(THEME_PAGES.length, 30);
   const loaded = [];
   for (const page of THEME_PAGES) {
     loaded.push({ page, recipe: await loadThemePage(page) });
@@ -128,7 +128,7 @@ test('OpenCode V2 uses a complete single-mode palette and readable diff, syntax 
   }
 });
 
-test('VS Code / Cursor / Windsurf export covers all 26 THEME_PAGES in dark and light modes with >= 4.5:1 contrast', async t => {
+test('VS Code / Cursor / Windsurf export covers all 30 THEME_PAGES in dark and light modes with >= 4.5:1 contrast', async t => {
   const pages = await loadAllThemePages(t);
   const requiredKeys = [
     'editor.background',
@@ -217,7 +217,7 @@ test('VS Code / Cursor / Windsurf export covers all 26 THEME_PAGES in dark and l
   }
 });
 
-test('Zed v0.2.0 theme family export covers all 26 THEME_PAGES in dark and light modes with >= 4.5:1 contrast', async t => {
+test('Zed v0.2.0 theme family export covers all 30 THEME_PAGES in dark and light modes with >= 4.5:1 contrast', async t => {
   const pages = await loadAllThemePages(t);
   const requiredStyleKeys = [
     'background',
@@ -299,7 +299,7 @@ test('Zed v0.2.0 theme family export covers all 26 THEME_PAGES in dark and light
   }
 });
 
-test('CSS Custom Properties (css-vars) export covers all 26 THEME_PAGES with valid CSS, tokens, and >= 4.5:1 contrast', async t => {
+test('CSS Custom Properties (css-vars) export covers all 30 THEME_PAGES with valid CSS, tokens, and >= 4.5:1 contrast', async t => {
   const pages = await loadAllThemePages(t);
   const requiredTokens = [
     'color-scheme',
@@ -364,7 +364,7 @@ test('CSS Custom Properties (css-vars) export covers all 26 THEME_PAGES with val
   }
 });
 
-test('Tailwind CSS v4 @theme export covers all 26 THEME_PAGES with valid @theme syntax and >= 4.5:1 contrast', async t => {
+test('Tailwind CSS v4 @theme export covers all 30 THEME_PAGES with valid @theme syntax and >= 4.5:1 contrast', async t => {
   const pages = await loadAllThemePages(t);
   const requiredTokens = [
     '--color-chat-canvas',

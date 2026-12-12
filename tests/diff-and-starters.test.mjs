@@ -37,7 +37,7 @@ function makeTempDir(t, prefix = 'ab-wave5-') {
   return dir;
 }
 
-function loadAll26CatalogRecipes() {
+function loadAllCatalogRecipes() {
   return THEME_PAGES.map(page => ({
     id: page.id,
     slug: page.slug,
@@ -353,7 +353,7 @@ test('diffRecipes tracks nested surface roles, models (incl. dotted IDs), custom
   assert.deepEqual(after, afterSnapshot);
 });
 
-test('diffRecipes and applyRecipeDiff satisfy round-trip identity across all 7 presets and all 26 catalog themes', () => {
+test('diffRecipes and applyRecipeDiff satisfy round-trip identity across all 7 presets and all 30 catalog themes', () => {
   const presets = Object.values(BUILTIN_PRESETS);
   assert.equal(presets.length, 7);
   for (const a of presets) {
@@ -364,10 +364,11 @@ test('diffRecipes and applyRecipeDiff satisfy round-trip identity across all 7 p
     }
   }
 
-  const catalog = loadAll26CatalogRecipes();
-  assert.equal(catalog.length, 26);
+  const catalog = loadAllCatalogRecipes();
+  assert.equal(catalog.length, THEME_PAGES.length);
+  assert.equal(catalog.length, 30);
 
-  // Verify every ordered pair across all 26 themes (676 pairs) for symmetry and exact round-trip identity.
+  // Verify every ordered pair across all 30 themes (900 pairs) for symmetry and exact round-trip identity.
   let checkedPairs = 0;
   for (const a of catalog) {
     for (const b of catalog) {
@@ -384,7 +385,7 @@ test('diffRecipes and applyRecipeDiff satisfy round-trip identity across all 7 p
       checkedPairs += 1;
     }
   }
-  assert.equal(checkedPairs, 26 * 26);
+  assert.equal(checkedPairs, THEME_PAGES.length * THEME_PAGES.length);
 });
 
 test('applyRecipeDiff and diffRecipes strictly reject prototype-pollution keys and malformed inputs', () => {
@@ -440,7 +441,7 @@ test('applyRecipeDiff and diffRecipes strictly reject prototype-pollution keys a
 });
 
 test('formatRecipeDiffText produces deterministic Markdown and plain-text output', () => {
-  const catalog = loadAll26CatalogRecipes();
+  const catalog = loadAllCatalogRecipes();
   const catppuccin = catalog.find(t => t.id === 'catppuccin-mocha').recipe;
   const tokyo = catalog.find(t => t.id === 'tokyo-night-storm').recipe;
 
@@ -753,9 +754,11 @@ test('examples/open-webui-theme/generate.mjs emits valid CSS across flagship & D
     cwd: REPO_ROOT,
     encoding: 'utf8',
   });
-  assert.match(listOut, /Available Agent Bubbles themes \(26\)/);
+  assert.match(listOut, new RegExp(`Available Agent Bubbles themes \\(${THEME_PAGES.length}\\)`));
   assert.match(listOut, /catppuccin-mocha/);
   assert.match(listOut, /tokyo-night-storm/);
+  assert.match(listOut, /one-dark-pro/);
+  assert.match(listOut, /everforest-moss/);
   assert.match(listOut, /starship/);
 
   const targets = [
@@ -765,6 +768,10 @@ test('examples/open-webui-theme/generate.mjs emits valid CSS across flagship & D
     { theme: 'nord-aurora', mode: 'dark' },
     { theme: 'gruvbox-warm', mode: 'light' },
     { theme: 'dracula-prism', mode: 'dark' },
+    { theme: 'one-dark-pro', mode: 'dark' },
+    { theme: 'solarized-dusk', mode: 'dark' },
+    { theme: 'monokai-pro', mode: 'dark' },
+    { theme: 'everforest-moss', mode: 'dark' },
     { theme: 'starship', mode: 'dark' },
     { theme: 'tokyo-rain', mode: 'dark' },
     { theme: 'kyoto-autumn', mode: 'light' },

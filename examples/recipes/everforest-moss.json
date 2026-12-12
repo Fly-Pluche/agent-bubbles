@@ -1,0 +1,89 @@
+{
+  "$schema": "../../schemas/recipe.schema.json",
+  "schemaVersion": 2,
+  "meta": {
+    "id": "everforest-moss",
+    "name": "Everforest Moss",
+    "nameZh": "常青苔森 Everforest",
+    "description": "Beloved eye-comfort Everforest soft forest green surfaces with warm sage and emerald accents, aurora canopy light, drifting fireflies, and gentle caret sparkles.",
+    "descriptionZh": "护眼低疲劳 Everforest 柔和森林绿与暖苔藓质感，融入翠绿高光、林间极光微晕、轻舞萤火与舒缓光标星屑。",
+    "author": "Agent Bubbles",
+    "authorUrl": "https://github.com/Fly-Pluche",
+    "license": "MIT",
+    "version": "1.0.0",
+    "published": "2026-12-12",
+    "tags": ["nature", "cozy", "typing"],
+    "previewMode": "dark",
+    "previewPersona": "claude",
+    "sourcePreset": "imessage"
+  },
+  "basePreset": "imessage",
+  "mode": "auto",
+  "persona": "auto",
+  "status": "auto",
+  "surface": {
+    "shape": "rounded",
+    "border": "hairline",
+    "palette": "firefly-forest",
+    "colorSource": "follow-model",
+    "accent": "#a7c080",
+    "opacity": 0.93,
+    "blur": 10,
+    "borderOpacity": 0.82,
+    "user": {
+      "opacity": 0.94
+    },
+    "assistant": {
+      "opacity": 0.92
+    },
+    "composer": {
+      "opacity": 0.95,
+      "blur": 12,
+      "radius": 18,
+      "minHeight": 56,
+      "focusGlow": 0.36
+    }
+  },
+  "backdrop": {
+    "ambient": "aurora",
+    "effect": "firefly-forest",
+    "intensity": 0.24,
+    "wallpaper": "",
+    "dim": 0.25,
+    "blur": 0,
+    "respectHostNative": true,
+    "forceEffect": true
+  },
+  "typingFx": {
+    "effect": "sparkles",
+    "anchor": "caret",
+    "palette": "custom",
+    "accent": "#a7c080",
+    "intensity": 0.74
+  },
+  "ornaments": {
+    "tail": "none",
+    "innerFx": "none",
+    "cornerCharm": "none",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "enabled": true,
+    "bindMode": "per-model",
+    "singlePersona": "claude",
+    "assetPack": "builtin-chibi",
+    "modelBindings": [],
+    "customAvatars": {},
+    "assistantPlacement": "inline",
+    "composerPlacement": "top-right",
+    "scale": 1.05,
+    "nameplate": "minimal",
+    "motion": "reactive"
+  },
+  "policy": {
+    "scope": "bubbles+composer",
+    "assistantRestraint": "balanced",
+    "dedupeTurnMascot": true,
+    "quietOnDialog": true
+  }
+}

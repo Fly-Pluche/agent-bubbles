@@ -374,11 +374,11 @@ test('local Studio keeps a shared recipe when saved host metadata arrives later'
   assert.deepEqual(page.errors, []);
 });
 
-test('all 26 theme pages ship with working social covers and a configurable public base', async t => {
+test('all 30 theme pages ship with working social covers and a configurable public base', async t => {
   const out = await tempDir(t);
   const shareBase = 'https://example.org/lab/studio';
   const { files } = await buildStudio({ out, shareBase });
-  assert.equal(THEME_PAGES.length, 26);
+  assert.equal(THEME_PAGES.length, 30);
   for (const { slug, id, preset, classic, cover } of THEME_PAGES) {
     const path = 'themes/' + slug + '/';
     const html = await readFile(join(out, path, 'index.html'), 'utf8');

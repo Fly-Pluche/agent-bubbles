@@ -1,0 +1,89 @@
+{
+  "$schema": "../../schemas/recipe.schema.json",
+  "schemaVersion": 2,
+  "meta": {
+    "id": "solarized-dusk",
+    "name": "Solarized Dusk",
+    "nameZh": "日蚀暮蓝 Solarized",
+    "description": "Precision Solarized deep petrol blue-slate dark and warm parchment light surfaces with calibrated teal-cyan accents, drifting aurora dusk, and caret ribbons.",
+    "descriptionZh": "致敬精密光学配色 Solarized，深海蓝绿暮色与暖羊皮浅底兼备，辅以青蓝点缀、流动极光暮幕与光标丝带。",
+    "author": "Agent Bubbles",
+    "authorUrl": "https://github.com/Fly-Pluche",
+    "license": "MIT",
+    "version": "1.0.0",
+    "published": "2026-12-12",
+    "tags": ["glass", "minimal", "typing"],
+    "previewMode": "dark",
+    "previewPersona": "deepseek",
+    "sourcePreset": "imessage"
+  },
+  "basePreset": "imessage",
+  "mode": "auto",
+  "persona": "auto",
+  "status": "auto",
+  "surface": {
+    "shape": "rounded",
+    "border": "hairline",
+    "palette": "whale-fall",
+    "colorSource": "follow-model",
+    "accent": "#2aa198",
+    "opacity": 0.92,
+    "blur": 14,
+    "borderOpacity": 0.84,
+    "user": {
+      "opacity": 0.94
+    },
+    "assistant": {
+      "opacity": 0.9
+    },
+    "composer": {
+      "opacity": 0.94,
+      "blur": 16,
+      "radius": 18,
+      "minHeight": 56,
+      "focusGlow": 0.4
+    }
+  },
+  "backdrop": {
+    "ambient": "aurora",
+    "effect": "none",
+    "intensity": 0.28,
+    "wallpaper": "",
+    "dim": 0.25,
+    "blur": 0,
+    "respectHostNative": true,
+    "forceEffect": false
+  },
+  "typingFx": {
+    "effect": "aurora-ribbon",
+    "anchor": "caret",
+    "palette": "custom",
+    "accent": "#2aa198",
+    "intensity": 0.76
+  },
+  "ornaments": {
+    "tail": "none",
+    "innerFx": "none",
+    "cornerCharm": "none",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "enabled": true,
+    "bindMode": "per-model",
+    "singlePersona": "deepseek",
+    "assetPack": "builtin-chibi",
+    "modelBindings": [],
+    "customAvatars": {},
+    "assistantPlacement": "inline",
+    "composerPlacement": "top-right",
+    "scale": 1.05,
+    "nameplate": "minimal",
+    "motion": "reactive"
+  },
+  "policy": {
+    "scope": "bubbles+composer",
+    "assistantRestraint": "balanced",
+    "dedupeTurnMascot": true,
+    "quietOnDialog": true
+  }
+}

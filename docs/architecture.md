@@ -1,0 +1,206 @@
+# Architecture
+
+Agent Bubbles is a **zero-dependency**, modular AI chat theme engine written in standard ES modules (`"type": "module"`, Node.js `>= 22.13.0`). A single portable JSON recipe (`ThemeRecipe v2`) drives live browser rendering, standalone compiled bundles, desktop host integrations (Antigravity, Codex Desktop, DSH Harness), a Manifest V3 browser extension, and both Local and Online Studio.
+
+For developer integration examples and API signatures, see [`docs/sdk.md`](sdk.md). For threat-model invariants and vulnerability reporting, see [`SECURITY.md`](../SECURITY.md).
+
+---
+
+## 1. System Overview
+
+```mermaid
+flowchart LR
+  Input["Recipe JSON / Preset / CLI Flags"] --> Norm["normalizeRecipe() — src/core/recipe.mjs"]
+  Norm --> Browser["Browser Runtime — createBubbleEngine()"]
+  Norm --> Compiler["Node Compiler — compileThemeCss() & compileRuntimeScript()"]
+  Norm --> Share["Share Codec — encodeShareRecipe() / decodeShareRecipe()"]
+  Norm --> Native["Native Export — exportNativeTheme()"]
+
+  Browser --> Studio["Online & Local Studio — playground/"]
+  Browser --> WebApp["Generic Web Chat — src/adapters/generic/attach.mjs"]
+
+  Compiler --> Desktop["Desktop Hosts — Antigravity / Codex / DSH"]
+  Compiler --> Ext["Chrome & Edge MV3 Extension — extension/"]
+```
+
+### Core Architectural Properties
+
+- **Single source of truth for modules**: [`src/core/registry.mjs`](../src/core/registry.mjs) defines the frozen `REGISTRY` of every surface, backdrop, typing FX, ornament, mascot, scope, and restraint ID. The same catalog drives `normalizeRecipe()`, Studio controls, and CLI validation.
+- **Strict Browser vs. Node separation**: All runtime and visual modules under `src/core/` (except `compile.mjs`, `compile-options.mjs`, `inline-bundle.mjs`), `src/modules/`, `src/presets/`, and `src/personas/assets.mjs` + `src/personas/chibi-svg.mjs` contain **zero `node:*` imports**.
+- **Non-destructive DOM ownership**: Every injected element lives in a managed slot (`data-ab-managed="true"`, `aria-hidden="true"`), CSS rules are isolated with `@scope ([data-ab-skin]) to ([data-ab-skin])`, and all inline custom properties and attributes written to host nodes are snapshotted and restored verbatim on `destroy()`.
+- **Zero build toolchains**: [`src/core/inline-bundle.mjs`](../src/core/inline-bundle.mjs) links local static browser ESM graphs directly in pure Node.js—with `--lean` dead-effect pruning—into a self-contained IIFE for desktop and extension runtimes.
+
+---
+
+## 2. The 6-Layer Modular Theme Engine
+
+[`createBubbleEngine()`](../src/core/engine.mjs) mounts on a DOM root element and reconciles six orthogonal recipe layers against `[data-ab-role]` hosts (`user`, `assistant`, `composer`) plus an optional backdrop container (`effectRoot`):
+
+```mermaid
+flowchart TD
+  Engine["createBubbleEngine() — src/core/engine.mjs"]
+  Signals["createSignalHub() — src/core/signals.mjs"]
+  Slots["createSlotManager() — src/core/slots.mjs"]
+
+  Engine --> Signals
+  Engine --> Slots
+
+  Engine --> L1["1. surface — resolveSurfaceVars() + surface.css / flagship.css"]
+  Engine --> L2["2. backdrop — mountBackdrop() + 9 particle/vista leaves"]
+  Engine --> L3["3. typingFx — mountTypingFx() + 8 burst leaves"]
+  Engine --> L4["4. ornaments — mountOrnament() + 4 named slots"]
+  Engine --> L5["5. mascot — renderMascot() + matchModel() + chibi-svg"]
+  Engine --> L6["6. policy — scope, assistantRestraint, dedupeTurnMascot, quietOnDialog, Zen"]
+
+  Signals -. "composer:input / composer:send" .-> L3
+  Signals -. "mode / reducedMotion / pageVisible / browserHole / zen" .-> L2
+  Signals -. "composerQuiet / zen / reducedMotion" .-> L4
+```
+
+### Layer Breakdown
+
+| Layer | Recipe Keys | Key Source Files | Responsibility |
+| --- | --- | --- | --- |
+| **1. `surface`** | `shape`, `border`, `palette`, `colorSource`, `accent`, `opacity`, `blur`, `borderOpacity`, per-role `user` / `assistant` / `composer` (plus composer `radius`, `minHeight`, `focusGlow`) | [`src/core/recipe.mjs`](../src/core/recipe.mjs), [`src/core/tokens.css`](../src/core/tokens.css), [`src/core/bubbles.css`](../src/core/bubbles.css), [`src/modules/surface/surface.css`](../src/modules/surface/surface.css), [`src/modules/surface/flagship.css`](../src/modules/surface/flagship.css) | Computes role CSS custom properties via `resolveSurfaceVars()` (`--ab-user-*`, `--ab-assistant-*`, `--ab-composer-*`), computes WCAG-readable `--ab-*-custom-ink` via `customSurfaceInk()`, and sets `data-ab-surface`, `data-ab-shape`, `data-ab-border`, `data-ab-palette`, `data-ab-blur`, and `data-ab-color-source`. |
+| **2. `backdrop`** | `ambient`, `effect`, `intensity`, `wallpaper`, `dim`, `blur`, `respectHostNative`, `forceEffect` | [`src/modules/backdrop/backdrop.mjs`](../src/modules/backdrop/backdrop.mjs), [`backdrop.css`](../src/modules/backdrop/backdrop.css), [`vistas.css`](../src/modules/backdrop/vistas.css), [`flagship.css`](../src/modules/backdrop/flagship.css), plus 9 leaf painters (`snowfall`, `sakura-rain`, `starlight`, `starship`, `whale-fall`, `tokyo-rain`, `kyoto-autumn`, `firefly-forest`, `liquid-glass`) | Mounts the prepended `backdrop` slot on `effectRoot` (or `document.body` / root), renders ambient layers (`aurora-glow`, `dot-grid`, `wallpaper`), SVG vistas, and up to `ceil(intensity * 54)` animated particles. Automatically yields to Antigravity's native snowfall unless `forceEffect` is set, and pauses when `data-has-browser-hole="true"`, `prefers-reduced-motion`, `document.hidden`, or Zen mode is active. |
+| **3. `typingFx`** | `effect`, `anchor` (`composer-rim` \| `caret`), `intensity`, `palette` (`follow-model` \| `native` \| `custom`), `accent` | [`src/modules/typing-fx/typing-fx.mjs`](../src/modules/typing-fx/typing-fx.mjs), [`typing-fx.css`](../src/modules/typing-fx/typing-fx.css), plus 8 burst leaves (`sparkles`, `sakura-burst`, `frost-melt`, `pixel-pop`, `neon-pulse`, `bubble-rise`, `maple-fall`, `prism`) | Listens to delegated `composer:input` and `composer:send` events from `createSignalHub()`, emits throttled particle bursts (135 ms input throttle, capped at 30 active motes, `animationend` cleanup), positions motes at live caret coordinates or composer rim, and publishes `frost-melt` thaw progress. |
+| **4. `ornaments`** | `tail`, `innerFx`, `cornerCharm`, `composerTop` | [`src/modules/ornaments/svg-ornaments.mjs`](../src/modules/ornaments/svg-ornaments.mjs), [`ornaments.css`](../src/modules/ornaments/ornaments.css), [`corner-frost.mjs`](../src/modules/ornaments/corner-frost.mjs), [`snow-drift.mjs`](../src/modules/ornaments/snow-drift.mjs), [`sakura-twig.mjs`](../src/modules/ornaments/sakura-twig.mjs) | Mounts up to 4 named slots per role host (`tail`, `inner-fx`, `corner-charm`, `composer-top`). CSS-only ornaments subscribe to `manageLayer()`; interactive ornaments attach stateful painters/cleanups. Defers to Antigravity's native `[data-testid="holiday-frost-overlay"]` when `respectHostNative` is enabled. |
+| **5. `mascot`** | `enabled`, `bindMode`, `singlePersona`, `assetPack`, `modelBindings`, `customAvatars`, `assistantPlacement`, `composerPlacement`, `scale`, `nameplate`, `motion` | [`src/modules/mascot/mascot.mjs`](../src/modules/mascot/mascot.mjs), [`mascot.css`](../src/modules/mascot/mascot.css), [`matcher.mjs`](../src/modules/mascot/matcher.mjs), [`builtin-assets.mjs`](../src/modules/mascot/builtin-assets.mjs), [`src/personas/assets.mjs`](../src/personas/assets.mjs), [`src/personas/chibi-svg.mjs`](../src/personas/chibi-svg.mjs) | Resolves active/per-turn model labels through `matchModel()` (4 core personas + 3 built-in extra routing bindings `qwen`/`grok`/`kimi` + up to 32 custom `modelBindings` guarded by `checkedRegex` against ReDoS). Portrait resolution falls back cleanly: `customAvatars` → `binding.avatars` → `builtin-chibi` WebP → `renderChibiSvg()` inline vector portrait, with `onerror` fallback to SVG. |
+| **6. `policy`** | `scope`, `assistantRestraint`, `dedupeTurnMascot`, `quietOnDialog` | [`src/core/engine.mjs`](../src/core/engine.mjs), [`src/adapters/attach-host.mjs`](../src/adapters/attach-host.mjs), [`src/modules/layer.mjs`](../src/modules/layer.mjs) | Controls which roles receive decoration (`bubbles-only`, `bubbles+composer`, `composer-only`), filters intermediate/short assistant nodes (`strict`, `balanced`, `full`), deduplicates mascots to at most one per assistant turn, silences composer ornaments when dialogs/approval cards appear (`data-ab-composer-quiet="true"`), and supports Zen mode (`Alt+Shift+Z` / `setZen()`). |
+
+### DOM Reconciliation, Nested Roots & Teardown
+
+- **Managed slots & mutation filtering**: [`createSlotManager()`](../src/core/slots.mjs) creates `<span data-ab-managed="true" data-ab-slot="..." aria-hidden="true">` containers. `hasHostMutation()` inspects mutation records (including recently detached managed subtrees) so Agent Bubbles never triggers infinite `MutationObserver` loops on its own writes.
+- **Attribute/style restoration**: `createBubbleEngine()` records the exact prior value and priority of every `--ab-*` property and `data-ab-*` attribute in a `paint` `Map`. Switching scope from `bubbles+composer` to `bubbles-only`, or calling `destroy()`, restores every host node to its original state.
+- **Nested roots**: `mountedEngines` (`WeakMap`) coordinates ancestor and descendant engines (for example, theme preview cards rendered inside Studio) using `host.closest('[data-ab-skin]') === root` and `@scope ([data-ab-skin]) to ([data-ab-skin])`.
+
+---
+
+## 3. Recipe Normalization & Compilation Pipeline
+
+```mermaid
+flowchart LR
+  Raw["Raw Input — JSON / v1 Options / CLI Flags / File"] --> Resolve["resolveCompileRecipe() — src/core/compile-options.mjs"]
+  Resolve --> Norm["normalizeRecipe() / patchRecipe() — src/core/recipe.mjs"]
+  Norm --> Vars["recipeToCssVars() / resolveSurfaceVars()"]
+
+  Norm --> Css["compileThemeCss() — src/core/compile.mjs"]
+  Vars --> Css
+  Css --> OutCss["dist/agent-bubbles.css — theme.css + host selectors.css + initial vars"]
+
+  Norm --> Profile["leanModuleIds() — src/core/bundle-profile.mjs"]
+  Profile --> Linker["bundleRuntime() — src/core/inline-bundle.mjs"]
+  Norm --> Assets["runtimeAssets() & loadCharacterPack()"]
+  Linker --> Render["renderRuntimeScript() — src/adapters/runtime.mjs"]
+  Assets --> Render
+  Render --> OutJs["dist/agent-bubbles.js — Self-contained IIFE + deduped images[]"]
+```
+
+### Pipeline Stages
+
+1. **Boundary normalization ([`src/core/recipe.mjs`](../src/core/recipe.mjs))**:
+   - Translates legacy v1 top-level fields (`skin`, `preset`, `scope`, `snowfall`, `showComposerMascot`, `characterPack`, `customAvatars`, `modelBindings`) into canonical `ThemeRecipe v2`.
+   - Strips prototype-pollution keys (`__proto__`, `constructor`, `prototype`), validates every choice against `REGISTRY`, clamps or rejects numeric ranges, verifies HEX colors, sanitizes image URLs via `sanitizeImageUrl()`, and validates regex complexity via `modelPattern()`.
+   - Supports tolerant mode (`strict: false`, falling back to preset defaults) for live UI edits and strict mode (`strict: true`, throwing `TypeError`) for CLI builds, extension imports, share decoding, and gallery CI tests.
+2. **CSS compilation ([`src/core/compile.mjs`](../src/core/compile.mjs))**:
+   - Inlines all `@import url(...)` directives inside [`src/modules/theme.css`](../src/modules/theme.css), appends the target host's `selectors.css` (if any), and injects a `:not([data-ab-runtime])` initial custom-property block derived from `recipeToCssVars()` to prevent unstyled flashes before JS mounts.
+3. **Zero-dependency ESM linking ([`src/core/inline-bundle.mjs`](../src/core/inline-bundle.mjs))**:
+   - Walks the static local ESM import graph starting from the target adapter's `attach.mjs`, rejects circular or non-local imports and unsupported syntax at build time, wraps each module in a lexical IIFE (`abModule0`, `abModule1`, …), and optionally stubs omitted `effectLeaves` when `--lean` is requested ([`src/core/bundle-profile.mjs`](../src/core/bundle-profile.mjs)).
+   - [`renderRuntimeScript()`](../src/adapters/runtime.mjs) deduplicates identical `data:image/` strings into a shared `images[]` table and escapes `<` as `\u003c` for safe inline embedding.
+4. **Portable sharing & native export**:
+   - [`encodeShareRecipe()` / `decodeShareRecipe()`](../src/core/share.mjs) strip wallpapers and custom/model avatars, compress `{ v: 1, r: recipe, o?: omitted }` with Web standard `CompressionStream('deflate-raw')`, and base64url-encode into `#r=v1.<token>` with strict size (`16,384` chars, `64 KiB` decompressed) and depth (`10`) caps.
+   - [`exportNativeTheme()`](../src/core/native-theme.mjs) derives WCAG-legible (`>= 4.5:1`) opaque color palettes for Codex (`codex-theme-v1:...`) and OpenCode V2 JSON without touching or embedding image assets.
+
+---
+
+## 4. Multi-Host Adapter Architecture
+
+All desktop and browser adapters share a single lifecycle controller: [`attachHostRuntime()`](../src/adapters/attach-host.mjs).
+
+```mermaid
+flowchart TD
+  Controller["attachHostRuntime() — src/adapters/attach-host.mjs"]
+  Scroll["captureScrollSnapshot() / restoreScrollSnapshot()"]
+  RoleSync["ownedAttrs Reconciler & isSubstantialAssistantProse()"]
+  EditorGuard["isEditorOnlyMutation() — Zero DOM churn while typing"]
+
+  Controller --> Scroll
+  Controller --> RoleSync
+  Controller --> EditorGuard
+  Controller --> Engine["createBubbleEngine()"]
+
+  Generic["Generic Web — src/adapters/generic/attach.mjs"] --> Controller
+  AG["Antigravity — src/adapters/antigravity/attach.mjs"] --> Controller
+  Codex["Codex Desktop — src/adapters/codex/attach.mjs"] --> Controller
+  DSH["DSH Harness — src/adapters/dsh/attach.mjs"] --> Controller
+  Browser["Browser MV3 — src/adapters/browser/attach.mjs"] --> Controller
+```
+
+### Shared Adapter Responsibilities (`attachHostRuntime`)
+
+- **Scroll preservation**: Captures the active scrollable container, bottom-stick state, or visible viewport anchor before injecting/removing styles and restores it afterward so applying or removing a theme never jumps the chat transcript.
+- **Attribute ownership**: Records every `data-ab-role`, `data-ab-badge-host`, `data-ab-live-turn`, `data-ab-turn-persona`, and `data-ab-composer-quiet` attribute it sets and restores original attributes when virtualized rows recycle or on `destroy()`.
+- **Typing fast-path**: `isEditorOnlyMutation()` ignores DOM mutations strictly inside the host's `editorSelector`, preventing expensive full-tree role scans on every keystroke while `createSignalHub()` handles typing FX directly.
+
+### Target Host Matrix
+
+| Target | Entry Point & Selectors | Transport | Target Verification | Default Persona |
+| --- | --- | --- | --- | --- |
+| **Generic Web** | [`src/adapters/generic/attach.mjs`](../src/adapters/generic/attach.mjs), [`src/adapters/generic.css`](../src/adapters/generic.css) | Direct browser ESM or `dist/` build | Host supplies `[data-ab-role]` markup | `gemini` |
+| **Antigravity** | [`src/adapters/antigravity/attach.mjs`](../src/adapters/antigravity/attach.mjs), [`selectors.css`](../src/adapters/antigravity/selectors.css), [`codex-theme.mjs`](../src/adapters/antigravity/codex-theme.mjs), [`relaunch.mjs`](../src/adapters/antigravity/relaunch.mjs) | Persistent marked blocks in `custom.css`/`custom.js`, or loopback CDP (`DevToolsActivePort`) | `antigravityUrl` (`vscode-file:`, `plugin://swarm--*`, loopback HTTP) + `antigravityDocument` | `gemini` |
+| **Codex Desktop** | [`src/adapters/codex/attach.mjs`](../src/adapters/codex/attach.mjs), [`selectors.css`](../src/adapters/codex/selectors.css) | Loopback CDP (`DevToolsActivePort` or default port `9223`) | `codexUrl` (`app://-`, excluding detached/network windows) + `codexDocument` | `chatgpt` |
+| **DSH Harness** | [`src/adapters/dsh/attach.mjs`](../src/adapters/dsh/attach.mjs), [`selectors.css`](../src/adapters/dsh/selectors.css) | Loopback CDP (`DevToolsActivePort` or default port `9224`) | `dshUrl` (`dsh-app://app`) + `dshDocument` | `deepseek` |
+| **Chrome / Edge Extension** | [`src/adapters/browser/attach.mjs`](../src/adapters/browser/attach.mjs), [`extension/controller.mjs`](../extension/controller.mjs), [`extension/manifest.json`](../extension/manifest.json) | User-click `chrome.scripting` into top-frame `ISOLATED` world (`activeTab`, `scripting`, `storage` only) | Exact HTTPS origin allowlist (`chatgpt.com`, `gemini.google.com`, `claude.ai`, `chat.deepseek.com`), top-frame only, visible chat required | Per site |
+
+---
+
+## 5. Local vs. Online Studio & Desktop Security Boundary
+
+```mermaid
+flowchart LR
+  subgraph Online["Online Studio — Static GitHub Pages (dist-studio/)"]
+    OS["playground/ + strict Meta CSP"]
+    ShareHash["Share Links (#r=v1.*) — Private Assets Stripped"]
+    OS --> ShareHash
+  end
+
+  subgraph Local["Local Studio — 127.0.0.1 Only (bin/preview.mjs)"]
+    LS["HTTP Server — Host Allowlist + X-Frame-Options: DENY"]
+    Guard["POST /api/* Guard — Origin + X-AB-Studio-Token + JSON"]
+    LS --> Guard
+  end
+
+  subgraph DesktopOps["Local Desktop Operations — Node.js Only"]
+    CDP["src/adapters/cdp.mjs — Loopback HTTP & ws://127.0.0.1 Only"]
+    Backup["src/adapters/backup.mjs — SHA-256 + No Symlinks + Rollback"]
+    CodexTheme["src/adapters/antigravity/codex-theme.mjs — Marked Blocks + Lock"]
+    Atomic["src/adapters/atomic-write.mjs — assertOutsideAppBundle()"]
+  end
+
+  Guard --> CDP
+  Guard --> Backup
+  Guard --> CodexTheme
+  Backup --> Atomic
+  CodexTheme --> Atomic
+```
+
+- **Online Studio ([`scripts/build-studio.mjs`](../scripts/build-studio.mjs), [`bin/studio-pages.mjs`](../bin/studio-pages.mjs))**: Compiled as static HTML/JS/CSS with `data-studio-mode="online"` and a strict CSP (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`). Desktop live-apply and backup buttons are completely absent; setup dialogs generate copyable local commands without attempting any network contact to `localhost`.
+- **Local Studio ([`bin/preview.mjs`](../bin/preview.mjs))**: Listens strictly on `127.0.0.1`, validates the `Host` header against `127.0.0.1:<port>` / `localhost:<port>`, injects a per-process cryptographic token (`randomBytes(24)`) as `<meta name="ab-studio-token">`, and requires matching `Origin`, `X-AB-Studio-Token`, and `application/json` on every `POST /api/*` route. Static files are served only after `realpath` resolution inside allowlisted repository directories.
+- **Desktop Operations**: `cdp.mjs` enforces loopback endpoints (`127.0.0.1`, `localhost`, `[::1]`) and double URL/DOM checks; `backup.mjs` verifies SHA-256 checksums, refuses symbolic links and path traversals, holds `.agent-bubbles.lock`, and rolls back atomically on error; `atomic-write.mjs` blocks writes inside `.app` bundles.
+
+---
+
+## 6. Repository Map
+
+| Path | Role |
+| --- | --- |
+| [`src/core/`](../src/core/) | Engine (`engine.mjs`), recipe normalization (`recipe.mjs`), registry (`registry.mjs`), signal hub (`signals.mjs`), slots (`slots.mjs`), share codec (`share.mjs`), native theme export (`native-theme.mjs`), Node CSS/JS compiler (`compile.mjs`, `compile-options.mjs`, `inline-bundle.mjs`, `bundle-profile.mjs`). |
+| [`src/modules/`](../src/modules/) | Composable visual layers: `surface/`, `backdrop/`, `typing-fx/`, `ornaments/`, `mascot/`, shared `layer.mjs`, `visual.mjs`, and `theme.css`. |
+| [`src/presets/`](../src/presets/) | 7 frozen built-in base presets (`imessage`, `winter-snow`, `qq-chibi`, `sakura-breeze`, `pixel-retro`, `cyber-neon`, `paper-journal`). |
+| [`src/personas/`](../src/personas/) | Built-in persona metadata (`assets.mjs`), inline vector chibi renderer (`chibi-svg.mjs`), and Node character pack loader (`index.mjs`). |
+| [`src/skins/`](../src/skins/) & [`src/effects/`](../src/effects/) | Legacy skin lookup/CSS helpers and standalone effect controllers (`snow`, `frost`, `sakura`, `sparkle`). |
+| [`src/adapters/`](../src/adapters/) | Host controller (`attach-host.mjs`), host registry (`hosts.mjs`), desktop adapters (`antigravity/`, `codex/`, `dsh/`), browser extension adapter (`browser/`), generic web adapter (`generic/`), and Node desktop operations (`cdp.mjs`, `backup.mjs`, `atomic-write.mjs`, `doctor.mjs`, `launch.mjs`, `watch.mjs`, `autostart.mjs`). |
+| [`extension/`](../extension/) | Chrome / Edge MV3 extension source (`manifest.json`, `controller.mjs`, `recipe-import.mjs`, `popup.*`, `i18n.mjs`, `icons.mjs`). |
+| [`playground/`](../playground/) | Studio & Theme Market frontend (runs identically in Local Studio and Online Studio). |
+| [`bin/`](../bin/) & [`scripts/`](../scripts/) | CLI (`bin/cli.mjs`), Local Studio server (`bin/preview.mjs`), HTML page generator (`bin/studio-pages.mjs`), Online Studio builder (`scripts/build-studio.mjs`), MV3 extension builder & pure-Node CRC-verified zipper (`scripts/build-extension.mjs`, `scripts/package-extension.mjs`). |
+| [`examples/`](../examples/) & [`tests/`](../tests/) | 13 curated recipe JSON files (`examples/recipes/`), host integration example (`examples/codex-theme-host-integration.mjs`), custom character pack example, synthetic desktop/browser fixtures, and `node:test` + headless Chromium suites. |

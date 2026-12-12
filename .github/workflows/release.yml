@@ -1,0 +1,158 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build, test, and verify artifacts without creating a GitHub Release'
+        type: boolean
+        required: true
+        default: true
+      tag:
+        description: 'Release tag name (e.g. v0.2.0) — required only when dry_run is false'
+        type: string
+        required: false
+        default: ''
+      prerelease:
+        description: 'Mark release as a prerelease (auto-enabled for tags containing "-")'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify & Package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      CI: 'true'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Locate Chrome for rendered integration tests
+        run: |
+          set -euo pipefail
+          browser="$(command -v google-chrome)"
+          "$browser" --version
+          echo "CHROME_BINARY=$browser" >> "$GITHUB_ENV"
+
+      - name: Syntax check
+        run: npm run check
+
+      - name: Run full test suite
+        run: CI=true npm test
+
+      - name: Build core artifacts
+        run: npm run build
+
+      - name: Package MV3 browser extension
+        run: npm run package:extension
+
+      - name: Generate and verify SHA-256 checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum agent-bubbles-extension.zip > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Verify npm package tarball
+        run: npm pack --dry-run
+
+      - name: Upload verified release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-artifacts
+          path: |
+            dist/agent-bubbles-extension.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    needs: verify
+    if: >-
+      (github.event_name == 'push' && github.ref_type == 'tag') ||
+      (github.event_name == 'workflow_dispatch' && inputs.dry_run == false)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: release-artifacts
+          path: dist
+
+      - name: Re-verify artifact checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Resolve and validate release metadata
+        id: meta
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
+            tag="$REF_NAME"
+          else
+            tag="$INPUT_TAG"
+          fi
+
+          if [ -z "$tag" ]; then
+            echo "::error::A v* tag name is required when dry_run is false."
+            exit 1
+          fi
+
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid release tag format (expected vX.Y.Z or vX.Y.Z-prerelease)."
+            exit 1
+          fi
+
+          prerelease="false"
+          if [ "$INPUT_PRERELEASE" = "true" ] || [[ "$tag" == *-* ]]; then
+            prerelease="true"
+          fi
+
+          {
+            echo "tag=$tag"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          fail_on_unmatched_files: true
+          files: |
+            dist/agent-bubbles-extension.zip
+            dist/SHA256SUMS.txt

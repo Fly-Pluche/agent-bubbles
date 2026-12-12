@@ -1,26 +1,37 @@
 name: "Share a theme / 投稿主题"
 description: "Submit a reproducible Studio recipe in English or Chinese. 用中文或英文分享可以在 Studio 重现的主题。"
-title: "[Theme] "
+title: "[Theme]: "
+labels: ["theme-submission"]
 body:
   - type: markdown
     attributes:
       value: |
-        [Open Studio / 打开工作台](https://fly-pluche.github.io/agent-bubbles/) · [Contribution guide / 投稿说明](https://github.com/Fly-Pluche/agent-bubbles/blob/main/CONTRIBUTING.md)
+        [Open Studio / 打开工作台](https://fly-pluche.github.io/agent-bubbles/) · [Theme Market / 主题市场](https://fly-pluche.github.io/agent-bubbles/market/) · [Contribution Guide / 投稿说明](https://github.com/Fly-Pluche/agent-bubbles/blob/main/CONTRIBUTING.md)
 
-        This issue is public. Use the sample chat. Remove private model names, links, images and personal details.
-        投稿会公开显示。请用示例对话，移除私有模型名称、链接、图片和个人信息。
+        This issue is public. Test with the built-in sample chat and remove private model names, remote image links, personal file paths, and real conversations.
+        投稿会公开显示。请使用内置示例对话测试，并移除私有模型名称、外部图片链接、个人路径和真实聊天记录。
   - type: input
     id: credit
     attributes:
-      label: "Theme and public credit / 主题名称与公开署名"
+      label: "Theme name and public credit / 主题名称与公开署名"
       placeholder: "Rose Mist · @your-handle"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: "Recommended preview mode / 推荐预览明暗模式"
+      options:
+        - "dark"
+        - "light"
+        - "both (dark & light)"
     validations:
       required: true
   - type: textarea
     id: recipe
     attributes:
       label: "Recipe JSON / 配方 JSON"
-      description: "Paste the exported JSON without code fences. 直接粘贴导出的 JSON，无需代码围栏。"
+      description: "Paste the exported ThemeRecipe v2 JSON without code fences. 直接粘贴从 Studio 导出的 JSON，无需代码围栏。"
       render: json
       placeholder: |
         {
@@ -34,16 +45,16 @@ body:
   - type: textarea
     id: preview
     attributes:
-      label: "How to reproduce / 如何重现"
-      description: "Which preview mode and action show the effect? 说明预览模式、操作和预期效果。"
-      placeholder: "Dark mode, type to see sparkles at the caret. 深色模式下输入文字，光标旁出现星光。"
+      label: "How to reproduce & visual highlights / 如何重现与视觉亮点"
+      description: "Explain which mode, model persona, and typing action showcase the theme best. You may also drag-and-drop a Studio screenshot using the sample chat."
+      placeholder: "Dark mode with Gemini persona; type in the composer to see sparkles at the caret. 深色模式下输入文字，光标旁出现星光。"
     validations:
       required: true
   - type: input
     id: sourceSlug
     attributes:
-      label: "Original theme ID / 原作主题 ID"
-      description: "If this is a remix, keep the original theme slug from the preview URL. Leave this blank for an original. 改编时请填写试玩页网址中的原作标识，原创可留空。"
+      label: "Original theme ID (if remix) / 原作主题 ID（改编作品填写）"
+      description: "If this is a remix, keep the original theme slug from the preview URL (e.g. `sakura` from `themes/sakura/`). Leave blank for an original. 改编时填写试玩地址中的原作 ID，原创留空。"
       placeholder: "sakura"
     validations:
       required: false
@@ -51,7 +62,7 @@ body:
     id: source
     attributes:
       label: "Source and license / 来源与许可"
-      description: "State your license. Credit the original if you remixed a theme. 请写明许可，改编作品还需注明原作。"
+      description: "State your license (MIT recommended) and credit the original author if remixed. 请写明许可协议，改编作品需注明原作。"
       placeholder: "Original recipe, MIT / 原创配方，MIT"
     validations:
       required: true
@@ -60,7 +71,7 @@ body:
     attributes:
       label: "Before submitting / 提交前确认"
       options:
-        - label: "I can share this recipe under the stated terms. 我有权按上述许可分享配方。"
+        - label: "I have the right to share this recipe under the stated license. 我有权按上述许可公开发布此配方。"
           required: true
-        - label: "I tested the JSON in Studio and removed personal data and real conversations. 我已在 Studio 验证配方，且已移除个人信息与真实对话。"
+        - label: "I tested the JSON by re-importing it into Studio and verified no private data, remote image URLs, or real chats are included. 我已在 Studio 重新导入验证，且不含隐私数据、外部图片链接或真实对话。"
           required: true

@@ -1,0 +1,84 @@
+name: "Bug report / 问题反馈"
+description: "Report a bug in the theme engine, Studio, CLI, desktop adapters, or browser extension. 报告主题引擎、工作台、CLI、桌面端或浏览器扩展问题。"
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! For security vulnerabilities, please use [GitHub Private Vulnerability Reporting](https://github.com/Fly-Pluche/agent-bubbles/security/advisories/new) instead of a public issue.
+
+        感谢反馈问题！请勿在公开 Issue 中粘贴真实聊天记录、私有模型名、本机隐私路径或凭证。
+  - type: dropdown
+    id: component
+    attributes:
+      label: "Affected component / 涉及模块"
+      options:
+        - "Core Theme Engine (src/core, src/modules)"
+        - "Online or Local Studio (playground/)"
+        - "Theme Market (/market/)"
+        - "CLI & Setup / Backup / Autostart (bin/cli.mjs)"
+        - "Antigravity Desktop Adapter"
+        - "Codex Desktop Adapter"
+        - "DSH Harness Desktop Adapter"
+        - "Chrome / Edge Browser Extension (extension/)"
+        - "SDK, Build, or Documentation"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: "What happened & expected behavior / 现象与预期"
+      description: "Describe the bug clearly and what you expected to happen instead. 请清晰描述实际现象与预期行为。"
+      placeholder: "Actual: ...\nExpected: ..."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce / 复现步骤"
+      description: "Minimal steps to reproduce the issue (commands, clicks, mode, or sample recipe). 请提供最小复现步骤。"
+      placeholder: |
+        1. Run `npm run preview` (or load extension / run CLI command)
+        2. Select theme / preset '...'
+        3. Observe error or visual issue
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: "Environment / 运行环境"
+      description: "OS, Node.js version (`node -v`), and target desktop app or browser version. 操作系统、Node.js 版本以及目标客户端或浏览器版本。"
+      placeholder: "macOS 15.x · Node v22.14.0 · Chrome 134 / Antigravity / Codex / DSH"
+    validations:
+      required: true
+  - type: textarea
+    id: recipe
+    attributes:
+      label: "Recipe JSON (optional) / 相关配方 JSON（可选）"
+      description: "If the bug depends on a specific recipe, paste a sanitized JSON without private images or model names."
+      render: json
+      placeholder: |
+        {
+          "schemaVersion": 2,
+          "basePreset": "imessage"
+        }
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Diagnostics or error output (optional) / 诊断日志或报错（可选）"
+      description: "Optional output from `node bin/cli.mjs doctor --json` or browser console errors (redact any personal paths)."
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: "Before submitting / 提交前确认"
+      options:
+        - label: "I searched existing issues to avoid duplicates. 我已搜索过已有 Issue，确认不重复。"
+          required: true
+        - label: "I removed real chat transcripts, tokens, credentials, and personal file paths. 我已移除真实聊天记录、令牌与个人隐私路径。"
+          required: true

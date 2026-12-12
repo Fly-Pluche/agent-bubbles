@@ -1,0 +1,56 @@
+name: "Feature request / 功能建议"
+description: "Propose a new visual module, host adapter, SDK API, or Studio capability. 建议新的视觉模块、客户端适配、SDK 能力或工作台体验。"
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Agent Bubbles prioritizes **zero runtime dependencies**, **local-first privacy**, and **clean reversible teardown**. Sharing how your idea fits these principles helps us evaluate it faster!
+
+        Agent Bubbles 坚持**零运行时依赖**、**纯本地隐私安全**与**可完全撤销的注入**。如想投稿主题配方，请使用「Share a theme / 投稿主题」表单。
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Feature area / 功能方向"
+      options:
+        - "Visual module (surface, backdrop, typing FX, ornament, mascot)"
+        - "Studio or Theme Market UX"
+        - "Desktop host adapter (Antigravity, Codex, DSH, or new client)"
+        - "Web chat / Browser Extension support"
+        - "CLI, Backup, Watch, or Autostart workflow"
+        - "Developer SDK, Schema, Types, or Documentation"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Problem or motivation / 背景与痛点"
+      description: "What workflow or visual effect is missing or frustrating today? 目前遇到了什么痛点或缺少什么体验？"
+      placeholder: "I want to be able to..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Proposed solution / 建议方案"
+      description: "Describe the API, recipe field, UI behavior, or module design you envision. 请描述期望的交互、配方字段或 API 设计。"
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: "Alternatives & privacy/dependency notes (optional) / 备选方案与架构考量（可选）"
+      description: "Note any zero-dependency, browser-safety, or extension-permission implications (e.g., keeping activeTab-only permissions)."
+    validations:
+      required: false
+  - type: dropdown
+    id: contribution
+    attributes:
+      label: "Would you like to help implement this? / 是否愿意参与实现？"
+      options:
+        - "Yes, I would like to open a PR / 愿意提交 PR"
+        - "Maybe, with maintainer guidance / 在维护者指导下可以尝试"
+        - "Just suggesting for now / 暂时仅提议"
+    validations:
+      required: false

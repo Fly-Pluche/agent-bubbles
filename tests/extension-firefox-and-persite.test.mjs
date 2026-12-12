@@ -180,6 +180,7 @@ test('buildExtension({ target: "firefox" }) generates strict Firefox MV3 manifes
   assert.equal(chromiumResult.target, 'chromium');
   assert.equal(firefoxResult.target, 'firefox');
   assert.deepEqual(firefoxResult.files, chromiumResult.files);
+  assert.ok(firefoxResult.files.includes('src/core/share.mjs'), 'Firefox MV3 build should include browser-safe share codec');
 
   // Source extension/manifest.json and Chromium build must remain free of Firefox-only keys.
   const sourceManifest = JSON.parse(readFileSync(join(root, 'extension/manifest.json'), 'utf8'));
@@ -539,13 +540,18 @@ test('built Firefox MV3 popup pre-selects per-site themes without auto-injecting
       document.querySelector('.theme-item[data-theme-id="obsidian-starlight-cyber"]').click();
       check(link.href === ${JSON.stringify(`${STUDIO_BASE_URL}themes/starlight/`)}, 'Aliased theme should link to /themes/starlight/, got ' + link.href);
 
-      // Layout check: zero horizontal overflow & footer buttons do not overlap.
+      // Layout check: zero horizontal overflow & footer 2x2 buttons do not overlap.
       check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'Popup has horizontal overflow');
       const importRect = document.getElementById('import-btn').getBoundingClientRect();
+      const pasteRect = document.getElementById('paste-toggle-btn').getBoundingClientRect();
+      const copyRect = document.getElementById('copy-share-btn').getBoundingClientRect();
       const studioRect = link.getBoundingClientRect();
       const popupRect = document.querySelector('.popup').getBoundingClientRect();
+      check(importRect.right <= pasteRect.left + 1, 'Import and Paste buttons overlap');
+      check(copyRect.right <= studioRect.left + 1, 'Copy #r= and Studio buttons overlap');
       check(importRect.right <= studioRect.left + 1, 'Footer buttons overlap');
       check(studioRect.right <= popupRect.right + 1, 'Studio link exceeds popup width');
+      check(Boolean(document.getElementById('theme-mini-preview') && document.getElementById('preview-composer')), 'Firefox popup missing live mini-chat preview');
       return { ok: true, href: link.href };
     })()`);
 

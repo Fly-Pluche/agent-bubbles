@@ -51,9 +51,13 @@
         </div>
 
         <div class="hero-stage">
-          <div class="mini-chat" aria-hidden="true">
+          <div class="mini-chat" id="theme-mini-preview" data-preview-mode="dark" data-surface-shape="rounded" data-surface-border="hairline" aria-hidden="true">
             <div class="mini-bubble mini-user" id="preview-user">Give this conversation a fresh look.</div>
             <div class="mini-bubble mini-assistant" id="preview-assistant">Rendered locally · no remote calls</div>
+            <div class="mini-composer" id="preview-composer">
+              <span class="mini-composer-text" id="preview-composer-text">Ask anything…</span>
+              <span class="mini-composer-send" id="preview-composer-send" aria-hidden="true">↑</span>
+            </div>
           </div>
           <div class="hero-companion" id="hero-companion" aria-hidden="true">
             <img class="hero-mascot" id="hero-mascot" width="44" height="44" alt="">
@@ -131,11 +135,29 @@
       <div class="theme-grid" id="theme-grid" role="radiogroup" aria-labelledby="theme-list-title"></div>
     </section>
 
+    <section class="paste-panel" id="paste-panel" hidden>
+      <div class="paste-row">
+        <textarea
+          class="paste-input"
+          id="paste-input"
+          rows="1"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Paste #r=v1.… Studio link or JSON recipe…"
+          aria-label="Paste Studio share link or raw JSON recipe"
+        ></textarea>
+        <button type="button" class="btn-paste-apply" id="paste-apply-btn">Load</button>
+        <button type="button" class="btn-paste-close" id="paste-close-btn" aria-label="Close paste drawer">×</button>
+      </div>
+    </section>
+
     <p class="import-feedback" id="import-feedback" role="status" aria-live="polite" hidden></p>
 
     <footer class="footer">
       <div class="footer-actions">
         <button type="button" class="btn-link" id="import-btn">Import recipe.json</button>
+        <button type="button" class="btn-link btn-paste-toggle" id="paste-toggle-btn" aria-expanded="false" aria-controls="paste-panel">Paste #r= / JSON</button>
+        <button type="button" class="btn-link btn-copy-share" id="copy-share-btn">Copy #r= Link</button>
         <a class="btn-link btn-studio" id="studio-link" target="_blank" rel="noopener noreferrer">
           <span id="studio-link-label">Customize in Studio</span>
           <span class="studio-link-arrow" aria-hidden="true">↗</span>

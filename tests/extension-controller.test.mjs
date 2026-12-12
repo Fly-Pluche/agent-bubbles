@@ -11,6 +11,7 @@ import {
   applyThemeToTab,
   buildStudioThemeUrl,
   classifyTabUrl,
+  copyTextWithFallback,
   getSiteTheme,
   loadState,
   probeTabState,
@@ -784,4 +785,66 @@ test('controller sanitizes per-site theme preferences, builds safe Studio URLs, 
     'https://poe.com': 'kyoto-autumn',
     'https://www.kimi.com': 'cyber-neon',
   });
+});
+
+test('copyTextWithFallback uses navigator.clipboard first, falls back to execCommand without inline styles, and handles failure cleanly', async () => {
+  // Rejects empty inputs safely.
+  assert.deepEqual(await copyTextWithFallback(''), { ok: false, method: 'none' });
+  assert.deepEqual(await copyTextWithFallback(null), { ok: false, method: 'none' });
+
+  // Uses navigator.clipboard.writeText when available.
+  const written = [];
+  const primary = await copyTextWithFallback('https://fly-pluche.github.io/agent-bubbles/#r=v1.demo', {
+    clipboard: { async writeText(text) { written.push(text); } },
+    doc: null,
+  });
+  assert.deepEqual(primary, { ok: true, method: 'clipboard' });
+  assert.deepEqual(written, ['https://fly-pluche.github.io/agent-bubbles/#r=v1.demo']);
+
+  // Falls back to execCommand('copy') using a CSS-classed textarea (zero inline styles) and restores focus.
+  let removed = false;
+  let restoredFocus = false;
+  const attrs = new Map();
+  const prevActive = { focus() { restoredFocus = true; } };
+  let appendedNode = null;
+  const fakeDoc = {
+    activeElement: prevActive,
+    body: {
+      append(node) { appendedNode = node; },
+    },
+    createElement(tag) {
+      assert.equal(tag, 'textarea');
+      return {
+        className: '',
+        value: '',
+        tabIndex: 0,
+        setAttribute(k, v) { attrs.set(k, v); },
+        focus() {},
+        select() {},
+        setSelectionRange() {},
+        remove() { removed = true; },
+      };
+    },
+    execCommand(cmd) {
+      assert.equal(cmd, 'copy');
+      assert.equal(appendedNode.className, 'sr-copy-buffer');
+      assert.equal(attrs.get('readonly'), '');
+      assert.equal(attrs.get('aria-hidden'), 'true');
+      return true;
+    },
+  };
+  const fallback = await copyTextWithFallback('https://fly-pluche.github.io/agent-bubbles/#r=v1.fallback', {
+    clipboard: { async writeText() { throw new Error('denied'); } },
+    doc: fakeDoc,
+  });
+  assert.deepEqual(fallback, { ok: true, method: 'execCommand' });
+  assert.equal(removed, true);
+  assert.equal(restoredFocus, true);
+
+  // Clean failure when neither clipboard nor execCommand works.
+  const failed = await copyTextWithFallback('https://fly-pluche.github.io/agent-bubbles/#r=v1.fail', {
+    clipboard: { async writeText() { throw new Error('denied'); } },
+    doc: { ...fakeDoc, execCommand: () => false },
+  });
+  assert.deepEqual(failed, { ok: false, method: 'none' });
 });

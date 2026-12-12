@@ -40,6 +40,50 @@ export function resolveExtensionApi(api) {
   return globalThis.browser ?? globalThis.chrome ?? null;
 }
 
+export async function copyTextWithFallback(
+  text,
+  { clipboard = globalThis.navigator?.clipboard, doc = globalThis.document } = {}
+) {
+  if (typeof text !== 'string' || !text) {
+    return { ok: false, method: 'none' };
+  }
+  if (clipboard && typeof clipboard.writeText === 'function') {
+    try {
+      await clipboard.writeText(text);
+      return { ok: true, method: 'clipboard' };
+    } catch {
+      // Fall through to execCommand copy fallback when clipboard permission is unavailable.
+    }
+  }
+  if (doc && typeof doc.createElement === 'function' && doc.body && typeof doc.execCommand === 'function') {
+    const buffer = doc.createElement('textarea');
+    buffer.className = 'sr-copy-buffer';
+    buffer.value = text;
+    buffer.setAttribute('readonly', '');
+    buffer.setAttribute('aria-hidden', 'true');
+    buffer.tabIndex = -1;
+    const prevFocus = doc.activeElement;
+    doc.body.append(buffer);
+    try {
+      buffer.focus();
+      buffer.select();
+      if (typeof buffer.setSelectionRange === 'function') {
+        buffer.setSelectionRange(0, text.length);
+      }
+      const copied = Boolean(doc.execCommand('copy'));
+      return { ok: copied, method: copied ? 'execCommand' : 'none' };
+    } catch {
+      return { ok: false, method: 'none' };
+    } finally {
+      buffer.remove();
+      if (prevFocus && typeof prevFocus.focus === 'function') {
+        prevFocus.focus();
+      }
+    }
+  }
+  return { ok: false, method: 'none' };
+}
+
 function normalizeValidThemeIds(validThemeIds) {
   if (!validThemeIds) return null;
   if (validThemeIds instanceof Set || validThemeIds instanceof Map) return validThemeIds;

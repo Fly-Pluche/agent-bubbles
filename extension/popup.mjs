@@ -1,7 +1,10 @@
 import { THEMES } from './catalog.mjs';
 import {
+  STUDIO_BASE_URL,
+  applyModeOverride,
   applyThemeToTab,
   buildStudioThemeUrl,
+  copyTextWithFallback,
   getActiveTab,
   getSiteTheme,
   loadState,
@@ -13,8 +16,10 @@ import {
 import { detectLang, getCopy } from './i18n.mjs';
 import {
   RecipeImportError,
+  buildStudioShareUrl,
   deriveRecipeSwatches,
   parseImportedRecipe,
+  parseRecipeOrShareInput,
   readImportedRecipeFile,
   sanitizeImportLabel,
 } from './recipe-import.mjs';
@@ -68,8 +73,11 @@ const dom = {
   selectedLabel: document.getElementById('selected-label'),
   siteThemeHint: document.getElementById('site-theme-hint'),
   selectedName: document.getElementById('selected-name'),
+  miniPreview: document.getElementById('theme-mini-preview'),
   previewUser: document.getElementById('preview-user'),
   previewAssistant: document.getElementById('preview-assistant'),
+  previewComposer: document.getElementById('preview-composer'),
+  previewComposerText: document.getElementById('preview-composer-text'),
   heroTags: document.getElementById('hero-tags'),
   applyBtn: document.getElementById('apply-btn'),
   removeBtn: document.getElementById('remove-btn'),
@@ -91,8 +99,14 @@ const dom = {
   filterButtons: [...document.querySelectorAll('.filter-pill')],
   pinnedCount: document.getElementById('pinned-count'),
   themeGrid: document.getElementById('theme-grid'),
+  pastePanel: document.getElementById('paste-panel'),
+  pasteInput: document.getElementById('paste-input'),
+  pasteApplyBtn: document.getElementById('paste-apply-btn'),
+  pasteCloseBtn: document.getElementById('paste-close-btn'),
   importFeedback: document.getElementById('import-feedback'),
   importBtn: document.getElementById('import-btn'),
+  pasteToggleBtn: document.getElementById('paste-toggle-btn'),
+  copyShareBtn: document.getElementById('copy-share-btn'),
   studioLink: document.getElementById('studio-link'),
   studioLinkLabel: document.getElementById('studio-link-label'),
   importFile: document.getElementById('import-file'),
@@ -113,7 +127,32 @@ const ui = {
   userChangedSelection: false,
   busy: null,
   importNotice: null,
+  pasteOpen: false,
+  shareCopied: false,
+  shareCopiedTimer: null,
 };
+
+function clamp(value, low, high) {
+  return Math.max(low, Math.min(high, value));
+}
+
+function rgbToHex(r, g, b) {
+  return '#' + [r, g, b]
+    .map(ch => clamp(Math.round(ch), 0, 255).toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function mixHex(firstHex, secondHex, weight) {
+  const [r1, g1, b1] = hexToRgb(firstHex);
+  const [r2, g2, b2] = hexToRgb(secondHex);
+  const w = clamp(weight, 0, 1);
+  const inv = 1 - w;
+  return rgbToHex(r1 * w + r2 * inv, g1 * w + g2 * inv, b1 * w + b2 * inv);
+}
+
+function compositeHex(fgHex, bgHex, alpha) {
+  return mixHex(fgHex, bgHex, clamp(alpha, 0, 1));
+}
 
 function hexToRgb(hex) {
   if (typeof hex !== 'string') return [20, 25, 40];
@@ -137,7 +176,7 @@ function relativeLuminance(hex) {
     const s = channel / 255;
     return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.722 * b;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 function contrastInk(bgHex) {
@@ -281,6 +320,183 @@ function currentSiteThemeHint() {
   return { origin: tabInfo.origin, hostLabel: tabInfo.hostLabel, themeId: rememberedId };
 }
 
+function resolveEffectiveMode(item, modeOverride) {
+  if (modeOverride === 'dark' || modeOverride === 'light') return modeOverride;
+  if (item.recipe?.mode === 'dark' || item.recipe?.mode === 'light') return item.recipe.mode;
+  if (item.previewMode === 'dark' || item.previewMode === 'light') return item.previewMode;
+  return relativeLuminance(item.swatches?.[0] ?? '#141932') > 0.45 ? 'light' : 'dark';
+}
+
+function resolveShapeRadii(shape, composerRadius) {
+  switch (shape) {
+    case 'pixel':
+      return { user: '0px', assistant: '0px', composer: '0px' };
+    case 'sharp':
+      return { user: '5px 5px 1.5px 5px', assistant: '5px 5px 5px 1.5px', composer: '5px' };
+    case 'pill':
+      return { user: '999px', assistant: '999px', composer: '999px' };
+    case 'paper':
+      return { user: '8px 5px 8px 5px', assistant: '8px 5px 8px 5px', composer: '7px' };
+    default: {
+      const compRadius = typeof composerRadius === 'number' && Number.isFinite(composerRadius)
+        ? `${Math.round(clamp(composerRadius * 0.6, 5, 16))}px`
+        : '999px';
+      return { user: '10px 10px 3px 10px', assistant: '10px 10px 10px 3px', composer: compRadius };
+    }
+  }
+}
+
+function resolvePreviewTokens(item, modeOverride) {
+  const [sw0, sw1, sw2, sw3] = item.swatches;
+  const effectiveMode = resolveEffectiveMode(item, modeOverride);
+  const isDark = effectiveMode === 'dark';
+  const naturalLight = relativeLuminance(sw0) > 0.45;
+  const surf = item.recipe?.surface ?? {};
+  const userCfg = { ...surf, ...(surf.user || {}) };
+  const assistantCfg = { ...surf, ...(surf.assistant || {}) };
+  const composerCfg = { ...surf, ...(surf.composer || {}) };
+
+  const accentFor = cfg => {
+    if (cfg.colorSource === 'custom' && typeof cfg.accent === 'string') return cfg.accent;
+    if (cfg.colorSource === 'neutral') return isDark ? '#adb3be' : '#737b89';
+    if (surf.colorSource === 'custom' && typeof surf.accent === 'string') return surf.accent;
+    return sw2;
+  };
+
+  const userAccent = accentFor(userCfg);
+  const assistantAccent = accentFor(assistantCfg);
+  const composerAccent = accentFor(composerCfg);
+  const userOpacity = clamp(Number(userCfg.opacity ?? 0.94), 0.34, 1);
+  const assistantOpacity = clamp(Number(assistantCfg.opacity ?? 0.92), 0.34, 1);
+  const composerOpacity = clamp(Number(composerCfg.opacity ?? 0.92), 0.34, 1);
+  const borderOpacity = clamp(Number(surf.borderOpacity ?? 0.85), 0.14, 1);
+
+  const heroBg0 = isDark
+    ? (!naturalLight ? sw0 : mixHex(userAccent, '#111524', 0.18))
+    : (naturalLight ? sw0 : mixHex(userAccent, '#f6f8fd', 0.16));
+  const heroBg1 = isDark
+    ? (!naturalLight ? sw3 : mixHex(assistantAccent, '#1a2033', 0.22))
+    : (naturalLight ? sw3 : mixHex(assistantAccent, '#ffffff', 0.08));
+  const heroBorder = isDark
+    ? (!naturalLight ? sw1 : mixHex(userAccent, '#3a425c', 0.48))
+    : (naturalLight ? sw1 : mixHex(userAccent, '#c6cfe0', 0.42));
+
+  const stageBgSolid = isDark
+    ? mixHex(heroBg0, '#090b14', 0.72)
+    : mixHex(heroBg0, '#ffffff', 0.64);
+  const stageBg = rgba(stageBgSolid, isDark ? 0.68 : 0.82);
+  const stageBorder = isDark
+    ? rgba(userAccent, 0.28)
+    : rgba(mixHex(userAccent, '#64748b', 0.42), 0.26);
+
+  let userSolid;
+  if (userCfg.colorSource === 'custom') {
+    userSolid = userAccent;
+  } else if (userCfg.colorSource === 'neutral') {
+    userSolid = isDark ? mixHex(userAccent, '#222738', 0.24) : mixHex(userAccent, '#ffffff', 0.18);
+  } else if (isDark) {
+    userSolid = mixHex(userAccent, heroBg1, 0.54);
+  } else if (['pastel-velvet', 'sakura', 'journal', 'pixel'].includes(surf.palette)) {
+    userSolid = mixHex(userAccent, '#ffffff', 0.34);
+  } else if (surf.palette === 'default') {
+    userSolid = mixHex(userAccent, '#1d2547', 0.82);
+  } else {
+    userSolid = mixHex(userAccent, '#ffffff', 0.64);
+  }
+  const userEffective = compositeHex(userSolid, stageBgSolid, userOpacity);
+  const userInk = contrastInk(userEffective);
+  const userBorder = rgba(
+    isDark ? mixHex(userAccent, '#ffffff', 0.68) : mixHex(userAccent, '#22283a', 0.7),
+    borderOpacity * (isDark ? 0.56 : 0.36)
+  );
+
+  let assistantSolid;
+  if (assistantCfg.colorSource === 'custom') {
+    assistantSolid = assistantAccent;
+  } else if (isDark) {
+    assistantSolid = !naturalLight ? sw3 : mixHex(assistantAccent, '#1e2334', 0.16);
+  } else {
+    assistantSolid = naturalLight ? sw3 : mixHex(assistantAccent, '#ffffff', 0.1);
+  }
+  const assistantEffective = compositeHex(assistantSolid, stageBgSolid, assistantOpacity);
+  const assistantInk = contrastInk(assistantEffective);
+  const assistantBorder = rgba(
+    isDark ? mixHex(assistantAccent, heroBorder, 0.55) : mixHex(assistantAccent, '#b5bfd4', 0.45),
+    borderOpacity * (isDark ? 0.72 : 0.62)
+  );
+
+  let composerSolid;
+  if (composerCfg.colorSource === 'custom') {
+    composerSolid = composerAccent;
+  } else if (isDark) {
+    composerSolid = mixHex(heroBg0, assistantSolid, 0.45);
+  } else {
+    composerSolid = mixHex('#ffffff', assistantSolid, 0.68);
+  }
+  const composerEffective = compositeHex(composerSolid, stageBgSolid, composerOpacity);
+  const composerInk = mutedInk(composerEffective);
+  const composerBorder = rgba(
+    composerAccent,
+    clamp(borderOpacity * (isDark ? 0.62 : 0.54), 0.24, 0.9)
+  );
+
+  const shape = surf.shape || 'rounded';
+  const border = surf.border || 'hairline';
+  const radii = resolveShapeRadii(shape, composerCfg.radius);
+  const flippedPolarity = isDark === naturalLight;
+
+  return {
+    effectiveMode,
+    isDark,
+    shape,
+    border,
+    heroBg0,
+    heroBg1,
+    heroBorder,
+    sceneOpacity: flippedPolarity ? (isDark ? 0.58 : 0.26) : 0.84,
+    stageBg,
+    stageBorder,
+    userBg: rgba(userSolid, userOpacity),
+    userInk,
+    userBorder,
+    assistantBg: rgba(assistantSolid, assistantOpacity),
+    assistantInk,
+    assistantBorder,
+    composerBg: rgba(composerSolid, composerOpacity),
+    composerInk,
+    composerBorder,
+    sendBg: composerAccent,
+    sendInk: contrastInk(composerAccent),
+    glowColor: rgba(userAccent, isDark ? 0.4 : 0.28),
+    radii,
+    userOpacity,
+    borderOpacity,
+  };
+}
+
+function renderShareAction() {
+  const copy = getCopy(ui.lang);
+  const item = currentSelection();
+  const label = themeDisplayName(item);
+  dom.copyShareBtn.dataset.copied = String(ui.shareCopied);
+  dom.copyShareBtn.textContent = ui.shareCopied ? copy.copyShareCopied : copy.copyShare;
+  dom.copyShareBtn.setAttribute('aria-label', copy.copyShareAria(label));
+  dom.copyShareBtn.title = copy.copyShareAria(label);
+}
+
+function renderPastePanel() {
+  const copy = getCopy(ui.lang);
+  dom.pastePanel.hidden = !ui.pasteOpen;
+  dom.pasteToggleBtn.setAttribute('aria-expanded', String(ui.pasteOpen));
+  dom.pasteToggleBtn.setAttribute('aria-label', copy.pasteToggleAria);
+  dom.pasteToggleBtn.textContent = copy.pasteToggle;
+  dom.pasteInput.placeholder = copy.pastePlaceholder;
+  dom.pasteInput.setAttribute('aria-label', copy.pasteInputAria);
+  dom.pasteApplyBtn.textContent = copy.pasteApply;
+  dom.pasteCloseBtn.setAttribute('aria-label', copy.pasteCancelAria);
+  dom.pasteCloseBtn.title = copy.pasteCancelAria;
+}
+
 function renderStudioLink() {
   const copy = getCopy(ui.lang);
   const item = currentSelection();
@@ -292,6 +508,7 @@ function renderStudioLink() {
   dom.studioLink.setAttribute('aria-label', ariaLabel);
   dom.studioLink.title = ariaLabel;
   dom.studioLinkLabel.textContent = copy.customizeInStudio;
+  renderShareAction();
 }
 
 function statusMeta() {
@@ -331,22 +548,51 @@ function renderHero() {
   const copy = getCopy(ui.lang);
   const item = currentSelection();
   const [sw0, sw1, sw2, sw3] = item.swatches;
-  const ink = contrastInk(sw0);
+  const preview = resolvePreviewTokens(item, ui.modeOverride);
+  const ink = contrastInk(preview.heroBg0);
   const isLightCanvas = ink === '#111622';
 
   dom.heroCard.dataset.sceneStyle = item.sceneStyle || 'clean';
+  dom.heroCard.dataset.previewMode = preview.effectiveMode;
   dom.heroCard.style.setProperty('--sw-0', sw0);
   dom.heroCard.style.setProperty('--sw-1', sw1);
   dom.heroCard.style.setProperty('--sw-2', sw2);
   dom.heroCard.style.setProperty('--sw-3', sw3);
+  dom.heroCard.style.setProperty('--hero-bg-0', preview.heroBg0);
+  dom.heroCard.style.setProperty('--hero-bg-1', preview.heroBg1);
+  dom.heroCard.style.setProperty('--hero-border', preview.heroBorder);
+  dom.heroCard.style.setProperty('--hero-scene-opacity', String(preview.sceneOpacity));
   dom.heroCard.style.setProperty('--hero-ink', ink);
-  dom.heroCard.style.setProperty('--hero-muted', mutedInk(sw0));
+  dom.heroCard.style.setProperty('--hero-muted', mutedInk(preview.heroBg0));
   dom.heroCard.style.setProperty('--hero-accent-ink', contrastInk(sw2));
   dom.heroCard.style.setProperty('--hero-card-ink', contrastInk(sw3));
-  dom.heroCard.style.setProperty('--hero-scrim', rgba(sw0, item.scene ? (isLightCanvas ? 0.78 : 0.72) : 0.08));
-  dom.heroCard.style.setProperty('--hero-scrim-soft', rgba(sw0, item.scene ? (isLightCanvas ? 0.28 : 0.22) : 0));
-  dom.heroCard.style.setProperty('--hero-pill-bg', rgba(sw0, isLightCanvas ? 0.76 : 0.56));
+  dom.heroCard.style.setProperty('--hero-scrim', rgba(preview.heroBg0, item.scene ? (isLightCanvas ? 0.8 : 0.72) : 0.08));
+  dom.heroCard.style.setProperty('--hero-scrim-soft', rgba(preview.heroBg0, item.scene ? (isLightCanvas ? 0.34 : 0.22) : 0));
+  dom.heroCard.style.setProperty('--hero-pill-bg', rgba(preview.heroBg0, isLightCanvas ? 0.78 : 0.56));
   dom.heroCard.style.setProperty('--hero-pill-border', isLightCanvas ? 'rgba(17, 22, 34, 0.18)' : 'rgba(255, 255, 255, 0.22)');
+
+  dom.miniPreview.dataset.previewMode = preview.effectiveMode;
+  dom.miniPreview.dataset.surfaceShape = preview.shape;
+  dom.miniPreview.dataset.surfaceBorder = preview.border;
+  dom.miniPreview.style.setProperty('--preview-stage-bg', preview.stageBg);
+  dom.miniPreview.style.setProperty('--preview-stage-border', preview.stageBorder);
+  dom.miniPreview.style.setProperty('--preview-user-bg', preview.userBg);
+  dom.miniPreview.style.setProperty('--preview-user-ink', preview.userInk);
+  dom.miniPreview.style.setProperty('--preview-user-border', preview.userBorder);
+  dom.miniPreview.style.setProperty('--preview-user-radius', preview.radii.user);
+  dom.miniPreview.style.setProperty('--preview-assistant-bg', preview.assistantBg);
+  dom.miniPreview.style.setProperty('--preview-assistant-ink', preview.assistantInk);
+  dom.miniPreview.style.setProperty('--preview-assistant-border', preview.assistantBorder);
+  dom.miniPreview.style.setProperty('--preview-assistant-radius', preview.radii.assistant);
+  dom.miniPreview.style.setProperty('--preview-composer-bg', preview.composerBg);
+  dom.miniPreview.style.setProperty('--preview-composer-ink', preview.composerInk);
+  dom.miniPreview.style.setProperty('--preview-composer-border', preview.composerBorder);
+  dom.miniPreview.style.setProperty('--preview-composer-radius', preview.radii.composer);
+  dom.miniPreview.style.setProperty('--preview-send-bg', preview.sendBg);
+  dom.miniPreview.style.setProperty('--preview-send-ink', preview.sendInk);
+  dom.miniPreview.style.setProperty('--preview-glow-color', preview.glowColor);
+  dom.miniPreview.style.setProperty('--preview-surface-opacity', String(preview.userOpacity));
+  dom.miniPreview.style.setProperty('--preview-border-opacity', String(preview.borderOpacity));
 
   if (item.scene) {
     dom.heroScene.src = item.scene;
@@ -395,6 +641,7 @@ function renderHero() {
   dom.selectedName.textContent = themeDisplayName(item);
   dom.previewUser.textContent = copy.previewUser;
   dom.previewAssistant.textContent = copy.previewAssistant;
+  dom.previewComposerText.textContent = copy.previewComposer;
 
   dom.heroTags.replaceChildren();
   const tagList = item.isCustom
@@ -597,6 +844,7 @@ function renderChrome() {
   }
   dom.importBtn.textContent = copy.importRecipe;
   dom.refreshNote.textContent = copy.refreshNote;
+  renderPastePanel();
   renderStudioLink();
 }
 
@@ -697,9 +945,88 @@ async function setModeOverride(nextMode) {
   if (!MODE_IDS.includes(nextMode) || nextMode === ui.modeOverride) return;
   ui.modeOverride = nextMode;
   renderModeSwitch();
+  renderHero();
   await saveState(resolveExtensionApi(), { modeOverride: nextMode }, { validThemeIds: CATALOG_BY_ID });
   if (ui.tabState.active && ui.tabState.tabInfo?.supported && !ui.busy) {
     await runApply();
+  }
+}
+
+function formatImportError(error, copy) {
+  let message = copy.importErrors['read-failed'];
+  if (error instanceof RecipeImportError) {
+    const formatter = copy.importErrors[error.code];
+    message = typeof formatter === 'function' ? formatter(error.message) : (formatter || message);
+  }
+  return message;
+}
+
+function setPasteOpen(nextOpen, { focusInput = false, restoreToggleFocus = false } = {}) {
+  ui.pasteOpen = Boolean(nextOpen);
+  renderPastePanel();
+  if (ui.pasteOpen && focusInput) {
+    dom.pasteInput.focus();
+    dom.pasteInput.select();
+  } else if (!ui.pasteOpen && restoreToggleFocus) {
+    dom.pasteToggleBtn.focus();
+  }
+}
+
+async function runPasteImport() {
+  const copy = getCopy(ui.lang);
+  try {
+    const parsed = await parseRecipeOrShareInput(dom.pasteInput.value);
+    ui.userChangedSelection = true;
+    ui.customEntry = { name: parsed.name, recipe: parsed.recipe };
+    ui.selectedId = CUSTOM_THEME_ID;
+    ui.pasteOpen = false;
+    dom.pasteInput.value = '';
+    const noticeText = parsed.source === 'share'
+      ? (parsed.omitted.length ? copy.shareImportSuccessOmitted(parsed.name) : copy.shareImportSuccess(parsed.name))
+      : copy.importSuccess(parsed.name);
+    ui.importNotice = { tone: 'ok', text: noticeText };
+    renderAll();
+    await saveState(resolveExtensionApi(), {
+      customRecipe: ui.customEntry,
+      selectedThemeId: CUSTOM_THEME_ID,
+    }, { validThemeIds: CATALOG_BY_ID });
+  } catch (error) {
+    ui.importNotice = { tone: 'error', text: formatImportError(error, copy) };
+    renderImportFeedback();
+  }
+}
+
+async function runCopyShareLink() {
+  const copy = getCopy(ui.lang);
+  const selection = currentSelection();
+  const label = themeDisplayName(selection);
+  try {
+    const effectiveRecipe = applyModeOverride(selection.recipe, ui.modeOverride);
+    const shared = await buildStudioShareUrl(effectiveRecipe, STUDIO_BASE_URL);
+    const copied = await copyTextWithFallback(shared.url);
+    if (copied.ok) {
+      if (ui.shareCopiedTimer) clearTimeout(ui.shareCopiedTimer);
+      ui.shareCopied = true;
+      renderShareAction();
+      ui.shareCopiedTimer = setTimeout(() => {
+        ui.shareCopied = false;
+        ui.shareCopiedTimer = null;
+        renderShareAction();
+      }, 1800);
+      ui.importNotice = {
+        tone: 'ok',
+        text: shared.omitted.length ? copy.shareCopiedOmitted(label) : copy.shareCopied(label),
+      };
+      renderImportFeedback();
+      return;
+    }
+    dom.pasteInput.value = shared.url;
+    setPasteOpen(true, { focusInput: true });
+    ui.importNotice = { tone: 'ok', text: copy.shareCopyManual };
+    renderImportFeedback();
+  } catch {
+    ui.importNotice = { tone: 'error', text: copy.shareCopyFailed };
+    renderImportFeedback();
   }
 }
 
@@ -926,6 +1253,34 @@ dom.importBtn.addEventListener('click', () => {
   dom.importFile.click();
 });
 
+dom.pasteToggleBtn.addEventListener('click', () => {
+  setPasteOpen(!ui.pasteOpen, { focusInput: !ui.pasteOpen });
+});
+
+dom.pasteCloseBtn.addEventListener('click', () => {
+  setPasteOpen(false, { restoreToggleFocus: true });
+});
+
+dom.pasteApplyBtn.addEventListener('click', () => {
+  runPasteImport();
+});
+
+dom.pasteInput.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    setPasteOpen(false, { restoreToggleFocus: true });
+    return;
+  }
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    runPasteImport();
+  }
+});
+
+dom.copyShareBtn.addEventListener('click', () => {
+  runCopyShareLink();
+});
+
 dom.importFile.addEventListener('change', async () => {
   const file = dom.importFile.files?.[0];
   if (!file) return;
@@ -943,12 +1298,7 @@ dom.importFile.addEventListener('change', async () => {
       selectedThemeId: CUSTOM_THEME_ID,
     }, { validThemeIds: CATALOG_BY_ID });
   } catch (error) {
-    let message = copy.importErrors['read-failed'];
-    if (error instanceof RecipeImportError) {
-      const formatter = copy.importErrors[error.code];
-      message = typeof formatter === 'function' ? formatter(error.message) : (formatter || message);
-    }
-    ui.importNotice = { tone: 'error', text: message };
+    ui.importNotice = { tone: 'error', text: formatImportError(error, copy) };
     renderImportFeedback();
   }
 });

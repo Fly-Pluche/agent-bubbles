@@ -1,12 +1,12 @@
 # Developer SDK Guide
 
-Embed **Agent Bubbles** directly into any web chat application, React/Vue app, self-hosted LLM UI, Node.js build pipeline, or desktop host integration using **zero-dependency ES modules** (`Node.js >= 22.13.0`, standard browser ESM), full **TypeScript declarations** ([`types/index.d.ts`](../types/index.d.ts)), and **JSON Schema Draft 2020-12** ([`schemas/recipe.schema.json`](../schemas/recipe.schema.json)).
+Embed **Agent Bubbles** directly into any web chat application, React/Vue/Svelte/Astro/Tailwind v4 app, self-hosted LLM UI, Node.js build pipeline, or desktop host integration using **zero-dependency ES modules** (`Node.js >= 22.13.0`, standard browser ESM), full **TypeScript declarations** ([`types/index.d.ts`](../types/index.d.ts)), and **JSON Schema Draft 2020-12** ([`schemas/recipe.schema.json`](../schemas/recipe.schema.json)).
 
-- [1. Quickstart & Framework Starters (React 19, Vue 3, Open WebUI)](#1-quickstart--framework-starters-react-19-vue-3-open-webui)
+- [1. Quickstart & Framework Starters (React 19, Vue 3, Svelte 5, Astro, Tailwind v4, Open WebUI)](#1-quickstart--framework-starters-react-19-vue-3-svelte-5-astro-tailwind-v4-open-webui)
 - [2. `<agent-bubbles-chat>` Web Component (<10 Lines of HTML)](#2-agent-bubbles-chat-web-component-10-lines-of-html)
 - [3. CSS Isolation, Markup & Custom Properties](#3-css-isolation-markup--custom-properties)
 - [4. Engine Runtime API (`createBubbleEngine`)](#4-engine-runtime-api-createbubbleengine)
-- [5. Recipes, Schema Validation, Contrast Auditing & Structural Diff (`agent-bubbles/diff`)](#5-recipes-schema-validation-contrast-auditing--structural-diff-agent-bubblesdiff)
+- [5. Recipes, Schema Validation, Contrast Auditing, Diff & Universal Theme Importer](#5-recipes-schema-validation-contrast-auditing-diff--universal-theme-importer)
 - [6. Build-Time Compilation, Pure-SVG Builds & Host Integration (Node.js)](#6-build-time-compilation-pure-svg-builds--host-integration-nodejs)
 - [7. Portable Share Links & 6-Format Native Theme Export](#7-portable-share-links--6-format-native-theme-export)
 - [8. Custom Personas, Model Routing & Standalone Effects](#8-custom-personas-model-routing--standalone-effects)
@@ -16,9 +16,9 @@ Embed **Agent Bubbles** directly into any web chat application, React/Vue app, s
 
 ---
 
-## 1. Quickstart & Framework Starters (React 19, Vue 3, Open WebUI)
+## 1. Quickstart & Framework Starters (React 19, Vue 3, Svelte 5, Astro, Tailwind v4, Open WebUI)
 
-> **Important (Browser vs. Node imports)**: The root entrypoint `'agent-bubbles'` ([`src/index.mjs`](../src/index.mjs)) re-exports Node-side compilers and desktop adapters (`node:fs`, `node:os`). In **browser apps**, import the dedicated **browser-safe subpaths** (`agent-bubbles/engine`, `agent-bubbles/web-component`, `agent-bubbles/recipe`, `agent-bubbles/validate`, `agent-bubbles/contrast`, `agent-bubbles/diff`, `agent-bubbles/share`, `agent-bubbles/native-theme`, `agent-bubbles/presets`, `agent-bubbles/theme.css`, etc.). See the [complete exports table](#11-complete-package-exports-reference) and the runnable [web embed demo](../examples/web-embed/index.html).
+> **Important (Browser vs. Node imports)**: The root entrypoint `'agent-bubbles'` ([`src/index.mjs`](../src/index.mjs)) re-exports Node-side compilers and desktop adapters (`node:fs`, `node:os`). In **browser apps**, import the dedicated **browser-safe subpaths** (`agent-bubbles/engine`, `agent-bubbles/web-component`, `agent-bubbles/recipe`, `agent-bubbles/validate`, `agent-bubbles/contrast`, `agent-bubbles/diff`, `agent-bubbles/import-theme`, `agent-bubbles/share`, `agent-bubbles/native-theme`, `agent-bubbles/presets`, `agent-bubbles/theme.css`, etc.). See the [complete exports table](#11-complete-package-exports-reference) and the runnable [web embed demo](../examples/web-embed/index.html).
 
 ### Ready-to-Use Ecosystem Starters
 
@@ -26,6 +26,9 @@ Embed **Agent Bubbles** directly into any web chat application, React/Vue app, s
 | --- | --- | --- |
 | **React 19 / Next.js / Vite** | [`examples/react-starter/`](../examples/react-starter/README.md) | SSR-safe `createUseAgentBubbles` / `useAgentBubbles` hook, `'use client'` `<AgentBubblesChat>` component, React 19 native Custom Element usage, Tailwind v4 tokens, and zero-CDN demo (`index.html`). |
 | **Vue 3 / Nuxt 3–4** | [`examples/vue-starter/`](../examples/vue-starter/README.md) | SSR-safe Composition API `useAgentBubbles` composable (`onMounted` / `onBeforeUnmount`), `<AgentBubblesChat.vue>` SFC wrapper with reactive props and `defineExpose`, plus Nuxt `isCustomElement` config. |
+| **Svelte 5 / SvelteKit** | [`examples/svelte-starter/`](../examples/svelte-starter/README.md) | Browser-safe `use:agentBubbles` Svelte action (`agentBubblesAction.mjs`) with `{ update, destroy }` lifecycle, `onChange` / `onContrast` callbacks, plus runes-powered `<AgentBubblesChat.svelte>` wrapper. |
+| **Astro 4 / 5 Islands** | [`examples/astro-starter/`](../examples/astro-starter/README.md) | Zero-framework `<AgentBubblesChat.astro>` wrapper around `<agent-bubbles-chat>` with typed `Props`, View Transitions compatibility, zero-CLS host styles, and no `client:load` JS framework overhead. |
+| **Tailwind CSS v4 `@theme`** | [`examples/tailwind-v4-starter/`](../examples/tailwind-v4-starter/README.md) | Pure-Node token generator (`generate-tokens.mjs`) emitting WCAG-verified `@theme` + `:root` semantic utilities (`bg-chat-user`, `text-chat-ink`, `rounded-chat`, `backdrop-blur-chat`) plus interactive zero-CDN demo. |
 | **Open WebUI / LibreChat / LobeChat** | [`examples/open-webui-theme/`](../examples/open-webui-theme/README.md) | Pure-Node CSS theme generator (`generate.mjs`) outputting WCAG-checked `--ab-*` tokens, platform bridges, and pure-SVG scoped core CSS for all **30 catalog themes** or custom recipe JSONs. |
 
 ### Step 1 — Load the Theme Stylesheet
@@ -45,7 +48,7 @@ Agent Bubbles never relies on brittle class names in generic web apps. Mark the 
   <div class="messages">
     <div data-ab-role="user">Design a calm polar workspace theme.</div>
     <article data-ab-role="assistant" data-ab-turn-persona="claude" data-ab-live-turn="true">
-      Here is a frosted palette with a polar aurora backdrop and ribbon keystrokes.
+      Here is a frosted palette with a summer fireflies backdrop and ink-ripple keystrokes.
     </article>
   </div>
   <form data-ab-role="composer">
@@ -66,13 +69,13 @@ const engine = createBubbleEngine(root, {
   mode: 'auto', // 'auto' | 'light' | 'dark'
   persona: 'auto', // 'auto' | 'gemini' | 'claude' | 'chatgpt' | 'deepseek' | custom id
   surface: { opacity: 0.78, blur: 10 },
-  backdrop: { ambient: 'aurora', effect: 'sakura-rain', intensity: 0.45 },
-  typingFx: { effect: 'aurora-ribbon', anchor: 'caret', intensity: 0.7 },
+  backdrop: { ambient: 'fireflies', effect: 'sakura-rain', intensity: 0.45 },
+  typingFx: { effect: 'ink-ripple', anchor: 'caret', intensity: 0.7 },
   policy: { scope: 'bubbles+composer' },
 }).mount();
 
 // Live-update any layer without remounting
-engine.setTypingFx({ effect: 'matrix-glyph', anchor: 'caret' });
+engine.setTypingFx({ effect: 'aurora-ribbon', anchor: 'caret' });
 engine.setStatus('thinking');
 
 // Toggle Zen mode (also bound to Alt+Shift+Z outside text editors)
@@ -94,7 +97,7 @@ For zero-boilerplate HTML integration, `agent-bubbles/web-component` ([`src/web-
 <link rel="stylesheet" href="./node_modules/agent-bubbles/src/modules/theme.css">
 <script type="module" src="./node_modules/agent-bubbles/src/web-component.mjs"></script>
 
-<agent-bubbles-chat theme="one-dark-pro" mode="dark" typing-fx="aurora-ribbon" mascot="builtin-svg">
+<agent-bubbles-chat theme="one-dark-pro" mode="dark" typing-fx="ink-ripple" mascot="builtin-svg">
   <div data-ab-role="user">Hello from HTML!</div>
   <article data-ab-role="assistant">Styled with zero framework glue.</article>
   <form data-ab-role="composer"><textarea placeholder="Type here..."></textarea></form>
@@ -107,7 +110,7 @@ For zero-boilerplate HTML integration, `agent-bubbles/web-component` ([`src/web-
 | --- | --- | --- |
 | `theme` (or `preset`) | All 10 Developer Classics (`catppuccin-mocha`, `tokyo-night-storm`, `rose-pine-moon`, `nord-aurora`, `gruvbox-warm`, `dracula-prism`, `one-dark-pro`, `solarized-dusk`, `monokai-pro`, `everforest-moss`), 6 flagship scenes (`starship`, `whale-fall`, `tokyo-rain`, `kyoto-autumn`, `firefly-forest`, `liquid-glass`), or any of the 7 base presets | Loads a built-in theme recipe synchronously. |
 | `mode` | `auto` \| `dark` \| `light` | Color scheme override. |
-| `typing-fx` | `none` \| `sparkles` \| `sakura-burst` \| `frost-melt` \| `pixel-pop` \| `neon-pulse` \| `bubble-rise` \| `maple-fall` \| `prism` \| `aurora-ribbon` \| `matrix-glyph` | Caret or composer-rim typing particle effect. |
+| `typing-fx` | `none` \| `sparkles` \| `sakura-burst` \| `frost-melt` \| `pixel-pop` \| `neon-pulse` \| `bubble-rise` \| `maple-fall` \| `prism` \| `aurora-ribbon` \| `matrix-glyph` \| `ink-ripple` | Caret or composer-rim typing particle effect. |
 | `mascot` | `builtin-svg` \| `builtin-chibi` \| `custom` \| `off` | Companion avatar asset pack or toggle. |
 | `model` (or `persona`) | `auto` \| `gemini` \| `claude` \| `chatgpt` \| `deepseek` \| model string | Active AI model companion and accent color. |
 | `status` | `auto` \| `idle` \| `thinking` \| `done` \| `error` | Companion animation/expression state. |
@@ -135,7 +138,7 @@ chat.addEventListener('ab-change', event => {
 chat.setTheme('everforest-moss');
 chat.setModel('Claude 3.7 Sonnet');
 chat.setStatus('thinking');
-chat.applyRecipe({ backdrop: { ambient: 'aurora' }, typingFx: { effect: 'matrix-glyph' } });
+chat.applyRecipe({ backdrop: { ambient: 'fireflies' }, typingFx: { effect: 'ink-ripple' } });
 
 const report = chat.auditContrast(); // { ok, grade, minRatio, checks, suggestions }
 
@@ -156,9 +159,9 @@ Removing `<agent-bubbles-chat>` from the DOM triggers `disconnectedCallback()`, 
 2. [`src/personas/personas.css`](../src/personas/personas.css) — per-persona accent variables (`--ab-accent-light`, `--ab-accent-dark`)
 3. [`src/core/bubbles.css`](../src/core/bubbles.css) — scoped layout rules (`@scope ([data-ab-skin]) to ([data-ab-skin])`) and browser-hole guard
 4. [`src/modules/surface/surface.css`](../src/modules/surface/surface.css) & [`flagship.css`](../src/modules/surface/flagship.css) — bubble & composer shapes, borders, glass blur, and flagship materials
-5. [`src/modules/backdrop/backdrop.css`](../src/modules/backdrop/backdrop.css), [`vistas.css`](../src/modules/backdrop/vistas.css), [`flagship.css`](../src/modules/backdrop/flagship.css) — ambient glow, polar `aurora` wave, dot grid, wallpapers, SVG vistas, and particle animations
+5. [`src/modules/backdrop/backdrop.css`](../src/modules/backdrop/backdrop.css), [`vistas.css`](../src/modules/backdrop/vistas.css), [`flagship.css`](../src/modules/backdrop/flagship.css) — ambient glow, polar `aurora` wave, `fireflies` drifting ambient orbs, dot grid, wallpapers, SVG vistas, and particle animations
 6. [`src/modules/ornaments/ornaments.css`](../src/modules/ornaments/ornaments.css) — tails, inner corner FX, corner charms, and composer-top ornaments
-7. [`src/modules/typing-fx/typing-fx.css`](../src/modules/typing-fx/typing-fx.css) — typing burst motes, `aurora-ribbon` trails, `matrix-glyph` rain, and neon rim animations
+7. [`src/modules/typing-fx/typing-fx.css`](../src/modules/typing-fx/typing-fx.css) — typing burst motes, `aurora-ribbon` trails, `matrix-glyph` rain, `ink-ripple` calligraphic rings, and neon rim animations
 8. [`src/modules/mascot/mascot.css`](../src/modules/mascot/mascot.css) — companion portraits, nameplates, and reactive motion states
 9. [`src/adapters/generic.css`](../src/adapters/generic.css) — alignment defaults for generic web chat containers
 
@@ -209,13 +212,14 @@ createBubbleEngine(root, options = {})
 
 ---
 
-## 5. Recipes, Schema Validation, Contrast Auditing & Structural Diff (`agent-bubbles/diff`)
+## 5. Recipes, Schema Validation, Contrast Auditing, Diff & Universal Theme Importer
 
 Import from browser-safe subpaths:
 - `agent-bubbles/recipe` ([`src/core/recipe.mjs`](../src/core/recipe.mjs))
 - `agent-bubbles/validate` ([`src/core/validate.mjs`](../src/core/validate.mjs))
 - `agent-bubbles/contrast` ([`src/core/contrast.mjs`](../src/core/contrast.mjs))
 - `agent-bubbles/diff` ([`src/core/diff.mjs`](../src/core/diff.mjs))
+- `agent-bubbles/import-theme` ([`src/core/import-theme.mjs`](../src/core/import-theme.mjs))
 - `agent-bubbles/presets` ([`src/presets/index.mjs`](../src/presets/index.mjs))
 - `agent-bubbles/registry` ([`src/core/registry.mjs`](../src/core/registry.mjs))
 
@@ -230,7 +234,28 @@ import {
   applyRecipeDiff,
   formatRecipeDiffText,
 } from 'agent-bubbles/diff';
+import {
+  IMPORT_THEME_FORMATS,
+  detectImportFormat,
+  importExternalTheme,
+} from 'agent-bubbles/import-theme';
 import { REGISTRY } from 'agent-bubbles/registry';
+
+// Universal external theme importer (VS Code/Cursor JSONC, Zed v0.2.0, Base16 YAML/JSON, CSS/Tailwind @theme)
+const source = `
+  @theme {
+    color-scheme: dark;
+    --color-chat-canvas: #0f1722;
+    --color-chat-surface: #162231;
+    --color-chat-accent: #34d399;
+    --color-chat-ink: #ecfdf5;
+  }
+`;
+const format = detectImportFormat(source); // => 'css-vars'
+const imported = importExternalTheme(source, { format: 'auto', name: 'Emerald Midnight' });
+if (imported.ok) {
+  console.log(imported.format, imported.contrast.grade, imported.recipe);
+}
 
 // Structured, non-throwing validation with path-indexed errors, warnings & normalized output
 const result = validateRecipe(
@@ -239,8 +264,8 @@ const result = validateRecipe(
     basePreset: 'cyber-neon',
     mode: 'dark',
     surface: { opacity: 0.78, blur: 12 },
-    backdrop: { ambient: 'aurora', effect: 'starlight', intensity: 0.45 },
-    typingFx: { effect: 'aurora-ribbon', anchor: 'caret', intensity: 0.8 },
+    backdrop: { ambient: 'fireflies', effect: 'starlight', intensity: 0.45 },
+    typingFx: { effect: 'ink-ripple', anchor: 'caret', intensity: 0.8 },
     policy: { scope: 'bubbles+composer' },
   },
   { strict: true }
@@ -256,7 +281,7 @@ if (!result.valid) {
   // Compute deterministic, layer-grouped recipe diffs (used by Studio Mix & Diff, Setup Pro & CLI diff)
   const base = { basePreset: 'cyber-neon', mode: 'dark' };
   const summary = summarizeRecipeDiff(base, result.normalized);
-  console.log(summary.summary); // e.g. "6 changes across surface (2), backdrop (3), typingFx (1)"
+  console.log(summary.summary);
   console.log(formatRecipeDiffText(summary, { format: 'markdown' }));
 
   // Safely apply a filtered diff patch (rejects prototype-pollution keys & returns a freshly normalized recipe)
@@ -272,9 +297,10 @@ if (!result.valid) {
 ### Built-in Presets & Registry Catalog (`BUILTIN_PRESETS` / `REGISTRY`)
 
 - **7 Built-in Presets**: `imessage` · `winter-snow` · `qq-chibi` · `sakura-breeze` · `pixel-retro` · `cyber-neon` · `paper-journal`
-- **Ambient backdrops** (`REGISTRY.ambient`): `none` · `aurora-glow` · `aurora` · `dot-grid` · `wallpaper`
-- **Backdrop particles** (`REGISTRY.backdrops`): `none` · `snowfall` · `sakura-rain` · `starlight` · `starship` · `whale-fall` · `tokyo-rain` · `kyoto-autumn` · `firefly-forest` · `liquid-glass`
-- **Typing FX** (`REGISTRY.typingFx`, 10 effects): `none` · `sparkles` · `sakura-burst` · `frost-melt` · `pixel-pop` · `neon-pulse` · `bubble-rise` · `maple-fall` · `prism` · `aurora-ribbon` · `matrix-glyph`
+- **Ambient backdrops** (`REGISTRY.ambient`, 5 layers + `none`): `none` · `aurora-glow` · `aurora` · `fireflies` · `dot-grid` · `wallpaper`
+- **Backdrop particles** (`REGISTRY.backdrops`, 9 effects + `none`): `none` · `snowfall` · `sakura-rain` · `starlight` · `starship` · `whale-fall` · `tokyo-rain` · `kyoto-autumn` · `firefly-forest` · `liquid-glass`
+- **Typing FX** (`REGISTRY.typingFx`, 11 effects + `none`): `none` · `sparkles` · `sakura-burst` · `frost-melt` · `pixel-pop` · `neon-pulse` · `bubble-rise` · `maple-fall` · `prism` · `aurora-ribbon` · `matrix-glyph` · `ink-ripple`
+- **External theme importer formats** (`IMPORT_THEME_FORMATS`): `auto` · `vscode` · `zed` · `base16` · `css-vars`
 - **Diff layers** (`RECIPE_DIFF_LAYERS`): `core` · `surface` · `backdrop` · `typingFx` · `ornaments` · `mascot` · `models` · `policy`
 - **Other catalogs**: `REGISTRY.surfaces` (`shape`, `border`, `palette`, `colorSource`), `REGISTRY.anchors`, `REGISTRY.palettes`, `REGISTRY.ornaments`, `REGISTRY.mascot`, `REGISTRY.scopes`, `REGISTRY.restraints`.
 
@@ -315,11 +341,33 @@ const manifest = getThemePackManifest();
 
 ### Pure-SVG Zero-WebP Builds
 
-Whenever a recipe uses `mascot: { assetPack: 'builtin-svg' }` (or `mascot: { enabled: false }`) and `bundleAllModules` is not set, `compileThemeCss()` strips `/* ab-webp-only:start */ ... /* ab-webp-only:end */` blocks and `compileRuntimeScript({ lean: true })` omits all `assets/chibi/*.webp` data URIs—producing 100% MIT pure-SVG CSS/JS outputs (~76–77% smaller gzipped; see [benchmarks](benchmarks.md)). The CLI exposes this directly via:
+Whenever a recipe uses `mascot: { assetPack: 'builtin-svg' }` (or `mascot: { enabled: false }`) and `bundleAllModules` is not set, `compileThemeCss()` strips `/* ab-webp-only:start */ ... /* ab-webp-only:end */` blocks and `compileRuntimeScript({ lean: true })` omits all `assets/chibi/*.webp` data URIs—producing 100% MIT pure-SVG CSS/JS outputs (~75–76% smaller gzipped; see [benchmarks](benchmarks.md)). The CLI exposes this directly via:
 
 ```sh
 node bin/cli.mjs build --recipe examples/recipes/catppuccin-mocha.json --mascot builtin-svg --lean --out dist-svg
 node bin/cli.mjs export-css --recipe examples/recipes/catppuccin-mocha.json --mascot builtin-svg --lean --out catppuccin.css
+```
+
+### Portable SHA-256 Desktop Bundles & Read-Only Autostart Health (Node.js)
+
+```js
+import {
+  exportDesktopBundle,
+  verifyDesktopBundle,
+  importDesktopBundle,
+} from 'agent-bubbles/adapters/export-bundle';
+import { getAutostartStatus } from 'agent-bubbles/adapters/autostart';
+
+// Export privacy-sanitized, SHA-256 verified desktop config bundle
+const exported = exportDesktopBundle({ out: './my-setup.ab-bundle.json' });
+
+// Verify integrity and preview per-host diffs without mutating disk
+const check = verifyDesktopBundle(exported.json);
+const dryRun = importDesktopBundle('./my-setup.ab-bundle.json', { dryRun: true });
+
+// Read-only cross-platform autostart health check
+const status = getAutostartStatus({ target: 'antigravity' });
+console.log(check.valid, dryRun.hosts, status.installed, status.healthy);
 ```
 
 ### Embedding Inside an Antigravity Host Builder
@@ -357,7 +405,7 @@ import {
 const { token, hash, omitted, recipe } = await encodeShareRecipe({
   schemaVersion: 2,
   basePreset: 'sakura-breeze',
-  typingFx: { effect: 'aurora-ribbon', anchor: 'caret' },
+  typingFx: { effect: 'ink-ripple', anchor: 'caret' },
 });
 // hash => "#r=v1.<base64url>"
 // omitted => [] (or ['custom-avatars', 'model-avatars', 'wallpaper'] when private images were stripped)
@@ -469,9 +517,9 @@ For custom chat frameworks or host integrations where you want low-level control
 
 Agent Bubbles ships pure ESM with **built-in TypeScript declarations** ([`types/index.d.ts`](../types/index.d.ts), declared as `"types": "./types/index.d.ts"` in [`package.json`](../package.json)) and a **JSON Schema Draft 2020-12** definition ([`schemas/recipe.schema.json`](../schemas/recipe.schema.json), exported as `agent-bubbles/schema`):
 
-- **TypeScript projects**: Use `"moduleResolution": "node16"` or `"bundler"` in `tsconfig.json` for full type inference across `'agent-bubbles'` and browser subpaths (`agent-bubbles/engine`, `agent-bubbles/web-component`, `agent-bubbles/validate`, `agent-bubbles/contrast`, `agent-bubbles/diff`, `agent-bubbles/native-theme`, `agent-bubbles/recipe`, `agent-bubbles/share`, etc.).
-- **VS Code / JetBrains recipe authoring**: Reference `"$schema": "../../schemas/recipe.schema.json"` inside custom recipes (automatically added by `node bin/cli.mjs init-theme <id>`) or map `*.recipe.json` via `json.schemas` for inline hover docs, enum autocomplete, and range validation.
-- **Boundary validation & CI gating**: Combine `validateRecipe(input, { strict: true })`, `auditRecipeContrast(normalized)`, and `diffRecipes(before, after)` at runtime or run `node bin/cli.mjs validate --all --strict` (`npm run validate:recipes`) and `node bin/cli.mjs diff a.json b.json --exit-code` in CI.
+- **TypeScript projects**: Use `"moduleResolution": "node16"` or `"bundler"` in `tsconfig.json` for full type inference across `'agent-bubbles'` and browser subpaths (`agent-bubbles/engine`, `agent-bubbles/web-component`, `agent-bubbles/validate`, `agent-bubbles/contrast`, `agent-bubbles/diff`, `agent-bubbles/import-theme`, `agent-bubbles/native-theme`, `agent-bubbles/recipe`, `agent-bubbles/share`, `agent-bubbles/adapters/export-bundle`, `agent-bubbles/adapters/autostart`, etc.).
+- **VS Code / JetBrains recipe authoring**: Reference `"$schema": "../../schemas/recipe.schema.json"` inside custom recipes (automatically added by `node bin/cli.mjs init-theme <id>` and `node bin/cli.mjs import-theme <file>`) or map `*.recipe.json` via `json.schemas` for inline hover docs, enum autocomplete, and range validation.
+- **Boundary validation & CI gating**: Combine `validateRecipe(input, { strict: true })`, `auditRecipeContrast(normalized)`, `importExternalTheme(source)`, and `diffRecipes(before, after)` at runtime or run `node bin/cli.mjs validate --all --strict` (`npm run validate:recipes`) and `node bin/cli.mjs diff a.json b.json --exit-code` in CI.
 
 ```ts
 import { createBubbleEngine } from 'agent-bubbles/engine';
@@ -483,8 +531,8 @@ const checked = validateRecipe(
   {
     schemaVersion: 2,
     basePreset: 'winter-snow',
-    backdrop: { ambient: 'aurora', effect: 'snowfall', intensity: 0.4 },
-    typingFx: { effect: 'aurora-ribbon', anchor: 'caret' },
+    backdrop: { ambient: 'fireflies', effect: 'snowfall', intensity: 0.4 },
+    typingFx: { effect: 'ink-ripple', anchor: 'caret' },
     policy: { scope: 'bubbles+composer' },
   },
   { strict: true }
@@ -511,13 +559,14 @@ Verified against [`package.json`](../package.json) `exports`:
 
 | Subpath | Runtime | File | Key Exports |
 | --- | --- | --- | --- |
-| `agent-bubbles` | Node.js | [`src/index.mjs`](../src/index.mjs) | Full barrel: `createBubbleEngine`, `normalizeRecipe`, `patchRecipe`, `validateRecipe`, `VALIDATION_LIMITS`, `auditRecipeContrast`, `contrastRatio`, `parseHexColor`, `relativeLuminance`, `suggestReadableAccent`, `RECIPE_DIFF_LAYERS`, `diffRecipes`, `summarizeRecipeDiff`, `applyRecipeDiff`, `formatRecipeDiffText`, `compileThemeCss`, `compileRuntimeScript`, `buildArtifacts`, `getThemePackManifest`, `resolveCompileRecipe`, `loadCharacterPack`, `renderChibiSvg`, `HOSTS`, `TARGETS`, `getHost`, `injectIntoHost`, `runDoctor`, `launchHost`, `watchHost`, `installAutostart`, `installToCodexTheme`, etc. |
+| `agent-bubbles` | Node.js | [`src/index.mjs`](../src/index.mjs) | Full barrel: `createBubbleEngine`, `normalizeRecipe`, `patchRecipe`, `validateRecipe`, `VALIDATION_LIMITS`, `auditRecipeContrast`, `contrastRatio`, `parseHexColor`, `relativeLuminance`, `suggestReadableAccent`, `RECIPE_DIFF_LAYERS`, `diffRecipes`, `summarizeRecipeDiff`, `applyRecipeDiff`, `formatRecipeDiffText`, `IMPORT_THEME_FORMATS`, `detectImportFormat`, `importExternalTheme`, `compileThemeCss`, `compileRuntimeScript`, `buildArtifacts`, `getThemePackManifest`, `resolveCompileRecipe`, `loadCharacterPack`, `renderChibiSvg`, `HOSTS`, `TARGETS`, `getHost`, `injectIntoHost`, `runDoctor`, `launchHost`, `watchHost`, `installAutostart`, `inspectAutostart`, `uninstallAutostart`, `installToCodexTheme`, etc. |
 | `agent-bubbles/engine` | Browser & Node | [`src/core/engine.mjs`](../src/core/engine.mjs) | `createBubbleEngine` |
 | `agent-bubbles/web-component` | Browser & SSR-safe | [`src/web-component.mjs`](../src/web-component.mjs) | `AgentBubblesChatElement`, `BUILTIN_THEMES`, `DEFAULT_ELEMENT_NAME`, `THEME_CSS_SPECIFIER`, `THEME_CSS_HREF`, `registerAgentBubblesElement`, `createChatElementStyles`, `createThemeStylesheetLink`, `listBuiltinThemes`, `registerTheme`, `resolveBuiltinTheme` |
 | `agent-bubbles/recipe` | Browser & Node | [`src/core/recipe.mjs`](../src/core/recipe.mjs) | `BUILTIN_PRESETS`, `DEFAULT_RECIPE`, `RECIPE_SCHEMA_VERSION`, `REGISTRY`, `normalizeRecipe`, `patchRecipe`, `resolveSurfaceVars`, `recipeToCssVars` |
 | `agent-bubbles/validate` | Browser & Node | [`src/core/validate.mjs`](../src/core/validate.mjs) | `validateRecipe`, `VALIDATION_LIMITS` |
 | `agent-bubbles/contrast` | Browser & Node | [`src/core/contrast.mjs`](../src/core/contrast.mjs) | `auditRecipeContrast`, `contrastRatio`, `parseHexColor`, `relativeLuminance`, `suggestReadableAccent` |
 | `agent-bubbles/diff` | Browser & Node | [`src/core/diff.mjs`](../src/core/diff.mjs) | `RECIPE_DIFF_LAYERS`, `diffRecipes`, `summarizeRecipeDiff`, `applyRecipeDiff`, `formatRecipeDiffText` |
+| `agent-bubbles/import-theme` | Browser & Node | [`src/core/import-theme.mjs`](../src/core/import-theme.mjs) | `IMPORT_THEME_FORMATS`, `detectImportFormat`, `importExternalTheme` |
 | `agent-bubbles/presets` | Browser & Node | [`src/presets/index.mjs`](../src/presets/index.mjs) | `BUILTIN_PRESETS` |
 | `agent-bubbles/registry` | Browser & Node | [`src/core/registry.mjs`](../src/core/registry.mjs) | `REGISTRY`, `freezeCatalog` |
 | `agent-bubbles/share` | Browser & Node | [`src/core/share.mjs`](../src/core/share.mjs) | `encodeShareRecipe`, `decodeShareRecipe`, `SHARE_VERSION`, `MAX_SHARE_TOKEN_CHARS`, `MAX_DECOMPRESSED_BYTES`, `MAX_JSON_DEPTH` |
@@ -542,8 +591,9 @@ Verified against [`package.json`](../package.json) `exports`:
 | `agent-bubbles/adapters/cdp` | Node.js | [`src/adapters/cdp.mjs`](../src/adapters/cdp.mjs) | `probeHost`, `injectIntoHost`, `injectIntoAntigravity`, `injectIntoCodex`, `injectIntoDsh`, `parsePort`, `getPortFileCandidates`, `getDefaultPortFile` |
 | `agent-bubbles/adapters/standalone-cdp` | Node.js | [`src/adapters/antigravity/standalone-cdp.mjs`](../src/adapters/antigravity/standalone-cdp.mjs) | `getDefaultPortFile`, `injectIntoAntigravity` |
 | `agent-bubbles/adapters/backup` | Node.js | [`src/adapters/backup.mjs`](../src/adapters/backup.mjs) | `createBackup`, `listBackups`, `restoreBackup`, `validateBackupRelPath` |
+| `agent-bubbles/adapters/export-bundle` | Node.js | [`src/adapters/export-bundle.mjs`](../src/adapters/export-bundle.mjs) | `BUNDLE_SCHEMA_VERSION`, `BUNDLE_LIMITS`, `DESKTOP_TARGETS`, `exportDesktopBundle`, `verifyDesktopBundle`, `importDesktopBundle` |
 | `agent-bubbles/adapters/doctor` | Node.js | [`src/adapters/doctor.mjs`](../src/adapters/doctor.mjs) | `runDoctor`, `detectInstalledApp`, `formatDoctorReport` |
 | `agent-bubbles/adapters/launch` | Node.js | [`src/adapters/launch.mjs`](../src/adapters/launch.mjs) | `launchHost`, `resolveLaunchCommand` |
 | `agent-bubbles/adapters/watch` | Node.js | [`src/adapters/watch.mjs`](../src/adapters/watch.mjs) | `watchHost` |
-| `agent-bubbles/adapters/autostart` | Node.js | [`src/adapters/autostart.mjs`](../src/adapters/autostart.mjs) | `AUTOSTART_IDS`, `getAutostartPaths`, `buildWatchServiceArgs`, `renderLaunchAgentPlist`, `renderSystemdUnit`, `renderWindowsVbs`, `installAutostart`, `inspectAutostart`, `uninstallAutostart` |
+| `agent-bubbles/adapters/autostart` | Node.js | [`src/adapters/autostart.mjs`](../src/adapters/autostart.mjs) | `AUTOSTART_IDS`, `getAutostartPaths`, `buildWatchServiceArgs`, `renderLaunchAgentPlist`, `renderSystemdUnit`, `renderWindowsVbs`, `installAutostart`, `inspectAutostart`, `getAutostartStatus`, `uninstallAutostart` |
 | `agent-bubbles/adapters/relaunch` | Node.js | [`src/adapters/antigravity/relaunch.mjs`](../src/adapters/antigravity/relaunch.mjs) | `CDP_RELAUNCH_GUARD_FILE`, `CODEX_THEME_GUARD_FILE`, `createAntigravityRelaunchController`, `evaluateColdStartDecision`, `hasActiveConversationWal`, `isCodexThemeDaemonRunning`, `parsePosixEtimeSeconds`, `probeAntigravityProcesses` |

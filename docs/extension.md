@@ -4,7 +4,7 @@
 
 ## 中文指南
 
-Agent Bubbles 提供一个**零依赖、纯本地运行**的 Manifest V3 跨浏览器扩展，支持 **Chrome / Edge** 与 **Firefox（121+）**，可在 **10 个主流网页版 AI 聊天站点**上按需切换全部 **30 套内置主题**（含 10 套开发者经典配色），或导入本地 Studio 导出的 `recipe.json` 配方。
+Agent Bubbles 提供一个**零依赖、纯本地运行**的 Manifest V3 跨浏览器扩展，支持 **Chrome / Edge** 与 **Firefox（121+）**，可在 **12 个主流网页版 AI 聊天站点**上按需切换全部 **30 套内置主题**（含 10 套开发者经典配色），支持实时迷你聊天预览、折叠式微调迷你工作台、一键粘贴/复制 `#r=` 分享链接或导入本地 Studio 导出的 `recipe.json` 配方。
 
 ### 1. 构建与打包扩展
 
@@ -47,7 +47,7 @@ CI 在 `push` 时也会自动构建并上传归档产物。解压后同样可通
 
 ### 3. 支持的网站与弹窗功能
 
-1. 打开受支持的网页对话（共 **10 个**严格精确 HTTPS 源）：
+1. 打开受支持的网页对话（共 **12 个**严格精确 HTTPS 源）：
    - `https://chatgpt.com`（ChatGPT）
    - `https://gemini.google.com`（Gemini）
    - `https://claude.ai`（Claude，实验性，基于合成布局验证）
@@ -58,39 +58,44 @@ CI 在 `push` 时也会自动构建并上传归档产物。解压后同样可通
    - `https://chat.mistral.ai`（Mistral，实验性，基于合成布局验证）
    - `https://poe.com`（Poe，实验性，基于合成布局验证）
    - `https://www.kimi.com`（Kimi，实验性，基于合成布局验证）
+   - `https://copilot.microsoft.com`（Copilot，实验性，基于合成布局验证）
+   - `https://www.meta.ai`（Meta AI，实验性，基于合成布局验证）
 2. 点击工具栏中的 **Agent Bubbles** 图标打开弹窗：
-   - **实时搜索（按 `/` 快速聚焦）**：按中/英文名称、风格标签、预设、动效或 ID 即时筛选全部 30 套主题。
-   - **6 个分类筛选标签**：`全部`、`置顶`、`深色`、`浅色`、`氛围`、`极简`。
-   - **置顶收藏（`★`）**：点击卡片或预览卡上的星标将常用主题置顶到列表顶部。
-   - **外观快速覆盖（自动 / 深色 / 浅色）**：临时覆盖当前应用配方的明暗模式，不改动原始配方。
+   - **实时迷你聊天预览（Live Mini-Chat Preview）**：顶部预览卡内置实时同步的用户气泡、助手气泡、迷你输入框与角色徽章——切换 30 套主题、切换深浅模式或拖动微调滑块时即时反映气泡颜色、圆角、边框、不透明度与毛玻璃模糊效果。
+   - **外观快速覆盖与折叠式微调迷你工作台（Fine-Tune Mini-Studio）**：一键切换 `自动 / 深色 / 浅色`，点右侧 **「微调」** 展开滑块与快捷开关，直接调节 **气泡不透明度（0–100%）**、**毛玻璃模糊（0–24 px）**、**专注模式（Zen）** 与 **隐藏角色（Hide Companion）**（带生效项计数徽章与一键 **恢复默认**，所有微调均会同步写入实际应用与复制出的 `#r=` 分享链接）。
+   - **实时搜索（按 `/` 快速聚焦）与 6 分类筛选**：按中/英文名称、风格标签、预设、动效或 ID 即时筛选全部 30 套主题，支持 `全部`、`置顶`、`深色`、`浅色`、`氛围`、`极简` 筛选胶囊与 `★` 置顶收藏。
    - **按站点记忆主题**：扩展会记住你在每个受支持站点上次应用的主题，再次打开弹窗时自动选中并在预览卡显示「上次在 `<站点>` 使用」。
-   - **导入自定义配方 & Studio 入口**：点击底部**导入 recipe.json**载入本地 Studio 配方，或点击**在 Studio 微调 ↗**在新标签页打开当前主题的在线 Studio / 试玩页。
-3. 点击**应用到当前页**生效；切换主题后点击**重新应用**会无重复样式、无重复监听器地平滑替换；点击**移除**可彻底恢复当前标签页默认外观。
+   - **2×2 底部工具栏（`recipe.json`、`#r=` 粘贴/复制与 Studio 直达）**：
+     - **导入 `recipe.json`**：载入本地 Studio 导出的配方文件。
+     - **粘贴 `#r=` / JSON**：展开内联抽屉，直接粘贴 Studio 分享链接（`https://…#r=v1.…`）、裸 `#r=v1.…` 片段或原始 JSON 配方并即时预览。
+     - **复制 `#r=` 链接**：一键生成并复制包含当前外观覆盖与微调参数的无状态 `#r=v1.…` 分享链接（内置 Clipboard API → `execCommand` → 手动复制框三级降级，自动省略本地壁纸/头像）。
+     - **在 Studio 微调 ↗**：在新标签页打开当前主题的在线 Studio / 试玩页。
+3. 点击**应用到当前页**生效；切换主题或微调后点击**重新应用**会无重复样式、无重复监听器地平滑替换；点击**移除**可彻底恢复当前标签页默认外观。
 
 ### 4. 权限与隐私说明（零额外权限）
 
-扩展适配从 2 个站点扩展至 **10 个站点**并新增 Firefox MV3 与弹窗交互，**未申请任何新增权限**：
+扩展适配从 2 个站点扩展至 **12 个站点**，新增 Firefox MV3、实时迷你预览、微调迷你工作台与 `#r=` 链接粘贴/复制，**未申请任何新增权限**：
 
 - 仅声明 `activeTab`、`scripting`、`storage` 三项最小权限：
   - **无** `host_permissions`、**无** `<all_urls>`、**无**后台 Service Worker、**无**内容脚本自动注入。
   - **无**遥测、**无**远程脚本、**无**远程字体或网络请求（弹窗 CSP 强制 `connect-src 'none'`）。
 - 仅在用户主动点击弹窗中的**应用**按钮时，才会向当前活动标签页的顶层隔离世界（top-frame `ISOLATED` world）注入本地 CSS 与运行时（跨浏览器自动适配 `browser.*` / `chrome.*` API）。
-- 本地存储（`storage.local`）仅保存你的界面语言、当前选中主题、置顶列表、外观覆盖模式、按站点记忆的主题 ID、本地导入配方以及用于检测页面刷新的最小标签页状态，不保存或上传任何聊天内容。扩展仅在当前页面检查对话结构与文本长度以识别气泡。
-- 导入 `recipe.json` 时会执行严格校验（512 KiB 大小上限、JSON 嵌套深度、禁止原型污染键、严格 Schema 校验），并**拒绝任何远程或外部图片链接**（仅允许本地内联的 PNG/WebP/GIF/JPEG/AVIF Base64 `data:image/` 数据）。
+- 本地存储（`storage.local`）仅保存你的界面语言、当前选中主题、置顶列表、外观覆盖模式、微调滑块参数（`quickOverrides`）、按站点记忆的主题 ID、本地导入配方以及用于检测页面刷新的最小标签页状态，不保存或上传任何聊天内容。扩展仅在当前页面检查对话结构与文本长度以识别气泡。
+- 导入 `recipe.json` 或粘贴 `#r=` / JSON 时均执行严格校验（JSON 512 KiB / 分享链接 64 KiB 解压上限、嵌套深度限制、禁止原型污染键、仅允许 HTTPS 链接或裸 `#r=v1.…` 片段、严格 Schema 校验），并**拒绝任何远程或外部图片链接**（仅允许本地内联的 PNG/WebP/GIF/JPEG/AVIF Base64 `data:image/` 数据）。
 
 ### 5. 已知限制与测试说明
 
 - **刷新页面会重置主题**：由于扩展故意不申请全站主机权限、也不启用后台常驻脚本，刷新页面或整页跳转后浏览器会清除已注入的样式与运行时。再次打开弹窗时会提示「页面已刷新，主题已重置」，并已帮你定位到该站点上次使用的主题，点击**应用到当前页**即可一键恢复。
 - **非对话页与空白状态**：即使位于受支持的精确 HTTPS 源，如果当前页面尚未加载出可见对话区域或输入框（如登录页、设置页），运行时会主动拒绝挂载并自动清理临时样式，弹窗会提示打开对话后重试。
-- **实验性站点与合成布局测试**：`claude.ai`、`chat.deepseek.com`、`www.perplexity.ai`、`grok.com`、`chat.qwen.ai`、`chat.mistral.ai`、`poe.com` 与 `www.kimi.com` 属于**实验性支持**，基于保守的已知结构标记实现，并在隔离的合成 HTML 布局（synthetic layouts）中完成自动化验证，未接触真实登录态账号。
+- **实验性站点与合成布局测试**：`claude.ai`、`chat.deepseek.com`、`www.perplexity.ai`、`grok.com`、`chat.qwen.ai`、`chat.mistral.ai`、`poe.com`、`www.kimi.com`、`copilot.microsoft.com` 与 `www.meta.ai` 属于**实验性支持**，基于保守的已知结构标记实现，并在隔离的合成 HTML 布局（synthetic layouts）中完成自动化验证，未接触真实登录态账号。
 - **站点 DOM 变更**：各 AI 聊天网页的前端结构可能随官方更新而变化；如更新后未检测到对话区域，请优先确认已打开实际对话或升级到最新构建。
-- **自动化测试**：离线运行 `node --test tests/extension*.test.mjs tests/browser-adapter.test.mjs` 可验证构建、Chrome/Firefox manifest、权限边界、按站记忆、隔离注入与全部 10 站点适配；实机验证建议在独立临时浏览器配置（Profile）中加载。
+- **自动化测试**：离线运行 `node --test tests/extension*.test.mjs tests/browser-adapter.test.mjs` 可验证构建、Chrome/Firefox manifest、权限边界、实时迷你预览、微调滑块、`#r=` 链接编解码、按站记忆、隔离注入与全部 12 站点适配；实机验证建议在独立临时浏览器配置（Profile）中加载。
 
 ---
 
 ## English
 
-Agent Bubbles ships a **zero-dependency, local-only** Manifest V3 cross-browser extension for **Chrome / Edge** and **Firefox (121+)** that applies all **30 built-in themes** (including all 10 Developer Classics)—or an imported local Studio `recipe.json`—on demand across **10 AI web chat hosts**.
+Agent Bubbles ships a **zero-dependency, local-only** Manifest V3 cross-browser extension for **Chrome / Edge** and **Firefox (121+)** that applies all **30 built-in themes** (including all 10 Developer Classics)—with a live mini-chat preview, collapsible Fine-Tune Mini-Studio, 1-click `#r=` share link paste/copy, or imported local `recipe.json`—on demand across **12 AI web chat hosts**.
 
 ### 1. Build & Package the Extension
 
@@ -133,7 +138,7 @@ CI also builds and uploads extension packages on `push`. Unzipped archives can b
 
 ### 3. Supported Sites & Popup Features
 
-1. Open a conversation on one of the **10** exact supported HTTPS origins:
+1. Open a conversation on one of the **12** exact supported HTTPS origins:
    - `https://chatgpt.com` (ChatGPT)
    - `https://gemini.google.com` (Gemini)
    - `https://claude.ai` (Claude — experimental, verified with synthetic layouts)
@@ -144,30 +149,35 @@ CI also builds and uploads extension packages on `push`. Unzipped archives can b
    - `https://chat.mistral.ai` (Mistral — experimental, verified with synthetic layouts)
    - `https://poe.com` (Poe — experimental, verified with synthetic layouts)
    - `https://www.kimi.com` (Kimi — experimental, verified with synthetic layouts)
+   - `https://copilot.microsoft.com` (Copilot — experimental, verified with synthetic layouts)
+   - `https://www.meta.ai` (Meta AI — experimental, verified with synthetic layouts)
 2. Click the **Agent Bubbles** toolbar icon:
-   - **Live search (`/` shortcut)**: filter all 30 themes instantaneously by English/Chinese title, tags, mood, preset, effect, or ID.
-   - **6 category pills**: `All`, `Pinned`, `Dark`, `Light`, `Atmospheric`, and `Minimal`.
-   - **Pinned favorites (`★`)**: pin themes from the hero card or any theme card to keep them at the top of the grid.
-   - **Quick Mode toggle (`Auto` / `Dark` / `Light`)**: override the applied color mode on the fly without modifying the underlying recipe.
-   - **Per-site theme memory**: remembers the last theme you applied on each supported origin and surfaces a `Last used on <Host>` hint in the hero card.
-   - **Import `recipe.json` & Studio link**: load local Studio recipes or click **Customize in Studio ↗** in the footer to open the selected theme in a new tab.
+   - **Live Mini-Chat Preview**: The hero card embeds a live mini conversation (user bubble, assistant bubble, mini composer pill, and companion portrait) that updates instantaneously as you browse all 30 themes, toggle color modes, or adjust Fine-Tune sliders.
+   - **Quick Mode & Collapsible Fine-Tune Mini-Studio**: Switch `Auto` / `Dark` / `Light` in one click, or expand **Fine-tune** to adjust **Bubble Opacity (`0–100%`)**, **Glass Blur (`0–24 px`)**, **Zen Mode**, and **Hide Companion** right inside the popup (complete with an active-override badge and **Reset** button; active overrides apply live and flow cleanly into copied `#r=` share links).
+   - **Live search (`/` shortcut) & 6 category pills**: Filter all 30 themes instantaneously by English/Chinese title, tags, mood, preset, effect, or ID across `All`, `Pinned`, `Dark`, `Light`, `Atmospheric`, and `Minimal`, with `★` pinned favorites kept at the top of the grid.
+   - **Per-site theme memory**: Remembers the last theme you applied on each supported origin and surfaces a `Last used on <Host>` hint in the hero card.
+   - **2×2 Footer Actions (`recipe.json`, `#r=` Paste/Copy & Studio)**:
+     - **Import `recipe.json`**: Load a local Studio recipe file.
+     - **Paste `#r=` / JSON**: Open the inline paste drawer to load a Studio share URL (`https://…#r=v1.…`), bare `#r=v1.…` hash, or raw JSON recipe with live preview.
+     - **Copy `#r=` Link**: Copy a stateless `#r=v1.…` share URL reflecting your selected theme plus active Mode and Fine-Tune overrides (with graceful Clipboard API → `execCommand` → manual fallback; local wallpapers/avatars are stripped automatically).
+     - **Customize in Studio ↗**: Open the active theme in Online Studio / Try page in a new tab.
 3. Click **Apply to Tab** to theme the active tab. **Reapply Theme** swaps cleanly without duplicate CSS or observers; **Remove** restores the page's default appearance cleanly.
 
 ### 4. Permissions & Privacy (Zero Extra Permissions)
 
-Expanding to **10 web chat hosts**, Firefox MV3, and rich popup controls added **zero new permissions**:
+Expanding to **12 web chat hosts**, Firefox MV3, Live Mini-Chat Preview, Fine-Tune Mini-Studio, and `#r=` share link paste/copy added **zero new permissions**:
 
 - Strictly declares only `activeTab`, `scripting`, and `storage`:
   - **No** `host_permissions`, **no** `<all_urls>`, **no** background service worker, **no** automatic `content_scripts`.
   - **No** telemetry, **no** remote scripts, **no** remote fonts or network requests (popup CSP enforces `connect-src 'none'`).
 - Injection runs strictly on explicit user click inside the active tab's top-frame `ISOLATED` world (resolving `globalThis.browser ?? globalThis.chrome` cleanly across Firefox and Chromium).
-- `storage.local` stores only UI language, selected theme ID, pinned theme IDs, mode override, per-site theme memory (allowlisted origins only), your locally imported recipe, and minimal tab reset metadata—never conversation content. The adapter checks DOM structure and text length locally on-page to locate bubbles.
-- Local `recipe.json` imports enforce strict validation (512 KiB size limit, nesting depth guard, prototype-pollution guard, strict schema normalization) and **reject all remote or external image URLs** (inline raster Base64 `data:image/` data only).
+- `storage.local` stores only UI language, selected theme ID, pinned theme IDs, mode override, Fine-Tune quick overrides (`quickOverrides`), per-site theme memory (allowlisted origins only), your locally imported recipe, and minimal tab reset metadata—never conversation content. The adapter checks DOM structure and text length locally on-page to locate bubbles.
+- Both `recipe.json` and pasted `#r=` / JSON inputs enforce strict validation (512 KiB JSON / 64 KiB decompressed share payload caps, nesting depth guard, prototype-pollution guard, HTTPS-only or bare `#r=v1.…` link validation, strict schema normalization) and **reject all remote or external image URLs** (inline raster Base64 `data:image/` data only).
 
 ### 5. Limitations & Testing Notes
 
 - **Page refresh resets the theme**: Because the extension intentionally avoids broad host permissions and background scripts, reloading or full navigation clears injected CSS and runtime state. Reopening the popup detects the reload, pre-selects your remembered theme for that site, and prompts you to click **Apply to Tab**.
 - **Empty or non-chat views**: Even on exact supported HTTPS origins, pages without a visible chat or composer (such as login or settings pages) decline to mount, remove temporary CSS, and display an actionable status message.
-- **Experimental hosts & synthetic fixtures**: Support for `claude.ai`, `chat.deepseek.com`, `www.perplexity.ai`, `grok.com`, `chat.qwen.ai`, `chat.mistral.ai`, `poe.com`, and `www.kimi.com` is **experimental**, relies on conservative structural markers, and is verified offline against isolated synthetic HTML fixtures rather than live signed-in accounts.
+- **Experimental hosts & synthetic fixtures**: Support for `claude.ai`, `chat.deepseek.com`, `www.perplexity.ai`, `grok.com`, `chat.qwen.ai`, `chat.mistral.ai`, `poe.com`, `www.kimi.com`, `copilot.microsoft.com`, and `www.meta.ai` is **experimental**, relies on conservative structural markers, and is verified offline against isolated synthetic HTML fixtures rather than live signed-in accounts.
 - **Upstream DOM changes**: Web chat frontends evolve over time. If an active conversation reports no visible chat after an upstream site change, verify you are on a conversation view or rebuild from the latest commit.
-- **Automated testing**: Run `node --test tests/extension*.test.mjs tests/browser-adapter.test.mjs` offline to verify Chromium & Firefox builds, manifest constraints, per-site memory, isolation, imports, and all 10 site adapters. For manual real-browser checks, load the unpacked folder inside an isolated temporary profile.
+- **Automated testing**: Run `node --test tests/extension*.test.mjs tests/browser-adapter.test.mjs` offline to verify Chromium & Firefox builds, manifest constraints, Live Mini-Chat Preview, Fine-Tune sliders, `#r=` share import/copy, per-site memory, isolation, and all 12 site adapters. For manual real-browser checks, load the unpacked folder inside an isolated temporary profile.

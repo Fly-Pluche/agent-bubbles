@@ -62,6 +62,24 @@ const ICON_PATHS = {
     'M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a2 2 0 0 1 0-4h4a5 5 0 0 0 5-5c0-2.2-4-4-9-4Z',
     'M7.5 10.5h.01M10.5 7.5h.01M14.5 7.5h.01M7.5 14.5h.01',
   ],
+  mixer: [
+    'M4 7h10',
+    'M18 7h2',
+    'M14 5v4',
+    'M4 12h4',
+    'M12 12h8',
+    'M8 10v4',
+    'M4 17h12',
+    'M20 17h0',
+    'M16 15v4',
+  ],
+  diff: [
+    'M6 5v14',
+    'M18 5v14',
+    'M9 9h6',
+    'M12 6v6',
+    'M9 17h6',
+  ],
 };
 
 export const NATIVE_EXPORT_SHORTCUTS = Object.freeze([
@@ -150,6 +168,53 @@ export function buildNativeExportPaletteItems({ lang = 'en', onSelect } = {}) {
     badgeTone: 'muted',
     keepFocusAfter: true,
     run: () => onSelect?.(entry.format),
+  }));
+}
+
+export const MIXER_PALETTE_SHORTCUTS = Object.freeze([
+  {
+    id: 'action-theme-mixer',
+    tab: 'blend',
+    icon: 'mixer',
+    badgeEn: 'Mixer',
+    badgeZh: '混搭',
+    titleEn: 'Mix / Blend two themes',
+    titleZh: '主题混搭 · 混搭两个主题',
+    subEn: 'Combine surface, backdrop, typing FX, ornaments & mascot from any two themes',
+    subZh: '按图层独立混搭任意两套主题的材质、背景、打字特效、装饰与看板娘',
+    keywords: ['mix', 'mixer', 'blend', 'combine', 'merge', 'layer', 'layers', 'theme', 'studio', '混搭', '混合', '主题混搭', '图层', '拼装'],
+  },
+  {
+    id: 'action-recipe-diff',
+    tab: 'diff',
+    icon: 'diff',
+    badgeEn: 'Diff',
+    badgeZh: '对比',
+    titleEn: 'Inspect recipe diff',
+    titleZh: '查看配方差异 (Visual Diff)',
+    subEn: 'Compare current draft vs base preset or any theme, copy Markdown & revert layers',
+    subZh: '对比当前草稿与基础预设或任意主题的变更，复制 Markdown 或按图层还原',
+    keywords: ['diff', 'compare', 'changes', 'inspect', 'revert', 'markdown', 'recipe', 'delta', '对比', '差异', '配方差异', '变更', '还原'],
+  },
+]);
+
+/**
+ * Build Command Palette quick actions that launch Studio's Theme Mixer
+ * (Tab 1: Theme Blender) or Visual Recipe Diff (Tab 2: Recipe Diff).
+ */
+export function buildMixerPaletteItems({ lang = 'en', onOpen } = {}) {
+  const zh = lang === 'zh';
+  return MIXER_PALETTE_SHORTCUTS.map(entry => ({
+    id: entry.id,
+    group: 'actions',
+    icon: entry.icon,
+    title: zh ? entry.titleZh : entry.titleEn,
+    subtitle: zh ? entry.subZh : entry.subEn,
+    keywords: entry.keywords,
+    badge: zh ? entry.badgeZh : entry.badgeEn,
+    badgeTone: 'muted',
+    keepFocusAfter: true,
+    run: () => onOpen?.(entry.tab),
   }));
 }
 

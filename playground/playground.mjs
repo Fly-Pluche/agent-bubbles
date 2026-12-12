@@ -13,7 +13,7 @@ import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
 import { getHost } from '../src/adapters/hosts.mjs';
 import { I18N } from './i18n.mjs';
 import { mountQuickEdit } from './quick-edit.mjs';
-import { mountCommandPalette, isApplePlatform, buildNativeExportPaletteItems } from './command-palette.mjs';
+import { mountCommandPalette, isApplePlatform, buildNativeExportPaletteItems, buildMixerPaletteItems } from './command-palette.mjs';
 import {
   evaluateRecipeContrast,
   fixRecipeContrast,
@@ -896,6 +896,7 @@ function applyLocale() {
   if ($('ai-undo')) {
     $('ai-undo').textContent = lang === 'zh' ? '撤销刚应用的 AI 主题' : 'Undo AI theme';
   }
+  if ($('open-mixer')) $('open-mixer').title = t.mixAndDiffTitle;
   if ($('surprise-remix')) $('surprise-remix').title = t.surpriseTitle;
   if ($('install-tabs')) $('install-tabs').setAttribute('aria-label', t.installTabsLabel);
   if ($('color-format-tabs')) $('color-format-tabs').setAttribute('aria-label', t.colorFormatsLabel);
@@ -925,6 +926,7 @@ function applyLocale() {
   modelSignature = '';
   quickEdit?.setLang(lang);
   commandPalette?.setLang(lang);
+  activeMixer?.setLang(lang);
   refresh();
 }
 for (const radio of document.querySelectorAll('[name=lang]')) {
@@ -1229,6 +1231,41 @@ $('share-card-open').addEventListener('click', async () => {
     openShareCard({ recipe, lang, page, mode, persona, online: isOnlineStudio });
   } catch { notify(dict().dialogError, 'warning'); }
 });
+let activeMixer = null;
+async function openThemeMixer(initialTab = 'blend') {
+  try {
+    const { openThemeMixerDialog } = await import('./theme-mixer.mjs');
+    activeMixer = openThemeMixerDialog({
+      initialTab,
+      getRecipe: () => recipe,
+      getMode: () => effectivePreviewMode(),
+      getLang: () => lang,
+      getCatalog: () => themeCards.map(item => ({ page: item.mix, recipe: item.recipe })),
+      loadPageRecipe: async id => {
+        const card = themeCards.find(item => item.mix.id === id);
+        if (card?.recipe) return card.recipe;
+        const page = THEME_PAGES.find(item => item.id === id);
+        if (!page) throw new RangeError('Unknown theme: ' + id);
+        const loaded = await loadThemePage(page);
+        if (card && !card.recipe) card.recipe = loaded;
+        return loaded;
+      },
+      getBasePresetRecipe: basePreset => studioPreset(basePreset),
+      onApply(nextRecipe, meta) {
+        generation++;
+        commit({ recipe: nextRecipe });
+        if (meta?.action === 'blend') {
+          notify(dict().mixerApplied(meta.labelA, meta.labelB), 'success');
+        } else if (meta?.action === 'revert-layer') {
+          notify(dict().mixerRevertedLayer(meta.layerLabel || meta.layer), 'success');
+        }
+      },
+    });
+  } catch { notify(dict().dialogError, 'warning'); }
+}
+
+$('open-mixer')?.addEventListener('click', () => openThemeMixer('blend'));
+
 $('ai-theme-open')?.addEventListener('click', async () => {
   try {
     const { openAiThemeDesigner } = await import('./ai-theme.mjs');
@@ -1767,6 +1804,10 @@ function buildStudioPaletteItems() {
   }
 
   actions.push(
+    ...buildMixerPaletteItems({
+      lang,
+      onOpen: tab => openThemeMixer(tab),
+    }),
     {
       id: 'action-surprise-remix',
       group: 'actions',

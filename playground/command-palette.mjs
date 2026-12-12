@@ -12,7 +12,7 @@ const COPY = {
     groupActions: 'Quick actions',
     groupThemes: 'Themes',
     emptyTitle: 'No matching commands or themes',
-    emptyHint: 'Try a theme name (Sakura, Starship, Catppuccin, 鲸落) or action (Dark, Remix, Export).',
+    emptyHint: 'Try a theme name (Sakura, Starship, Catppuccin, 鲸落) or action (VS Code, Zed, Tailwind, Dark, Remix).',
     navHint: 'Navigate',
     selectHint: 'Run',
     closeHint: 'Close',
@@ -28,7 +28,7 @@ const COPY = {
     groupActions: '快捷操作',
     groupThemes: '全部主题',
     emptyTitle: '没有找到匹配的命令或主题',
-    emptyHint: '可输入主题中英文名（樱花、Starship、Catppuccin、鲸落）或操作（深色、随机、导出）。',
+    emptyHint: '可输入主题中英文名（樱花、Starship、Catppuccin、鲸落）或操作（VS Code、Zed、Tailwind、深色、导出）。',
     navHint: '选择',
     selectHint: '执行',
     closeHint: '关闭',
@@ -58,7 +58,100 @@ const ICON_PATHS = {
   bookmark: ['M6 4h12a1 1 0 0 1 1 1v15l-7-4.5L5 20V5a1 1 0 0 1 1-1Z'],
   plus: ['M12 5v14', 'M5 12h14'],
   reset: ['M3 12a9 9 0 1 0 3-6.7L3 8', 'M3 3v5h5'],
+  palette: [
+    'M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a2 2 0 0 1 0-4h4a5 5 0 0 0 5-5c0-2.2-4-4-9-4Z',
+    'M7.5 10.5h.01M10.5 7.5h.01M14.5 7.5h.01M7.5 14.5h.01',
+  ],
 };
+
+export const NATIVE_EXPORT_SHORTCUTS = Object.freeze([
+  {
+    id: 'action-export-vscode',
+    format: 'vscode',
+    icon: 'palette',
+    badge: 'JSON',
+    titleEn: 'Export Colors: VS Code / Cursor / Windsurf',
+    titleZh: '导出配色：VS Code / Cursor / Windsurf',
+    subEn: 'workbench.colorCustomizations JSON (editor, sidebar & AI chat)',
+    subZh: 'workbench.colorCustomizations JSON（编辑器、侧栏与内置 AI Chat）',
+    keywords: ['export', 'colors', 'color', 'native', 'theme', 'vscode', 'vs code', 'cursor', 'windsurf', 'settings', 'ide', 'json', '导出', '配色', '编辑器'],
+  },
+  {
+    id: 'action-export-zed',
+    format: 'zed',
+    icon: 'palette',
+    badge: 'JSON',
+    titleEn: 'Export Colors: Zed Editor',
+    titleZh: '导出配色：Zed 编辑器',
+    subEn: 'Zed Theme Family v0.2.0 JSON for ~/.config/zed/themes/',
+    subZh: 'Zed Theme Family v0.2.0 JSON（放入 ~/.config/zed/themes/）',
+    keywords: ['export', 'colors', 'color', 'native', 'theme', 'zed', 'editor', 'ide', 'json', '导出', '配色', '编辑器'],
+  },
+  {
+    id: 'action-export-tailwind',
+    format: 'tailwind',
+    icon: 'code',
+    badge: 'CSS',
+    titleEn: 'Export Colors: Tailwind CSS v4',
+    titleZh: '导出配色：Tailwind CSS v4',
+    subEn: 'Drop-in @theme { --color-chat-* } tokens for app.css',
+    subZh: '可直接贴入 app.css 的 @theme { --color-chat-* } 设计令牌',
+    keywords: ['export', 'colors', 'color', 'native', 'theme', 'tailwind', 'tailwindcss', 'tw', 'v4', '@theme', 'css', 'tokens', '导出', '配色', '令牌'],
+  },
+  {
+    id: 'action-export-css-vars',
+    format: 'css-vars',
+    icon: 'code',
+    badge: 'CSS',
+    titleEn: 'Export Colors: CSS Variables',
+    titleZh: '导出配色：CSS 变量',
+    subEn: 'Zero-dependency :root --ab-* CSS custom properties',
+    subZh: '零依赖 :root --ab-* 原生 CSS 变量令牌',
+    keywords: ['export', 'colors', 'color', 'native', 'theme', 'css', 'css-vars', 'vars', 'variables', 'tokens', 'root', 'custom properties', '导出', '配色', '变量', '令牌'],
+  },
+  {
+    id: 'action-export-codex',
+    format: 'codex',
+    icon: 'palette',
+    badge: 'TXT',
+    titleEn: 'Export Colors: Codex Desktop',
+    titleZh: '导出配色：Codex 桌面端',
+    subEn: 'Single-line codex-theme-v1 string for Settings → Appearance',
+    subZh: '单行 codex-theme-v1 字符串（设置 → 外观导入）',
+    keywords: ['export', 'colors', 'color', 'native', 'theme', 'codex', 'desktop', 'appearance', 'txt', '导出', '配色', '桌面端'],
+  },
+  {
+    id: 'action-export-opencode',
+    format: 'opencode',
+    icon: 'palette',
+    badge: 'JSON',
+    titleEn: 'Export Colors: OpenCode',
+    titleZh: '导出配色：OpenCode',
+    subEn: 'OpenCode V2 theme JSON for ~/.config/opencode/themes/',
+    subZh: 'OpenCode V2 配色 JSON（放入 ~/.config/opencode/themes/）',
+    keywords: ['export', 'colors', 'color', 'native', 'theme', 'opencode', 'tui', 'terminal', 'json', '导出', '配色', '终端'],
+  },
+]);
+
+/**
+ * Build Command Palette quick actions that jump straight to each of the
+ * 6 native ecosystem export formats inside Studio's Export Colors dialog.
+ */
+export function buildNativeExportPaletteItems({ lang = 'en', onSelect } = {}) {
+  const zh = lang === 'zh';
+  return NATIVE_EXPORT_SHORTCUTS.map(entry => ({
+    id: entry.id,
+    group: 'actions',
+    icon: entry.icon,
+    title: zh ? entry.titleZh : entry.titleEn,
+    subtitle: zh ? entry.subZh : entry.subEn,
+    keywords: entry.keywords,
+    badge: entry.badge,
+    badgeTone: 'muted',
+    keepFocusAfter: true,
+    run: () => onSelect?.(entry.format),
+  }));
+}
 
 function createIcon(name, cls = 'ab-cmdk-row-icon') {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -89,7 +182,7 @@ function scoreTokenAgainstField(token, rawField) {
   const idx = field.indexOf(token);
   if (idx > 0) {
     const prev = field[idx - 1];
-    if (/[\s\-_·./:()[\]]/.test(prev)) return 82;
+    if (/[\s\-_·./:()[\]：→、（）]/.test(prev)) return 82;
     return 66;
   }
 
@@ -132,15 +225,18 @@ export function fuzzyMatchScore(query, fields) {
   let total = 0;
   for (const token of tokens) {
     let best = 0;
+    let titleMatch = false;
     for (let i = 0; i < list.length; i++) {
       const score = scoreTokenAgainstField(token, list[i]);
       if (score > 0) {
+        if (i === 0 && score >= 82) titleMatch = true;
         // Slightly prioritize primary title (index 0) over tags/descriptions
         const weighted = score + (i === 0 ? 14 : i === 1 ? 7 : 0);
         if (weighted > best) best = weighted;
       }
     }
     if (best === 0) return 0;
+    if (titleMatch) best += 8;
     total += best;
   }
   return total;

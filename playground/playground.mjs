@@ -13,7 +13,7 @@ import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
 import { getHost } from '../src/adapters/hosts.mjs';
 import { I18N } from './i18n.mjs';
 import { mountQuickEdit } from './quick-edit.mjs';
-import { mountCommandPalette, isApplePlatform } from './command-palette.mjs';
+import { mountCommandPalette, isApplePlatform, buildNativeExportPaletteItems } from './command-palette.mjs';
 import {
   evaluateRecipeContrast,
   fixRecipeContrast,
@@ -898,6 +898,8 @@ function applyLocale() {
   }
   if ($('surprise-remix')) $('surprise-remix').title = t.surpriseTitle;
   if ($('install-tabs')) $('install-tabs').setAttribute('aria-label', t.installTabsLabel);
+  if ($('color-format-tabs')) $('color-format-tabs').setAttribute('aria-label', t.colorFormatsLabel);
+  if (colorDialog?.open && colorExporter) renderPalette();
   $('message').dataset.placeholder = t.composerPlaceholder;
   for (const { id, titleEl, subEl } of panelRefs) {
     titleEl.textContent = t.panels[id][0];
@@ -1260,8 +1262,13 @@ $('ai-theme-open')?.addEventListener('click', async () => {
   } catch { notify(dict().dialogError, 'warning'); }
 });
 
-function downloadText(text, filename) {
-  const type = filename.endsWith('.json') ? 'application/json' : 'text/plain';
+function downloadText(text, filename, mime) {
+  const type = mime
+    || (filename.endsWith('.json')
+      ? 'application/json; charset=utf-8'
+      : filename.endsWith('.css')
+        ? 'text/css; charset=utf-8'
+        : 'text/plain; charset=utf-8');
   const url = URL.createObjectURL(new Blob([text], { type }));
   const download = el('a');
   download.href = url;
@@ -1276,57 +1283,153 @@ for (const trigger of document.querySelectorAll('[data-export]')) trigger.addEve
 });
 
 // A palette export is a snapshot. It never changes the recipe, host, or undo stack.
+const COLOR_FORMATS = Object.freeze({
+  vscode: { hintKey: 'vscodeHint', badge: 'JSON', rows: 9 },
+  zed: { hintKey: 'zedHint', badge: 'JSON', rows: 9 },
+  tailwind: { hintKey: 'tailwindHint', badge: 'CSS', rows: 9 },
+  'css-vars': { hintKey: 'cssVarsHint', badge: 'CSS', rows: 9 },
+  codex: { hintKey: 'codexHint', badge: 'TXT', rows: 5 },
+  opencode: { hintKey: 'opencodeHint', badge: 'JSON', rows: 9 },
+});
+const COLOR_SWATCH_KEYS = Object.freeze(['paper', 'ink', 'accent', 'added', 'removed', 'warning', 'info', 'skill']);
 const colorDialog = $('color-dialog');
 const colorText = $('color-text');
+const colorFormatTabs = [...document.querySelectorAll('#color-format-tabs [role="tab"]')];
+const colorModeButtons = [...document.querySelectorAll('#color-mode-switch [data-color-mode]')];
 let palette, colorExporter;
+
+function setColorNotice(text, tone = '') {
+  const node = $('color-notice');
+  node.textContent = text;
+  if (tone) node.dataset.tone = tone;
+  else delete node.dataset.tone;
+}
+
+function syncColorControls(target, mode) {
+  for (const tab of colorFormatTabs) {
+    const selected = tab.dataset.colorFormat === target;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  }
+  $('color-panel')?.setAttribute('aria-labelledby', 'color-tab-' + target);
+  for (const btn of colorModeButtons) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.colorMode === mode));
+  }
+}
+
 function renderPalette() {
-  const target = $('color-app').value;
-  $('color-hint').textContent = target === 'codex' ? dict().codexHint : dict().opencodeHint;
-  $('color-notice').textContent = '';
+  const rawTarget = $('color-app').value;
+  const target = Object.hasOwn(COLOR_FORMATS, rawTarget) ? rawTarget : 'vscode';
+  if ($('color-app').value !== target) $('color-app').value = target;
+  const mode = $('color-mode').value === 'light' ? 'light' : 'dark';
+  if ($('color-mode').value !== mode) $('color-mode').value = mode;
+  const meta = COLOR_FORMATS[target];
+  syncColorControls(target, mode);
+  $('color-hint').textContent = dict()[meta.hintKey];
+  setColorNotice('');
   try {
-    palette = colorExporter(recipe, { target, mode: $('color-mode').value });
+    palette = colorExporter(recipe, { target, mode });
   } catch {
     palette = null;
-    $('color-notice').textContent = dict().colorError;
+    setColorNotice(dict().colorError, 'warning');
   }
   colorText.value = palette?.text ?? '';
+  colorText.dataset.format = target;
+  colorText.rows = meta.rows;
+  if ($('color-filename')) $('color-filename').textContent = palette?.filename ?? '';
+  if ($('color-format-badge')) $('color-format-badge').textContent = palette ? meta.badge : '';
   const sample = $('color-sample');
   sample.hidden = !palette;
+  const swatches = $('color-swatches');
   if (palette) {
     const { paper, ink, accent, added, removed } = palette.colors;
     Object.assign(sample.style, { background: paper, color: ink });
     sample.querySelector('b').style.color = accent;
     sample.querySelector('del').style.color = removed;
     sample.querySelector('ins').style.color = added;
+    if (swatches) {
+      swatches.replaceChildren(...COLOR_SWATCH_KEYS.map(key => {
+        const dot = el('span', undefined, 'color-swatch-dot');
+        const hex = palette.colors[key];
+        dot.style.background = hex;
+        dot.title = `${key}: ${hex}`;
+        return dot;
+      }));
+    }
+  } else if (swatches) {
+    swatches.replaceChildren();
   }
   $('color-copy').disabled = $('color-download').disabled = !palette;
 }
-$('export-colors').addEventListener('click', async () => {
+
+function setColorFormat(format, focusTab = false) {
+  if (!Object.hasOwn(COLOR_FORMATS, format)) return;
+  $('color-app').value = format;
+  renderPalette();
+  if (focusTab) $('color-tab-' + format)?.focus({ preventScroll: true });
+}
+
+function setColorMode(mode) {
+  $('color-mode').value = mode === 'light' ? 'light' : 'dark';
+  renderPalette();
+}
+
+async function openColorExport(initialFormat = null) {
   try {
     colorExporter ??= (await import('../src/core/native-theme.mjs')).exportNativeTheme;
   } catch {
     notify(dict().colorError, 'warning');
     return;
   }
+  if (initialFormat && Object.hasOwn(COLOR_FORMATS, initialFormat)) {
+    $('color-app').value = initialFormat;
+  }
   $('color-mode').value = recipe.mode === 'auto' ? previewState.mode : recipe.mode;
   renderPalette();
-  colorDialog.showModal();
+  if (!colorDialog.open) colorDialog.showModal();
+  const activeTab = document.querySelector('#color-format-tabs [aria-selected="true"]');
+  activeTab?.focus({ preventScroll: true });
+}
+
+$('export-colors').addEventListener('click', () => openColorExport());
+for (const tab of colorFormatTabs) {
+  tab.addEventListener('click', () => setColorFormat(tab.dataset.colorFormat));
+}
+$('color-format-tabs')?.addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+  const current = colorFormatTabs.indexOf(document.activeElement);
+  if (current < 0) return;
+  event.preventDefault();
+  const delta = (event.key === 'ArrowRight' || event.key === 'ArrowDown') ? 1 : -1;
+  const next = event.key === 'Home' ? 0
+    : event.key === 'End' ? colorFormatTabs.length - 1
+      : (current + delta + colorFormatTabs.length) % colorFormatTabs.length;
+  setColorFormat(colorFormatTabs[next].dataset.colorFormat, true);
+});
+for (const btn of colorModeButtons) {
+  btn.addEventListener('click', () => setColorMode(btn.dataset.colorMode));
+}
+colorDialog.addEventListener('click', event => {
+  if (event.target === colorDialog) colorDialog.close();
 });
 $('color-app').addEventListener('change', renderPalette);
 $('color-mode').addEventListener('change', renderPalette);
 $('color-copy').addEventListener('click', async () => {
   const current = palette;
+  if (!current) return;
   try {
     await navigator.clipboard.writeText(current.text);
-    if (current === palette) $('color-notice').textContent = dict().colorCopied;
+    if (current === palette) setColorNotice(dict().colorCopied, 'success');
   } catch {
     if (current !== palette || !colorDialog.open) return;
     colorText.select();
-    $('color-notice').textContent = dict().colorCopyManual;
+    setColorNotice(dict().colorCopyManual);
   }
 });
 $('color-download').addEventListener('click', () => {
-  downloadText(palette.text, palette.filename);
+  if (!palette) return;
+  downloadText(palette.text, palette.filename, palette.mime);
+  setColorNotice(dict().colorDownloaded(palette.filename), 'success');
 });
 for (const copyBtn of document.querySelectorAll('[data-copy]')) copyBtn.addEventListener('click', async () => {
   const code = $(copyBtn.dataset.copy);
@@ -1758,6 +1861,10 @@ function buildStudioPaletteItems() {
       keywords: ['embed', 'code', 'esm', 'css', 'sdk', 'web', 'snippet', 'copy', '嵌入', '代码', '复制'],
       run: () => copyEmbedFromPalette(),
     },
+    ...buildNativeExportPaletteItems({
+      lang,
+      onSelect: format => openColorExport(format),
+    }),
     {
       id: 'action-export-json',
       group: 'actions',

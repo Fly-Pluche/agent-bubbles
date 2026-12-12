@@ -103,7 +103,8 @@ export type HostTarget = 'generic' | DesktopTarget;
 export type HostPlatform = 'darwin' | 'linux' | 'win32' | (string & {});
 export type SnowfallIntensity = 'off' | 'gentle' | 'blizzard';
 export type AvatarSlotName = 'default' | 'idle' | 'thinking' | 'done' | 'error';
-export type NativeThemeTarget = 'codex' | 'opencode';
+export type NativeThemeTarget = 'codex' | 'opencode' | 'vscode' | 'zed' | 'css-vars' | 'tailwind';
+export type NativeThemeFormat = NativeThemeTarget;
 
 // ---------------------------------------------------------------------------
 // Recipe Schema & Layer Configuration Interfaces
@@ -1285,15 +1286,36 @@ export interface NativeThemePalette {
   skill: string;
 }
 
-export interface NativeThemeOptions {
+export interface ExportNativeThemeOptions {
+  /** Export target format. Takes precedence over `format` if both are supplied. Defaults to `'codex'`. */
   target?: NativeThemeTarget;
+  /** Alias for `target` (`'codex' | 'opencode' | 'vscode' | 'zed' | 'css-vars' | 'tailwind'`). */
+  format?: NativeThemeTarget;
+  /** Appearance mode (`'light' | 'dark'`). Defaults to the recipe's mode (`'auto'` resolves to `'dark'`). */
   mode?: ResolvedColorMode;
+  /** Optional display name used in Zed theme titles and CSS header comments. */
+  name?: string;
+  /** Optional URL-safe slug used in filenames and `[data-theme="<slug>"]` CSS variable selectors. */
+  slug?: string;
 }
 
+/** Backward-compatible alias for `ExportNativeThemeOptions`. */
+export type NativeThemeOptions = ExportNativeThemeOptions;
+
 export interface NativeThemeExport {
-  text: string;
+  target: NativeThemeTarget;
+  format: NativeThemeTarget;
+  mode: ResolvedColorMode;
   filename: string;
+  mime: string;
+  text: string;
   colors: NativeThemePalette;
+}
+
+export interface ExportNativeThemeFn {
+  (recipe: PartialRecipe, options?: ExportNativeThemeOptions): NativeThemeExport;
+  /** Frozen ordered list of supported native export targets. */
+  readonly formats: readonly NativeThemeTarget[];
 }
 
 // ---------------------------------------------------------------------------
@@ -1572,7 +1594,7 @@ export interface ShareSubpathModule {
 
 /** Module contract for `agent-bubbles/native-theme` (`./src/core/native-theme.mjs`). */
 export interface NativeThemeSubpathModule {
-  exportNativeTheme(recipe: PartialRecipe, options?: NativeThemeOptions): NativeThemeExport;
+  exportNativeTheme: ExportNativeThemeFn;
 }
 
 /** Module contract for `agent-bubbles/engine` (`./src/core/engine.mjs`). */

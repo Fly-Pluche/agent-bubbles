@@ -71,31 +71,82 @@
       </div></div>
       <p id="notice" role="status" aria-live="polite"></p>
       <dialog id="color-dialog" aria-labelledby="color-title" aria-describedby="color-description">
-        <div class="section-title">
-          <h2 id="color-title" data-i18n="exportColors">Export colors</h2>
-          <form method="dialog"><button type="submit" data-i18n="closeDialog">Close</button></form>
+        <div class="section-title color-dialog-head">
+          <div class="color-title-group">
+            <h2 id="color-title" data-i18n="exportColors">Export colors</h2>
+            <span class="color-wcag-badge" data-i18n="colorWcagBadge">WCAG AA · 6 formats</span>
+          </div>
+          <form method="dialog"><button type="submit" id="color-close" data-i18n="closeDialog">Close</button></form>
         </div>
         <p id="color-description" data-i18n="colorDescription"></p>
-        <div class="color-fields">
-          <label><span data-i18n="colorApp">App</span><select id="color-app">
+        <div id="color-format-tabs" class="color-format-tabs" role="tablist" aria-label="Export formats">
+          <button type="button" role="tab" id="color-tab-vscode" aria-selected="true" aria-controls="color-panel" data-color-format="vscode">
+            <span class="color-tab-name" data-i18n="colorFmtVscode">VS Code / Cursor</span>
+            <small class="color-tab-sub" data-i18n="colorFmtVscodeSub">Windsurf · JSON</small>
+          </button>
+          <button type="button" role="tab" id="color-tab-zed" aria-selected="false" aria-controls="color-panel" tabindex="-1" data-color-format="zed">
+            <span class="color-tab-name" data-i18n="colorFmtZed">Zed Editor</span>
+            <small class="color-tab-sub" data-i18n="colorFmtZedSub">Theme v0.2 · JSON</small>
+          </button>
+          <button type="button" role="tab" id="color-tab-tailwind" aria-selected="false" aria-controls="color-panel" tabindex="-1" data-color-format="tailwind">
+            <span class="color-tab-name" data-i18n="colorFmtTailwind">Tailwind CSS v4</span>
+            <small class="color-tab-sub" data-i18n="colorFmtTailwindSub">@theme · CSS</small>
+          </button>
+          <button type="button" role="tab" id="color-tab-css-vars" aria-selected="false" aria-controls="color-panel" tabindex="-1" data-color-format="css-vars">
+            <span class="color-tab-name" data-i18n="colorFmtCssVars">CSS Variables</span>
+            <small class="color-tab-sub" data-i18n="colorFmtCssVarsSub">:root --ab-* · CSS</small>
+          </button>
+          <button type="button" role="tab" id="color-tab-codex" aria-selected="false" aria-controls="color-panel" tabindex="-1" data-color-format="codex">
+            <span class="color-tab-name" data-i18n="colorFmtCodex">Codex Desktop</span>
+            <small class="color-tab-sub" data-i18n="colorFmtCodexSub">Appearance · TXT</small>
+          </button>
+          <button type="button" role="tab" id="color-tab-opencode" aria-selected="false" aria-controls="color-panel" tabindex="-1" data-color-format="opencode">
+            <span class="color-tab-name" data-i18n="colorFmtOpencode">OpenCode</span>
+            <small class="color-tab-sub" data-i18n="colorFmtOpencodeSub">V2 Theme · JSON</small>
+          </button>
+        </div>
+        <div class="color-fields sr" aria-hidden="true">
+          <label><span data-i18n="colorApp">App</span><select id="color-app" tabindex="-1">
+            <option value="vscode">VS Code / Cursor / Windsurf</option>
+            <option value="zed">Zed Editor</option>
+            <option value="tailwind">Tailwind CSS v4</option>
+            <option value="css-vars">CSS Variables</option>
             <option value="codex">Codex Desktop</option>
             <option value="opencode">OpenCode</option>
           </select></label>
-          <label><span data-i18n="colorMode">Appearance</span><select id="color-mode">
+          <label><span data-i18n="colorMode">Appearance</span><select id="color-mode" tabindex="-1">
             <option value="dark" data-i18n="darkColors">Dark</option>
             <option value="light" data-i18n="lightColors">Light</option>
           </select></label>
         </div>
-        <pre id="color-sample" aria-hidden="true"><b>example</b>.js
+        <div id="color-panel" class="color-panel" role="tabpanel" aria-labelledby="color-tab-vscode">
+          <div class="color-toolbar">
+            <div class="color-mode-bar">
+              <span class="color-mode-label" id="color-mode-label" data-i18n="colorMode">Appearance</span>
+              <div id="color-mode-switch" class="color-mode-switch" role="group" aria-labelledby="color-mode-label">
+                <button type="button" id="color-mode-dark" data-color-mode="dark" aria-pressed="true" data-i18n="modeDark">☾ Dark</button>
+                <button type="button" id="color-mode-light" data-color-mode="light" aria-pressed="false" data-i18n="modeLight">☼ Light</button>
+              </div>
+            </div>
+            <div id="color-swatches" class="color-swatches" aria-hidden="true"></div>
+          </div>
+          <pre id="color-sample" aria-hidden="true"><b>example</b>.js
 <del>− const count = 1</del>
 <ins>+ const count = 2</ins></pre>
-        <p id="color-hint"></p>
-        <textarea id="color-text" dir="ltr" rows="5" aria-labelledby="color-title" aria-describedby="color-hint" readonly spellcheck="false"></textarea>
-        <div class="actions">
-          <button type="button" id="color-copy" class="primary" data-i18n="copyColors">Copy colors</button>
-          <button type="button" id="color-download" data-i18n="downloadColors">Download file</button>
+          <p id="color-hint" class="color-hint"></p>
+          <div class="color-code-box">
+            <div class="color-code-bar">
+              <code id="color-filename" class="color-filename"></code>
+              <span id="color-format-badge" class="color-format-badge"></span>
+            </div>
+            <textarea id="color-text" dir="ltr" rows="9" aria-labelledby="color-title" aria-describedby="color-hint" readonly spellcheck="false"></textarea>
+          </div>
+          <div class="actions color-actions">
+            <button type="button" id="color-copy" class="primary" data-i18n="copyColors">Copy colors</button>
+            <button type="button" id="color-download" data-i18n="downloadColors">Download file</button>
+          </div>
+          <p id="color-notice" role="status" aria-live="polite"></p>
         </div>
-        <p id="color-notice" role="status"></p>
       </dialog>
       <section class="my-themes" id="my-themes" data-local-only aria-labelledby="my-themes-title">
         <div class="section-title"><h2 id="my-themes-title" data-i18n="myThemesTitle">Current &amp; My Themes</h2><span id="custom" data-i18n="customBadge" hidden>Custom</span></div>

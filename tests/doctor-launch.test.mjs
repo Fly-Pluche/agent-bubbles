@@ -6,9 +6,10 @@ import { createServer } from 'node:http';
 import { promisify } from 'node:util';
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchHost, runDoctor } from 'agent-bubbles';
+import { getPortFileCandidates } from 'agent-bubbles/adapters/cdp';
 import { formatDoctorReport, detectInstalledApp } from 'agent-bubbles/adapters/doctor';
 import { resolveLaunchCommand } from 'agent-bubbles/adapters/launch';
 
@@ -358,4 +359,149 @@ test('detectInstalledApp and runDoctor detect desktop clients across mocked darw
   const formatted = formatDoctorReport(report);
   assert.match(formatted, /App: detected \(C:\\Users\\Ada\\AppData\\Local\\Programs\\Antigravity\\Antigravity\.exe\)/);
   assert.match(formatted, /App: not detected/);
+});
+
+test('launch forwards resolved and Insiders appPath to probes, inject, and single-instance checks', async t => {
+  const userDir = await directory(t);
+  const rawAppPath = '  ./Antigravity - Insiders.app  ';
+  const expectedAppPath = resolve('./Antigravity - Insiders.app');
+
+  // Polling launch path forwards resolved appPath to initial probe, polling probes, isRunning, and inject.
+  const probes = [unreachable, noChat, ready];
+  const probeCalls = [];
+  const runningCalls = [];
+  const injectCalls = [];
+  const launched = await launchHost({
+    target: 'antigravity',
+    platform: 'darwin',
+    userDir,
+    appPath: rawAppPath,
+    pollIntervalMs: 1,
+    waitMs: 500,
+    exists: p => p === expectedAppPath,
+    probe: opts => { probeCalls.push(opts); return probes.shift(); },
+    isRunning: (...args) => { runningCalls.push(args); return false; },
+    spawnProcess: () => ({ unref() {} }),
+    inject: opts => { injectCalls.push(opts); return 'ok'; },
+  });
+  assert.equal(launched.action, 'launched');
+  assert.equal(launched.appPath, expectedAppPath);
+  assert.equal(probeCalls.length, 3);
+  for (const call of probeCalls) {
+    assert.deepEqual(call, { target: 'antigravity', port: undefined, appPath: expectedAppPath });
+  }
+  assert.deepEqual(runningCalls, [['antigravity', 'darwin', expectedAppPath]]);
+  assert.deepEqual(injectCalls, [{ target: 'antigravity', port: ready.port, appPath: expectedAppPath }]);
+
+  // Reused path also forwards resolved appPath to initial probe and inject.
+  const reuseProbe = [];
+  const reuseInject = [];
+  const reused = await launchHost({
+    target: 'antigravity',
+    platform: 'darwin',
+    userDir,
+    appPath: rawAppPath,
+    exists: unexpected,
+    isRunning: unexpected,
+    spawnProcess: unexpected,
+    probe: opts => { reuseProbe.push(opts); return ready; },
+    inject: opts => { reuseInject.push(opts); return 'reused-ok'; },
+  });
+  assert.equal(reused.action, 'reused');
+  assert.equal(reused.appPath, expectedAppPath);
+  assert.deepEqual(reuseProbe, [{ target: 'antigravity', port: undefined, appPath: expectedAppPath }]);
+  assert.deepEqual(reuseInject, [{ target: 'antigravity', port: ready.port, appPath: expectedAppPath }]);
+
+  // Non-string appPath is rejected.
+  await assert.rejects(launchHost({ target: 'antigravity', appPath: 123, probe: unexpected }), TypeError);
+
+  // Insiders single-instance check matches Insiders processes without false positives from Stable.
+  let output = '';
+  const execMock = t.mock.method(childProcess, 'execFileSync', () => output);
+  syncBuiltinESMExports();
+  t.after(() => { execMock.mock.restore(); syncBuiltinESMExports(); });
+  for (const [platform, insidersPath, listing, shouldBlock] of [
+    ['darwin', '/Applications/Antigravity - Insiders.app', '/Applications/Antigravity.app/Contents/MacOS/Electron', false],
+    ['darwin', '/Applications/Antigravity - Insiders.app', '/Applications/Antigravity - Insiders.app/Contents/MacOS/Electron', true],
+    ['linux', '/opt/Antigravity/antigravity-insiders', '/opt/Antigravity/antigravity', false],
+    ['linux', '/opt/Antigravity/antigravity-insiders', '/opt/Antigravity/antigravity-insiders', true],
+    ['win32', 'C:\\Programs\\Antigravity - Insiders\\Antigravity - Insiders.exe', '"Antigravity.exe","57","Console"', false],
+    ['win32', 'C:\\Programs\\Antigravity - Insiders\\Antigravity - Insiders.exe', '"Antigravity - Insiders.exe","58","Console"', true],
+  ]) {
+    output = listing;
+    await assert.rejects(
+      launchHost({
+        target: 'antigravity',
+        platform,
+        appPath: insidersPath,
+        probe: () => unreachable,
+        exists: () => false,
+        spawnProcess: unexpected,
+        inject: unexpected,
+      }),
+      shouldBlock ? /single-instance/ : /--app-path/,
+    );
+  }
+});
+
+test('launch with real probeHost selects the Insiders DevToolsActivePort when Insiders appPath is given', async t => {
+  const dir = await directory(t);
+  for (const key of ['HOME', 'USERPROFILE', 'XDG_CONFIG_HOME', 'APPDATA']) {
+    const previous = process.env[key];
+    process.env[key] = dir;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
+
+  const startMockCdp = async id => {
+    const server = createServer((_req, res) => {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify([{
+        id,
+        type: 'page',
+        title: 'Antigravity',
+        url: 'http://127.0.0.1/chat',
+        webSocketDebuggerUrl: `ws://127.0.0.1:${server.address().port}/devtools/page/${id}`,
+      }]));
+    });
+    await new Promise(done => server.listen(0, '127.0.0.1', done));
+    t.after(() => new Promise(done => { server.close(done); server.closeAllConnections(); }));
+    return server.address().port;
+  };
+
+  const stablePort = await startMockCdp('stable-page');
+  const insidersPort = await startMockCdp('insiders-page');
+  const insidersAppPath = '/Applications/Antigravity - Insiders.app';
+  const [stablePortFile] = getPortFileCandidates('antigravity');
+  const [insidersPortFile] = getPortFileCandidates('antigravity', insidersAppPath);
+  assert.notEqual(insidersPortFile, stablePortFile);
+  await mkdir(dirname(stablePortFile), { recursive: true });
+  await mkdir(dirname(insidersPortFile), { recursive: true });
+  await writeFile(stablePortFile, `${stablePort}\n`);
+  await writeFile(insidersPortFile, `${insidersPort}\n`);
+
+  const insidersResult = await launchHost({
+    target: 'antigravity',
+    appPath: insidersAppPath,
+    noInject: true,
+    waitMs: 500,
+    isRunning: unexpected,
+    spawnProcess: unexpected,
+  });
+  assert.equal(insidersResult.action, 'reused');
+  assert.equal(insidersResult.port, insidersPort);
+  assert.equal(insidersResult.appPath, resolve(insidersAppPath));
+
+  const stableResult = await launchHost({
+    target: 'antigravity',
+    noInject: true,
+    waitMs: 500,
+    isRunning: unexpected,
+    spawnProcess: unexpected,
+  });
+  assert.equal(stableResult.action, 'reused');
+  assert.equal(stableResult.port, stablePort);
+  assert.equal('appPath' in stableResult, false);
 });

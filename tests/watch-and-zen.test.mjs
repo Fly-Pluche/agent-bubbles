@@ -478,3 +478,118 @@ test('stopping on an unreachable endpoint fences the pending relaunch', async t 
     onEvent: e => { if (e.type === 'waiting') watcher.stop(); } });
   await watcher.done;
 });
+
+test('watch emits structured reachable-no-window vs unreachable transitions and never blind-relaunches', async t => {
+  const realDelay = delay;
+  const timer = t.mock.method(timers, 'setTimeout', (_ms, value, opts) => realDelay(1, value, opts));
+  syncBuiltinESMExports();
+  t.after(() => { timer.mock.restore(); syncBuiltinESMExports(); });
+
+  const port = 41010;
+  let polls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    polls++;
+    if (polls === 1 || polls === 2 || polls === 5) throw new Error('Connection refused');
+    if (polls === 3) {
+      return Response.json([{
+        id: 'launchpad',
+        type: 'page',
+        title: 'Launchpad',
+        url: 'http://localhost/launchpad',
+        webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/launchpad`,
+      }]);
+    }
+    if (polls === 4) return Response.json([]);
+    return Response.json([listed('chat', port, 'http://localhost/chat')]);
+  });
+  stubSocket(t, (_id, expr) => expr.length > 2500 ? true : 'stale');
+
+  let relaunchChecks = 0;
+  let attached = 0;
+  const events = [];
+  const watcher = watchHost({
+    target: 'antigravity',
+    port,
+    basePreset: 'imessage',
+    intervalMs: 250,
+    maxBackoffMs: 750,
+    autoRelaunch: true,
+    relaunchController: {
+      maybeAutoRelaunch(args) {
+        assert.deepEqual(args, { hasActivePort: false });
+        relaunchChecks++;
+        return { action: 'idle' };
+      },
+      markCdpAttached() { attached++; },
+    },
+    onEvent(event) {
+      events.push(event);
+      if (event.type === 'applied') watcher.stop();
+    },
+  });
+  t.after(() => watcher.stop());
+  await watcher.done;
+
+  const waiting = events.filter(e => e.type === 'waiting');
+  assert.deepEqual(waiting.map(e => e.status), ['unreachable', 'reachable-no-window', 'unreachable']);
+
+  assert.equal(waiting[0].reachable, false);
+  assert.equal(waiting[0].port, port);
+  assert.equal(waiting[0].skippedCount, 0);
+
+  assert.equal(waiting[1].reachable, true);
+  assert.equal(waiting[1].port, port);
+  assert.equal(waiting[1].skippedCount, 1);
+  assert.equal(waiting[1].totalTargets, 1);
+  assert.equal(waiting[1].autoRelaunchSkipped, true);
+  assert.match(waiting[1].error, /No matching chat window.*port 41010.*1 non-chat target/i);
+
+  assert.equal(waiting[2].reachable, false);
+  assert.equal(relaunchChecks, 3, 'maybeAutoRelaunch must only run on unreachable polls (1, 2, 5)');
+  assert.equal(attached, 1);
+});
+
+test('watch reports reachable-no-window on empty targets and re-emits when the reachable port changes', async t => {
+  const dir = await temp(t);
+  const portFile = join(dir, 'DevToolsActivePort');
+  await writeFile(portFile, '41011\n');
+  const realDelay = delay;
+  const timer = t.mock.method(timers, 'setTimeout', (_ms, value, opts) => realDelay(1, value, opts));
+  syncBuiltinESMExports();
+  t.after(() => { timer.mock.restore(); syncBuiltinESMExports(); });
+
+  let polls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    polls++;
+    if (polls === 2) await writeFile(portFile, '41012\n');
+    return Response.json([]);
+  });
+
+  const waiting = [];
+  const watcher = watchHost({
+    target: 'codex',
+    portFile,
+    basePreset: 'imessage',
+    intervalMs: 250,
+    onEvent(event) {
+      if (event.type === 'waiting') {
+        waiting.push(event);
+        if (waiting.length === 2) watcher.stop();
+      }
+    },
+  });
+  t.after(() => watcher.stop());
+  await watcher.done;
+
+  assert.equal(waiting.length, 2);
+  assert.equal(waiting[0].status, 'reachable-no-window');
+  assert.equal(waiting[0].reachable, true);
+  assert.equal(waiting[0].port, 41011);
+  assert.equal(waiting[0].skippedCount, 0);
+  assert.equal(waiting[0].autoRelaunchSkipped, false);
+  assert.match(waiting[0].error, /No matching chat window.*port 41011.*0 open targets/i);
+
+  assert.equal(waiting[1].status, 'reachable-no-window');
+  assert.equal(waiting[1].reachable, true);
+  assert.equal(waiting[1].port, 41012);
+});

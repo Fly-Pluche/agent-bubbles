@@ -14,15 +14,28 @@ const processNames = {
   codex: ['chatgpt', 'codex', 'codex-desktop'],
   dsh: ['dsh desktop', 'dsh-desktop'],
 };
+const insidersProcessNames = ['antigravity - insiders', 'antigravity-insiders'];
+
+function isAntigravityInsiders(target, appPath) {
+  return target === 'antigravity' && /antigravity\s*-\s*insiders\b/i.test(appPath ?? '');
+}
+
+function normalizeAppPath(appPath, platform) {
+  if (appPath == null || appPath === '') return undefined;
+  if (typeof appPath !== 'string') throw new TypeError('--app-path must be a non-empty path string.');
+  const trimmed = appPath.trim();
+  if (!trimmed) return undefined;
+  return platform === 'win32' ? win32.resolve(trimmed) : resolve(trimmed);
+}
 
 export function resolveLaunchCommand(target, options = {}) {
   const host = desktopHost(target);
   const { platform = process.platform, port = host.defaultPort ?? 0, exists = existsSync } = options;
   const flag = '--remote-debugging-port=' + (port === 0 ? 0 : parsePort(port));
-  let appPath = options.appPath;
   if (!['darwin', 'linux', 'win32'].includes(platform)) throw new Error('Unsupported launch platform: ' + platform);
+  let appPath = normalizeAppPath(options.appPath, platform);
   if (appPath) {
-    appPath = platform === 'win32' ? win32.resolve(appPath) : resolve(appPath);
+    // Already resolved for the target platform.
   } else if (platform === 'darwin') {
     appPath = '/Applications/' + bundles[target] + '.app';
   } else if (target === 'antigravity' && platform === 'win32') {
@@ -40,8 +53,9 @@ export function resolveLaunchCommand(target, options = {}) {
   return { command, args, appPath, displayCommand };
 }
 
-function hostRunning(target, platform) {
+function hostRunning(target, platform, appPath) {
   const windows = platform === 'win32';
+  const names = isAntigravityInsiders(target, appPath) ? insidersProcessNames : processNames[target];
   const stdout = windows
     ? execFileSync('tasklist', ['/FO', 'CSV', '/NH'], { encoding: 'utf8' })
     : execFileSync('ps', ['-axo', 'comm='], { encoding: 'utf8' });
@@ -49,10 +63,10 @@ function hostRunning(target, platform) {
     // The macOS Codex CLI can be running even when the desktop app is closed.
     if (platform === 'darwin' && line.includes('/')) {
       const bundle = /\/([^/]+)\.app\/Contents\/MacOS\/[^/]+$/.exec(line.trim());
-      return Boolean(bundle && processNames[target].includes(bundle[1].toLowerCase()));
+      return Boolean(bundle && names.includes(bundle[1].toLowerCase()));
     }
     const executable = windows ? /^"([^"]+)"/.exec(line)?.[1] : line.trim().split('/').pop();
-    return executable && processNames[target].includes(executable.replace(/\.exe$/i, '').toLowerCase());
+    return executable && names.includes(executable.replace(/\.exe$/i, '').toLowerCase());
   });
 }
 
@@ -70,25 +84,43 @@ export async function launchHost(options = {}) {
   const host = desktopHost(target);
   const port = requestedPort != null ? parsePort(requestedPort) : host.defaultPort ?? 0;
   if (!/^\d+$/.test(waitMs) || +waitMs < 500 || +waitMs > 120000) throw new TypeError('--wait must be 500..120000 milliseconds.');
-  const spec = () => resolveLaunchCommand(target, { platform, port, appPath, exists, dryRun });
+  const resolvedAppPath = normalizeAppPath(appPath, platform);
+  const spec = () => resolveLaunchCommand(target, { platform, port, appPath: resolvedAppPath, exists, dryRun });
   if (dryRun) return { action: 'dry-run', target, port, ...spec() };
 
   async function finish(action, ready) {
-    const result = { action, target, port: ready.port, probe: ready, injected: false };
+    const result = {
+      action,
+      target,
+      port: ready.port,
+      probe: ready,
+      injected: false,
+      ...(resolvedAppPath && { appPath: resolvedAppPath }),
+    };
     if (noInject) return result;
     const explicitTheme = Object.keys(injectOptions).some(key => !['lean', 'bundleAllModules'].includes(key));
     if (!explicitTheme) {
       const saved = inspectSavedRecipe(userDir, target);
       if (saved.valid) injectOptions.recipe = result.recipeSource = saved.path;
     }
-    const injection = await inject({ ...injectOptions, target, port: ready.port });
+    const injection = await inject({
+      ...injectOptions,
+      target,
+      port: ready.port,
+      ...(resolvedAppPath && { appPath: resolvedAppPath }),
+    });
     return { ...result, injected: true, injection };
   }
 
-  const probeOptions = { target, port: port || undefined };
+  const probeOptions = {
+    target,
+    port: port || undefined,
+    ...(resolvedAppPath && { appPath: resolvedAppPath }),
+  };
   const initial = await probe(probeOptions);
   if (initial.status === 'ready') return finish('reused', initial);
-  if (!initial.reachable && await isRunning(target, platform)) {
+  const alreadyRunning = await (resolvedAppPath ? isRunning(target, platform, resolvedAppPath) : isRunning(target, platform));
+  if (!initial.reachable && alreadyRunning) {
     throw new Error(`${host.name} is already running without remote debugging. Electron’s single-instance lock ignores --remote-debugging-port on a second launch. Save your work, quit the app completely, then re-run agent-bubbles launch --target ${target}.`);
   }
   const launch = spec();

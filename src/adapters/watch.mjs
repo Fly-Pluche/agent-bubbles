@@ -37,7 +37,7 @@ export function watchHost(options = {}) {
 
   async function follow(target) {
     let recipe = initial, digest = initialDigest;
-    let waiting = false, waitMs = +intervalMs, lastError, recipeError, fastWatchUntil = 0;
+    let waitingState = null, waitMs = +intervalMs, lastError, recipeError, fastWatchUntil = 0;
     while (!signal.aborted) {
       try {
         if (followSaved) {
@@ -58,8 +58,32 @@ export function watchHost(options = {}) {
           fastWatchUntil = 0;
         }
         const noWindows = !result.updated.length && !result.unchanged.length && !result.failed.length;
-        if (noWindows && !waiting) onEvent({ type: 'waiting', target, error: 'No matching chat window.' });
-        waiting = noWindows;
+        if (noWindows) {
+          // Endpoint is reachable without a matching chat window: emit diagnostics, never blind-relaunch.
+          const nextState = `reachable-no-window:${result.port}`;
+          if (waitingState !== nextState) {
+            const skippedCount = result.skipped.length;
+            const autoRelaunchSkipped = Boolean(relaunchCtrl && target === 'antigravity');
+            const detail = skippedCount
+              ? `CDP reachable on port ${result.port}; ${skippedCount} non-chat target(s) skipped`
+              : `CDP reachable on port ${result.port}; 0 open targets`;
+            onEvent({
+              type: 'waiting',
+              target,
+              status: 'reachable-no-window',
+              reachable: true,
+              port: result.port,
+              skippedCount,
+              totalTargets: skippedCount,
+              autoRelaunchSkipped,
+              error: `No matching chat window (${detail}).`,
+            });
+            if (signal.aborted) break;
+          }
+          waitingState = nextState;
+        } else {
+          waitingState = null;
+        }
         waitMs = +intervalMs;
         if (result.updated.length) onEvent({ type: 'applied', target, ...result });
         if (result.failed.length) throw new Error(result.failed.map(f => f.id + ': ' + f.error).join(', '));
@@ -67,9 +91,21 @@ export function watchHost(options = {}) {
       } catch (error) {
         if (signal.aborted) break;
         if (error.code === 'HOST_UNREACHABLE') {
-          if (!waiting) onEvent({ type: 'waiting', target, error: error.message });
+          if (waitingState !== 'unreachable') {
+            onEvent({
+              type: 'waiting',
+              target,
+              status: 'unreachable',
+              reachable: false,
+              port: port != null ? Number(port) : null,
+              skippedCount: 0,
+              totalTargets: 0,
+              autoRelaunchSkipped: false,
+              error: error.message,
+            });
+          }
           if (signal.aborted) break;
-          waiting = true;
+          waitingState = 'unreachable';
           waitMs = Math.min(maxBackoffMs, waitMs * 2);
           const outcome = target === 'antigravity' && await relaunchCtrl?.maybeAutoRelaunch({ hasActivePort: false });
           if (signal.aborted) break;
@@ -77,7 +113,7 @@ export function watchHost(options = {}) {
             onEvent({ type: 'relaunched', target, pid: outcome.pid, elapsedSec: outcome.elapsedSec, reason: outcome.reason });
             fastWatchUntil = Date.now() + fastWatchDurationMs;
             waitMs = fastWatchMs;
-            waiting = false;
+            waitingState = null;
           } else if (outcome?.action === 'wait') {
             waitMs = Math.min(1000, +intervalMs);
           } else if (outcome?.action === 'exempt' && outcome.firstNotice) {

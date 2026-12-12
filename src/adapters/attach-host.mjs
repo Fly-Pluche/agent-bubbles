@@ -35,7 +35,7 @@ export function captureScrollSnapshot(doc, effectRoot) {
     }
   };
 
-  const start = effectRoot?.nodeType === 1 ? effectRoot : doc.body || doc.documentElement;
+  const start = effectRoot?.nodeType === 1 && effectRoot.isConnected !== false ? effectRoot : doc.body || doc.documentElement;
   push(start);
   if (start.querySelectorAll) {
     for (const el of start.querySelectorAll('*')) {
@@ -114,17 +114,26 @@ export function captureScrollSnapshot(doc, effectRoot) {
 export function restoreScrollSnapshot(snap) {
   if (!snap || !snap.container?.isConnected || snap.scrollTop <= 0) return;
   const { container, scrollTop, wasAtBottom, anchor, anchorOffset, isScrollingEl } = snap;
-  const maxScroll = Math.max(0, (container.scrollHeight || 0) - (container.clientHeight || 0));
-  if (wasAtBottom) {
+  const rawMax = (container.scrollHeight || 0) - (container.clientHeight || 0);
+  const maxScroll = Number.isFinite(rawMax) ? Math.max(0, rawMax) : 0;
+  if (maxScroll === 0 || wasAtBottom) {
     container.scrollTop = maxScroll;
     return;
   }
-  if (anchor?.isConnected && anchor.getBoundingClientRect && container.getBoundingClientRect) {
-    const vpTop = isScrollingEl ? 0 : container.getBoundingClientRect().top;
-    const delta = anchor.getBoundingClientRect().top - vpTop - anchorOffset;
-    if (Number.isFinite(delta)) {
-      container.scrollTop = Math.max(0, Math.min(maxScroll, container.scrollTop + delta));
-      return;
+  if (anchor?.isConnected && (typeof container.contains !== 'function' || container.contains(anchor)) &&
+      anchor.getBoundingClientRect && container.getBoundingClientRect) {
+    const anchorRect = anchor.getBoundingClientRect();
+    const containerRect = isScrollingEl ? null : container.getBoundingClientRect();
+    const anchorVisible = Boolean(anchorRect && !(anchorRect.width <= 0 && anchorRect.height <= 0));
+    const containerVisible = isScrollingEl || Boolean(containerRect && !(containerRect.width <= 0 && containerRect.height <= 0));
+    if (anchorVisible && containerVisible) {
+      const vpTop = isScrollingEl ? 0 : containerRect.top;
+      const delta = anchorRect.top - vpTop - anchorOffset;
+      const currentScroll = Number.isFinite(container.scrollTop) ? container.scrollTop : 0;
+      if (Number.isFinite(delta)) {
+        container.scrollTop = Math.max(0, Math.min(maxScroll, currentScroll + delta));
+        return;
+      }
     }
   }
   container.scrollTop = Math.max(0, Math.min(maxScroll, scrollTop));
@@ -133,7 +142,7 @@ export function restoreScrollSnapshot(snap) {
 // Host adapters discover DOM nodes. This controller owns only the attributes and
 // decorations it installs, including when the renderer recycles a message node.
 export function attachHostRuntime(config, host, adapter) {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (typeof window === 'undefined' || typeof document === 'undefined' || !document.documentElement) return;
   const root = document.documentElement;
   let scrollSnapshot = window[SCROLL_SNAPSHOT_KEY];
   if (scrollSnapshot !== undefined) delete window[SCROLL_SNAPSHOT_KEY];
@@ -170,6 +179,7 @@ export function attachHostRuntime(config, host, adapter) {
   }
   let timer;
   let disposed = false;
+  let unregisterCleanup;
   let lastStatus = 'idle';
   let locationKey;
 
@@ -276,12 +286,12 @@ export function attachHostRuntime(config, host, adapter) {
     const persona = adapter && recipe.persona === 'auto' ? activePersona() : recipe.persona;
     const status = adapter && recipe.status === 'auto' ? activeStatus() : recipe.status;
     lastStatus = normalizeStatus(status);
-    const effectRoot = adapter?.effectRoot(root);
+    const effectRoot = adapter?.effectRoot?.(root);
     const mode = adapter?.mode?.(root);
     engine.refresh({ persona, status, effectRoot, mode }, patch);
   }
   function schedule() {
-    if (timer === undefined) timer = window.setTimeout(refresh, 40);
+    if (!disposed && timer === undefined) timer = window.setTimeout(refresh, 40);
   }
   function isEditorOnlyMutation(mutations) {
     if (!adapter?.editorSelector || !mutations.length) return false;
@@ -292,20 +302,26 @@ export function attachHostRuntime(config, host, adapter) {
     }
     return true;
   }
-  const observer = new window.MutationObserver(mutations => {
-    if (!hasHostMutation(mutations) || isEditorOnlyMutation(mutations)) return;
+  const observer = window.MutationObserver ? new window.MutationObserver(mutations => {
+    if (disposed || !hasHostMutation(mutations) || isEditorOnlyMutation(mutations)) return;
     if (mutations.some(m => m.attributeName === 'data-has-browser-hole' && m.target === document.body)) {
       window.clearTimeout(timer);
+      timer = undefined;
       refresh();
       return;
     }
     schedule();
-  });
+  }) : null;
   function destroy() {
     if (disposed) return;
     disposed = true;
-    observer.disconnect();
+    scrollSnapshot = null;
+    observer?.disconnect();
     window.clearTimeout(timer);
+    timer = undefined;
+    const offCleanup = unregisterCleanup;
+    unregisterCleanup = undefined;
+    if (typeof offCleanup === 'function') offCleanup();
     engine.destroy();
     reconcile(new Map());
     if (window.__AGENT_BUBBLES__ === handle) delete window.__AGENT_BUBBLES__;
@@ -318,6 +334,7 @@ export function attachHostRuntime(config, host, adapter) {
       if (missing.length) throw new RangeError('Modules omitted from this lean build: ' + missing.join(', '));
     }
     window.clearTimeout(timer);
+    timer = undefined;
     recipe = next;
     refresh({ recipe });
     return handle;
@@ -341,17 +358,19 @@ export function attachHostRuntime(config, host, adapter) {
     engine.mount();
     restoreScrollSnapshot(scrollSnapshot);
     scrollSnapshot = null;
-    observer.observe(root, {
+    observer?.observe(root, {
       subtree: true, childList: true, characterData: Boolean(adapter), attributes: true,
       attributeFilter: ['class', 'id', 'hidden', 'style', 'aria-hidden', 'aria-label', 'data-ab-role',
         'data-ab-turn-persona', 'data-ab-live-turn', 'data-ab-badge-host', 'data-ab-composer-quiet',
         'data-ag-theme-mode', 'data-has-browser-hole', ...(adapter?.attributes ?? [])],
     });
     window.__AGENT_BUBBLES__ = handle;
-    host?.onCleanup?.(destroy);
+    unregisterCleanup = host?.onCleanup?.(destroy);
   } catch (error) {
     destroy();
     throw error;
+  } finally {
+    scrollSnapshot = null;
   }
   return handle;
 }

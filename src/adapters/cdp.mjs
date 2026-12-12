@@ -29,17 +29,42 @@ async function portFromFile(file) {
   return parsePort((await readFile(file, 'utf8')).split(/\r?\n/, 1)[0].trim());
 }
 
-async function listTargets(port, signal = AbortSignal.timeout(5000)) {
-  const response = await fetch(`http://127.0.0.1:${port}/json/list`, {
-    redirect: 'error', signal,
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const targets = await response.json();
-  if (!Array.isArray(targets)) throw new Error('Invalid debugging target list');
-  return { port, targets };
+const noop = () => {};
+
+function normalizeTimeout(timeoutMs, fallback = 5000) {
+  return Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : fallback;
 }
 
-async function discover(host, options, signal) {
+async function withTimeoutSignal(ms, parentSignal, fn) {
+  parentSignal?.throwIfAborted();
+  const controller = new AbortController();
+  const onAbort = () => controller.abort(parentSignal.reason);
+  parentSignal?.addEventListener('abort', onAbort, { once: true });
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+  }, ms);
+  try {
+    return await fn(controller.signal);
+  } finally {
+    clearTimeout(timer);
+    parentSignal?.removeEventListener('abort', onAbort);
+  }
+}
+
+async function listTargets(port, signal, timeoutMs = 5000) {
+  const run = async fetchSignal => {
+    const response = await fetch(`http://127.0.0.1:${port}/json/list`, {
+      redirect: 'error', signal: fetchSignal,
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const targets = await response.json();
+    if (!Array.isArray(targets)) throw new Error('Invalid debugging target list');
+    return { port, targets };
+  };
+  return signal ? run(signal) : withTimeoutSignal(normalizeTimeout(timeoutMs), undefined, run);
+}
+
+async function discover(host, options, signal, timeoutMs = 5000) {
   if (options.port != null && options.portFile != null) throw new TypeError('Choose either --port or --port-file.');
   const automatic = options.port == null && options.portFile == null;
   let sources;
@@ -57,13 +82,13 @@ async function discover(host, options, signal) {
       const candidate = file !== undefined ? await portFromFile(file) : parsePort(port);
       if (tried.has(candidate)) continue;
       tried.add(candidate);
-      const result = await listTargets(candidate, signal);
+      const result = await listTargets(candidate, signal, timeoutMs);
       if (!automatic || result.targets.some(page => pageEndpoint(page, host, candidate))) return result;
       // Electron can leave a port file behind; its port may now belong to another browser.
       firstReachable ??= result;
     } catch (error) {
       options.signal?.throwIfAborted();
-      errors.push(`${file ?? port}: ${error.message}`);
+      errors.push(`${file ?? port}: ${error?.message ?? String(error)}`);
     }
   }
   if (firstReachable) return firstReachable;
@@ -79,15 +104,20 @@ function evaluate(endpoint, expression, hostName, signal, probe = false, timeout
     const abort = () => finish(signal.reason);
     signal?.addEventListener('abort', abort, { once: true });
     let settled = false;
-    const ms = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 5000;
-    const timeoutLabel = ms === 5000 ? '5 seconds' : `${Math.round(ms / 1000)} seconds`;
+    const ms = normalizeTimeout(timeoutMs, 5000);
+    const timeoutLabel = ms === 5000 ? '5 seconds' : ms >= 1000 ? `${Math.round(ms / 1000)} seconds` : `${ms} ms`;
     const timer = setTimeout(() => finish(new Error(`${hostName} did not answer within ${timeoutLabel}.`)), ms);
     function finish(err, value) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       signal?.removeEventListener('abort', abort);
-      if (ws.readyState !== WebSocket.CLOSED) ws.close();
+      const closing = WebSocket.CLOSING ?? 2;
+      const closed = WebSocket.CLOSED ?? 3;
+      try {
+        if (ws.readyState !== closed && ws.readyState !== closing) ws.close();
+      } catch {}
+      ws.onopen = ws.onmessage = ws.onclose = ws.onerror = noop;
       if (err) reject(err);
       else resolve(value);
     }
@@ -103,10 +133,21 @@ function evaluate(endpoint, expression, hostName, signal, probe = false, timeout
       } catch (error) { finish(error); }
     };
     ws.onmessage = event => {
+      if (settled) return;
       try {
+        if (typeof event?.data !== 'string') {
+          finish(new Error(`${hostName} sent a non-text CDP frame.`));
+          return;
+        }
         const reply = JSON.parse(event.data);
+        if (!reply || typeof reply !== 'object' || Array.isArray(reply)) {
+          finish(new Error(`${hostName} sent an invalid CDP frame.`));
+          return;
+        }
         if (reply.id !== 1) return;
-        const failure = reply.error?.message || reply.result?.exceptionDetails?.exception?.description || reply.result?.exceptionDetails?.text;
+        const failure = reply.error
+          ? (reply.error.message || `CDP error ${reply.error.code ?? 'unknown'}`)
+          : (reply.result?.exceptionDetails?.exception?.description || reply.result?.exceptionDetails?.text);
         if (failure) throw new Error(failure);
         finish(null, reply.result?.result?.value);
       } catch (err) {
@@ -157,10 +198,13 @@ function themeExpression(host, payload, type, digest, probe = false, deferToHost
     const scrollSnap = captureScroll(abDoc, findEffectRoot(abDoc, target));
     const hadHandle = Boolean(owned.handle && owned.handle === window.__AGENT_BUBBLES__);
     const hadStyle = Boolean(owned.style?.isConnected);
-    if (hadHandle) owned.handle.destroy();
-    owned.style?.remove();
-    delete window.__AGENT_BUBBLES_STANDALONE__;
-    restoreScroll(scrollSnap);
+    try {
+      if (hadHandle) owned.handle.destroy();
+    } finally {
+      owned.style?.remove();
+      delete window.__AGENT_BUBBLES_STANDALONE__;
+      restoreScroll(scrollSnap);
+    }
     return hadHandle || hadStyle;
   })()`;
   const legacyOwner = digest ? '' : " && !(owned && target === 'antigravity')";
@@ -197,10 +241,11 @@ function themeExpression(host, payload, type, digest, probe = false, deferToHost
       document.head.append(style);
       ${digest ? 'const zen = owned?.handle?.isZen?.();' : ''}
       ${payload.js}
-      ${digest ? 'if (zen) { window.__AGENT_BUBBLES__.setZen(true); restoreScroll(scrollSnap); }' : ''}
+      ${digest ? 'if (zen) { window.__AGENT_BUBBLES__?.setZen?.(true); restoreScroll(scrollSnap); }' : ''}
       window.__AGENT_BUBBLES_STANDALONE__ = { style, handle: window.__AGENT_BUBBLES__, target${digest ? ', digest: ' + JSON.stringify(digest) : ''} };
     } catch (error) {
       style.remove();
+      restoreScroll(scrollSnap);
       throw error;
     } finally {
       delete window[scrollKey];
@@ -212,7 +257,8 @@ function themeExpression(host, payload, type, digest, probe = false, deferToHost
 const loopback = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 function pageEndpoint(page, host, port) {
-  const url = URL.parse(page?.url);
+  if (!page || typeof page.url !== 'string' || typeof page.webSocketDebuggerUrl !== 'string') return null;
+  const url = URL.parse(page.url);
   if (!url || !host.matchesUrl(url, page.type, page.title)) return null;
   const endpoint = URL.parse(page.webSocketDebuggerUrl);
   if (endpoint?.protocol !== 'ws:' || !loopback.has(endpoint.hostname) || Number(endpoint.port || 80) !== port
@@ -224,13 +270,14 @@ export async function probeHost(options = {}) {
   const host = getHost(options.target ?? 'antigravity');
   if (!host.matchesUrl) throw new TypeError('Choose a desktop host to probe.');
   try {
-    const { port, targets } = await discover(host, options, AbortSignal.timeout(1200));
+    const { port, targets } = await withTimeoutSignal(1200, options.signal,
+      signal => discover(host, options, signal, 1200));
     const windowCount = targets.filter(page => pageEndpoint(page, host, port)).length;
     return { target: host.id, reachable: true, port, windowCount, totalTargets: targets.length,
       status: windowCount ? 'ready' : 'no-chat-window', error: null };
   } catch (error) {
     return { target: host.id, reachable: false, port: options.port == null ? host.defaultPort : Number(options.port),
-      windowCount: 0, totalTargets: 0, status: 'unreachable', error: error.message };
+      windowCount: 0, totalTargets: 0, status: 'unreachable', error: error?.message ?? String(error) };
   }
 }
 
@@ -238,11 +285,13 @@ export async function injectIntoHost(options = {}) {
   const host = getHost(options.target ?? 'antigravity');
   if (!host.matchesUrl) throw new TypeError(`CDP injection requires a desktop target, received ${host.id}.`);
   const { signal, deferToHostIntegration = false, timeoutMs = 5000 } = options;
+  const ms = normalizeTimeout(timeoutMs, 5000);
   const digest = options.clean ? undefined : options.watchDigest;
   if (digest !== undefined && (typeof digest !== 'string' || !digest.length)) {
     throw new TypeError('watchDigest must be a non-empty string.');
   }
-  const { port, targets } = await discover(host, options, signal && AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]));
+  const { port, targets } = await withTimeoutSignal(ms, signal,
+    discoverSignal => discover(host, options, discoverSignal, ms));
   const settings = { ...options, target: host.id };
   const compile = () => ({ css: compileThemeCss(settings), js: compileRuntimeScript(settings) });
   // Ordinary injection keeps its eager validation. Watch compiles only on a stale page.
@@ -286,7 +335,7 @@ export async function injectIntoHost(options = {}) {
       else skipped.push(page.id);
     } catch (error) {
       signal?.throwIfAborted();
-      failed.push({ id: page.id, error: error.message });
+      failed.push({ id: page.id, error: error?.message ?? String(error) });
     }
   }
   return { port, targets: updated, clean: Boolean(options.clean), updated,

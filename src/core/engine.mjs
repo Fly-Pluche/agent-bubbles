@@ -12,7 +12,8 @@ export function createBubbleEngine(root, options = {}) {
   if (root?.nodeType === 9) root = root.documentElement;
   if (!root?.querySelectorAll) throw new TypeError('A DOM root element is required.');
   const doc = root.ownerDocument;
-  const view = doc.defaultView;
+  const view = doc?.defaultView;
+  if (!doc || !view) throw new TypeError('A DOM root element with an active document view is required.');
   const { effectRoot, observe, builtinAvatars, editorSelector, ...initial } = options;
   const settings = { effectRoot, observe, builtinAvatars, target: options.target };
   let recipe = normalizeRecipe(initial);
@@ -22,6 +23,7 @@ export function createBubbleEngine(root, options = {}) {
   let hostState = {};
   let signals, observer, timer;
   let mounted = false;
+  let destroyed = false;
   let zen = false;
   let rendering = false;
   let mascotRevision = 0;
@@ -55,7 +57,7 @@ export function createBubbleEngine(root, options = {}) {
     paint.delete(node);
   }
   function schedule() {
-    if (!mounted || timer !== undefined) return;
+    if (!mounted || destroyed || timer !== undefined) return;
     timer = view.setTimeout(() => {
       timer = undefined;
       render();
@@ -70,15 +72,18 @@ export function createBubbleEngine(root, options = {}) {
     if (!active.has(ctx.host)) active.set(ctx.host, new Set());
     active.get(ctx.host).add(slot);
     const prev = map.get(slot);
-    if (prev?.key === key && (!prev.element || prev.element.parentNode === ctx.host)) return;
-    if (reuse && prev?.element?.parentNode === ctx.host) {
+    const stillAttached = Boolean(prev?.element && prev.element.parentNode === ctx.host &&
+      prev.element.getAttribute?.('data-ab-managed') === 'true');
+    if (prev?.key === key && (!prev.element || stillAttached)) return;
+    if (reuse && stillAttached) {
       mount();
       prev.key = key;
       return;
     }
     prev?.destroy();
     const handle = mount();
-    const element = Array.from(ctx.host.children).find(child => child.getAttribute('data-ab-slot') === slot);
+    const element = Array.from(ctx.host.children || []).find(child =>
+      child.getAttribute?.('data-ab-managed') === 'true' && child.getAttribute?.('data-ab-slot') === slot);
     map.set(slot, { key, element, destroy() {
       if (typeof handle === 'function') handle();
       else handle?.destroy?.();
@@ -101,7 +106,7 @@ export function createBubbleEngine(root, options = {}) {
     write(root, 'data-ab-effects-paused', reducedMotion || !pageVisible || composerQuiet);
   }
   function render() {
-    if (!mounted || rendering) return;
+    if (!mounted || destroyed || rendering) return;
     rendering = true;
     try {
       const { surface, backdrop, typingFx, ornaments, mascot, policy } = recipe;
@@ -127,7 +132,12 @@ export function createBubbleEngine(root, options = {}) {
       const skipSnow = base.target === 'antigravity' && backdrop.respectHostNative && !backdrop.forceEffect;
       const background = backdrop.effect === 'snowfall' && skipSnow ? { ...backdrop, effect: 'none' } : backdrop;
       const blockBodyBackdrop = browserHole && backdropHost === doc.body;
-      const hasBackdrop = !blockBodyBackdrop && Boolean(backdropHost) && (background.effect !== 'none' || background.ambient !== 'none');
+      const validBackdropHost = Boolean(backdropHost) && (
+        root.isConnected === false
+          ? (backdropHost === root || Boolean(root.contains?.(backdropHost)))
+          : backdropHost.isConnected !== false
+      );
+      const hasBackdrop = !blockBodyBackdrop && validBackdropHost && (background.effect !== 'none' || background.ambient !== 'none');
       write(root, 'data-ab-backdrop', hasBackdrop ? 'active' : 'none');
       if (hasBackdrop) {
         const ctx = { ...base, host: backdropHost, role: 'backdrop' };
@@ -182,6 +192,7 @@ export function createBubbleEngine(root, options = {}) {
     }
   }
   function setZen(enabled) {
+    if (destroyed) return false;
     zen = Boolean(enabled);
     if (mounted) {
       write(root, 'data-ab-zen', zen ? 'true' : null);
@@ -195,36 +206,43 @@ export function createBubbleEngine(root, options = {}) {
     }
   }
   function mount() {
-    if (mounted) return api;
+    if (destroyed || mounted) return api;
     mountedEngines.get(root)?.destroy();
-    // An ancestor may currently own these slots. Release them before the child
-    // adopts any DOM, and return ownership when the child unmounts.
-    write(root, 'data-ab-skin', recipe.basePreset);
-    parentEngine()?.refresh();
-    mountedEngines.set(root, api);
-    mounted = true;
-    write(root, 'data-ab-runtime', 'mounted');
-    signals = createSignalHub(root, { mode: recipe.mode, observe: settings.observe, editorSelector });
-    signals.on('zen:toggle', () => setZen(!zen));
-    setZen(zen);
-    let hostKey;
-    signals.on('change', state => {
-      writePaused(state);
-      const key = [state.mode, state.browserHole, state.composerQuiet].join('/');
-      if (!rendering && hostKey !== key) schedule();
-      hostKey = key;
-    });
-    render();
-    if (settings.observe !== false && view.MutationObserver) {
-      observer = new view.MutationObserver(records => {
-        if (hasHostMutation(records)) schedule();
+    try {
+      // An ancestor may currently own these slots. Release them before the child
+      // adopts any DOM, and return ownership when the child unmounts.
+      write(root, 'data-ab-skin', recipe.basePreset);
+      parentEngine()?.refresh();
+      mountedEngines.set(root, api);
+      mounted = true;
+      write(root, 'data-ab-runtime', 'mounted');
+      signals = createSignalHub(root, { mode: recipe.mode, observe: settings.observe, editorSelector });
+      signals.on('zen:toggle', () => { if (mounted && !destroyed) setZen(!zen); });
+      setZen(zen);
+      let hostKey;
+      signals.on('change', state => {
+        if (!mounted || destroyed) return;
+        writePaused(state);
+        const key = [state.mode, state.browserHole, state.composerQuiet].join('/');
+        if (!rendering && hostKey !== key) schedule();
+        hostKey = key;
       });
-      observer.observe(root, { subtree: true, childList: true, attributes: true,
-        attributeFilter: ['data-ab-role', 'data-ab-turn-persona', 'data-ab-live-turn', 'data-ab-badge-host', 'data-ab-composer-quiet'] });
+      render();
+      if (settings.observe !== false && view?.MutationObserver) {
+        observer = new view.MutationObserver(records => {
+          if (mounted && !destroyed && hasHostMutation(records)) schedule();
+        });
+        observer.observe(root, { subtree: true, childList: true, attributes: true,
+          attributeFilter: ['data-ab-role', 'data-ab-turn-persona', 'data-ab-live-turn', 'data-ab-badge-host', 'data-ab-composer-quiet'] });
+      }
+    } catch (error) {
+      destroy();
+      throw error;
     }
     return api;
   }
   function update(patch = {}) {
+    if (destroyed) return api;
     if (patch.recipe) recipe = normalizeRecipe(patch);
     else recipe = patchRecipe(recipe, patch);
     if ('builtinAvatars' in patch) settings.builtinAvatars = patch.builtinAvatars;
@@ -234,23 +252,32 @@ export function createBubbleEngine(root, options = {}) {
     return api;
   }
   function destroy() {
-    if (!mounted) return;
-    mounted = false;
+    if (destroyed && !mounted) return;
+    destroyed = true;
     zen = false;
+    if (!mounted) {
+      hostState = {};
+      return;
+    }
+    mounted = false;
     mountedEngines.delete(root);
     observer?.disconnect();
-    view.clearTimeout(timer);
+    observer = undefined;
+    view?.clearTimeout?.(timer);
     timer = undefined;
     cleanEffects(new Map());
     signals?.destroy();
+    signals = undefined;
     slots.clearAll();
-    for (const host of paint.keys()) restore(host);
+    for (const host of [...paint.keys()]) restore(host);
+    hostState = {};
     parentEngine()?.refresh();
   }
   const api = {
     setZen, toggleZen: () => setZen(!zen), isZen: () => zen,
     mount, update, destroy, applyRecipe: update, getRecipe: () => structuredClone(recipe),
     refresh(state = {}, patch) {
+      if (destroyed) return api;
       hostState = { ...hostState, ...state };
       if (patch) return update(patch);
       render();

@@ -5,6 +5,15 @@ export const MAX_SHARE_TOKEN_CHARS = 16384;
 export const MAX_DECOMPRESSED_BYTES = 65536;
 export const MAX_JSON_DEPTH = 10;
 const prefix = 'v' + SHARE_VERSION + '.';
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function bytesToBase64Url(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x1000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x1000));
+  }
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
 
 function checkByteSize(size) {
   if (size > MAX_DECOMPRESSED_BYTES) throw new RangeError('Share payload exceeds 64 KiB');
@@ -44,7 +53,7 @@ export async function encodeShareRecipe(inputRecipe) {
   const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
   const compressed = new Uint8Array(await new Response(stream).arrayBuffer());
   checkTokenSize(prefix.length + Math.ceil(compressed.length * 4 / 3));
-  const encoded = btoa(String.fromCharCode(...compressed)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  const encoded = bytesToBase64Url(compressed);
   const token = prefix + encoded;
   return { version: SHARE_VERSION, token, hash: '#r=' + token, omitted, recipe };
 }
@@ -71,10 +80,17 @@ async function inflate(bytes) {
   }
 }
 
-function checkDepth(value, depth = 1) {
+function checkStructure(value, depth = 1) {
   if (value === null || typeof value !== 'object') return;
   if (depth > MAX_JSON_DEPTH) throw new RangeError('Share JSON exceeds maximum nesting depth');
-  for (const child of Object.values(value)) checkDepth(child, depth + 1);
+  if (Array.isArray(value)) {
+    for (const child of value) checkStructure(child, depth + 1);
+    return;
+  }
+  for (const key of Object.keys(value)) {
+    if (FORBIDDEN_KEYS.has(key)) throw new TypeError(`Share JSON contains forbidden key: ${key}`);
+    checkStructure(value[key], depth + 1);
+  }
 }
 
 function checkAssets(recipe) {
@@ -100,9 +116,10 @@ export async function decodeShareRecipe(input) {
   checkTokenSize(token.length);
   const encoded = token.slice(prefix.length);
   if (!/^[A-Za-z0-9_-]+$/.test(encoded) || encoded.length % 4 === 1) throw new TypeError('Invalid share token base64url');
-  const binary = atob(encoded.replaceAll('-', '+').replaceAll('_', '/'));
+  const padded = encoded + '='.repeat((4 - encoded.length % 4) % 4);
+  const binary = atob(padded.replaceAll('-', '+').replaceAll('_', '/'));
   const payload = JSON.parse(await inflate(Uint8Array.from(binary, char => char.charCodeAt(0))));
-  checkDepth(payload);
+  checkStructure(payload);
   if (!isRecord(payload) || payload.v !== SHARE_VERSION || !isRecord(payload.r)) throw new TypeError('Invalid v1 share payload');
   checkAssets(payload.r);
   const omitted = Object.hasOwn(payload, 'o') ? payload.o : [];

@@ -11,10 +11,24 @@ const read = relative => readFileSync(new URL(relative, import.meta.url), 'utf8'
 const manifest = JSON.parse(read('../../theme-pack.json'));
 export const getThemePackManifest = () => structuredClone(manifest);
 
-function themeCss({ target, recipe }) {
+function usesWebpAssets({ recipe, bundleAllModules }, options = {}) {
+  return options.characterPack !== false && Boolean(
+    bundleAllModules || (recipe.mascot.enabled && recipe.mascot.assetPack === 'builtin-chibi'),
+  );
+}
+
+function stripWebpOnlyBlocks(css) {
+  return css.replace(/[ \t]*\/\* ab-webp-only:start \*\/[\s\S]*?\/\* ab-webp-only:end \*\/[ \t]*\r?\n?/g, '');
+}
+
+function themeCss(settings, options = {}) {
+  const { target, recipe } = settings;
   const entry = new URL('../modules/theme.css', import.meta.url);
-  const css = readFileSync(entry, 'utf8').replace(/@import url\("([^"]+)"\);/g,
+  let css = readFileSync(entry, 'utf8').replace(/@import url\("([^"]+)"\);/g,
     (_, file) => readFileSync(new URL(file, entry), 'utf8').trimEnd());
+  if (!usesWebpAssets(settings, options)) {
+    css = stripWebpOnlyBlocks(css);
+  }
   const { selectors } = getHost(target);
   const adapter = selectors ? read('../adapters/' + selectors) : '';
   // Give a pre-tagged host the compiled recipe's initial values before the runtime mounts.
@@ -26,7 +40,7 @@ function themeCss({ target, recipe }) {
 }
 
 export function compileThemeCss(options = {}) {
-  return themeCss(resolveBuildOptions(options));
+  return themeCss(resolveBuildOptions(options), options);
 }
 
 export function compileRuntimeScript(options = {}) {
@@ -45,7 +59,7 @@ export async function buildArtifacts(options = {}) {
     customAvatars: recipe.mascot.customAvatars,
   };
   const files = {
-    'agent-bubbles.css': themeCss(settings),
+    'agent-bubbles.css': themeCss(settings, options),
     'agent-bubbles.js': renderRuntimeScript(settings, options),
     'theme-pack.resolved.json': JSON.stringify({ ...manifest, resolved }, null, 2) + '\n',
   };

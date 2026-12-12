@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
 import { writeFile } from 'node:fs/promises';
-import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildArtifacts, getThemePackManifest, resolveCompileRecipe } from '../src/core/compile.mjs';
+import { buildArtifacts, compileThemeCss, getThemePackManifest, resolveCompileRecipe } from '../src/core/compile.mjs';
 import { auditRecipeContrast, contrastRatio, parseHexColor, suggestReadableAccent } from '../src/core/contrast.mjs';
 import { BUILTIN_PRESETS, normalizeRecipe } from '../src/core/recipe.mjs';
 import { validateRecipe } from '../src/core/validate.mjs';
@@ -27,6 +27,7 @@ const themeFlags = ['recipe', 'preset', 'skin', 'persona', 'mode', 'status', 'sn
 const bundleFlags = ['lean', 'bundle-all-modules'];
 const commands = {
   list: [],
+  themes: ['json'],
   doctor: ['target', 'port', 'port-file', 'user-dir', 'json'],
   setup: [...themeFlags, ...bundleFlags, 'target', 'user-dir', 'backup', 'app-path', 'dry-run', 'json'],
   backup: ['user-dir', 'out', 'json'],
@@ -36,10 +37,11 @@ const commands = {
   'install-autostart': [...themeFlags, ...bundleFlags, 'target', 'user-dir', 'interval', 'app-path',
     'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'dry-run', 'json'],
   'uninstall-autostart': ['user-dir', 'json'],
-  validate: ['strict', 'json'],
+  validate: ['strict', 'json', 'all', 'dir'],
   audit: ['mode', 'min-ratio', 'fix', 'out', 'json'],
   'init-theme': ['from', 'name', 'author', 'out', 'force', 'json'],
   build: [...themeFlags, ...bundleFlags, 'out', 'target'],
+  'export-css': [...themeFlags, ...bundleFlags, 'target', 'out'],
   'export-recipe': [...themeFlags, 'out'],
   'export-native': [...themeFlags, 'target', 'out'],
   preview: ['port'],
@@ -51,7 +53,8 @@ const commands = {
 
 function help() {
   console.log('agent-bubbles <command> [options]\n\n' + Object.keys(commands).join(' | ') +
-    '\n\n  doctor [--target <host>] [--json]     Check Node, installed apps, saved themes and connections.' +
+    '\n\n  themes [--json]                      Browse built-in presets and example recipes with WCAG grades.' +
+    '\n  doctor [--target <host>] [--json]     Check Node, installed apps, saved themes and connections.' +
     '\n  setup [--target <host>] [--backup]   Auto-detect installed clients, back up and apply a theme.' +
     '\n    Supports --preset, --recipe, --user-dir, --app-path, --dry-run and --json.' +
     '\n  backup [--user-dir <dir>] [--out <dir>] [--json]  Create a SHA-256 verified backup snapshot.' +
@@ -66,15 +69,18 @@ function help() {
     '\n    --no-auto-relaunch, --no-defer-codex-theme and --no-start override the defaults.' +
     '\n  uninstall-autostart [--user-dir <dir>] [--json]  Remove the watcher and keep saved recipes.' +
     '\n  validate <recipe.json> [--strict] [--json]       Validate a theme recipe JSON and audit its contrast.' +
+    '\n  validate --all [--strict] [--dir <dir>] [--json] Validate every *.json recipe in examples/recipes (or --dir).' +
     '\n  audit <recipe.json> [--mode dark|light|both] [--min-ratio 4.5] [--fix] [--out <file>] [--json]' +
     '\n    Run a WCAG 2.1 contrast audit; --fix computes readable fixes without mutating the input file.' +
     '\n  init-theme <id> [--from <preset>] [--name <title>] [--author <name>] [--out <path>] [--force] [--json]' +
     '\n    Scaffold a schema-linked community theme JSON ready for validate --strict and audit.' +
+    '\n  export-css [--preset <id>] [--recipe <file>] [--mode dark|light] [--out <file>] [--lean] [--mascot <mode>]' +
+    '\n    Export standalone compiled CSS to stdout or safely to --out (add --mascot builtin-svg --lean for pure SVG).' +
     '\n  export-native --target codex|opencode [--mode light|dark] [--out <file>]' +
     '\n    Export native colors only (experimental). Defaults to Codex and the recipe mode, or dark for auto.' +
     '\n\nRecipe options\n' + themeFlags.map(f => '--' + f).join(' ') +
     '\n\nBuild supports --out <dir>, --target ' + TARGETS.join('|') + ' and --lean.' +
-    '\nExport JSON to stdout or use --out <file>.\n' +
+    '\nExport JSON or CSS to stdout, or use --out <file>.\n' +
     'Use --mascot on|off|builtin-chibi|builtin-svg|custom. Use --opacity 0..1 and --blur 0..24.' +
     '\nInstall accepts --user-dir <dir>. Preview accepts --port <number>.\n' +
     'Inject and clean-inject default to Antigravity. Use --port <number> or --port-file <file> to select an endpoint.\n' +
@@ -84,7 +90,7 @@ function help() {
     '  agent-bubbles clean-inject --target dsh --port 9224\n' +
     '  agent-bubbles build --target codex --out dist-codex\n' +
     '  agent-bubbles build --target dsh --out dist-dsh' +
-    '\nRun agent-bubbles list for the module catalog.');
+    '\nRun agent-bubbles list for the module catalog or agent-bubbles themes to browse presets and recipes.');
 }
 
 function wallpaperSource(value) {
@@ -99,9 +105,11 @@ function wallpaperSource(value) {
 const positionalCommands = new Set(['validate', 'audit', 'init-theme']);
 const booleanFlags = new Set([
   'clean', 'clean-on-stop', 'json', 'no-inject', 'dry-run', 'auto-relaunch', 'defer-codex-theme',
-  'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'backup', 'strict', 'fix', 'force',
+  'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'backup', 'strict', 'fix', 'force', 'all',
   ...bundleFlags,
 ]);
+const PACKAGE_ROOT = resolve(fileURLToPath(new URL('../', import.meta.url)));
+const DEFAULT_RECIPES_DIR = join(PACKAGE_ROOT, 'examples', 'recipes');
 const SLUG_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const FORBIDDEN_IDS = new Set(['__proto__', 'constructor', 'prototype']);
 const CONTROL_CHARS_RE = /[\x00-\x1f\x7f]/;
@@ -139,7 +147,10 @@ function readRecipeJsonFile(filePath) {
   }
 }
 
-function writeJsonSafely(targetPath, payload, { overwrite = true } = {}) {
+function writeTextSafely(targetPath, text, { overwrite = true } = {}) {
+  if (typeof targetPath !== 'string' || !targetPath.trim()) {
+    throw new TypeError('Expected a non-empty file path for --out.');
+  }
   const resolved = resolve(targetPath);
   assertOutsideAppBundle(resolved);
   const existing = lstatSync(resolved, { throwIfNoEntry: false });
@@ -154,7 +165,6 @@ function writeJsonSafely(targetPath, payload, { overwrite = true } = {}) {
   }
   mkdirSync(dirname(resolved), { recursive: true });
   assertOutsideAppBundle(resolved);
-  const text = JSON.stringify(payload, null, 2) + '\n';
   if (!overwrite) {
     try {
       writeFileSync(resolved, text, { flag: 'wx' });
@@ -168,6 +178,10 @@ function writeJsonSafely(targetPath, payload, { overwrite = true } = {}) {
     atomicWrite(resolved, text);
   }
   return { path: resolved, overwritten: Boolean(existing) };
+}
+
+function writeJsonSafely(targetPath, payload, { overwrite = true } = {}) {
+  return writeTextSafely(targetPath, JSON.stringify(payload, null, 2) + '\n', { overwrite });
 }
 
 function ensurePlainObject(parent, key) {
@@ -430,10 +444,220 @@ function formatAuditReport({ file, report, targetMinRatio }) {
   return lines.join('\n');
 }
 
+function titleFromSlug(id) {
+  return id.split('-').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+}
+
+function validateAllRecipes({ dir, strict }) {
+  const targetDir = dir !== undefined ? resolve(dir) : DEFAULT_RECIPES_DIR;
+  let stats;
+  try {
+    stats = statSync(targetDir);
+  } catch (error) {
+    return {
+      ok: false,
+      valid: false,
+      strict,
+      dir: targetDir,
+      total: 0,
+      passed: 0,
+      failed: 0,
+      results: [],
+      error: { code: 'READ_ERROR', message: `Failed to read recipes directory ${dir ?? targetDir}: ${error.message}` },
+    };
+  }
+  if (!stats.isDirectory()) {
+    return {
+      ok: false,
+      valid: false,
+      strict,
+      dir: targetDir,
+      total: 0,
+      passed: 0,
+      failed: 0,
+      results: [],
+      error: { code: 'READ_ERROR', message: `Path is not a directory: ${dir ?? targetDir}` },
+    };
+  }
+  const files = readdirSync(targetDir, { withFileTypes: true })
+    .filter(entry => !entry.isDirectory() && entry.name.endsWith('.json'))
+    .map(entry => entry.name)
+    .sort();
+  if (!files.length) {
+    return {
+      ok: false,
+      valid: false,
+      strict,
+      dir: targetDir,
+      total: 0,
+      passed: 0,
+      failed: 0,
+      results: [],
+      error: { code: 'EMPTY_DIR', message: `No *.json recipe files found in ${dir ?? targetDir}.` },
+    };
+  }
+
+  const results = [];
+  for (const name of files) {
+    const fullPath = join(targetDir, name);
+    const loaded = readRecipeJsonFile(fullPath);
+    if (!loaded.ok) {
+      results.push({
+        file: fullPath,
+        name,
+        valid: false,
+        errors: [{ path: '$', code: loaded.code, message: loaded.message }],
+        warnings: [],
+        contrast: null,
+      });
+      continue;
+    }
+    const validation = validateRecipe(loaded.data, { strict });
+    const contrast = validation.valid && validation.normalized ? auditRecipeContrast(validation.normalized) : null;
+    results.push({
+      file: fullPath,
+      name,
+      valid: validation.valid,
+      errors: validation.errors,
+      warnings: validation.warnings,
+      contrast,
+    });
+  }
+
+  const total = results.length;
+  const passed = results.filter(item => item.valid).length;
+  const failed = total - passed;
+  const ok = failed === 0;
+  return { ok, valid: ok, strict, dir: targetDir, total, passed, failed, results };
+}
+
+function formatValidateAllReport(summary, displayDir) {
+  const nameWidth = Math.max(24, ...summary.results.map(r => r.name.length));
+  const lines = [];
+  for (const r of summary.results) {
+    const status = r.valid ? 'VALID  ' : 'INVALID';
+    const contrastText = r.contrast
+      ? `${r.contrast.grade.padEnd(4)} (${r.contrast.minRatio.toFixed(2)}:1)`
+      : '-'.padEnd(13);
+    lines.push(`${status}  ${r.name.padEnd(nameWidth)}  WCAG ${contrastText}  ${r.errors.length} error(s), ${r.warnings.length} warning(s)`);
+    for (const e of r.errors) lines.push(`  - [${e.code}] ${e.path}: ${e.message}`);
+    for (const w of r.warnings) lines.push(`  - [WARN ${w.code}] ${w.path}: ${w.message}`);
+  }
+  lines.push('');
+  lines.push(`Validated ${summary.total} recipe(s) in ${displayDir} (strict: ${summary.strict ? 'on' : 'off'}): ${summary.passed} passed, ${summary.failed} failed.`);
+  return lines.join('\n');
+}
+
+function collectThemesCatalog() {
+  const manifest = getThemePackManifest();
+  const skinNames = new Map((manifest.skins ?? []).map(skin => [skin.id, skin.name]));
+  const presets = Object.keys(BUILTIN_PRESETS).map(id => {
+    const normalized = normalizeRecipe({ basePreset: id }, { strict: true });
+    const contrast = auditRecipeContrast(normalized);
+    return {
+      id,
+      name: skinNames.get(id) ?? titleFromSlug(id),
+      kind: 'preset',
+      basePreset: id,
+      palette: normalized.surface.palette,
+      ambient: normalized.backdrop.ambient,
+      backdropEffect: normalized.backdrop.effect,
+      typingFx: normalized.typingFx.effect,
+      contrast: {
+        grade: contrast.grade,
+        minRatio: Number(contrast.minRatio.toFixed(2)),
+        ok: contrast.ok,
+      },
+    };
+  });
+
+  const recipes = [];
+  if (existsSync(DEFAULT_RECIPES_DIR)) {
+    const files = readdirSync(DEFAULT_RECIPES_DIR, { withFileTypes: true })
+      .filter(entry => !entry.isDirectory() && entry.name.endsWith('.json'))
+      .map(entry => entry.name)
+      .sort();
+    for (const file of files) {
+      const loaded = readRecipeJsonFile(join(DEFAULT_RECIPES_DIR, file));
+      if (!loaded.ok || !loaded.data || typeof loaded.data !== 'object' || Array.isArray(loaded.data)) continue;
+      const normalized = normalizeRecipe(loaded.data);
+      const contrast = auditRecipeContrast(normalized);
+      const slug = file.replace(/\.json$/, '');
+      const id = typeof loaded.data.meta?.id === 'string' && loaded.data.meta.id.trim() ? loaded.data.meta.id : slug;
+      const name = typeof loaded.data.meta?.name === 'string' && loaded.data.meta.name.trim()
+        ? loaded.data.meta.name : titleFromSlug(id);
+      recipes.push({
+        id,
+        name,
+        kind: 'recipe',
+        file: `examples/recipes/${file}`,
+        basePreset: normalized.basePreset,
+        palette: normalized.surface.palette,
+        ambient: normalized.backdrop.ambient,
+        backdropEffect: normalized.backdrop.effect,
+        typingFx: normalized.typingFx.effect,
+        ...(Array.isArray(loaded.data.meta?.tags) && loaded.data.meta.tags.length ? { tags: loaded.data.meta.tags } : {}),
+        contrast: {
+          grade: contrast.grade,
+          minRatio: Number(contrast.minRatio.toFixed(2)),
+          ok: contrast.ok,
+        },
+      });
+    }
+  }
+
+  return {
+    version: manifest.version,
+    total: presets.length + recipes.length,
+    presets,
+    recipes,
+  };
+}
+
+function formatThemesCatalog(data) {
+  const all = [...data.presets, ...data.recipes];
+  const width = (header, pick) => Math.max(header.length, ...all.map(item => String(pick(item)).length));
+  const wId = width('ID', item => item.id);
+  const wPalette = width('PALETTE', item => item.palette);
+  const wAmbient = width('AMBIENT', item => item.ambient);
+  const wBackdrop = width('BACKDROP', item => item.backdropEffect);
+  const wTyping = width('TYPING FX', item => item.typingFx);
+  const formatRow = item => [
+    item.id.padEnd(wId),
+    item.palette.padEnd(wPalette),
+    item.ambient.padEnd(wAmbient),
+    item.backdropEffect.padEnd(wBackdrop),
+    item.typingFx.padEnd(wTyping),
+    `${item.contrast.grade.padEnd(4)} (${item.contrast.minRatio.toFixed(2)}:1)`,
+  ].join('  ');
+  const header = [
+    'ID'.padEnd(wId),
+    'PALETTE'.padEnd(wPalette),
+    'AMBIENT'.padEnd(wAmbient),
+    'BACKDROP'.padEnd(wBackdrop),
+    'TYPING FX'.padEnd(wTyping),
+    'WCAG',
+  ].join('  ');
+
+  const lines = [
+    `Agent Bubbles ${data.version} · Themes Catalog (${data.presets.length} presets, ${data.recipes.length} recipes)`,
+    '',
+    `Built-in Presets (${data.presets.length})`,
+    header,
+    ...data.presets.map(formatRow),
+    '',
+    `Example Recipes (${data.recipes.length})`,
+    header,
+    ...data.recipes.map(formatRow),
+    '',
+    'Tip: Export standalone CSS with `agent-bubbles export-css --preset <id>` or preview with `agent-bubbles preview`.',
+  ];
+  return lines.join('\n');
+}
+
 function resolveSchemaRef(targetPath) {
-  const packageRoot = resolve(fileURLToPath(new URL('../', import.meta.url)));
-  const packageSchema = join(packageRoot, 'schemas', 'recipe.schema.json');
-  const relFromPkg = relative(packageRoot, targetPath);
+  const packageSchema = join(PACKAGE_ROOT, 'schemas', 'recipe.schema.json');
+  const relFromPkg = relative(PACKAGE_ROOT, targetPath);
   if (relFromPkg && !relFromPkg.startsWith('..') && !isAbsolute(relFromPkg) && existsSync(packageSchema)) {
     const rel = relative(dirname(targetPath), packageSchema).replaceAll('\\', '/');
     return rel.startsWith('.') ? rel : './' + rel;
@@ -467,6 +691,11 @@ async function main([command, ...args]) {
   const options = parseOptions(command, args);
   switch (command) {
     case 'list': return catalog();
+    case 'themes': {
+      const data = collectThemesCatalog();
+      console.log(options.json ? JSON.stringify(data, null, 2) : formatThemesCatalog(data));
+      break;
+    }
     case 'doctor': {
       const report = await runDoctor(options);
       console.log(options.json ? JSON.stringify(report, null, 2) : formatDoctorReport(report));
@@ -611,8 +840,32 @@ async function main([command, ...args]) {
       break;
     }
     case 'validate': {
-      const fileArg = requireSinglePositional(options._, 'agent-bubbles validate <recipe.json> [--strict] [--json]');
       const strict = Boolean(options.strict);
+      if (options.dir !== undefined && !options.all) {
+        throw new Error('--dir requires --all.');
+      }
+      if (options.all) {
+        if (options._.length > 0) {
+          throw new Error('Cannot combine --all with a positional recipe file.');
+        }
+        if (options.dir !== undefined && !options.dir.trim()) {
+          throw new TypeError('Expected a non-empty directory path for --dir.');
+        }
+        const summary = validateAllRecipes({ dir: options.dir, strict });
+        if (options.json) {
+          console.log(JSON.stringify(summary, null, 2));
+        } else if (summary.error) {
+          console.error('agent-bubbles: ' + summary.error.message);
+        } else {
+          console.log(formatValidateAllReport(summary, options.dir ?? 'examples/recipes'));
+        }
+        if (!summary.ok) process.exitCode = 1;
+        break;
+      }
+      const fileArg = requireSinglePositional(
+        options._,
+        'agent-bubbles validate <recipe.json> [--strict] [--json] | validate --all [--strict] [--dir <dir>] [--json]',
+      );
       const loaded = readRecipeJsonFile(fileArg);
       if (!loaded.ok) {
         if (options.json) {
@@ -835,6 +1088,17 @@ async function main([command, ...args]) {
     case 'build':
       console.log((await buildArtifacts(options)).join('\n'));
       break;
+    case 'export-css': {
+      const { out, ...compileOptions } = options;
+      const css = compileThemeCss(compileOptions);
+      if (out !== undefined) {
+        const written = writeTextSafely(out, css, { overwrite: true });
+        console.log(written.path);
+      } else {
+        process.stdout.write(css);
+      }
+      break;
+    }
     case 'export-recipe': {
       const json = JSON.stringify(resolveCompileRecipe(options), null, 2) + '\n';
       if (options.out) {

@@ -21,6 +21,7 @@ jobs:
           "$browser" --version
           echo "CHROME_BINARY=$browser" >> "$GITHUB_ENV"
       - run: npm run check
+      - run: npm run validate:recipes
       - run: npm test
       - run: npm run package:extension
       - name: Upload extension zip artifact

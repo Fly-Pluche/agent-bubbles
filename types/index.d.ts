@@ -526,6 +526,69 @@ export interface ContrastAuditReport {
 }
 
 // ---------------------------------------------------------------------------
+// Recipe Diff & Merge Engine Types (`agent-bubbles/diff`)
+// ---------------------------------------------------------------------------
+
+export type RecipeDiffLayer =
+  | 'core'
+  | 'surface'
+  | 'backdrop'
+  | 'typingFx'
+  | 'ornaments'
+  | 'mascot'
+  | 'models'
+  | 'policy';
+
+export type RecipeDiffChangeKind = 'added' | 'removed' | 'changed';
+
+export interface RecipeDiffChange {
+  path: string;
+  layer: RecipeDiffLayer;
+  kind: RecipeDiffChangeKind;
+  before: unknown;
+  after: unknown;
+}
+
+export interface DiffRecipesOptions {
+  strict?: boolean;
+  layers?: RecipeDiffLayer | readonly RecipeDiffLayer[] | ReadonlySet<RecipeDiffLayer> | null;
+}
+
+export interface RecipeDiffResult {
+  equal: boolean;
+  count: number;
+  layersChanged: RecipeDiffLayer[];
+  changes: RecipeDiffChange[];
+}
+
+export interface RecipeDiffCountsByKind {
+  added: number;
+  removed: number;
+  changed: number;
+}
+
+export interface RecipeDiffSummary extends RecipeDiffResult {
+  countsByLayer: Partial<Record<RecipeDiffLayer, number>>;
+  countsByKind: RecipeDiffCountsByKind;
+  byLayer: Partial<Record<RecipeDiffLayer, RecipeDiffChange[]>>;
+  summary: string;
+}
+
+export interface ApplyRecipeDiffOptions {
+  strict?: boolean;
+}
+
+export type RecipeDiffPatchInput = readonly RecipeDiffChange[] | Pick<RecipeDiffResult, 'changes'>;
+
+export type RecipeDiffTextFormat = 'markdown' | 'plain' | 'terminal';
+
+export interface FormatRecipeDiffTextOptions {
+  format?: RecipeDiffTextFormat;
+  title?: string;
+  maxValueLength?: number;
+}
+
+// ---------------------------------------------------------------------------
 // Registry, Manifest, Skins & Personas
 // ---------------------------------------------------------------------------
 
@@ -1526,6 +1589,28 @@ export declare function auditRecipeContrast(
   options?: AuditRecipeContrastOptions,
 ): ContrastAuditReport;
 
+// Recipe diff & merge engine
+export declare const RECIPE_DIFF_LAYERS: readonly RecipeDiffLayer[];
+export declare function diffRecipes(
+  before?: PartialRecipe,
+  after?: PartialRecipe,
+  options?: DiffRecipesOptions,
+): RecipeDiffResult;
+export declare function summarizeRecipeDiff(
+  before?: PartialRecipe,
+  after?: PartialRecipe,
+  options?: DiffRecipesOptions,
+): RecipeDiffSummary;
+export declare function applyRecipeDiff(
+  base: PartialRecipe | undefined,
+  changes: RecipeDiffPatchInput,
+  options?: ApplyRecipeDiffOptions,
+): Recipe;
+export declare function formatRecipeDiffText(
+  diff: Pick<RecipeDiffResult, 'changes'>,
+  options?: FormatRecipeDiffTextOptions,
+): string;
+
 // Signals & slots
 export declare function createSignalHub(root: Element | Document, options?: SignalHubOptions): SignalHub;
 export declare function isManagedNode(node: Node | null | undefined): boolean;
@@ -1580,6 +1665,15 @@ export interface ContrastSubpathModule {
   contrastRatio: typeof contrastRatio;
   suggestReadableAccent: typeof suggestReadableAccent;
   auditRecipeContrast: typeof auditRecipeContrast;
+}
+
+/** Module contract for `agent-bubbles/diff` (`./src/core/diff.mjs`). */
+export interface DiffSubpathModule {
+  readonly RECIPE_DIFF_LAYERS: typeof RECIPE_DIFF_LAYERS;
+  diffRecipes: typeof diffRecipes;
+  summarizeRecipeDiff: typeof summarizeRecipeDiff;
+  applyRecipeDiff: typeof applyRecipeDiff;
+  formatRecipeDiffText: typeof formatRecipeDiffText;
 }
 
 /** Module contract for `agent-bubbles/share` (`./src/core/share.mjs`). */
@@ -1844,6 +1938,7 @@ export interface PackageSubpathExports {
   './recipe': RecipeSubpathModule;
   './validate': ValidateSubpathModule;
   './contrast': ContrastSubpathModule;
+  './diff': DiffSubpathModule;
   './presets': PresetsSubpathModule;
   './registry': RegistrySubpathModule;
   './signals': SignalsSubpathModule;

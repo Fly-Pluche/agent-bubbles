@@ -17,6 +17,13 @@ export {
   relativeLuminance,
   suggestReadableAccent,
 } from './core/contrast.mjs';
+export {
+  RECIPE_DIFF_LAYERS,
+  diffRecipes,
+  summarizeRecipeDiff,
+  applyRecipeDiff,
+  formatRecipeDiffText,
+} from './core/diff.mjs';
 export * from './core/registry.mjs';
 export * from './core/signals.mjs';
 export * from './core/slots.mjs';

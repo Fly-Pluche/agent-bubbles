@@ -7,9 +7,11 @@ import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildArtifacts, compileThemeCss, getThemePackManifest, resolveCompileRecipe } from '../src/core/compile.mjs';
 import { auditRecipeContrast, contrastRatio, parseHexColor, suggestReadableAccent } from '../src/core/contrast.mjs';
+import { diffRecipes, formatRecipeDiffText, summarizeRecipeDiff } from '../src/core/diff.mjs';
 import { exportNativeTheme } from '../src/core/native-theme.mjs';
 import { BUILTIN_PRESETS, normalizeRecipe } from '../src/core/recipe.mjs';
 import { validateRecipe } from '../src/core/validate.mjs';
+import { THEME_PAGES } from '../playground/theme-pages.mjs';
 import { matchModel } from '../src/modules/mascot/matcher.mjs';
 import { installToCodexTheme, uninstallFromCodexTheme } from '../src/adapters/antigravity/codex-theme.mjs';
 import { assertOutsideAppBundle, atomicWrite } from '../src/adapters/atomic-write.mjs';
@@ -42,6 +44,7 @@ const commands = {
   'uninstall-autostart': ['user-dir', 'json'],
   validate: ['strict', 'json', 'all', 'dir'],
   audit: ['mode', 'min-ratio', 'fix', 'out', 'json'],
+  diff: ['markdown', 'json', 'exit-code'],
   'init-theme': ['from', 'name', 'author', 'out', 'force', 'json'],
   build: [...themeFlags, ...bundleFlags, 'out', 'target'],
   'export-css': [...themeFlags, ...bundleFlags, 'target', 'out'],
@@ -78,6 +81,8 @@ function help() {
     '\n  validate --all [--strict] [--dir <dir>] [--json] Validate every *.json recipe in examples/recipes (or --dir).' +
     '\n  audit <recipe.json> [--mode dark|light|both] [--min-ratio 4.5] [--fix] [--out <file>] [--json]' +
     '\n    Run a WCAG 2.1 contrast audit; --fix computes readable fixes without mutating the input file.' +
+    '\n  diff <a.json|preset|theme> <b.json|preset|theme> [--markdown] [--json] [--exit-code]' +
+    '\n    Compare two recipes, built-in presets, or catalog themes layer-by-layer (--exit-code exits 1 when different).' +
     '\n  init-theme <id> [--from <preset>] [--name <title>] [--author <name>] [--out <path>] [--force] [--json]' +
     '\n    Scaffold a schema-linked community theme JSON ready for validate --strict and audit.' +
     '\n  export-css [--preset <id>] [--recipe <file>] [--mode dark|light] [--out <file>] [--lean] [--mascot <mode>]' +
@@ -109,9 +114,9 @@ function wallpaperSource(value) {
   return 'data:image/' + type + ';base64,' + readFileSync(value).toString('base64');
 }
 
-const positionalCommands = new Set(['validate', 'audit', 'init-theme']);
+const positionalCommands = new Set(['validate', 'audit', 'diff', 'init-theme']);
 const booleanFlags = new Set([
-  'clean', 'clean-on-stop', 'json', 'no-inject', 'dry-run', 'auto-relaunch', 'defer-codex-theme',
+  'clean', 'clean-on-stop', 'json', 'markdown', 'exit-code', 'no-inject', 'dry-run', 'auto-relaunch', 'defer-codex-theme',
   'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'backup', 'strict', 'fix', 'fix-hint', 'force', 'all',
   ...bundleFlags,
 ]);
@@ -137,6 +142,141 @@ function requireSinglePositional(positionals, usage) {
     throw new Error('Usage: ' + usage);
   }
   return positionals[0];
+}
+
+function requireTwoPositionals(positionals, usage) {
+  if (
+    !Array.isArray(positionals)
+    || positionals.length !== 2
+    || !positionals[0].trim()
+    || !positionals[1].trim()
+  ) {
+    throw new Error('Usage: ' + usage);
+  }
+  return [positionals[0], positionals[1]];
+}
+
+function resolveDiffOperand(rawInput) {
+  const input = rawInput.trim();
+  const isBareSlug = SLUG_ID_RE.test(input) && !FORBIDDEN_IDS.has(input);
+
+  if (isBareSlug && Object.hasOwn(BUILTIN_PRESETS, input)) {
+    return {
+      ok: true,
+      ref: input,
+      kind: 'preset',
+      id: input,
+      label: input,
+      recipe: { basePreset: input },
+    };
+  }
+
+  if (isBareSlug) {
+    const page = THEME_PAGES.find(entry => entry.slug === input || entry.id === input);
+    if (page) {
+      if (page.preset && Object.hasOwn(BUILTIN_PRESETS, page.id)) {
+        return {
+          ok: true,
+          ref: input,
+          kind: 'preset',
+          id: page.id,
+          label: input,
+          recipe: { basePreset: page.id },
+        };
+      }
+      const recipeFile = join(DEFAULT_RECIPES_DIR, `${page.id}.json`);
+      const loaded = readRecipeJsonFile(recipeFile);
+      if (!loaded.ok) return { ...loaded, ref: input };
+      return {
+        ok: true,
+        ref: input,
+        kind: 'theme',
+        id: page.id,
+        slug: page.slug,
+        file: loaded.file,
+        label: input,
+        recipe: loaded.data,
+      };
+    }
+
+    const directRecipeFile = join(DEFAULT_RECIPES_DIR, `${input}.json`);
+    if (existsSync(directRecipeFile)) {
+      const loaded = readRecipeJsonFile(directRecipeFile);
+      if (!loaded.ok) return { ...loaded, ref: input };
+      return {
+        ok: true,
+        ref: input,
+        kind: 'theme',
+        id: input,
+        file: loaded.file,
+        label: input,
+        recipe: loaded.data,
+      };
+    }
+  }
+
+  const loaded = readRecipeJsonFile(input);
+  if (!loaded.ok) {
+    if (isBareSlug && loaded.code === 'READ_ERROR') {
+      return {
+        ok: false,
+        ref: input,
+        file: loaded.file,
+        code: loaded.code,
+        message: `Unknown preset/theme "${input}" and failed to read file ${input}.`,
+      };
+    }
+    return { ...loaded, ref: input };
+  }
+
+  const validation = validateRecipe(loaded.data);
+  if (!validation.valid || !validation.normalized) {
+    return {
+      ok: false,
+      ref: input,
+      file: loaded.file,
+      code: 'INVALID_RECIPE',
+      message: `Invalid recipe in ${input}: ${validation.errors[0]?.message ?? 'validation failed'}`,
+      errors: validation.errors,
+    };
+  }
+
+  return {
+    ok: true,
+    ref: input,
+    kind: 'file',
+    file: loaded.file,
+    label: input,
+    recipe: loaded.data,
+  };
+}
+
+function diffSourceMeta(operand) {
+  return {
+    ref: operand.ref,
+    kind: operand.kind,
+    ...(operand.id !== undefined && { id: operand.id }),
+    ...(operand.slug !== undefined && { slug: operand.slug }),
+    ...(operand.file !== undefined && { file: operand.file }),
+  };
+}
+
+function emitDiffError(failed, side, asJson) {
+  if (asJson) {
+    console.log(JSON.stringify({
+      ok: false,
+      side,
+      ref: failed.ref,
+      ...(failed.file !== undefined && { file: failed.file }),
+      error: { code: failed.code, message: failed.message },
+      ...(failed.errors && { errors: failed.errors }),
+    }, null, 2));
+  } else {
+    console.error('agent-bubbles: ' + failed.message);
+    if (failed.errors?.length) {
+      for (const e of failed.errors) console.error(`  - [${e.code}] ${e.path}: ${e.message}`);
+    }
+  }
 }
 
 function readRecipeJsonFile(filePath) {
@@ -686,6 +826,9 @@ const DEFAULT_WEB_SITES = Object.freeze([
   Object.freeze({ id: 'perplexity', name: 'Perplexity', origin: 'https://www.perplexity.ai' }),
   Object.freeze({ id: 'grok', name: 'Grok', origin: 'https://grok.com' }),
   Object.freeze({ id: 'qwen', name: 'Qwen', origin: 'https://chat.qwen.ai' }),
+  Object.freeze({ id: 'mistral', name: 'Mistral', origin: 'https://chat.mistral.ai' }),
+  Object.freeze({ id: 'poe', name: 'Poe', origin: 'https://poe.com' }),
+  Object.freeze({ id: 'kimi', name: 'Kimi', origin: 'https://www.kimi.com' }),
 ]);
 
 const NATIVE_FORMAT_METADATA = Object.freeze({
@@ -1139,6 +1282,51 @@ async function main([command, ...args]) {
         }
       }
       if (!after.ok) process.exitCode = 1;
+      break;
+    }
+    case 'diff': {
+      const [leftArg, rightArg] = requireTwoPositionals(
+        options._,
+        'agent-bubbles diff <a.json|preset|theme> <b.json|preset|theme> [--markdown] [--json] [--exit-code]',
+      );
+      if (options.json && options.markdown) {
+        throw new TypeError('Conflicting --json and --markdown flags. Pass only one output format.');
+      }
+      const left = resolveDiffOperand(leftArg);
+      if (!left.ok) {
+        emitDiffError(left, 'before', Boolean(options.json));
+        process.exitCode = 1;
+        break;
+      }
+      const right = resolveDiffOperand(rightArg);
+      if (!right.ok) {
+        emitDiffError(right, 'after', Boolean(options.json));
+        process.exitCode = 1;
+        break;
+      }
+      if (options.json) {
+        const summary = summarizeRecipeDiff(left.recipe, right.recipe);
+        console.log(JSON.stringify({
+          ok: true,
+          before: diffSourceMeta(left),
+          after: diffSourceMeta(right),
+          equal: summary.equal,
+          count: summary.count,
+          layersChanged: summary.layersChanged,
+          countsByLayer: summary.countsByLayer,
+          countsByKind: summary.countsByKind,
+          summary: summary.summary,
+          changes: summary.changes,
+        }, null, 2));
+        if (options.exitCode && !summary.equal) process.exitCode = 1;
+      } else {
+        const diff = diffRecipes(left.recipe, right.recipe);
+        console.log(formatRecipeDiffText(diff, {
+          format: options.markdown ? 'markdown' : 'terminal',
+          title: `${left.label} -> ${right.label}`,
+        }));
+        if (options.exitCode && !diff.equal) process.exitCode = 1;
+      }
       break;
     }
     case 'init-theme': {

@@ -83,6 +83,7 @@
     "./recipe": "./src/core/recipe.mjs",
     "./validate": "./src/core/validate.mjs",
     "./contrast": "./src/core/contrast.mjs",
+    "./diff": "./src/core/diff.mjs",
     "./presets": "./src/presets/index.mjs",
     "./registry": "./src/core/registry.mjs",
     "./signals": "./src/core/signals.mjs",

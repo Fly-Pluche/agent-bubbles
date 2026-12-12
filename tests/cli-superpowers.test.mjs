@@ -20,6 +20,7 @@ import { promisify } from 'node:util';
 import { exportNativeTheme } from 'agent-bubbles/native-theme';
 import { formatDoctorReport, runDoctor } from 'agent-bubbles/adapters/doctor';
 import { HOST_LABELS, SUPPORTED_ORIGINS } from '../extension/controller.mjs';
+import { THEME_PAGES } from '../playground/theme-pages.mjs';
 import { BUILTIN_PRESETS } from '../src/core/recipe.mjs';
 
 const cliPath = fileURLToPath(new URL('../bin/cli.mjs', import.meta.url));
@@ -414,9 +415,13 @@ test('doctor --fix-hint CLI outputs human hints and structured JSON cleanly whil
 // 3. `agent-bubbles info [--json]` & `--help`
 // ---------------------------------------------------------------------------
 
-test('agent-bubbles info prints concise environment, targets, 26-theme catalog, and 6 native export formats', () => {
+test('agent-bubbles info prints concise environment, targets, dynamic theme catalog, and 6 native export formats', () => {
   const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
+  const expectedPresets = Object.keys(BUILTIN_PRESETS).length;
   const expectedRecipes = readdirSync(examplesDir).filter(f => f.endsWith('.json')).sort();
+  const expectedTotal = expectedPresets + expectedRecipes.length;
+  assert.equal(expectedTotal, THEME_PAGES.length);
+  assert.ok(expectedTotal >= 26);
 
   const jsonRes = runCli(['info', '--json']);
   assert.equal(jsonRes.status, 0, jsonRes.stderr);
@@ -433,6 +438,7 @@ test('agent-bubbles info prints concise environment, targets, 26-theme catalog, 
 
   assert.deepEqual(info.targets.all, ['generic', 'antigravity', 'codex', 'dsh']);
   assert.deepEqual(info.targets.desktop.map(t => t.id), ['antigravity', 'codex', 'dsh']);
+  assert.equal(info.targets.web.length, 10);
   assert.equal(info.targets.web.length, SUPPORTED_ORIGINS.length);
   assert.deepEqual(
     info.targets.web.map(s => s.origin),
@@ -443,9 +449,9 @@ test('agent-bubbles info prints concise environment, targets, 26-theme catalog, 
     SUPPORTED_ORIGINS.map(origin => HOST_LABELS[origin]),
   );
 
-  assert.equal(info.catalog.presetsCount, Object.keys(BUILTIN_PRESETS).length);
+  assert.equal(info.catalog.presetsCount, expectedPresets);
   assert.equal(info.catalog.recipesCount, expectedRecipes.length);
-  assert.equal(info.catalog.total, 26);
+  assert.equal(info.catalog.total, expectedTotal);
 
   assert.deepEqual(info.nativeExportFormats.map(f => f.id), ALL_NATIVE_FORMATS);
   assert.deepEqual(info.personas.builtin, ['gemini', 'claude', 'chatgpt', 'deepseek']);
@@ -457,14 +463,19 @@ test('agent-bubbles info prints concise environment, targets, 26-theme catalog, 
   assert.match(humanRes.stdout, new RegExp(`Agent Bubbles v${pkg.version.replaceAll('.', '\\.')}`));
   assert.match(humanRes.stdout, /Environment:\s+Node v\d+/);
   assert.match(humanRes.stdout, /Desktop hosts:.*antigravity.*codex.*dsh/);
-  assert.match(humanRes.stdout, new RegExp(`Web targets:.*${SUPPORTED_ORIGINS.length} extension sites.*ChatGPT.*Qwen`));
-  assert.match(humanRes.stdout, /Theme catalog:\s+26 themes \(7 built-in presets \+ 19 example recipes\)/);
+  assert.match(humanRes.stdout, new RegExp(`Web targets:.*${SUPPORTED_ORIGINS.length} extension sites.*ChatGPT.*Qwen.*Mistral.*Poe.*Kimi`));
+  assert.match(
+    humanRes.stdout,
+    new RegExp(`Theme catalog:\\s+${expectedTotal} themes \\(${expectedPresets} built-in presets \\+ ${expectedRecipes.length} example recipes\\)`),
+  );
   assert.match(humanRes.stdout, /Native export:\s+6 formats \(codex, opencode, vscode, zed, css-vars, tailwind\)/);
 
-  // Help mentions all 6 export-native formats, doctor --fix-hint, info, and bench
+  // Help mentions all 6 export-native formats, doctor --fix-hint, diff, info, and bench
   const helpRes = runCli(['--help']);
   assert.equal(helpRes.status, 0);
   assert.match(helpRes.stdout, /\binfo\b/);
+  assert.match(helpRes.stdout, /\bdiff\b/);
+  assert.match(helpRes.stdout, /--exit-code/);
   assert.match(helpRes.stdout, /\bbench\b/);
   assert.match(helpRes.stdout, /--fix-hint/);
   assert.match(helpRes.stdout, /codex\|opencode\|vscode\|zed\|css-vars\|tailwind/);
@@ -487,8 +498,9 @@ test('npm run bench and CLI bench execute with --iterations 50 --json and packag
   });
   assert.equal(npmBench.status, 0, npmBench.stderr);
   const benchData = JSON.parse(npmBench.stdout);
+  const expectedTotal = THEME_PAGES.length;
   assert.equal(benchData.meta.iterations, 50);
-  assert.equal(benchData.catalogSweep.themeCount, 26);
+  assert.equal(benchData.catalogSweep.themeCount, expectedTotal);
   assert.equal(benchData.hotPaths.length, 5);
   assert.equal(benchData.bundles.length, 12);
 
@@ -497,7 +509,7 @@ test('npm run bench and CLI bench execute with --iterations 50 --json and packag
   assert.equal(cliBench.status, 0, cliBench.stderr);
   const cliBenchData = JSON.parse(cliBench.stdout);
   assert.equal(cliBenchData.meta.iterations, 50);
-  assert.equal(cliBenchData.catalogSweep.themeCount, 26);
+  assert.equal(cliBenchData.catalogSweep.themeCount, expectedTotal);
 
   // Reject invalid --iterations
   assert.equal(runCli(['bench', '--iterations', '0']).status, 1);

@@ -505,3 +505,62 @@ test('launch with real probeHost selects the Insiders DevToolsActivePort when In
   assert.equal(stableResult.port, stablePort);
   assert.equal('appPath' in stableResult, false);
 });
+
+test('doctor fixHints mode inspects real host states and emits OS-specific copy-paste commands without side effects', async t => {
+  const dir = await directory(t);
+  const absentDir = join(dir, 'no-touch');
+
+  // Default runDoctor keeps backward-compatible JSON schema (no fixHints/diagnostics)
+  const baseline = await runDoctor({
+    userDir: absentDir,
+    platform: 'darwin',
+    exists: () => false,
+    probe: () => unreachable,
+  });
+  assert.equal('fixHints' in baseline, false);
+  assert.equal('diagnostics' in baseline.hosts[0], false);
+  assert.equal('fixHints' in baseline.hosts[0], false);
+  assert.doesNotMatch(formatDoctorReport(baseline), /Fix hints/);
+
+  // Cross-platform fixHints checks (darwin, win32, linux) remain strictly read-only
+  for (const [platform, appPath, expectedCmdPattern] of [
+    ['darwin', '/Applications/ChatGPT.app', /open -a \/Applications\/ChatGPT\.app --args --remote-debugging-port=9223/],
+    ['win32', 'C:\\Users\\Ada\\AppData\\Local\\Programs\\OpenAI\\ChatGPT\\ChatGPT.exe', /& "C:\\Users\\Ada\\AppData\\Local\\Programs\\OpenAI\\ChatGPT\\ChatGPT\.exe" --remote-debugging-port=9223/],
+    ['linux', '/opt/ChatGPT/chatgpt', /\/opt\/ChatGPT\/chatgpt --remote-debugging-port=9223/],
+  ]) {
+    const report = await runDoctor({
+      target: 'codex',
+      userDir: absentDir,
+      platform,
+      fixHints: true,
+      env: platform === 'win32'
+        ? { LOCALAPPDATA: 'C:\\Users\\Ada\\AppData\\Local' }
+        : { PATH: '/usr/local/bin' },
+      exists: p => p === appPath,
+      probe: () => unreachable,
+      isRunning: () => false,
+      inspectAutostart: () => ({
+        installed: false,
+        running: false,
+        matchesUserDir: false,
+        targets: [],
+        servicePath: '',
+        error: null,
+      }),
+    });
+    assert.equal(report.platform, platform);
+    const [host] = report.hosts;
+    assert.equal(host.diagnostics.appInstalled, true);
+    assert.equal(host.diagnostics.cdpStatus, 'not-running');
+    assert.equal(host.diagnostics.savedRecipeStatus, 'missing');
+    assert.equal(host.diagnostics.autostartStatus, 'not-installed');
+    const allCommands = host.fixHints.flatMap(h => h.commands).join('\n');
+    assert.match(allCommands, expectedCmdPattern);
+    assert.match(allCommands, /agent-bubbles launch --target codex/);
+    assert.match(allCommands, /agent-bubbles install-autostart --target codex/);
+    assert.match(formatDoctorReport(report), /Fix hints \(/);
+  }
+
+  // Must not have created absentDir
+  assert.deepEqual(await readdir(dir), []);
+});

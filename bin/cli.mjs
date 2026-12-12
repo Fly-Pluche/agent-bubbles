@@ -2,10 +2,12 @@
 import { parseArgs } from 'node:util';
 import { writeFile } from 'node:fs/promises';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { release as osRelease } from 'node:os';
 import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildArtifacts, compileThemeCss, getThemePackManifest, resolveCompileRecipe } from '../src/core/compile.mjs';
 import { auditRecipeContrast, contrastRatio, parseHexColor, suggestReadableAccent } from '../src/core/contrast.mjs';
+import { exportNativeTheme } from '../src/core/native-theme.mjs';
 import { BUILTIN_PRESETS, normalizeRecipe } from '../src/core/recipe.mjs';
 import { validateRecipe } from '../src/core/validate.mjs';
 import { matchModel } from '../src/modules/mascot/matcher.mjs';
@@ -14,7 +16,7 @@ import { assertOutsideAppBundle, atomicWrite } from '../src/adapters/atomic-writ
 import { createBackup, listBackups, restoreBackup } from '../src/adapters/backup.mjs';
 import { injectIntoHost } from '../src/adapters/cdp.mjs';
 import { defaultUserDir, desktopHost } from '../src/adapters/desktop-files.mjs';
-import { getHost, TARGETS } from '../src/adapters/hosts.mjs';
+import { getHost, HOSTS, TARGETS } from '../src/adapters/hosts.mjs';
 import { moduleFlags, optionsFromFlags } from '../src/core/cli-flags.mjs';
 import { runDoctor, formatDoctorReport } from '../src/adapters/doctor.mjs';
 import { launchHost, resolveLaunchCommand } from '../src/adapters/launch.mjs';
@@ -27,8 +29,9 @@ const themeFlags = ['recipe', 'preset', 'skin', 'persona', 'mode', 'status', 'sn
 const bundleFlags = ['lean', 'bundle-all-modules'];
 const commands = {
   list: [],
+  info: ['json'],
   themes: ['json'],
-  doctor: ['target', 'port', 'port-file', 'user-dir', 'json'],
+  doctor: ['target', 'port', 'port-file', 'user-dir', 'app-path', 'fix-hint', 'json'],
   setup: [...themeFlags, ...bundleFlags, 'target', 'user-dir', 'backup', 'app-path', 'dry-run', 'json'],
   backup: ['user-dir', 'out', 'json'],
   restore: ['from', 'user-dir', 'dry-run', 'json'],
@@ -43,7 +46,8 @@ const commands = {
   build: [...themeFlags, ...bundleFlags, 'out', 'target'],
   'export-css': [...themeFlags, ...bundleFlags, 'target', 'out'],
   'export-recipe': [...themeFlags, 'out'],
-  'export-native': [...themeFlags, 'target', 'out'],
+  'export-native': [...themeFlags, 'target', 'format', 'out', 'json', 'name', 'slug'],
+  bench: ['iterations', 'json'],
   preview: ['port'],
   'install-codex-theme': [...themeFlags, ...bundleFlags, 'user-dir'],
   'uninstall-codex-theme': ['user-dir'],
@@ -53,8 +57,10 @@ const commands = {
 
 function help() {
   console.log('agent-bubbles <command> [options]\n\n' + Object.keys(commands).join(' | ') +
-    '\n\n  themes [--json]                      Browse built-in presets and example recipes with WCAG grades.' +
-    '\n  doctor [--target <host>] [--json]     Check Node, installed apps, saved themes and connections.' +
+    '\n\n  info [--json]                        Show version, environment, targets, theme catalog and export formats.' +
+    '\n  themes [--json]                      Browse built-in presets and example recipes with WCAG grades.' +
+    '\n  doctor [--target <host>] [--fix-hint] [--json]  Check Node, installed apps, saved themes and connections.' +
+    '\n    --fix-hint adds OS-specific, copy-pasteable next commands without modifying any files.' +
     '\n  setup [--target <host>] [--backup]   Auto-detect installed clients, back up and apply a theme.' +
     '\n    Supports --preset, --recipe, --user-dir, --app-path, --dry-run and --json.' +
     '\n  backup [--user-dir <dir>] [--out <dir>] [--json]  Create a SHA-256 verified backup snapshot.' +
@@ -76,8 +82,9 @@ function help() {
     '\n    Scaffold a schema-linked community theme JSON ready for validate --strict and audit.' +
     '\n  export-css [--preset <id>] [--recipe <file>] [--mode dark|light] [--out <file>] [--lean] [--mascot <mode>]' +
     '\n    Export standalone compiled CSS to stdout or safely to --out (add --mascot builtin-svg --lean for pure SVG).' +
-    '\n  export-native --target codex|opencode [--mode light|dark] [--out <file>]' +
-    '\n    Export native colors only (experimental). Defaults to Codex and the recipe mode, or dark for auto.' +
+    '\n  export-native [--format|--target ' + exportNativeTheme.formats.join('|') + '] [--mode dark|light] [--preset <id>] [--recipe <file>] [--out <file>] [--json]' +
+    '\n    Export static colors and design tokens for all 6 ecosystem formats (default: codex; auto mode resolves to dark).' +
+    '\n  bench [--iterations <n>] [--json]    Run the zero-dependency performance & bundle benchmark suite (source checkout).' +
     '\n\nRecipe options\n' + themeFlags.map(f => '--' + f).join(' ') +
     '\n\nBuild supports --out <dir>, --target ' + TARGETS.join('|') + ' and --lean.' +
     '\nExport JSON or CSS to stdout, or use --out <file>.\n' +
@@ -105,7 +112,7 @@ function wallpaperSource(value) {
 const positionalCommands = new Set(['validate', 'audit', 'init-theme']);
 const booleanFlags = new Set([
   'clean', 'clean-on-stop', 'json', 'no-inject', 'dry-run', 'auto-relaunch', 'defer-codex-theme',
-  'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'backup', 'strict', 'fix', 'force', 'all',
+  'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'backup', 'strict', 'fix', 'fix-hint', 'force', 'all',
   ...bundleFlags,
 ]);
 const PACKAGE_ROOT = resolve(fileURLToPath(new URL('../', import.meta.url)));
@@ -671,6 +678,128 @@ function resolveSchemaRef(targetPath) {
   return '../../schemas/recipe.schema.json';
 }
 
+const DEFAULT_WEB_SITES = Object.freeze([
+  Object.freeze({ id: 'chatgpt', name: 'ChatGPT', origin: 'https://chatgpt.com' }),
+  Object.freeze({ id: 'gemini', name: 'Gemini', origin: 'https://gemini.google.com' }),
+  Object.freeze({ id: 'claude', name: 'Claude', origin: 'https://claude.ai' }),
+  Object.freeze({ id: 'deepseek', name: 'DeepSeek', origin: 'https://chat.deepseek.com' }),
+  Object.freeze({ id: 'perplexity', name: 'Perplexity', origin: 'https://www.perplexity.ai' }),
+  Object.freeze({ id: 'grok', name: 'Grok', origin: 'https://grok.com' }),
+  Object.freeze({ id: 'qwen', name: 'Qwen', origin: 'https://chat.qwen.ai' }),
+]);
+
+const NATIVE_FORMAT_METADATA = Object.freeze({
+  codex: Object.freeze({ ecosystem: 'Codex Desktop', extension: '.theme.txt' }),
+  opencode: Object.freeze({ ecosystem: 'OpenCode TUI (V2)', extension: '.json' }),
+  vscode: Object.freeze({ ecosystem: 'VS Code / Cursor / Windsurf', extension: '.vscode.json' }),
+  zed: Object.freeze({ ecosystem: 'Zed Editor (v0.2.0)', extension: '.zed.json' }),
+  'css-vars': Object.freeze({ ecosystem: 'CSS Custom Properties', extension: '.tokens.css' }),
+  tailwind: Object.freeze({ ecosystem: 'Tailwind CSS v4 @theme', extension: '.tailwind.css' }),
+});
+
+async function loadSupportedWebSites() {
+  const controllerPath = join(PACKAGE_ROOT, 'extension', 'controller.mjs');
+  if (existsSync(controllerPath)) {
+    try {
+      const mod = await import(pathToFileURL(controllerPath).href);
+      if (Array.isArray(mod.SUPPORTED_ORIGINS) && mod.SUPPORTED_ORIGINS.length) {
+        return mod.SUPPORTED_ORIGINS.map(origin => {
+          const name = mod.HOST_LABELS?.[origin] ?? origin;
+          const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+          return { id, name, origin };
+        });
+      }
+    } catch {
+      // Fall back to static list when extension sources are unavailable (e.g. npm tarball).
+    }
+  }
+  return DEFAULT_WEB_SITES.map(site => ({ ...site }));
+}
+
+async function collectInfo() {
+  const pkg = JSON.parse(readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8'));
+  const manifest = getThemePackManifest();
+  const presets = Object.keys(BUILTIN_PRESETS);
+  const recipes = [];
+  if (existsSync(DEFAULT_RECIPES_DIR)) {
+    const files = readdirSync(DEFAULT_RECIPES_DIR, { withFileTypes: true })
+      .filter(entry => !entry.isDirectory() && entry.name.endsWith('.json'))
+      .map(entry => entry.name)
+      .sort();
+    for (const file of files) {
+      const loaded = readRecipeJsonFile(join(DEFAULT_RECIPES_DIR, file));
+      if (!loaded.ok || !loaded.data || typeof loaded.data !== 'object' || Array.isArray(loaded.data)) continue;
+      const slug = file.replace(/\.json$/, '');
+      const id = typeof loaded.data.meta?.id === 'string' && loaded.data.meta.id.trim() ? loaded.data.meta.id : slug;
+      recipes.push(id);
+    }
+  }
+  const desktopTargets = TARGETS.filter(id => id !== 'generic').map(id => {
+    const host = HOSTS[id];
+    return {
+      id: host.id,
+      name: host.name,
+      defaultPort: host.defaultPort,
+      compatibility: manifest.hostCompatibility?.[id] ?? null,
+    };
+  });
+  const webTargets = await loadSupportedWebSites();
+  const nativeExportFormats = exportNativeTheme.formats.map(id => ({
+    id,
+    ecosystem: NATIVE_FORMAT_METADATA[id]?.ecosystem ?? id,
+    extension: NATIVE_FORMAT_METADATA[id]?.extension ?? '',
+  }));
+
+  return {
+    name: pkg.name,
+    version: pkg.version,
+    schemaVersion: manifest.schemaVersion,
+    license: pkg.license ?? 'MIT',
+    environment: {
+      node: process.version,
+      nodeRequired: pkg.engines?.node ?? '>=22.13.0',
+      platform: process.platform,
+      arch: process.arch,
+      release: osRelease(),
+    },
+    targets: {
+      all: [...TARGETS],
+      desktop: desktopTargets,
+      web: webTargets,
+    },
+    catalog: {
+      total: presets.length + recipes.length,
+      presetsCount: presets.length,
+      recipesCount: recipes.length,
+      presets,
+      recipes,
+    },
+    nativeExportFormats,
+    personas: {
+      builtin: (manifest.personas ?? []).map(p => p.id),
+      additional: (manifest.modelBindings ?? []).map(m => m.id),
+    },
+  };
+}
+
+function formatInfoReport(info) {
+  const desktopList = info.targets.desktop
+    .map(t => `${t.id} (${t.name}${t.defaultPort ? ` :${t.defaultPort}` : ''})`)
+    .join(', ');
+  const webSites = info.targets.web.map(s => s.name).join(', ');
+  const formats = info.nativeExportFormats.map(f => f.id).join(', ');
+  const personas = `${info.personas.builtin.join(', ')}${info.personas.additional.length ? ` (+ ${info.personas.additional.join(', ')})` : ''}`;
+  return [
+    `Agent Bubbles v${info.version} (ThemeRecipe v${info.schemaVersion} · ${info.license})`,
+    `Environment:   Node ${info.environment.node} (requires ${info.environment.nodeRequired}) · ${info.environment.platform} ${info.environment.arch} (${info.environment.release})`,
+    `Desktop hosts: ${desktopList}`,
+    `Web targets:   generic SDK + ${info.targets.web.length} extension sites (${webSites})`,
+    `Theme catalog: ${info.catalog.total} themes (${info.catalog.presetsCount} built-in presets + ${info.catalog.recipesCount} example recipes)`,
+    `Native export: ${info.nativeExportFormats.length} formats (${formats})`,
+    `Personas:      ${personas}`,
+  ].join('\n');
+}
+
 function catalog() {
   const m = getThemePackManifest();
   const ids = list => list.map(item => item.id ?? item).join(', ');
@@ -691,14 +820,23 @@ async function main([command, ...args]) {
   const options = parseOptions(command, args);
   switch (command) {
     case 'list': return catalog();
+    case 'info': {
+      const data = await collectInfo();
+      console.log(options.json ? JSON.stringify(data, null, 2) : formatInfoReport(data));
+      break;
+    }
     case 'themes': {
       const data = collectThemesCatalog();
       console.log(options.json ? JSON.stringify(data, null, 2) : formatThemesCatalog(data));
       break;
     }
     case 'doctor': {
-      const report = await runDoctor(options);
-      console.log(options.json ? JSON.stringify(report, null, 2) : formatDoctorReport(report));
+      const { fixHint, ...doctorOptions } = options;
+      const report = await runDoctor({
+        ...doctorOptions,
+        ...(fixHint && { fixHints: true }),
+      });
+      console.log(options.json ? JSON.stringify(report, null, 2) : formatDoctorReport(report, { fixHints: Boolean(fixHint) }));
       if (!report.ok) process.exitCode = 1;
       break;
     }
@@ -1108,13 +1246,64 @@ async function main([command, ...args]) {
       break;
     }
     case 'export-native': {
-      const { exportNativeTheme } = await import('../src/core/native-theme.mjs');
-      const { target, out, ...theme } = options;
-      const { text } = exportNativeTheme(resolveCompileRecipe(theme), { target });
-      if (out) {
-        await writeFile(out, text);
-        console.log(resolve(out));
-      } else process.stdout.write(text + (text.endsWith('\n') ? '' : '\n'));
+      const { target, format, out, json, name, slug, ...theme } = options;
+      if (target !== undefined && format !== undefined && target !== format) {
+        throw new TypeError(`Conflicting --target "${target}" and --format "${format}". Pass only one or matching values.`);
+      }
+      const resolvedFormat = target ?? format;
+      let rawMeta;
+      if (typeof theme.recipe === 'string' && theme.basePreset === undefined && theme.skin === undefined) {
+        const loaded = readRecipeJsonFile(theme.recipe);
+        if (loaded.ok && loaded.data?.meta && typeof loaded.data.meta === 'object' && !Array.isArray(loaded.data.meta)) {
+          rawMeta = loaded.data.meta;
+        }
+      }
+      const compiledRecipe = resolveCompileRecipe(theme);
+      const recipeInput = rawMeta ? { ...compiledRecipe, meta: rawMeta } : compiledRecipe;
+      const exported = exportNativeTheme(recipeInput, {
+        ...(resolvedFormat !== undefined && { target: resolvedFormat }),
+        ...(name !== undefined && { name }),
+        ...(slug !== undefined && { slug }),
+      });
+      const written = out !== undefined
+        ? writeTextSafely(out, exported.text, { overwrite: true })
+        : null;
+      if (json) {
+        console.log(JSON.stringify({
+          format: exported.format,
+          mode: exported.mode,
+          filename: exported.filename,
+          mime: exported.mime,
+          text: exported.text,
+          colors: exported.colors,
+          ...(written && { out: written.path }),
+        }, null, 2));
+      } else if (written) {
+        console.log(written.path);
+      } else {
+        process.stdout.write(exported.text + (exported.text.endsWith('\n') ? '' : '\n'));
+      }
+      break;
+    }
+    case 'bench': {
+      const benchPath = join(PACKAGE_ROOT, 'scripts', 'benchmark.mjs');
+      if (!existsSync(benchPath)) {
+        throw new Error('The benchmark suite (scripts/benchmark.mjs) is only available in a source checkout.');
+      }
+      let iterations;
+      if (options.iterations !== undefined) {
+        if (!/^[1-9]\d*$/.test(options.iterations)) {
+          throw new RangeError(`Invalid --iterations value: ${options.iterations}. Expected a positive integer.`);
+        }
+        iterations = Number(options.iterations);
+      }
+      const { runBenchmarks, formatMarkdownReport } = await import(pathToFileURL(benchPath).href);
+      const result = await runBenchmarks(iterations !== undefined ? { iterations } : {});
+      if (options.json) {
+        console.log(JSON.stringify(result, null, 2));
+      } else {
+        process.stdout.write(formatMarkdownReport(result));
+      }
       break;
     }
     case 'preview': {

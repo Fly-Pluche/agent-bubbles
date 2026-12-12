@@ -4,11 +4,13 @@ import {
   authorQuery, authorShareUrl, authorSummary, collectionQuery, collectionShareUrl, parseMarketRoute,
 } from './market-share.mjs';
 import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
+import { swatchColors } from './swatches.mjs';
+import { mountCommandPalette } from './command-palette.mjs';
 
 const copy = {
   en: {
     title: 'Theme market', intro: 'Try a conversation, save your favorites or remix a theme in Studio.',
-    studio: 'Studio', submit: 'Submit a theme', search: 'Search themes, authors or models',
+    studio: 'Studio', commands: 'Commands', submit: 'Submit a theme', search: 'Search themes, authors or models',
     saved: 'Saved', either: 'All modes', dark: 'Dark', light: 'Light', mode: 'Preview mode',
     sort: 'Sort themes', curated: 'Recommended', latest: 'Newest', style: 'Style',
     all: 'All themes', space: 'Space', nature: 'Nature', glass: 'Glass', neon: 'Neon',
@@ -47,7 +49,7 @@ const copy = {
   },
   zh: {
     title: '主题市场', intro: '点开对话试玩，收藏喜欢的主题，或在工作台里改出自己的版本。',
-    studio: '工作台', submit: '投稿主题', search: '搜索主题、作者或模型',
+    studio: '工作台', commands: '命令面板', submit: '投稿主题', search: '搜索主题、作者或模型',
     saved: '收藏', either: '全部明暗', dark: '深色', light: '浅色', mode: '预览明暗',
     sort: '主题排序', curated: '编辑推荐', latest: '最新收录', style: '主题风格',
     all: '全部主题', space: '星空', nature: '自然', glass: '玻璃', neon: '霓虹',
@@ -414,6 +416,7 @@ function translate() {
   showContext();
   if ($('share-dialog').open) renderShareDialog();
   render();
+  commandPalette?.setLang(lang);
 }
 $('language').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; write('lang', lang); translate(); };
 $('appearance').onclick = () => {
@@ -454,4 +457,119 @@ $('reset').onclick = $('clear').onclick = () => {
   $('search').focus();
 };
 window.addEventListener('popstate', () => syncRoute(true));
+
+function buildMarketPaletteItems() {
+  const zh = lang === 'zh';
+  const nextMode = mode === 'dark' ? 'light' : 'dark';
+  const nextLang = zh ? 'en' : 'zh';
+  const actions = [
+    {
+      id: 'market-action-toggle-mode',
+      group: 'actions',
+      icon: nextMode === 'dark' ? 'moon' : 'sun',
+      title: zh
+        ? (nextMode === 'dark' ? '切换到深色外观' : '切换到浅色外观')
+        : (nextMode === 'dark' ? 'Switch to Dark Appearance' : 'Switch to Light Appearance'),
+      subtitle: zh ? '切换主题市场页面的明暗配色' : 'Toggle dark and light theme for Theme Market',
+      keywords: ['dark', 'light', 'mode', 'appearance', 'toggle', '深色', '浅色', '暗黑', '明暗'],
+      shortcut: nextMode === 'dark' ? 'Dark' : 'Light',
+      run: () => $('appearance').click(),
+    },
+    {
+      id: 'market-action-open-studio',
+      group: 'actions',
+      icon: 'studio',
+      title: zh ? '打开客制化工作台 (Studio)' : 'Open Customizer Studio',
+      subtitle: zh ? '进入工作台自定义材质、动效与导出配方' : 'Customize materials, effects, and export recipes in Studio',
+      keywords: ['studio', 'editor', 'customizer', 'workbench', '工作台', '客制化', '编辑'],
+      keepFocusAfter: true,
+      run: () => { location.assign('../'); },
+    },
+    {
+      id: 'market-action-toggle-saved',
+      group: 'actions',
+      icon: 'bookmark',
+      title: zh
+        ? (savedOnly ? '显示全部主题' : `只看收藏主题 (${saved.size})`)
+        : (savedOnly ? 'Show All Themes' : `Filter Saved Favorites (${saved.size})`),
+      subtitle: zh ? '切换仅浏览已收藏的主题' : 'Toggle filtering by your saved favorites',
+      keywords: ['saved', 'favorites', 'bookmarks', 'filter', '收藏', '书签', '筛选'],
+      run: () => $('saved').click(),
+    },
+    {
+      id: 'market-action-share-collection',
+      group: 'actions',
+      icon: 'link',
+      title: zh ? '分享收藏合集' : 'Share Saved Collection',
+      subtitle: zh ? '生成只包含公开主题编号的合集分享链接' : 'Create a public shareable link for your bookmarked themes',
+      keywords: ['share', 'collection', 'link', 'favorites', '分享', '合集', '链接'],
+      keepFocusAfter: true,
+      run: () => $('share').click(),
+    },
+    {
+      id: 'market-action-submit',
+      group: 'actions',
+      icon: 'plus',
+      title: zh ? '投稿社区主题' : 'Submit a Community Theme',
+      subtitle: zh ? '查看投稿步骤并打开 GitHub 投稿表单' : 'View submission checklist and open the GitHub form',
+      keywords: ['submit', 'contribute', 'publish', 'github', '投稿', '提交', '社区'],
+      keepFocusAfter: true,
+      run: () => $('submit').click(),
+    },
+    {
+      id: 'market-action-clear-filters',
+      group: 'actions',
+      icon: 'reset',
+      title: zh ? '清除全部筛选条件' : 'Clear All Filters',
+      subtitle: zh ? '重置搜索词、风格标签和明暗筛选' : 'Reset search query, style tags, and appearance filter',
+      keywords: ['clear', 'reset', 'all', 'filters', '清除', '重置', '筛选'],
+      run: () => $('clear').click(),
+    },
+    {
+      id: 'market-action-switch-lang',
+      group: 'actions',
+      icon: 'globe',
+      title: zh ? '切换界面语言为 English' : 'Switch Language to 中文',
+      subtitle: zh ? 'Switch Theme Market language to English' : '将主题市场切换为简体中文',
+      keywords: ['language', 'lang', 'english', 'chinese', 'zh', 'en', '语言', '中文', '英文'],
+      shortcut: nextLang === 'zh' ? '中文' : 'EN',
+      run: () => $('language').click(),
+    },
+  ];
+
+  const themes = THEME_PAGES.map(page => {
+    const tagList = page.tags.map(value => copy[lang][value] || value).join(' · ');
+    const altTitle = zh ? page.title : page.titleZh;
+    return {
+      id: 'market-theme-' + page.slug,
+      group: 'themes',
+      title: name(page),
+      subtitle: `${altTitle} · ${tagList}`,
+      keywords: [
+        page.title, page.titleZh, page.id, page.slug, page.author, page.previewMode, page.previewPersona,
+        page.description, ...page.tags.flatMap(value => [value, copy.en[value], copy.zh[value]]),
+      ],
+      swatch: swatchColors(page.id, page.sourceSlug || page.id),
+      badge: page.previewMode === 'dark' ? (zh ? '深色' : 'Dark') : (zh ? '浅色' : 'Light'),
+      badgeTone: 'muted',
+      keepFocusAfter: true,
+      run: event => {
+        if (event?.shiftKey) {
+          const btn = document.querySelector(`[data-remix="${page.slug}"]`);
+          if (btn) { btn.click(); return; }
+        }
+        location.assign(previewUrl(page));
+      },
+    };
+  });
+
+  return [...actions, ...themes];
+}
+
+const commandPalette = mountCommandPalette({
+  trigger: $('cmdk'),
+  getLang: () => lang,
+  getItems: buildMarketPaletteItems,
+});
+
 translate();

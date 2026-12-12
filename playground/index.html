@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/playground/share-card.css">
   <link rel="stylesheet" href="/playground/ai-theme.css">
   <link rel="stylesheet" href="/playground/quick-edit.css">
+  <link rel="stylesheet" href="/playground/command-palette.css">
 </head>
 <body>
   <aside id="fallback" hidden><h1>Agent Bubbles Studio</h1><p>Run <code>npm run preview</code> in your local checkout and open the address printed in the terminal.</p><p id="load-error"></p></aside>
@@ -24,6 +25,11 @@
           <a href="/themes/sakura/" data-i18n="tryThemes">Try themes</a>
           <a href="https://github.com/Fly-Pluche/agent-bubbles" rel="noreferrer" target="_blank">GitHub ↗</a>
         </nav>
+        <button type="button" id="cmdk-trigger" class="ab-cmdk-trigger" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
+          <svg class="ab-cmdk-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span class="ab-cmdk-trigger-label" data-i18n="commandPalette">Commands</span>
+          <kbd class="ab-cmdk-kbd">⌘K</kbd>
+        </button>
         <fieldset class="mode" aria-label="Language"><legend class="sr" data-i18n="langLegend">Language</legend>
           <label><input type="radio" name="lang" value="zh"><span>中文</span></label>
           <label><input type="radio" name="lang" value="en"><span>EN</span></label>
@@ -57,6 +63,7 @@
         <button type="button" id="share-link" data-i18n="shareLink">Share link</button>
         <button type="button" id="share-card-open" aria-haspopup="dialog" data-i18n="shareCard">Create card</button>
         <button type="button" id="ai-theme-open" aria-haspopup="dialog">AI theme</button>
+        <button type="button" id="surprise-remix" data-i18n="surpriseMe">Surprise me</button>
         <button type="button" id="import" data-i18n="importRecipe">Import recipe</button><input type="file" id="recipe-file" accept=".json,application/json" hidden>
         <button type="button" data-export data-i18n="exportRecipe">Export recipe</button>
         <button type="button" id="export-colors" aria-haspopup="dialog" data-i18n="exportColors">Export colors</button>
@@ -114,6 +121,11 @@
             <label class="active-model"><span data-i18n="previewStatus">Preview status</span> <select id="preview-status"></select></label>
             <button type="button" id="toggle-zen" aria-pressed="false" data-i18n="zenMode">Zen mode</button>
             <button type="button" id="compare-before" aria-pressed="false" disabled data-i18n="compareBefore">Hold to compare</button>
+            <div id="contrast-pill" class="contrast-pill" data-grade="AAA" role="status" aria-live="polite">
+              <span class="contrast-dot" aria-hidden="true"></span>
+              <span id="contrast-label">AAA · 12.0:1</span>
+              <button type="button" id="contrast-fix" class="contrast-fix" hidden data-i18n="fixContrast">Fix contrast</button>
+            </div>
           </header>
           <div id="quick-edit-mount"></div>
           <div id="chat" class="chat">
@@ -149,17 +161,36 @@ engine.<b>setTypingFx</b>({ effect: <em id="sample-typing"></em> })</code></pre>
           <button type="button" id="uninstall-live" data-local-only data-i18n="uninstallLive">Uninstall</button>
           <button type="button" data-export data-i18n="exportRecipeJson">Export recipe.json</button>
         </div></div>
-        <div id="launch-instructions" hidden>
-          <p id="launch-hint" data-i18n="launchHint">Quit the desktop app, then launch it with local debugging enabled.</p>
-          <div class="command-box"><code id="launch-command"></code><button type="button" data-copy="launch-command" aria-describedby="launch-hint" data-i18n="copyCommand">Copy command</button></div>
+        <div id="install-tabs" class="install-tabs" role="tablist" aria-label="Install and export formats">
+          <button type="button" role="tab" id="tab-cli" aria-selected="true" aria-controls="panel-cli" data-install-tab="cli" data-i18n="tabCli">Desktop CLI</button>
+          <button type="button" role="tab" id="tab-embed" aria-selected="false" aria-controls="panel-embed" tabindex="-1" data-install-tab="embed" data-i18n="tabEmbed">Web Embed (ESM / CSS)</button>
+          <button type="button" role="tab" id="tab-json" aria-selected="false" aria-controls="panel-json" tabindex="-1" data-install-tab="json" data-i18n="tabJson">Recipe JSON</button>
         </div>
-        <p id="cli-hint" data-i18n="cliHint">Run the command in a macOS/Linux shell or Windows PowerShell to install this recipe.</p>
-        <div class="command-box"><code id="command"></code><button type="button" id="copy" data-copy="command" aria-describedby="cli-hint" data-i18n="copyCommand">Copy command</button></div>
-        <div id="standalone-instructions">
-          <p id="standalone-hint" data-i18n="standaloneHint">Apply through standalone CDP to a running Antigravity debug session.</p>
-          <div class="command-box"><code id="standalone-command"></code><button type="button" data-copy="standalone-command" aria-describedby="standalone-hint" data-i18n="copyCommand">Copy command</button></div>
+        <div id="panel-cli" class="install-panel" role="tabpanel" aria-labelledby="tab-cli">
+          <div id="launch-instructions" hidden>
+            <p id="launch-hint" data-i18n="launchHint">Quit the desktop app, then launch it with local debugging enabled.</p>
+            <div class="command-box"><code id="launch-command"></code><button type="button" data-copy="launch-command" aria-describedby="launch-hint" data-i18n="copyCommand">Copy command</button></div>
+          </div>
+          <p id="cli-hint" data-i18n="cliHint">Run the command in a macOS/Linux shell or Windows PowerShell to install this recipe.</p>
+          <div class="command-box"><code id="command"></code><button type="button" id="copy" data-copy="command" aria-describedby="cli-hint" data-i18n="copyCommand">Copy command</button></div>
+          <div id="standalone-instructions">
+            <p id="standalone-hint" data-i18n="standaloneHint">Apply through standalone CDP to a running Antigravity debug session.</p>
+            <div class="command-box"><code id="standalone-command"></code><button type="button" data-copy="standalone-command" aria-describedby="standalone-hint" data-i18n="copyCommand">Copy command</button></div>
+          </div>
         </div>
-        <details id="recipe-source"><summary><span data-i18n="viewRecipeJson">View recipe.json</span> <small id="recipe-size" hidden></small></summary><pre id="json" tabindex="0"></pre></details>
+        <div id="panel-embed" class="install-panel" role="tabpanel" aria-labelledby="tab-embed" hidden>
+          <p id="embed-hint" data-i18n="embedHint">Drop this zero-dependency ESM + CSS snippet into any web chat app to render your designed theme.</p>
+          <div class="embed-box">
+            <div class="embed-box-bar">
+              <span class="embed-lang">ESM + CSS</span>
+              <button type="button" id="copy-embed" data-copy="embed-code" aria-describedby="embed-hint" data-i18n="copyEmbed">Copy embed</button>
+            </div>
+            <pre id="embed-code" tabindex="0"></pre>
+          </div>
+        </div>
+        <div id="panel-json" class="install-panel" role="tabpanel" aria-labelledby="tab-json" hidden>
+          <details id="recipe-source"><summary><span data-i18n="viewRecipeJson">View recipe.json</span> <small id="recipe-size" hidden></small></summary><div class="json-toolbar"><button type="button" id="copy-json" data-copy="json" data-i18n="copyJson">Copy JSON</button></div><pre id="json" tabindex="0"></pre></details>
+        </div>
       </section>
     </main>
   </div>

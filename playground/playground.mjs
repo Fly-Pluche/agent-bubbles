@@ -13,6 +13,13 @@ import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
 import { getHost } from '../src/adapters/hosts.mjs';
 import { I18N } from './i18n.mjs';
 import { mountQuickEdit } from './quick-edit.mjs';
+import { mountCommandPalette, isApplePlatform } from './command-palette.mjs';
+import {
+  evaluateRecipeContrast,
+  fixRecipeContrast,
+  generateHarmoniousRemix,
+  buildWebEmbedSnippet,
+} from './remix.mjs';
 
 const isOnlineStudio = document.documentElement.dataset.studioMode === 'online';
 const $ = id => document.getElementById(id);
@@ -449,7 +456,7 @@ const themeCards = THEME_PAGES.map(mix => {
   const tag = el('small');
   const meta = el('span');
   meta.append(name, tag);
-  const card = button('', async () => {
+  async function selectTheme() {
     const ticket = ++generation;
     const previous = recipe;
     draft.userEdited = true;
@@ -463,12 +470,13 @@ const themeCards = THEME_PAGES.map(mix => {
     } catch (error) {
       if (generation === ticket) notify(dict().importFailed(error.message), 'warning');
     }
-  });
+  }
+  const card = button('', selectTheme);
   card.className = 'my-theme-card';
   card.dataset.featured = mix.id;
   card.append(meta);
   $('featured-strip').append(card);
-  const item = { mix, name, tag, card, recipe: null };
+  const item = { mix, name, tag, card, recipe: null, select: selectTheme };
   async function fetchRecipe() {
     const loaded = await loadThemePage(mix);
     recipeOrigins.set(loaded, mix.slug);
@@ -888,6 +896,8 @@ function applyLocale() {
   if ($('ai-undo')) {
     $('ai-undo').textContent = lang === 'zh' ? '撤销刚应用的 AI 主题' : 'Undo AI theme';
   }
+  if ($('surprise-remix')) $('surprise-remix').title = t.surpriseTitle;
+  if ($('install-tabs')) $('install-tabs').setAttribute('aria-label', t.installTabsLabel);
   $('message').dataset.placeholder = t.composerPlaceholder;
   for (const { id, titleEl, subEl } of panelRefs) {
     titleEl.textContent = t.panels[id][0];
@@ -912,6 +922,7 @@ function applyLocale() {
   add.textContent = t.labels.addModelRuleBtn;
   modelSignature = '';
   quickEdit?.setLang(lang);
+  commandPalette?.setLang(lang);
   refresh();
 }
 for (const radio of document.querySelectorAll('[name=lang]')) {
@@ -986,7 +997,9 @@ function refresh() {
     }
   }
   quickEdit?.sync();
+  updateContrastBadge();
   refreshCommands();
+  if ($('embed-code')) $('embed-code').textContent = buildWebEmbedSnippet(recipe, { lang });
   if ($('recipe-source').open) $('json').textContent = JSON.stringify(recipe, null, 2);
 }
 const customPorts = new Map();
@@ -1315,19 +1328,20 @@ $('color-copy').addEventListener('click', async () => {
 $('color-download').addEventListener('click', () => {
   downloadText(palette.text, palette.filename);
 });
-for (const button of document.querySelectorAll('[data-copy]')) button.addEventListener('click', async () => {
-  const code = $(button.dataset.copy);
+for (const copyBtn of document.querySelectorAll('[data-copy]')) copyBtn.addEventListener('click', async () => {
+  const code = $(copyBtn.dataset.copy);
+  const restoreKey = copyBtn.dataset.i18n || 'copyCommand';
   try {
     await navigator.clipboard.writeText(code.textContent);
-    button.textContent = dict().copied;
-    setTimeout(() => { button.textContent = dict().copyCommand; }, 1300);
+    copyBtn.textContent = dict().copied;
+    setTimeout(() => { copyBtn.textContent = dict()[restoreKey] || dict().copyCommand; }, 1300);
   } catch {
     const range = document.createRange();
     range.selectNodeContents(code);
     const selection = getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
-    notify(dict().copyFallback);
+    notify(copyBtn.id === 'copy-embed' ? dict().embedCopyFallback : dict().copyFallback);
   }
 });
 // Handle editing after the hub has captured the caret and emitted its send signal.
@@ -1494,6 +1508,330 @@ const quickEdit = mountQuickEdit({
   getLang: () => lang,
   compareButton,
   onActiveChange: role => syncSample(recipe, role),
+});
+
+let lastRemixMood = null;
+let latestContrast = null;
+
+function effectivePreviewMode() {
+  return recipe.mode === 'light' || recipe.mode === 'dark' ? recipe.mode : previewState.mode;
+}
+
+function effectivePreviewPersona() {
+  return recipe.persona !== 'auto' ? recipe.persona : previewState.persona;
+}
+
+function updateContrastBadge() {
+  const pill = $('contrast-pill');
+  const label = $('contrast-label');
+  const fixBtn = $('contrast-fix');
+  if (!pill || !label || !fixBtn) return;
+  const result = evaluateRecipeContrast(recipe, {
+    mode: effectivePreviewMode(),
+    persona: effectivePreviewPersona(),
+  });
+  latestContrast = result;
+  const ratioText = result.ratio.toFixed(1);
+  const weakestRole = human(result.weakest?.role || 'user');
+  if (result.pass) {
+    const grade = result.grade === 'AAA' ? 'AAA' : 'AA';
+    pill.dataset.grade = grade;
+    label.textContent = `${grade} · ${ratioText}:1`;
+    pill.title = dict().contrastPassTitle(grade, ratioText, weakestRole);
+    fixBtn.hidden = true;
+  } else {
+    pill.dataset.grade = 'low';
+    label.textContent = dict().contrastLowLabel(ratioText);
+    pill.title = dict().contrastLowTitle(ratioText, weakestRole);
+    fixBtn.hidden = false;
+  }
+}
+
+function runFixContrast() {
+  const fixed = fixRecipeContrast(recipe, {
+    mode: effectivePreviewMode(),
+    persona: effectivePreviewPersona(),
+  });
+  if (!fixed.changed) return;
+  generation++;
+  commit({ recipe: fixed.recipe });
+  notify(dict().contrastFixed(fixed.before.ratio.toFixed(1), fixed.after.ratio.toFixed(1), fixed.after.grade), 'success');
+}
+
+function runSurpriseRemix() {
+  const { recipe: remixed, mood } = generateHarmoniousRemix(recipe, { avoidMood: lastRemixMood });
+  lastRemixMood = mood.id;
+  previewState.mode = mood.previewMode;
+  generation++;
+  commit({ recipe: remixed });
+  notify(dict().remixedNotice(lang === 'zh' ? mood.nameZh : mood.nameEn), 'success');
+}
+
+$('surprise-remix')?.addEventListener('click', runSurpriseRemix);
+$('contrast-fix')?.addEventListener('click', runFixContrast);
+
+const installTabs = [...document.querySelectorAll('#install-tabs [role="tab"]')];
+const installPanels = {
+  cli: $('panel-cli'),
+  embed: $('panel-embed'),
+  json: $('panel-json'),
+};
+
+function setInstallTab(tabName, focusTab = false) {
+  for (const tab of installTabs) {
+    const selected = tab.dataset.installTab === tabName;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    if (selected && focusTab) tab.focus();
+  }
+  for (const [key, panelNode] of Object.entries(installPanels)) {
+    if (panelNode) panelNode.hidden = key !== tabName;
+  }
+  if (tabName === 'embed' && $('embed-code')) {
+    $('embed-code').textContent = buildWebEmbedSnippet(recipe, { lang });
+  } else if (tabName === 'json' && $('recipe-source')) {
+    $('recipe-source').open = true;
+    $('json').textContent = JSON.stringify(recipe, null, 2);
+  }
+}
+
+for (const tab of installTabs) {
+  tab.addEventListener('click', () => setInstallTab(tab.dataset.installTab));
+}
+$('install-tabs')?.addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  const current = installTabs.indexOf(document.activeElement);
+  if (current < 0) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 0
+    : event.key === 'End' ? installTabs.length - 1
+      : (current + (event.key === 'ArrowRight' ? 1 : -1) + installTabs.length) % installTabs.length;
+  setInstallTab(installTabs[next].dataset.installTab, true);
+});
+
+async function copyEmbedFromPalette() {
+  const snippet = buildWebEmbedSnippet(recipe, { lang });
+  if ($('embed-code')) $('embed-code').textContent = snippet;
+  try {
+    await navigator.clipboard.writeText(snippet);
+    notify(dict().embedCopied, 'success');
+  } catch {
+    setInstallTab('embed');
+    const code = $('embed-code');
+    if (code) {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      code.scrollIntoView({ block: 'nearest' });
+    }
+    notify(dict().embedCopyFallback);
+  }
+}
+
+const TAG_COPY = {
+  space: ['Space', '星空'], nature: ['Nature', '自然'], glass: ['Glass', '玻璃'],
+  neon: ['Neon', '霓虹'], cozy: ['Cozy', '治愈'], minimal: ['Minimal', '极简'],
+  pixel: ['Pixel', '像素'], typing: ['Typing', '打字特效'],
+};
+
+function buildStudioPaletteItems() {
+  const zh = lang === 'zh';
+  const apple = isApplePlatform();
+  const nextMode = previewState.mode === 'dark' ? 'light' : 'dark';
+  const nextLang = zh ? 'en' : 'zh';
+  const marketHref = document.querySelector('.studio-links a[data-i18n="market"]')?.href || '/market/';
+  const canUndo = !$('undo-recipe').disabled;
+  const canRedo = !$('redo-recipe').disabled;
+
+  const actions = [];
+  if (latestContrast && !latestContrast.pass) {
+    actions.push({
+      id: 'action-fix-contrast',
+      group: 'actions',
+      priority: 40,
+      icon: 'contrast',
+      title: zh ? '自动提升对比度 (WCAG AA)' : 'Fix Low Contrast (WCAG AA)',
+      subtitle: zh
+        ? `当前 ${latestContrast.ratio.toFixed(1)}:1，点击自动调整至 ≥ 4.5:1`
+        : `Currently ${latestContrast.ratio.toFixed(1)}:1 — auto-adjust to ≥ 4.5:1`,
+      keywords: ['contrast', 'wcag', 'aa', 'aaa', 'fix', 'a11y', '对比度', '提对比', '无障碍'],
+      badge: zh ? '建议优化' : 'Low contrast',
+      badgeTone: 'warning',
+      run: () => runFixContrast(),
+    });
+  }
+
+  actions.push(
+    {
+      id: 'action-surprise-remix',
+      group: 'actions',
+      icon: 'sparkle',
+      title: zh ? '随机灵感混搭 (Surprise Me)' : 'Surprise Me · Harmonious Remix',
+      subtitle: zh ? '生成和谐配色、背景与打字特效组合（支持撤销）' : 'Generate a cohesive palette, backdrop & typing FX mix',
+      keywords: ['surprise', 'remix', 'random', 'inspire', '随机', '灵感', '混搭'],
+      run: () => runSurpriseRemix(),
+    },
+    {
+      id: 'action-toggle-mode',
+      group: 'actions',
+      icon: nextMode === 'dark' ? 'moon' : 'sun',
+      title: zh
+        ? (nextMode === 'dark' ? '切换到深色模式' : '切换到浅色模式')
+        : (nextMode === 'dark' ? 'Switch to Dark Mode' : 'Switch to Light Mode'),
+      subtitle: zh ? '切换工作台与实时预览的明暗外观' : 'Toggle light and dark appearance in Studio preview',
+      keywords: ['dark', 'light', 'theme', 'mode', 'appearance', 'toggle', '深色', '浅色', '暗黑', '明暗', '切换'],
+      shortcut: nextMode === 'dark' ? 'Dark' : 'Light',
+      run: () => {
+        previewState.mode = nextMode;
+        refresh();
+      },
+    },
+    {
+      id: 'action-undo',
+      group: 'actions',
+      icon: 'undo',
+      title: zh ? '撤销主题编辑' : 'Undo Theme Edit',
+      subtitle: zh ? '恢复上一次主题修改' : 'Revert the previous recipe change',
+      keywords: ['undo', 'revert', 'back', 'history', '撤销', '回退'],
+      shortcut: apple ? '⌘Z' : 'Ctrl Z',
+      disabled: !canUndo,
+      run: () => moveHistory(false),
+    },
+    {
+      id: 'action-redo',
+      group: 'actions',
+      icon: 'redo',
+      title: zh ? '重做主题编辑' : 'Redo Theme Edit',
+      subtitle: zh ? '重新应用已撤销的修改' : 'Re-apply the last undone edit',
+      keywords: ['redo', 'forward', 'history', '重做', '恢复'],
+      shortcut: apple ? '⇧⌘Z' : 'Ctrl Y',
+      disabled: !canRedo,
+      run: () => moveHistory(true),
+    },
+    {
+      id: 'action-ai-theme',
+      group: 'actions',
+      icon: 'wand',
+      title: zh ? '打开 AI 设计主题' : 'Open AI Theme Designer',
+      subtitle: zh ? '用自然语言描述生成主题配方' : 'Design a theme recipe from a plain-language prompt',
+      keywords: ['ai', 'prompt', 'generate', 'designer', '设计', '生成'],
+      keepFocusAfter: true,
+      run: () => $('ai-theme-open')?.click(),
+    },
+    {
+      id: 'action-desktop-setup',
+      group: 'actions',
+      icon: 'desktop',
+      title: zh ? '打开桌面端安装向导' : 'Open Desktop Setup',
+      subtitle: zh ? '一键应用到 Antigravity、Codex 或 DSH Harness' : 'Apply to Antigravity, Codex Desktop, or DSH Harness',
+      keywords: ['desktop', 'setup', 'install', 'antigravity', 'codex', 'dsh', '桌面', '安装'],
+      keepFocusAfter: true,
+      run: () => $('desktop-setup')?.click(),
+    },
+    {
+      id: 'action-share-card',
+      group: 'actions',
+      icon: 'card',
+      title: zh ? '打开分享展示卡' : 'Open Share Card',
+      subtitle: zh ? '生成高清 PNG 主题海报卡片' : 'Generate a shareable PNG theme showcase card',
+      keywords: ['share', 'card', 'poster', 'png', 'image', '展示卡', '海报', '分享'],
+      keepFocusAfter: true,
+      run: () => $('share-card-open')?.click(),
+    },
+    {
+      id: 'action-share-link',
+      group: 'actions',
+      icon: 'link',
+      title: zh ? '复制主题分享链接' : 'Copy Shareable Theme Link',
+      subtitle: zh ? '生成紧凑短链接分享给他人试玩' : 'Encode the current recipe into a shareable URL',
+      keywords: ['share', 'link', 'url', 'copy', '分享', '链接'],
+      run: () => $('share-link')?.click(),
+    },
+    {
+      id: 'action-copy-embed',
+      group: 'actions',
+      icon: 'code',
+      title: zh ? '复制 Web 嵌入代码 (ESM / CSS)' : 'Copy Web Embed Code (ESM / CSS)',
+      subtitle: zh ? '零依赖 ESM + CSS 片段，直接粘贴进你的 Web 应用' : 'Zero-dependency ESM + CSS snippet for your web app',
+      keywords: ['embed', 'code', 'esm', 'css', 'sdk', 'web', 'snippet', 'copy', '嵌入', '代码', '复制'],
+      run: () => copyEmbedFromPalette(),
+    },
+    {
+      id: 'action-export-json',
+      group: 'actions',
+      icon: 'download',
+      title: zh ? '导出 Recipe JSON' : 'Export Recipe JSON',
+      subtitle: zh ? '下载当前主题的完整 recipe.json 文件' : 'Download the current theme as recipe.json',
+      keywords: ['export', 'json', 'recipe', 'download', 'file', '导出', '配方', '下载'],
+      run: () => downloadText(JSON.stringify(recipe, null, 2) + '\n', 'recipe.json'),
+    },
+    {
+      id: 'action-toggle-zen',
+      group: 'actions',
+      icon: 'zen',
+      title: zh ? '切换专注模式 (Zen)' : 'Toggle Zen Mode',
+      subtitle: zh ? '临时隐藏装饰与粒子，专注阅读对话' : 'Temporarily quiet ornaments and particles in preview',
+      keywords: ['zen', 'focus', 'quiet', '专注', '静音'],
+      run: () => engine.toggleZen(),
+    },
+    {
+      id: 'action-switch-lang',
+      group: 'actions',
+      icon: 'globe',
+      title: zh ? '切换界面语言为 English' : 'Switch Language to 中文',
+      subtitle: zh ? 'Switch Studio language to English' : '将工作台界面切换为简体中文',
+      keywords: ['language', 'lang', 'chinese', 'english', 'zh', 'en', 'i18n', '语言', '中文', '英文'],
+      shortcut: nextLang === 'zh' ? '中文' : 'EN',
+      run: () => {
+        lang = nextLang;
+        try { localStorage.setItem(LANG_KEY, lang); } catch {}
+        applyLocale();
+        refreshHostStatus();
+      },
+    },
+    {
+      id: 'action-open-market',
+      group: 'actions',
+      icon: 'market',
+      title: zh ? '打开主题市场' : 'Open Theme Market',
+      subtitle: zh ? '浏览全部 20 套主题、收藏并分享合集' : 'Browse all 20 themes, save favorites, and share collections',
+      keywords: ['market', 'gallery', 'browse', 'themes', 'store', '主题市场', '市场', '浏览'],
+      keepFocusAfter: true,
+      run: () => { location.assign(marketHref); },
+    },
+  );
+
+  const themes = themeCards.map(item => {
+    const { mix, recipe: loaded } = item;
+    const active = Boolean(loaded && sameValues(recipe, loaded));
+    const tagList = mix.tags.map(tag => (TAG_COPY[tag] ? TAG_COPY[tag][zh ? 1 : 0] : tag)).join(' · ');
+    const altTitle = zh ? mix.title : mix.titleZh;
+    return {
+      id: 'theme-' + mix.slug,
+      group: 'themes',
+      title: zh ? mix.titleZh : mix.title,
+      subtitle: `${altTitle} · ${tagList}`,
+      keywords: [
+        mix.title, mix.titleZh, mix.id, mix.slug, mix.previewMode, mix.previewPersona,
+        mix.description, ...mix.tags.flatMap(tag => [tag, ...(TAG_COPY[tag] || [])]),
+      ],
+      swatch: swatchColors(mix.id, loaded?.basePreset || mix.sourceSlug || mix.id),
+      active,
+      badge: active ? undefined : (mix.previewMode === 'dark' ? (zh ? '深色' : 'Dark') : (zh ? '浅色' : 'Light')),
+      badgeTone: 'muted',
+      run: () => item.select(),
+    };
+  });
+
+  return [...actions, ...themes];
+}
+
+const commandPalette = mountCommandPalette({
+  trigger: $('cmdk-trigger'),
+  getLang: () => lang,
+  getItems: buildStudioPaletteItems,
 });
 
 applyLocale();

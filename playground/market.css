@@ -172,6 +172,8 @@ dialog p { font-size: 14px }
   .brand i { width: 18px; height: 14px }
   .mast button { padding-inline: 6px; font-size: 13px }
   .mast a:not(.brand) { display: none }
+  #market-cmdk .ab-cmdk-trigger-label { display: none }
+  #market-cmdk { min-height: 34px; padding-inline: 7px; gap: 4px }
   .intro { flex-direction: column; align-items: stretch; gap: 15px; margin: 24px 0 9px }
   .intro p { margin-top: 6px; font-size: 14px }
   .search { width: 100%; min-width: 0; height: 43px }
@@ -196,7 +198,11 @@ dialog p { font-size: 14px }
 @media (max-width: 359px) {
   .brand i { display: none }
   .mast { gap: 2px }
-  .mast .brand { font-size: 14px }
+  .mast .brand { font-size: 13.5px }
+  .mast button { padding-inline: 5px; font-size: 11.5px; min-height: 32px }
+  #market-cmdk .ab-cmdk-icon { display: none }
+  #market-cmdk .ab-cmdk-kbd { padding: 1px 4px; font-size: 10px }
+  #market-appearance { padding-inline: 6px }
   .toolbar > :is(select,button) { padding-inline: 5px }
   .toolbar { gap: 4px }
   .sample { font-size: 13px }

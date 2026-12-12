@@ -8,7 +8,7 @@ Embed **Agent Bubbles** directly into any web chat application, Next.js 15 / Rea
 - [4. Engine Runtime API (`createBubbleEngine`)](#4-engine-runtime-api-createbubbleengine)
 - [5. Recipes, Schema Validation, Contrast Auditing, Diff & Universal Theme Importer](#5-recipes-schema-validation-contrast-auditing-diff--universal-theme-importer)
 - [6. Build-Time Compilation, Pure-SVG Builds & Host Integration (Node.js)](#6-build-time-compilation-pure-svg-builds--host-integration-nodejs)
-- [7. Portable Share Links & 9-Format Native Theme Export](#7-portable-share-links--9-format-native-theme-export)
+- [7. Portable Share Links, 12-Format Native Theme Export & Static `catalog.json` API](#7-portable-share-links-12-format-native-theme-export--static-catalogjson-api)
 - [8. Custom Personas, Model Routing & Standalone Effects](#8-custom-personas-model-routing--standalone-effects)
 - [9. Signals, Slots & Custom Host Adapters](#9-signals-slots--custom-host-adapters)
 - [10. TypeScript & JSON Schema IDE Workflow](#10-typescript--json-schema-ide-workflow)
@@ -213,7 +213,7 @@ createBubbleEngine(root, options = {})
 | `setPreset(id)` / `setSkin(id)` | Switches base preset (legacy `setSkin` preserves runtime state, personal avatars, and scope). |
 | `setScope(scope)` / `setMode(mode)` / `setPersona(persona)` / `setStatus(status)` | Convenience shorthands calling `update(...)`. |
 | `setSurface(s)` / `setBackdrop(b)` / `setTypingFx(fx)` / `setOrnaments(o)` / `setMascot(m)` / `setPolicy(p)` / `setCustomAvatars(a)` | Layer-level patch helpers calling `update(...)`. |
-| `destroy()` | Disconnects observers, removes all managed slots, destroys signals, and restores original host inline styles and attributes. |
+| `destroy()` | Disconnects observers, removes all managed slots, destroys signals, restores original host inline styles and attributes, and transitions the engine into a terminal `destroyed` state (subsequent `mount()`, `update()`, `setZen()`, or timer callbacks are guaranteed safe no-ops). |
 
 ---
 
@@ -246,7 +246,7 @@ import {
 } from 'agent-bubbles/import-theme';
 import { REGISTRY } from 'agent-bubbles/registry';
 
-// Universal external theme importer (VS Code/Cursor JSONC, Zed v0.2.0, Base16 YAML/JSON, CSS/Tailwind @theme)
+// Universal external theme importer (7 formats: VS Code/Cursor JSONC, Zed v0.2.0, Base16 YAML/JSON, CSS/Tailwind @theme, Ghostty, Kitty, Alacritty)
 const source = `
   @theme {
     color-scheme: dark;
@@ -261,6 +261,9 @@ const imported = importExternalTheme(source, { format: 'auto', name: 'Emerald Mi
 if (imported.ok) {
   console.log(imported.format, imported.contrast.grade, imported.recipe);
 }
+
+// Terminal themes (Ghostty, Kitty, Alacritty) also auto-detect and round-trip symmetrically (180/180 across 30 themes × 3 formats × dark/light)
+const ghosttyImported = importExternalTheme('background = #1e1e2e\nforeground = #cdd6f4\ncursor-color = #cba6f7\n');
 
 // Structured, non-throwing validation with path-indexed errors, warnings & normalized output
 const result = validateRecipe(
@@ -305,7 +308,7 @@ if (!result.valid) {
 - **Ambient backdrops** (`REGISTRY.ambient`, 5 layers + `none`): `none` · `aurora-glow` · `aurora` · `fireflies` · `dot-grid` · `wallpaper`
 - **Backdrop particles** (`REGISTRY.backdrops`, 9 effects + `none`): `none` · `snowfall` · `sakura-rain` · `starlight` · `starship` · `whale-fall` · `tokyo-rain` · `kyoto-autumn` · `firefly-forest` · `liquid-glass`
 - **Typing FX** (`REGISTRY.typingFx`, 11 effects + `none`): `none` · `sparkles` · `sakura-burst` · `frost-melt` · `pixel-pop` · `neon-pulse` · `bubble-rise` · `maple-fall` · `prism` · `aurora-ribbon` · `matrix-glyph` · `ink-ripple`
-- **External theme importer formats** (`IMPORT_THEME_FORMATS`): `auto` · `vscode` · `zed` · `base16` · `css-vars`
+- **External theme importer formats** (`IMPORT_THEME_FORMATS`, `auto` + 7 concrete formats): `auto` · `vscode` · `zed` · `base16` · `css-vars` · `ghostty` · `kitty` · `alacritty`
 - **Diff layers** (`RECIPE_DIFF_LAYERS`): `core` · `surface` · `backdrop` · `typingFx` · `ornaments` · `mascot` · `models` · `policy`
 - **Other catalogs**: `REGISTRY.surfaces` (`shape`, `border`, `palette`, `colorSource`), `REGISTRY.anchors`, `REGISTRY.palettes`, `REGISTRY.ornaments`, `REGISTRY.mascot`, `REGISTRY.scopes`, `REGISTRY.restraints`.
 
@@ -391,7 +394,7 @@ const { css, js } = getCodexThemeIntegrationPayload({
 
 ---
 
-## 7. Portable Share Links & 9-Format Native Theme Export
+## 7. Portable Share Links, 12-Format Native Theme Export & Static `catalog.json` API
 
 ### Stateless URL Share Codec (`agent-bubbles/share`)
 
@@ -421,30 +424,111 @@ const decoded = await decodeShareRecipe(hash);
 
 Security invariants enforced by `decodeShareRecipe()`:
 - Rejects tokens exceeding `MAX_SHARE_TOKEN_CHARS` (`16384`), decompressed payloads exceeding `MAX_DECOMPRESSED_BYTES` (`65536` bytes), and JSON deeper than `MAX_JSON_DEPTH` (`10`).
+- Defends against prototype pollution (`checkStructure()` rejects `__proto__`, `constructor`, and `prototype` keys at any nesting depth) and normalizes unpadded base64url inputs safely.
 - Rejects any shared payload containing `wallpaper` or avatar images (`checkAssets`), and validates the decoded recipe with `normalizeRecipe(payload.r, { strict: true })`.
 - Studio itself formats canonical share URLs from `hash` using `shareLinkFor(hash, { currentUrl, online, shareBase })` in [`playground/share-link.mjs`](../playground/share-link.mjs).
 
-### 9-Format Native Theme & Token Export (`agent-bubbles/native-theme`)
+### 12-Format Native Theme & Token Export (`agent-bubbles/native-theme`)
 
-Export WCAG 2.1 AA-verified (`>= 4.5:1`) color palettes and design tokens (text-only—never reads or embeds image assets) across all **9 developer & terminal ecosystem formats** (`exportNativeTheme.formats`: `['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind', 'base16', 'ghostty', 'alacritty']`; see [`docs/native-themes.md`](native-themes.md)):
+Export WCAG 2.1 AA-verified (`>= 4.5:1`) color palettes and design tokens (text-only—never reads or embeds image assets) across all **12 developer & terminal ecosystem formats** (`exportNativeTheme.formats`: `['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind', 'base16', 'ghostty', 'alacritty', 'wezterm', 'kitty', 'warp']`; see [`docs/native-themes.md`](native-themes.md)):
 
 ```js
 import { exportNativeTheme } from 'agent-bubbles/native-theme';
 
 console.log(exportNativeTheme.formats);
-// => ['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind', 'base16', 'ghostty', 'alacritty']
+// => ['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind',
+//     'base16', 'ghostty', 'alacritty', 'wezterm', 'kitty', 'warp']
 
 const vscode = exportNativeTheme({ basePreset: 'cyber-neon', mode: 'dark' }, { target: 'vscode' });
-// vscode => { text: "{ \"workbench.colorCustomizations\": ... }", filename: "*.vscode.json", mime: "application/json; charset=utf-8", colors: {...} }
+// vscode => { target: 'vscode', format: 'vscode', mode: 'dark', filename: "*.vscode.json", mime: "application/json; charset=utf-8", text: "...", colors: {...} }
 
 const zed = exportNativeTheme({ basePreset: 'winter-snow', mode: 'dark' }, { target: 'zed' });
 const tailwind = exportNativeTheme({ basePreset: 'qq-chibi', mode: 'dark' }, { target: 'tailwind' });
 const cssVars = exportNativeTheme({ basePreset: 'kyoto-autumn', mode: 'light' }, { target: 'css-vars' });
-const ghostty = exportNativeTheme({ basePreset: 'cyber-neon', mode: 'dark' }, { target: 'ghostty' });
-const alacritty = exportNativeTheme({ basePreset: 'winter-snow', mode: 'dark' }, { target: 'alacritty' });
 const base16 = exportNativeTheme({ basePreset: 'sakura-breeze', mode: 'dark' }, { target: 'base16' }); // round-trips cleanly with importExternalTheme()
+const ghostty = exportNativeTheme({ basePreset: 'cyber-neon', mode: 'dark' }, { target: 'ghostty' }); // round-trips cleanly
+const alacritty = exportNativeTheme({ basePreset: 'winter-snow', mode: 'dark' }, { target: 'alacritty' }); // round-trips cleanly
+const wezterm = exportNativeTheme({ basePreset: 'cyber-neon', mode: 'dark' }, { target: 'wezterm' });
+const kitty = exportNativeTheme({ basePreset: 'imessage', mode: 'dark' }, { target: 'kitty' }); // round-trips cleanly
+const warp = exportNativeTheme({ basePreset: 'cyber-neon', mode: 'dark' }, { target: 'warp' });
 const codex = exportNativeTheme({ basePreset: 'winter-snow', mode: 'dark' }, { target: 'codex' });
 const opencode = exportNativeTheme({ basePreset: 'kyoto-autumn' }, { target: 'opencode', mode: 'light' });
+```
+
+Batch-export all 12 formats plus an `INDEX.txt` install guide into one directory via the CLI (`export-native --all`):
+
+```sh
+node bin/cli.mjs export-native catppuccin-mocha --all ./catppuccin-bundle --mode dark
+node bin/cli.mjs export-native examples/recipes/starship.json --all ./starship-bundle --mode light --json
+```
+
+### Static GitHub Pages Platform API (`<shareBase>/catalog.json`)
+
+Every static Studio build (`npm run build:studio`, implemented in [`scripts/build-studio.mjs`](../scripts/build-studio.mjs) and [`bin/studio-pages.mjs`](../bin/studio-pages.mjs)) publishes a zero-backend static JSON API and discovery bundle under `<shareBase>` (defaulting to `https://fly-pluche.github.io/agent-bubbles/` or `AGENT_BUBBLES_SHARE_BASE`):
+
+| Artifact | Endpoint | Contents |
+| --- | --- | --- |
+| **Catalog API** | `<shareBase>/catalog.json` | Machine-readable index (`schemaVersion: 1`) of all **30 themes** with dark/light swatches, WCAG 2.1 contrast scores, `#r=` share hashes, and CLI / Web Component snippets. |
+| **Per-Theme Recipes** | `<shareBase>/recipes/<slug>.json` | Strict normalized `ThemeRecipe v2` JSON files for all 30 themes. |
+| **SEO & Discovery** | `<shareBase>/sitemap.xml`, `<shareBase>/robots.txt` | **32-URL** XML sitemap (Studio root, Market, and all 30 `/themes/<slug>/` pages with `<lastmod>` and `<priority>`) plus `robots.txt` pointing to the canonical sitemap. |
+| **PWA & Canonical** | `<shareBase>/manifest.webmanifest`, `<shareBase>/icon.svg` | Standalone PWA manifest, maskable SVG icon, and `<link rel="canonical">` + `<meta name="theme-color">` across every page. |
+
+#### `catalog.json` Schema (`schemaVersion: 1`)
+
+```json
+{
+  "schemaVersion": 1,
+  "generator": "agent-bubbles",
+  "version": "0.1.0",
+  "baseUrl": "https://fly-pluche.github.io/agent-bubbles/",
+  "themeCount": 30,
+  "themes": [
+    {
+      "slug": "catppuccin-mocha",
+      "id": "catppuccin-mocha",
+      "title": "Catppuccin Mocha",
+      "titleZh": "卡布奇诺摩卡",
+      "description": "...",
+      "category": "classics",
+      "tags": ["classic", "dark", "..."],
+      "author": "Fly-Pluche",
+      "published": "2026-...",
+      "mode": "dark",
+      "persona": "claude",
+      "urls": {
+        "try": "https://fly-pluche.github.io/agent-bubbles/themes/catppuccin-mocha/",
+        "studio": "https://fly-pluche.github.io/agent-bubbles/#r=v1...",
+        "cover": "https://fly-pluche.github.io/agent-bubbles/playground/covers/catppuccin-mocha.svg",
+        "recipe": "https://fly-pluche.github.io/agent-bubbles/recipes/catppuccin-mocha.json"
+      },
+      "swatches": {
+        "dark": ["#1c1e2c", "#...", "#...", "#..."],
+        "light": ["#...", "#...", "#...", "#..."]
+      },
+      "accessibility": {
+        "passed": true,
+        "grade": "AA",
+        "minRatio": 4.8,
+        "dark": { "passed": true, "grade": "AAA", "minRatio": 9.1 },
+        "light": { "passed": true, "grade": "AA", "minRatio": 4.8 }
+      },
+      "snippets": {
+        "cli": "npx agent-bubbles apply catppuccin-mocha",
+        "webComponent": "<agent-bubbles-chat preset=\"catppuccin-mocha\"></agent-bubbles-chat>"
+      },
+      "shareHash": "#r=v1..."
+    }
+  ]
+}
+```
+
+Consume `<shareBase>/catalog.json` from any client or build script:
+
+```js
+const res = await fetch('https://fly-pluche.github.io/agent-bubbles/catalog.json');
+const catalog = await res.json(); // schemaVersion === 1, themeCount === 30
+const mocha = catalog.themes.find(t => t.slug === 'catppuccin-mocha');
+const recipe = await fetch(mocha.urls.recipe).then(r => r.json());
 ```
 
 ---
@@ -574,11 +658,11 @@ Verified against [`package.json`](../package.json) `exports`:
 | `agent-bubbles/validate` | Browser & Node | [`src/core/validate.mjs`](../src/core/validate.mjs) | `validateRecipe`, `VALIDATION_LIMITS` |
 | `agent-bubbles/contrast` | Browser & Node | [`src/core/contrast.mjs`](../src/core/contrast.mjs) | `auditRecipeContrast`, `contrastRatio`, `parseHexColor`, `relativeLuminance`, `suggestReadableAccent` |
 | `agent-bubbles/diff` | Browser & Node | [`src/core/diff.mjs`](../src/core/diff.mjs) | `RECIPE_DIFF_LAYERS`, `diffRecipes`, `summarizeRecipeDiff`, `applyRecipeDiff`, `formatRecipeDiffText` |
-| `agent-bubbles/import-theme` | Browser & Node | [`src/core/import-theme.mjs`](../src/core/import-theme.mjs) | `IMPORT_THEME_FORMATS`, `detectImportFormat`, `importExternalTheme` |
+| `agent-bubbles/import-theme` | Browser & Node | [`src/core/import-theme.mjs`](../src/core/import-theme.mjs) | `IMPORT_THEME_FORMATS` (`auto`, `vscode`, `zed`, `base16`, `css-vars`, `ghostty`, `kitty`, `alacritty`), `detectImportFormat`, `importExternalTheme` |
 | `agent-bubbles/presets` | Browser & Node | [`src/presets/index.mjs`](../src/presets/index.mjs) | `BUILTIN_PRESETS` |
 | `agent-bubbles/registry` | Browser & Node | [`src/core/registry.mjs`](../src/core/registry.mjs) | `REGISTRY`, `freezeCatalog` |
 | `agent-bubbles/share` | Browser & Node | [`src/core/share.mjs`](../src/core/share.mjs) | `encodeShareRecipe`, `decodeShareRecipe`, `SHARE_VERSION`, `MAX_SHARE_TOKEN_CHARS`, `MAX_DECOMPRESSED_BYTES`, `MAX_JSON_DEPTH` |
-| `agent-bubbles/native-theme` | Browser & Node | [`src/core/native-theme.mjs`](../src/core/native-theme.mjs) | `exportNativeTheme` (`.formats`: `codex`, `opencode`, `vscode`, `zed`, `css-vars`, `tailwind`, `base16`, `ghostty`, `alacritty`) |
+| `agent-bubbles/native-theme` | Browser & Node | [`src/core/native-theme.mjs`](../src/core/native-theme.mjs) | `exportNativeTheme` (`.formats`: `codex`, `opencode`, `vscode`, `zed`, `css-vars`, `tailwind`, `base16`, `ghostty`, `alacritty`, `wezterm`, `kitty`, `warp`) |
 | `agent-bubbles/detect` | Browser & Node | [`src/core/detect.mjs`](../src/core/detect.mjs) | `resolvePersona`, `normalizeStatus` |
 | `agent-bubbles/signals` | Browser & Node | [`src/core/signals.mjs`](../src/core/signals.mjs) | `createSignalHub` |
 | `agent-bubbles/slots` | Browser & Node | [`src/core/slots.mjs`](../src/core/slots.mjs) | `createSlotManager`, `isManagedNode`, `hasHostMutation` |

@@ -2,7 +2,7 @@
 
 <h1>Agent Bubbles</h1>
 
-<p><strong>零依赖、可组合的 AI 对话主题引擎。一份便携 JSON 配方，打通 12 大网页 AI 聊天、跨浏览器扩展、三大桌面客户端、13 项现代前端框架与模板，以及 9 大编辑器与终端配色生态。</strong></p>
+<p><strong>零依赖、可组合的 AI 对话主题引擎。一份便携 JSON 配方，打通 12 大网页 AI 聊天、跨浏览器扩展、三大桌面客户端、13 项现代前端框架与模板、12 大编辑器与终端配色导出生态，以及 7 格式外部主题一键导入。</strong></p>
 
 <h2><a href="https://fly-pluche.github.io/agent-bubbles/market/">立即免安装试玩 30 套主题 →</a></h2>
 
@@ -31,7 +31,8 @@
   <img src="https://img.shields.io/static/v1?label=Themes&message=30%20Live&color=8B5CF6&labelColor=363636" alt="30 Live Themes">
   <img src="https://img.shields.io/static/v1?label=Web%20Chats&message=12%20Sites%20MV3&color=0EA5E9&labelColor=363636" alt="12 Web Chat Sites MV3">
   <img src="https://img.shields.io/static/v1?label=Desktop&message=Antigravity%20%C2%B7%20Codex%20%C2%B7%20DSH&color=2B7FFF&labelColor=363636" alt="Antigravity · Codex · DSH">
-  <img src="https://img.shields.io/static/v1?label=Exports&message=9%20IDE%20%2F%20Terminal%20%2F%20CSS&color=EC4899&labelColor=363636" alt="9 IDE / Terminal / CSS Export Formats">
+  <img src="https://img.shields.io/static/v1?label=Exports&message=12%20IDE%20%2F%20Terminal%20%2F%20CSS&color=EC4899&labelColor=363636" alt="12 IDE / Terminal / CSS Export Formats">
+  <img src="https://img.shields.io/static/v1?label=Imports&message=7%20IDE%20%2F%20Terminal&color=F59E0B&labelColor=363636" alt="7 IDE / Terminal Import Formats">
   <img src="https://img.shields.io/static/v1?label=Node.js&message=%3E%3D%2022.13.0&color=339933&labelColor=363636&logo=nodedotjs&logoColor=white" alt="Node.js >= 22.13.0">
   <img src="https://img.shields.io/static/v1?label=deps&message=zero&color=6366F1&labelColor=363636" alt="zero dependencies">
   <a href="LICENSE"><img src="https://img.shields.io/static/v1?label=license&message=MIT&color=10B981&labelColor=363636" alt="MIT License"></a>
@@ -43,7 +44,7 @@
   <tr>
     <td width="52%" align="center" valign="top">
       <a href="https://fly-pluche.github.io/agent-bubbles/market/"><img src="docs/theme-market.png" width="350" alt="Agent Bubbles 30 套主题市场：10 套开发者经典配色定制矢量封面与命令面板"></a><br>
-      <sub><strong>30 套主题市场 · 含 10 套开发者经典与同屏对比台</strong><br>支持 <strong>2–3 套主题实时同屏对比（<code>?compare=</code>）</strong>、<code>⌘K</code> 命令面板、定制矢量封面、前后对比滑帘与合集分享 · <a href="https://fly-pluche.github.io/agent-bubbles/market/">打开市场</a> · <a href="docs/market.md">说明</a></sub>
+      <sub><strong>30 套主题市场 · 含 10 套开发者经典、同屏对比台与 Pro 试玩页</strong><br>支持 <strong>2–3 套主题实时同屏对比（<code>?compare=</code>）</strong>、试玩页实时打字特效切换 / WCAG 徽章 / 一键 Quick-Use 代码 / <code>[</code><code>]</code><code>J</code><code>K</code> 键盘切题、<code>⌘K</code> 命令面板与 <code>catalog.json</code> 静态 API · <a href="https://fly-pluche.github.io/agent-bubbles/market/">打开市场</a> · <a href="docs/market.md">说明</a></sub>
     </td>
     <td width="48%" align="center" valign="top">
       <a href="#browser-extension"><img src="docs/extension-preview.png" width="396" alt="深海鲸落在 Chrome/Edge/Firefox MV3 扩展弹窗中的预览，展示实时迷你聊天预览、微调滑块与 #r= 分享栏"></a><br>
@@ -58,11 +59,11 @@
 
 | 想做什么 | 怎么开始 | 亮点 |
 | --- | --- | --- |
-| **在线试玩与同屏对比 30 套主题** | 打开[主题市场](https://fly-pluche.github.io/agent-bubbles/market/)、[开发者经典](https://fly-pluche.github.io/agent-bubbles/themes/catppuccin-mocha/)、[三端同屏](https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1)或[夜樱物语](https://fly-pluche.github.io/agent-bubbles/themes/sakura/) | 30 套免安装试玩（含 **10 套开发者经典配色** + 20 套原创与旗舰主题）；市场新增 **Theme Compare Arena 实时对比台**（2–3 套主题镜像打字、深浅同步、实时 WCAG 徽章与可分享 `?compare=` 链接）、试玩页 **Before / After 前后对比滑帘**、全站 `⌘K` 命令面板与 **5 画幅 PNG 分享卡 + 一键复制图片**（[市场说明](docs/market.md) · [分享范围](docs/share-cards.md)） |
-| **Studio 深浅双模 / 导入 / 混搭 / 9 格式导出** | 打开[在线 Studio](https://fly-pluche.github.io/agent-bubbles/)，使用「**深浅同屏（Dark + Light）**」「**导入编辑器主题**」「**主题混搭与对比**」「**导出配色**」「**AI 设计主题**」或按 `?` | **实时深浅双模同屏预览（Side-by-Side Dark & Light）**配双栏实时 WCAG 对比度徽章、**9 大生态配色导出**（VS Code/Cursor、Zed、Tailwind v4、CSS Variables、Ghostty、Alacritty、Base16 YAML、Codex、OpenCode）、**通用外部主题导入器**（自动提升至 WCAG AA+）、交互式 **Mix & Diff**、**`?` 快捷键一览**、**`.ab-pack.json` 合集导入/导出**与 **1 键 GitHub README 徽章**（[原生配色](docs/native-themes.md) · [AI 主题](docs/ai-themes.md)） |
+| **在线试玩与同屏对比 30 套主题** | 打开[主题市场](https://fly-pluche.github.io/agent-bubbles/market/)、[开发者经典](https://fly-pluche.github.io/agent-bubbles/themes/catppuccin-mocha/)、[三端同屏](https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1)或[夜樱物语](https://fly-pluche.github.io/agent-bubbles/themes/sakura/) | 30 套免安装试玩（含 **10 套开发者经典配色** + 20 套原创与旗舰主题）；试玩页升级 **Pro 展示体验**（**实时打字特效快切 `#try-fx`**、**实时 WCAG 2.1 对比度徽章 `#try-wcag`**、**1 键 Quick-Use 接入代码弹窗**支持 CLI / Web Component / 扩展 `#r=`、**`[`/`]` 与 `J`/`K` 键盘逛 30 套主题**及 **Before / After 前后对比滑帘**）；市场内置 **Theme Compare Arena 实时对比台（`?compare=`）**、全站 `⌘K` 命令面板、**5 画幅 PNG 分享卡 + 一键复制图片**与公开 **`catalog.json` / PWA**（[市场说明](docs/market.md) · [分享范围](docs/share-cards.md)） |
+| **Studio 深浅双模 / 色觉无障碍 / 7 导入 / 12 导出** | 打开[在线 Studio](https://fly-pluche.github.io/agent-bubbles/)，使用「**深浅同屏（Dark + Light）**」「**色觉模拟（CVD）**」「**导入编辑器 / 终端主题**」「**导出配色**」「**主题混搭与对比**」「**AI 设计主题**」或按 `?` | **实时深浅双模同屏预览（Dark + Light）**配双栏 WCAG 徽章；新增 **实时色觉障碍无障碍模拟器（CVD）**（红色盲 / 绿色盲 / 蓝色盲 / 全色盲灰度，基于同文档严格 CSP 安全 SVG `<feColorMatrix>`，同步作用于深浅双模预览）；**4×3 导出中心（12 大生态格式）**（VS Code/Cursor/Windsurf、Zed、Tailwind v4、CSS Variables、Ghostty、Alacritty、**WezTerm**、**Kitty**、**Warp**、Base16 YAML、Codex、OpenCode）；**7 格式拖放导入器**（新增 **Ghostty / Kitty / Alacritty**，附 **6 个一键示例**与 **180/180 终端往返对称**，自动升至 WCAG AA+）；交互式 **Mix & Diff**、**`?` 快捷键一览**、**`.ab-pack.json` 合集**与 **1 键 README 徽章**（[原生配色](docs/native-themes.md) · [AI 主题](docs/ai-themes.md)） |
 | **用在 12 大网页 AI 聊天** | `npm run build:extension`（Firefox 加 `-- --target firefox`；`package:extension` 打校验 zip）→ 开发者模式加载 | Chrome / Edge / Firefox MV3 扩展（从源码构建，未上架商店），覆盖 **ChatGPT、Gemini** 及实验性 **Claude、DeepSeek、Perplexity、Grok、Qwen、Mistral、Poe、Kimi、Copilot、Meta AI**，自带**实时迷你预览、微调滑块与 `#r=` 链接粘贴/复制**，严格仅 `activeTab`/`scripting`/`storage` 三权限（[扩展说明](docs/extension.md)） |
-| **用在三大桌面客户端与终端 CLI** | 克隆仓库 → `npm run preview`（或 `node bin/cli.mjs themes --preview catppuccin-mocha`） | 本地 Studio Setup Pro 内置 **SHA-256 跨机便携配置包**、**只读自启动巡检（`autostart-status`）**、**已保存配方差异对比**、**命名备份快照选择器**与 **内联 Doctor 修复建议**；CLI 新增 **24 位真彩 ANSI 终端预览（`themes --preview <id>`）** 与 9 格式 `export-native`（[桌面说明](docs/setup.md) · [兼容性](docs/desktop-compatibility.md) · [交给 AI 安装](#agent-setup)） |
-| **嵌入现代前端框架或自托管 Chat UI** | 查看 [13 项官方示例目录](examples/README.md)：[Next.js 15 App Router](examples/nextjs-app-router/README.md)、[Vercel AI SDK (`useChat`)](examples/vercel-ai-sdk-starter/README.md)、[React 19](examples/react-starter/README.md)、[Vue 3](examples/vue-starter/README.md)、[Svelte 5](examples/svelte-starter/README.md)、[SolidJS](examples/solid-starter/README.md)、[Astro](examples/astro-starter/README.md)、[Tailwind v4](examples/tailwind-v4-starter/README.md)、[Open WebUI](examples/open-webui-theme/README.md) 或 `<agent-bubbles-chat>` | 零依赖原生 ESM、完整 [TypeScript 类型](types/index.d.ts)、[JSON Schema 2020-12](schemas/recipe.schema.json)、`importExternalTheme`、`diffRecipes`、`validateRecipe` / `auditRecipeContrast`、纯 SVG `--mascot builtin-svg --lean` 构建，以及 500 次 Fuzz + 20 轮 Chromium 零泄漏压力验证（[SDK 指南](docs/sdk.md) · [性能基准](docs/benchmarks.md)） |
+| **用在三大桌面客户端与终端 CLI** | 克隆仓库 → `npm run preview`（或 `node bin/cli.mjs themes --preview catppuccin-mocha`） | 本地 Studio Setup Pro 内置 **SHA-256 跨机便携配置包**、**只读自启动巡检（`autostart-status`）**、**已保存配方差异对比**、**命名备份快照选择器**与 **内联 Doctor 修复建议**；CLI 支持 **24 位真彩 ANSI 终端预览（`themes --preview <id>`）**、**12 格式 `export-native`** + **`export-native <preset> --all <dir>` 一键全格式批量导出**（含 `INDEX.txt`）与 **7 格式 `import-theme`**（[桌面说明](docs/setup.md) · [兼容性](docs/desktop-compatibility.md) · [交给 AI 安装](#agent-setup)） |
+| **嵌入现代前端框架或自托管 Chat UI** | 查看 [13 项官方示例目录](examples/README.md)：[Next.js 15 App Router](examples/nextjs-app-router/README.md)、[Vercel AI SDK (`useChat`)](examples/vercel-ai-sdk-starter/README.md)、[React 19](examples/react-starter/README.md)、[Vue 3](examples/vue-starter/README.md)、[Svelte 5](examples/svelte-starter/README.md)、[SolidJS](examples/solid-starter/README.md)、[Astro](examples/astro-starter/README.md)、[Tailwind v4](examples/tailwind-v4-starter/README.md)、[Open WebUI](examples/open-webui-theme/README.md) 或 `<agent-bubbles-chat>` | 零依赖原生 ESM、完整 [TypeScript 类型](types/index.d.ts)、[JSON Schema 2020-12](schemas/recipe.schema.json)、12 格式 `exportNativeTheme`、7 格式 `importExternalTheme`、`diffRecipes`、`validateRecipe` / `auditRecipeContrast`、静态 **`catalog.json` API**、纯 SVG `--mascot builtin-svg --lean` 构建，以及内核/CDP 全面加固（防原型污染、终态 `destroyed`、零泄漏 CDP 计时器、500 次 Fuzz + 20 轮 Chromium 零泄漏验证，见 [SDK 指南](docs/sdk.md) · [性能基准](docs/benchmarks.md)） |
 
 **分享与隐私边界。** 主题市场无登录、无后端或统计上报，收藏保存在当前浏览器本地，可生成仅含公开主题编号的合集链接（`?list=…`）与 2–3 套主题同屏对比链接（`?compare=…`）。Studio 与扩展的 `#r=v1.…` 分享链接及默认 `export-bundle` 跨机迁移包自动省略壁纸与自定义头像（保留图片请导出 `recipe.json` 或显式传 `--include-inline-assets`），但包含自定义模型名与匹配规则，分享前请核对；示例对话、打字内容与模拟状态不会随链接或展示卡外传。
 
@@ -74,9 +75,9 @@ https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
 
 ### 桌面客户端：4 步临时试用与还原
 
-**1. 准备配方。** 在线 Studio 可以设计、从 VS Code/Zed/Base16/Tailwind 一键导入、混搭、对比差异、校验 WCAG 对比度、打包 `.ab-pack.json` 合集、分享和导出主题。点「导出配方」保存 `recipe.json`，也可以跳过导出，直接在本地挑选 30 套内置主题之一，或用「**导入编辑器主题**」/「**主题混搭与对比**」/「**随机灵感**」/「**AI 设计主题**」生成草稿。
+**1. 准备配方。** 在线 Studio 可以设计、从 VS Code/Zed/Base16/Tailwind/Ghostty/Kitty/Alacritty（7 格式）一键导入、用色觉模拟（CVD）校验无障碍区分度、混搭、对比差异、校验 WCAG 对比度、打包 `.ab-pack.json` 合集、分享和导出主题。点「导出配方」保存 `recipe.json`，也可以跳过导出，直接在本地挑选 30 套内置主题之一，或用「**导入编辑器 / 终端主题**」/「**主题混搭与对比**」/「**随机灵感**」/「**AI 设计主题**」生成草稿。
 
-**只想把配色带去编辑器、终端或前端框架？** 在 Studio 点「**导出配色**」（或运行 `node bin/cli.mjs export-native`），一键复制或下载 **9 种生态格式**：**VS Code / Cursor / Windsurf**、**Zed Editor**、**Tailwind CSS v4**、**CSS Variables**、**Ghostty**、**Alacritty**、**Base16 YAML**、**Codex Desktop** 与 **OpenCode**（全部经过 WCAG AA 对比度校验；原生配色不包含气泡形状、粒子与角色，详见[原生配色说明](docs/native-themes.md)）。要使用完整效果，请继续以下步骤。
+**只想把配色带去编辑器、终端或前端框架？** 在 Studio 点「**导出配色**」（4×3 导出中心）或运行 `node bin/cli.mjs export-native`（支持 `--all <dir>` 一次性批量写出全部 12 份文件 + `INDEX.txt`），一键复制或下载 **12 种生态格式**：**VS Code / Cursor / Windsurf**、**Zed Editor**、**Tailwind CSS v4**、**CSS Variables**、**Ghostty**、**Alacritty**、**WezTerm**、**Kitty**、**Warp**、**Base16 YAML**、**Codex Desktop** 与 **OpenCode**（全部经过 WCAG AA 对比度校验；原生配色不包含气泡形状、粒子与角色，详见[原生配色说明](docs/native-themes.md)）。要使用完整效果，请继续以下步骤。
 
 **2. 打开本地 Studio。** 使用 Git 和 **Node.js 22.13+**，无需 `npm install`。
 
@@ -141,22 +142,23 @@ npm run package:extension -- --target firefox  # 可选：dist/agent-bubbles-ext
 
 <a id="ai-theme-designer" name="ai-theme-designer"></a>
 
-### ✨ Studio 高效工作台：深浅双模同屏、IDE 导入、混搭对比、9 格式导出与 AI 设计
+### ✨ Studio 高效工作台：深浅双模、色觉无障碍模拟、7 格式导入、12 格式导出与 AI 设计
 
 - **深浅双模同屏实时预览（Side-by-Side Dark & Light Dual-Mode Preview）**：在 Studio 预览栏点击 **「深浅同屏 / Dark + Light」**（或 `⌘K` 直达），左右并排同时渲染同一配方的深色与浅色外观，打字输入、模型与状态、专注模式及示例切换实时同步，双栏各自独立展示 **WCAG 2.1 实时对比度徽章**，关闭时零额外伴随 DOM 开销。
-- **通用外部主题导入器（Import IDE Theme）**：在 Studio 点击「**导入编辑器主题**」（或 `⌘K` 直达），拖放或粘贴 **VS Code / Cursor JSONC**、**Zed v0.2.0**、**Base16/Base24 YAML/JSON** 或 **CSS `:root` / Tailwind CSS v4 `@theme`**，零依赖解析并自动将对比度提升至 **WCAG AA+**，附带色板与实时预览，一键应用且支持单步撤销（CLI 同步提供 `agent-bubbles import-theme` 与 SDK `agent-bubbles/import-theme`）。
-- **全站 `⌘K` 命令面板与 `?` 快捷键一览**：在 Studio、主题市场与所有主题试玩页按 `⌘K` / `Ctrl+K` 瞬切 30 套主题、深浅双模与 9 大生态导出；在 Studio 任意非输入区按 **`?`** 唤出全套键盘快捷键速查表。
+- **实时色觉障碍无障碍模拟器（Live CVD Simulator）**：预览栏内置色觉下拉选择器（`#vision-mode`，同步接入 `⌘K` 与 `?` 快捷键），基于 Machado et al. (2009) 线性 sRGB 矩阵与 Rec.709 亮度权重，通过同文档 SVG `<feColorMatrix>` 滤镜（零 `innerHTML`、严格 CSP 合规）实时模拟 **红色盲（Protanopia）**、**绿色盲（Deuteranopia）**、**蓝色盲（Tritanopia）** 与 **全色盲 / 灰度（Achromatopsia / Monochrome）**；无缝作用于单栏与 **深浅双模同屏预览**，实时展示气泡区分度与 ΔE 徽章（`#vision-pill`），仅影响预览、绝不改动配方与导出内容。
+- **7 格式编辑器与终端主题导入器（Import IDE / Terminal）**：在 Studio 点击「**导入编辑器 / 终端主题**」（或 `⌘K` 直达），拖放或粘贴 **VS Code / Cursor JSONC**、**Zed v0.2.0**、**Base16/Base24 YAML/JSON**、**CSS `:root` / Tailwind CSS v4 `@theme`**、**Ghostty**、**Kitty** 或 **Alacritty TOML**（内置 **6 个一键示例**），零依赖解析并自动将对比度提升至 **WCAG AA+**，通过 **180/180 终端导出↔导入往返对称验证**（30 套主题 × 3 终端格式 × 双模式），一键应用且支持单步撤销（CLI 同步提供 `agent-bubbles import-theme` 与 SDK `agent-bubbles/import-theme`）。
+- **12 格式 4×3 原生配色导出中心（Export Colors）**：4×3 响应式页签弹窗涵盖 **VS Code / Cursor / Windsurf**、**Zed Editor**、**Tailwind CSS v4**、**CSS Variables**、**Ghostty**、**Alacritty**、**WezTerm**、**Kitty**、**Warp**、**Base16 YAML**、**Codex Desktop** 与 **OpenCode** 共 **12 大生态格式**（全部接入 `⌘K` 与 `?` 快捷键），支持深浅模式切换、色板预览、代码高亮样例、一键复制与文件下载（CLI 另支持 `export-native <preset> --all <dir>` 一次性批量导出，详见[原生配色指南](docs/native-themes.md)）。
+- **全站 `⌘K` 命令面板与 `?` 快捷键一览**：在 Studio、主题市场与所有主题试玩页按 `⌘K` / `Ctrl+K` 瞬切 30 套主题、深浅双模、色觉模拟、7 格式导入与 12 大生态导出；在 Studio 任意非输入区按 **`?`** 唤出全套键盘快捷键速查表。
 - **交互式主题混搭与可视化配方 Diff（Mix & Diff）**：
   - **Theme Blender（A + B 混搭）**：从 30 套内置主题或当前草稿中任选两套主题，按图层（`surface` / `backdrop` / `typingFx` / `ornaments` / `mascot`）独立勾选来源（支持交换 A ↔ B、50/50 经典混搭、实时混搭预览与实时 WCAG 对比度徽章），一键应用并记为单步撤销。
   - **Visual Recipe Diff（配方变更对比）**：将当前草稿与基础预设或任意目录主题逐项对比，按图层筛选差异、支持单个图层精准还原（**Revert Layer**）以及一键复制 Markdown 差异摘要（**Copy Markdown Diff**）。
 - **便携 `.ab-pack.json` 我的主题合集与 1 键 GitHub README 徽章**：
   - 在「我的主题」将所有本地自建主题批量 **导出合集 / 导入合集** 为 `.ab-pack.json` 文件（最多 50 套、≤ 512 KiB，自动 Schema 校验与去重）。
   - 在分享面板打开 **「README 徽章」** 一键复制 Shields.io Markdown 徽章，粘贴到 GitHub README 或 PR 中，访客点击即可在在线 Studio 实时试玩你的主题。
-- **9 格式原生配色导出（Export Colors）**：内置 **VS Code / Cursor / Windsurf**、**Zed Editor**、**Tailwind CSS v4**、**CSS Variables**、**Ghostty**、**Alacritty**、**Base16 YAML**、**Codex Desktop** 与 **OpenCode** 共 **9 个页签**（同步接入 `⌘K` 与 `?` 快捷键），支持深浅模式切换、色板预览、代码高亮样例、一键复制与文件下载（详见[原生配色指南](docs/native-themes.md)）。
 - **实时 WCAG 2.1 对比度守卫、和弦随机灵感与 5 画幅分享卡**：实时显示 `AAA` / `AA` / `FAIL` 评级与一键 **「修复对比度」**；和弦随机灵感（Surprise me）一键抽卡；支持 `1.91:1`、`16:9`、`4:3`、`1:1`、`4:5` 五种本地 Canvas PNG 分享卡 + **一键复制图片**。
 - **快速调节、透底参照与 AI 设计主题**：分别修改用户气泡、助手回复与输入框材质并支持撤销（`↶` / `Ctrl/Cmd+Z`）；「**AI 设计主题**」默认在本地构造受限提示词供外部 AI 生成 JSON（先看差异再手动应用），仅在浏览器已就绪 `window.LanguageModel` 时提供端侧一键生成，零云端请求、无需 API Key。详见[AI 主题设计器说明](docs/ai-themes.md)。
 
-![Agent Bubbles 客制化工作台：展示东京雨夜（Tokyo Rain）实时深浅双模同屏预览（Dark + Light）、双栏实时 WCAG 对比度徽章（AAA 9.1:1 / AA 4.8:1）、⌘K 命令面板、? 快捷键、Mix & Diff、Import IDE Theme、9 格式导出配色与 Surprise me](docs/hero-studio.png)
+![Agent Bubbles 客制化工作台：展示东京雨夜（Tokyo Rain）实时深浅双模同屏预览（Dark + Light）与双栏实时 WCAG 对比度徽章（AAA 9.1:1 / AA 4.8:1），搭配 ⌘K 命令面板、? 快捷键、Mix & Diff、Import IDE / Terminal、Export Colors 与 Surprise me](docs/hero-studio.png)
 
 ---
 
@@ -185,7 +187,7 @@ npm run package:extension -- --target firefox  # 可选：dist/agent-bubbles-ext
 
 - **11 款打字特效与 5 种氛围背景层**：全新加入 **`ink-ripple`**（墨韵涟漪）打字特效与 **`fireflies`**（萤火夏夜）漂浮微光背景层，与 **`aurora-ribbon`**（极光流光）、**`matrix-glyph`**（矩阵微光）及 **`aurora`**（极光天幕）同场组合。
 - **市场 3 主题实时同屏对比台（Theme Compare Arena）**：在[主题市场](https://fly-pluche.github.io/agent-bubbles/market/)勾选 **2–3 套主题**即可并排打开实时聊天对比台——在任意输入框打字即刻**跨栏同步触发各自打字特效**，支持全局深浅模式切换、实时 WCAG 徽章与可分享的 `?compare=` 链接（详见[市场说明](docs/market.md)）。
-- **试玩页 Before / After 前后对比滑帘**：打开任意主题试玩页点击 **「前后对比 / Before / After」**，拖动或用方向键滑动对比「原生聊天」与「Agent Bubbles」实时渲染效果。
+- **试玩页 Pro 展示升级（全部 30 套主题）**：在任意主题试玩页（`/themes/<slug>/`）底部工具栏直接用 **实时打字特效快切（`#try-fx`）** 现场混试全部 11 款打字特效，标题栏实时展示 **WCAG 2.1 对比度徽章（`#try-wcag`）**，点 **「快速使用 / Quick Use」** 一键复制 **CLI / Web Component / 扩展 `#r=`** 接入代码，按 **`[` / `]`** 或 **`J` / `K`** 键盘速览全部 30 套主题，并可随时开启 **Before / After 前后对比滑帘**。
 
 ![内置预设示意图，包含 QQ 萌宠、冬日积雪、春樱飘落、赛博霓虹、复古像素、奶油手账](docs/presets-showcase.png)
 
@@ -257,7 +259,7 @@ node bin/cli.mjs backup
 node bin/cli.mjs restore
 ```
 
-### 终端真彩预览、外部主题导入、配方对比、9 格式导出与基准测试 CLI
+### 终端真彩预览、7 格式外部导入、配方对比、12 格式批量导出与基准测试 CLI
 
 ```sh
 # 浏览全部 7 套内置预设与 23 套示例配方及其 WCAG 对比度评级
@@ -267,9 +269,10 @@ node bin/cli.mjs themes
 node bin/cli.mjs themes --preview catppuccin-mocha
 node bin/cli.mjs themes --preview tokyo-rain --mode light --no-color
 
-# 通用外部主题导入：将 VS Code/Cursor JSONC、Zed、Base16 或 CSS/Tailwind @theme 转为 WCAG AA+ 配方
+# 7 格式外部主题导入：VS Code/Cursor JSONC、Zed、Base16、CSS/Tailwind、Ghostty、Kitty、Alacritty → WCAG AA+ 配方
 node bin/cli.mjs import-theme tokyo-night.color-theme.jsonc --out my-tokyo.json
-node bin/cli.mjs import-theme rose-pine.base16.yaml --format base16 --out rose-pine.json
+node bin/cli.mjs import-theme catppuccin-mocha.ghostty --out mocha-from-ghostty.json
+node bin/cli.mjs import-theme nord-frost.kitty.conf --format kitty --out nord-from-kitty.json
 
 # 逐层对比任意两份配方文件、预设或目录主题（支持 --markdown / --json / --exit-code）
 node bin/cli.mjs diff catppuccin-mocha one-dark-pro
@@ -289,11 +292,14 @@ node bin/cli.mjs init-theme midnight-teal --from cyber-neon --author "YourName"
 # 导出独立编译 CSS（加 --mascot builtin-svg --lean 输出纯 SVG 零 WebP 产物）
 node bin/cli.mjs export-css --recipe examples/recipes/nord-aurora.json --mascot builtin-svg --lean --out nord.css
 
-# 导出 9 种编辑器与终端原生配色（vscode | zed | tailwind | css-vars | ghostty | alacritty | base16 | codex | opencode）
+# 导出 12 种编辑器与终端原生配色（codex | opencode | vscode | zed | css-vars | tailwind | base16 | ghostty | alacritty | wezterm | kitty | warp）
 node bin/cli.mjs export-native --format vscode --mode dark --recipe examples/recipes/tokyo-night-storm.json
-node bin/cli.mjs export-native --format ghostty --mode dark --recipe examples/recipes/catppuccin-mocha.json --out catppuccin.ghostty
-node bin/cli.mjs export-native --format alacritty --mode dark --recipe examples/recipes/nord-aurora.json --out nord.alacritty.toml
-node bin/cli.mjs export-native --format base16 --mode dark --recipe examples/recipes/rose-pine-moon.json --out rose-pine.base16.yaml
+node bin/cli.mjs export-native --format wezterm --mode dark --recipe examples/recipes/starship.json --out starship.wezterm.toml
+node bin/cli.mjs export-native --format kitty --mode dark --recipe examples/recipes/whale-fall.json --out whale-fall.kitty.conf
+node bin/cli.mjs export-native --format warp --mode dark --recipe examples/recipes/tokyo-rain.json --out tokyo-rain.warp.yaml
+
+# 一次性批量导出某主题的全部 12 种生态格式 + INDEX.txt 安装指南
+node bin/cli.mjs export-native catppuccin-mocha --all ./catppuccin-bundle --mode dark
 
 # 运行零依赖性能与产物体积基准套件（源码目录内；也可用 npm run bench）
 node bin/cli.mjs bench
@@ -378,14 +384,14 @@ const report = auditRecipeContrast(check.normalized); // { ok, grade, minRatio, 
 const diff = diffRecipes({ basePreset: 'cyber-neon' }, check.normalized);
 console.log(formatRecipeDiffText(diff, { format: 'markdown' }));
 
-// 也可零依赖解析外部 VS Code / Zed / Base16 / Tailwind @theme 并自动升级 WCAG AA+
+// 也可零依赖解析 7 种外部主题（VS Code / Zed / Base16 / Tailwind / Ghostty / Kitty / Alacritty）并自动升级 WCAG AA+
 const imported = importExternalTheme('@theme { --color-chat-canvas: #0f1722; --color-chat-accent: #34d399; }');
 
 const chat = createBubbleEngine(document.querySelector('#chat'), { recipe: check.normalized }).mount();
 chat.setZen(true); // 也可在编辑框外按 Alt+Shift+Z 切换专注模式
 ```
 
-`agent-bubbles/share` 导出 `encodeShareRecipe` / `decodeShareRecipe` 读写与 Studio/扩展兼容的分享链接；`agent-bubbles/native-theme` 导出 `exportNativeTheme`（支持全部 **9 种格式**：`codex` / `opencode` / `vscode` / `zed` / `css-vars` / `tailwind` / `base16` / `ghostty` / `alacritty`）；`agent-bubbles/adapters/export-bundle` 与 `agent-bubbles/adapters/autostart` 提供桌面便携包与只读自启动巡检 API。
+`agent-bubbles/share` 导出 `encodeShareRecipe` / `decodeShareRecipe` 读写与 Studio/扩展兼容的分享链接（内置防原型污染与结构深度校验）；`agent-bubbles/native-theme` 导出 `exportNativeTheme`（支持全部 **12 种格式**：`codex` / `opencode` / `vscode` / `zed` / `css-vars` / `tailwind` / `base16` / `ghostty` / `alacritty` / `wezterm` / `kitty` / `warp`）；`agent-bubbles/adapters/export-bundle` 与 `agent-bubbles/adapters/autostart` 提供桌面便携包与只读自启动巡检 API。
 
 ### 纯 SVG 构建、自定义角色包与导出
 
@@ -393,14 +399,19 @@ chat.setZen(true); // 也可在编辑框外按 Alt+Shift+Z 切换专注模式
 node bin/cli.mjs list
 node bin/cli.mjs build --recipe examples/recipes/catppuccin-mocha.json --mascot builtin-svg --lean --out dist-svg
 node bin/cli.mjs export-native --format zed --mode dark --recipe examples/recipes/everforest-moss.json --out everforest.zed.json
+node bin/cli.mjs export-native catppuccin-mocha --all ./catppuccin-all --mode dark
 node bin/cli.mjs build --character-pack examples/custom-character-pack.json
 ```
 
 自定义角色包模板见 [examples/custom-character-pack.json](examples/custom-character-pack.json)。
 
-### 自托管 Studio
+### 自托管 Studio、静态 `catalog.json` API 与 PWA
 
-运行 `npm run build:studio` 生成 `dist-studio/` 静态站点（仓库自带 `.github/workflows/pages.yml`）。自托管时在启动预览或构建前设置 `AGENT_BUBBLES_SHARE_BASE=https://example.com/subdir/`（完整 HTTP(S) 根地址，不含凭据、查询参数或片段）。
+运行 `npm run build:studio` 生成 `dist-studio/` 静态站点（仓库自带 `.github/workflows/pages.yml`），自动产出：
+- **`catalog.json`**（`schemaVersion: 1`，公开地址 `<shareBase>/catalog.json`）：包含全部 30 套主题的深浅色板、WCAG 2.1 对比度评级、`#r=` 分享哈希、CLI 与 Web Component 代码片段，以及 `recipes/<slug>.json` 规范配方端点；
+- **SEO 与 PWA 资产**：32 条 URL 的 `sitemap.xml`、`robots.txt`、PWA `manifest.webmanifest`、`icon.svg`，以及全站 `<link rel="canonical">` 与 `<meta name="theme-color">`。
+
+自托管时在启动预览或构建前设置 `AGENT_BUBBLES_SHARE_BASE=https://example.com/subdir/`（完整 HTTP(S) 根地址，不含凭据、查询参数或片段）。详情见 [SDK 指南](docs/sdk.md) 与 [架构设计](docs/architecture.md)。
 
 ### 宿主集成与编程 API
 - Antigravity `codex-theme` 集成示例：[examples/codex-theme-host-integration.mjs](examples/codex-theme-host-integration.mjs)（`agent-bubbles/adapters/codex-theme`）。
@@ -425,7 +436,7 @@ npm test
 ## 📚 工程文档与开源治理
 
 - [架构设计（Architecture）](docs/architecture.md) · [开发者 SDK 指南（Web SDK）](docs/sdk.md) · [性能基准与安全合规（Benchmarks）](docs/benchmarks.md)
-- [桌面设置与 CLI](docs/setup.md) · [原生配色与 9 格式导出](docs/native-themes.md) · [跨浏览器扩展（MV3）](docs/extension.md)
+- [桌面设置与 CLI](docs/setup.md) · [原生配色与 12 格式导出 / 7 格式导入](docs/native-themes.md) · [跨浏览器扩展（MV3）](docs/extension.md)
 - [主题市场指南](docs/market.md) · [AI 主题设计](docs/ai-themes.md) · [桌面兼容性](docs/desktop-compatibility.md)
 - [参与贡献（Contributing）](CONTRIBUTING.md) · [安全策略（Security）](SECURITY.md) · [行为准则（Code of Conduct）](CODE_OF_CONDUCT.md) · [更新日志（Changelog）](CHANGELOG.md)
 

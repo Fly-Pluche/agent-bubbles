@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Rosé Pine Moon theme cover">
+  <defs>
+    <linearGradient id="rp-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#191724"/>
+      <stop offset="46%" stop-color="#232136"/>
+      <stop offset="100%" stop-color="#2a273f"/>
+    </linearGradient>
+    <radialGradient id="rp-moon-glow" cx="18%" cy="26%" r="52%">
+      <stop offset="0%" stop-color="#f6c177" stop-opacity=".36"/>
+      <stop offset="42%" stop-color="#ea9a97" stop-opacity=".2"/>
+      <stop offset="100%" stop-color="#232136" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="rp-iris" cx="84%" cy="22%" r="54%">
+      <stop offset="0%" stop-color="#c4a7e7" stop-opacity=".34"/>
+      <stop offset="52%" stop-color="#9ccfd8" stop-opacity=".12"/>
+      <stop offset="100%" stop-color="#232136" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rp-moon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6c177"/>
+      <stop offset="58%" stop-color="#ea9a97"/>
+      <stop offset="100%" stop-color="#c4a7e7"/>
+    </linearGradient>
+    <linearGradient id="rp-ridge-back" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#393552" stop-opacity=".9"/>
+      <stop offset="100%" stop-color="#232136"/>
+    </linearGradient>
+    <linearGradient id="rp-ridge-front" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2a273f"/>
+      <stop offset="100%" stop-color="#191724"/>
+    </linearGradient>
+    <path id="rp-star" d="M0-11 Q1.5-1.5 11 0 Q1.5 1.5 0 11 Q-1.5 1.5 -11 0 Q-1.5-1.5 0-11Z"/>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#rp-bg)"/>
+  <rect width="1200" height="630" fill="url(#rp-moon-glow)"/>
+  <rect width="1200" height="630" fill="url(#rp-iris)"/>
+
+  <!-- Atmospheric twilight moon with nested rose halo -->
+  <g transform="translate(184 156)">
+    <circle r="108" fill="none" stroke="#ea9a97" stroke-opacity=".22" stroke-width="1.4"/>
+    <circle r="76" fill="#f6c177" fill-opacity=".1"/>
+    <path d="M22-56 A58 58 0 1 0 54 36 A46 46 0 1 1 22-56Z" fill="url(#rp-moon)"/>
+  </g>
+
+  <!-- Minimalist silhouetted pine ridges -->
+  <path d="M0 472 Q220 398 468 456 T932 438 Q1080 412 1200 456 V630 H0Z" fill="url(#rp-ridge-back)"/>
+  <path d="M0 472 Q220 398 468 456 T932 438 Q1080 412 1200 456" fill="none" stroke="#ea9a97" stroke-opacity=".3" stroke-width="1.8"/>
+
+  <!-- Pine tree silhouettes tucked cleanly at left & right edges -->
+  <g fill="#1d1a2c">
+    <path d="M54 532 L78 446 L102 532 Z M60 492 L78 424 L96 492 Z"/>
+    <path d="M108 548 L138 438 L168 548 Z M116 498 L138 410 L160 498 Z"/>
+    <path d="M1032 544 L1062 430 L1092 544 Z M1040 494 L1062 406 L1084 494 Z"/>
+    <path d="M1098 552 L1124 462 L1150 552 Z M1104 514 L1124 442 L1144 514 Z"/>
+  </g>
+  <path d="M0 536 Q320 488 640 532 T1200 508 V630 H0Z" fill="url(#rp-ridge-front)"/>
+  <path d="M0 536 Q320 488 640 532 T1200 508" fill="none" stroke="#c4a7e7" stroke-opacity=".28" stroke-width="1.5"/>
+
+  <!-- Drifting rose petals & golden twilight sparkles -->
+  <g fill="#ea9a97" opacity=".76">
+    <path d="M312 118 C326 106 340 118 326 132 C314 142 302 128 312 118Z"/>
+    <path d="M982 142 C994 132 1006 144 994 156 C982 164 972 152 982 142Z" fill="#c4a7e7"/>
+    <path d="M1088 272 C1098 264 1110 274 1100 286 C1090 294 1080 282 1088 272Z"/>
+    <path d="M214 358 C224 348 236 358 226 370 C216 378 206 368 214 358Z" fill="#f6c177" opacity=".7"/>
+  </g>
+
+  <use href="#rp-star" transform="translate(348 84)" fill="#f6c177" opacity=".92"/>
+  <use href="#rp-star" transform="translate(1038 96) scale(.86)" fill="#c4a7e7" opacity=".88"/>
+  <use href="#rp-star" transform="translate(920 196) scale(.64)" fill="#9ccfd8" opacity=".76"/>
+  <use href="#rp-star" transform="translate(86 302) scale(.6)" fill="#ea9a97" opacity=".72"/>
+
+  <g fill="#e0def4">
+    <circle cx="96" cy="76" r="2.2" opacity=".62"/>
+    <circle cx="436" cy="116" r="1.8" opacity=".48"/>
+    <circle cx="786" cy="78" r="2.1" opacity=".52"/>
+    <circle cx="1116" cy="168" r="2.5" opacity=".7"/>
+    <circle cx="1142" cy="360" r="2" opacity=".5"/>
+    <circle cx="294" cy="414" r="1.9" opacity=".44"/>
+  </g>
+
+  <!-- Outer hairline & Rosé Pine Moon palette strip -->
+  <rect x="20" y="20" width="1160" height="590" rx="28" fill="none" stroke="#56526e" stroke-opacity=".68" stroke-width="1.5"/>
+  <g transform="translate(996 566)">
+    <rect x="-12" y="-12" width="164" height="36" rx="18" fill="#191724" fill-opacity=".84" stroke="#56526e" stroke-opacity=".84" stroke-width="1.2"/>
+    <circle cx="12" cy="6" r="8" fill="#c4a7e7"/>
+    <circle cx="40" cy="6" r="8" fill="#ea9a97"/>
+    <circle cx="68" cy="6" r="8" fill="#f6c177"/>
+    <circle cx="96" cy="6" r="8" fill="#9ccfd8"/>
+    <circle cx="124" cy="6" r="8" fill="#3e8fb0"/>
+  </g>
+</svg>

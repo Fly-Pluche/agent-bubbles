@@ -166,7 +166,7 @@ function closeAfter(t, server) {
 
 async function serveBuild(t, out, prefix) {
   const errors = [];
-  const mime = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp' };
+  const mime = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
   const server = createServer(async (req, res) => {
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
@@ -374,22 +374,32 @@ test('local Studio keeps a shared recipe when saved host metadata arrives later'
   assert.deepEqual(page.errors, []);
 });
 
-test('all original theme pages ship with working social images and a configurable public base', async t => {
+test('all 26 theme pages ship with working social covers and a configurable public base', async t => {
   const out = await tempDir(t);
   const shareBase = 'https://example.org/lab/studio';
   const { files } = await buildStudio({ out, shareBase });
-  assert.ok(THEME_PAGES.length >= 20);
-  for (const { slug, id, preset } of THEME_PAGES) {
+  assert.equal(THEME_PAGES.length, 26);
+  for (const { slug, id, preset, classic, cover } of THEME_PAGES) {
     const path = 'themes/' + slug + '/';
     const html = await readFile(join(out, path, 'index.html'), 'utf8');
     assert.ok(files.includes(preset ? 'src/presets/' + id + '.mjs' : 'examples/recipes/' + id + '.json'));
     assert.ok(html.includes('data-theme-slug="' + slug + '"'));
     assert.ok(html.includes(strictCsp));
     assert.ok(html.includes('<meta property="og:url" content="' + shareBase + '/' + path + '">'));
-    const image = 'playground/covers/' + slug + '.png';
-    assert.ok(html.includes('<meta property="og:image" content="' + shareBase + '/' + image + '">'));
-    const bytes = await readFile(join(out, image));
-    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1200, 630]);
+    if (classic) {
+      assert.equal(cover, 'playground/covers/' + slug + '.svg');
+      assert.ok(files.includes(cover), 'Missing built SVG cover: ' + cover);
+      const svg = await readFile(join(out, cover), 'utf8');
+      assert.match(svg, /^<svg\b[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+      assert.match(svg, /viewBox="0 0 1200 630"/);
+      const body = svg.replace('xmlns="http://www.w3.org/2000/svg"', '');
+      assert.doesNotMatch(body, /<script|<foreignObject|\son[a-z]+\s*=|javascript:|https?:\/\//i);
+    } else {
+      const image = 'playground/covers/' + slug + '.png';
+      assert.ok(html.includes('<meta property="og:image" content="' + shareBase + '/' + image + '">'));
+      const bytes = await readFile(join(out, image));
+      assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1200, 630]);
+    }
     assert.doesNotMatch(html, /ab-studio-token|__SLUG__|PAGE_META/);
   }
   for (const file of ['index.html', 'playground/index.html']) {

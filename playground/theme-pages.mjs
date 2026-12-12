@@ -57,9 +57,130 @@ const catalog = {
   'paper-journal': ['2026-12-04', null, 'cozy'],
 };
 
+// Six iconic developer-classic recipes promoted from examples/recipes/*.json.
+export const DEVELOPER_CLASSICS = [
+  {
+    id: 'catppuccin-mocha',
+    title: 'Catppuccin Mocha',
+    titleZh: '卡布奇诺摩卡',
+    description: 'Soothing pastel mauve and sapphire accents over velvety Mocha espresso surfaces with quiet starlight and caret sparkles.',
+    descriptionZh: '柔和淡紫与蓝宝石点缀铺陈于天鹅绒摩卡底色之上，搭配微光星屑与光标星火。',
+    mood: 'Velvet Espresso',
+    moodZh: '摩卡丝绒',
+    swatches: ['#1e1e2e', '#45475a', '#cba6f7', '#313244'],
+    author: 'Agent Bubbles',
+    authorUrl: 'https://github.com/Fly-Pluche',
+    published: '2026-12-12',
+    sourceSlug: 'qq-chibi',
+    tags: ['cozy', 'glass', 'typing'],
+    previewMode: 'dark',
+    previewPersona: 'claude',
+    collection: 'classics',
+    classic: true,
+  },
+  {
+    id: 'tokyo-night-storm',
+    title: 'Tokyo Night Storm',
+    titleZh: '东京之夜·风暴',
+    description: 'Deep Tokyo Night indigo surfaces with crisp cyan-blue glow rims, subtle night rain streaks over an aurora wash, and caret neon pulse.',
+    descriptionZh: '深邃东京夜蓝质感搭配青蓝细边微光，柔和夜雨斜落于极光底幕之上，伴随光标霓虹脉动。',
+    mood: 'Indigo Rain',
+    moodZh: '风暴夜蓝',
+    swatches: ['#24283b', '#414868', '#7aa2f7', '#1f2335'],
+    author: 'Agent Bubbles',
+    authorUrl: 'https://github.com/Fly-Pluche',
+    published: '2026-12-12',
+    sourceSlug: 'cyber-neon',
+    tags: ['neon', 'glass', 'typing'],
+    previewMode: 'dark',
+    previewPersona: 'gemini',
+    collection: 'classics',
+    classic: true,
+  },
+  {
+    id: 'rose-pine-moon',
+    title: 'Rosé Pine Moon',
+    titleZh: '玫瑰松·暮月',
+    description: 'Muted iris, rose, and warm gold atmospheric twilight inspired by Rosé Pine Moon and Dawn, with soft starlight and golden caret sparkles.',
+    descriptionZh: '灵感源自 Rosé Pine 暮月与晨曦，低饱和鸢尾紫、玫瑰粉与柔金暮光交织，辅以静谧星光与暖金星火。',
+    mood: 'Twilight Iris',
+    moodZh: '暮月鸢尾',
+    swatches: ['#232136', '#56526e', '#c4a7e7', '#2a273f'],
+    author: 'Agent Bubbles',
+    authorUrl: 'https://github.com/Fly-Pluche',
+    published: '2026-12-12',
+    sourceSlug: 'sakura-breeze',
+    tags: ['cozy', 'nature', 'typing'],
+    previewMode: 'dark',
+    previewPersona: 'claude',
+    collection: 'classics',
+    classic: true,
+  },
+  {
+    id: 'nord-aurora',
+    title: 'Nord Aurora',
+    titleZh: '北欧极光',
+    description: 'Arctic frost polar slate surfaces and aurora teal-blue highlights inspired by Nord, paired with gentle snowfall and frost-melt keystrokes.',
+    descriptionZh: '源自 Nord 极地石板灰与冰霜青蓝，搭配极光微光、细雪轻落与霜融键入动效。',
+    mood: 'Polar Frost',
+    moodZh: '极地冰霜',
+    swatches: ['#2e3440', '#4c566a', '#88c0d0', '#3b4252'],
+    author: 'Agent Bubbles',
+    authorUrl: 'https://github.com/Fly-Pluche',
+    published: '2026-12-12',
+    sourceSlug: 'winter-snow',
+    tags: ['nature', 'glass', 'minimal'],
+    previewMode: 'dark',
+    previewPersona: 'deepseek',
+    collection: 'classics',
+    classic: true,
+  },
+  {
+    id: 'gruvbox-warm',
+    title: 'Gruvbox Warm',
+    titleZh: '复古暖棕 Gruvbox',
+    description: 'Retro warm amber and terracotta accents on tactile cream paper and dark espresso surfaces inspired by Gruvbox, over a subtle dot-grid backdrop.',
+    descriptionZh: '致敬经典 Gruvbox 复古琥珀与赤陶纸韵，深色如浓缩咖啡、浅色如暖米纸页，搭配细腻点阵底幕。',
+    mood: 'Retro Amber',
+    moodZh: '复古琥珀',
+    swatches: ['#282828', '#504945', '#fabd2f', '#3c3836'],
+    author: 'Agent Bubbles',
+    authorUrl: 'https://github.com/Fly-Pluche',
+    published: '2026-12-12',
+    sourceSlug: 'paper-journal',
+    tags: ['cozy', 'minimal', 'typing'],
+    previewMode: 'dark',
+    previewPersona: 'claude',
+    collection: 'classics',
+    classic: true,
+  },
+  {
+    id: 'dracula-prism',
+    title: 'Dracula Prism',
+    titleZh: '德古拉棱镜',
+    description: 'Iconic Dracula orchid, purple, and cyan crisp glass surfaces with specular prism refraction, twilight aurora glow, and prism keystrokes.',
+    descriptionZh: '经典 Dracula 紫罗兰、兰花粉与青色通透玻璃，兼具棱镜高光折射、极光微晕与棱镜键入动效。',
+    mood: 'Orchid Prism',
+    moodZh: '紫罗兰棱镜',
+    swatches: ['#282a36', '#44475a', '#bd93f9', '#1e1f29'],
+    author: 'Agent Bubbles',
+    authorUrl: 'https://github.com/Fly-Pluche',
+    published: '2026-12-12',
+    sourceSlug: 'cyber-neon',
+    tags: ['glass', 'neon', 'typing'],
+    previewMode: 'dark',
+    previewPersona: 'chatgpt',
+    collection: 'classics',
+    classic: true,
+  },
+];
+
 // Studio and the live preview use the same ordered catalog. Keep each recipe
 // once, including presets that already have a curated card and preview model.
-const mixes = new Map(featuredMixes.map(mix => [mix.id, mix]));
+const mixes = new Map();
+for (const mix of featuredMixes.slice(0, 6)) mixes.set(mix.id, mix);
+for (const mix of DEVELOPER_CLASSICS) mixes.set(mix.id, mix);
+for (const mix of featuredMixes.slice(6)) mixes.set(mix.id, mix);
 for (const id of Object.keys(BUILTIN_PRESETS)) {
   if (mixes.has(id)) continue;
   const previewMode = ['imessage', 'sakura-breeze'].includes(id) ? 'light' : 'dark';
@@ -70,13 +191,40 @@ for (const id of Object.keys(BUILTIN_PRESETS)) {
 export const THEME_PAGES = Array.from(mixes.values(), mix => {
   const { id, previewMode, previewPersona } = mix;
   const featured = featuredMixes.includes(mix);
+  const classic = Boolean(mix.classic);
   const slug = aliases[id] ?? id;
-  const [published, sourceSlug, ...tags] = catalog[slug];
-  const title = lang => (featured ? I18N[lang].featuredNames : I18N[lang].options)[id];
+  const [published, sourceSlug, ...tags] = classic
+    ? [mix.published, mix.sourceSlug, ...mix.tags]
+    : catalog[slug];
+  const title = lang => {
+    if (classic) return lang === 'zh' ? mix.titleZh : mix.title;
+    return (featured ? I18N[lang].featuredNames : I18N[lang].options)[id];
+  };
   return {
-    author: mix.author ?? 'Fly-Pluche', authorUrl: mix.authorUrl ?? 'https://github.com/Fly-Pluche',
-    published, sourceSlug, tags, slug, id, title: title('en'), titleZh: title('zh'),
-    description: descriptions[id], featured, preset: Boolean(mix.preset), host: mix.host, previewMode, previewPersona,
+    author: mix.author ?? 'Fly-Pluche',
+    authorUrl: mix.authorUrl ?? 'https://github.com/Fly-Pluche',
+    published,
+    sourceSlug,
+    tags,
+    slug,
+    id,
+    title: title('en'),
+    titleZh: title('zh'),
+    description: classic ? mix.description : descriptions[id],
+    ...(classic ? {
+      descriptionZh: mix.descriptionZh,
+      mood: mix.mood,
+      moodZh: mix.moodZh,
+      swatches: mix.swatches,
+      collection: mix.collection,
+    } : {}),
+    classic,
+    cover: 'playground/covers/' + slug + (classic ? '.svg' : '.png'),
+    featured,
+    preset: Boolean(mix.preset),
+    host: mix.host,
+    previewMode,
+    previewPersona,
   };
 });
 

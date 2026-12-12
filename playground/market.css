@@ -54,9 +54,24 @@ h1 { font-size: clamp(32px, 4vw, 52px); line-height: 1.12; letter-spacing: -.055
 .search:focus-within { outline: 2px solid var(--accent) }
 .search input { min-width: 0; flex: 1; height: 100%; color: var(--ink); outline: none }
 .search input::placeholder { color: var(--muted) }
-nav { min-height: 54px; gap: 5px; padding: 4px 0 15px; border-bottom: 1px solid var(--border); flex-wrap: wrap }
+nav { min-height: 54px; gap: 6px; padding: 4px 0 15px; border-bottom: 1px solid var(--border); flex-wrap: wrap }
 nav button { color: var(--muted); border-radius: 99px; min-height: 34px; padding-inline: 15px }
-nav [aria-pressed=true] { color: var(--paper); background: var(--ink) }
+nav .pill-classics {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--tint) 68%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+  gap: 6px;
+}
+nav .pill-classics:hover { background: var(--tint); border-color: var(--accent) }
+nav .pill-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 19px; height: 19px; padding-inline: 5px; border-radius: 99px;
+  font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--accent) 16%, transparent); color: inherit;
+}
+nav [aria-pressed=true] { color: var(--paper); background: var(--ink); border-color: var(--ink) }
+nav .pill-classics[aria-pressed=true] { color: var(--on-accent); background: var(--accent); border-color: var(--accent) }
+nav .pill-classics[aria-pressed=true] .pill-count { background: color-mix(in srgb, var(--on-accent) 20%, transparent) }
 .toolbar { gap: 10px; padding-block: 18px }
 #market-count { font-size: 14px; margin-right: auto }
 #market-saved[aria-pressed=true], #market-saved:hover, #market-share:hover { color: var(--accent); border-color: var(--accent); background: var(--tint) }
@@ -84,6 +99,25 @@ nav [aria-pressed=true] { color: var(--paper); background: var(--ink) }
 }
 .context-actions a { color: var(--accent) }
 .context-actions :is(a, button):hover { background: var(--tint); color: var(--accent); text-decoration: none }
+.classics-banner {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px;
+  margin: 0 0 18px; padding: 14px 16px; border-radius: 16px;
+  background: color-mix(in srgb, var(--tint) 52%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  overflow-wrap: anywhere;
+}
+.classics-main { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 260px }
+.classics-swatches { display: inline-flex; align-items: center; flex: none }
+.classics-swatches i {
+  width: 16px; height: 16px; border-radius: 99px; border: 2px solid var(--panel);
+  margin-left: -4px; display: block;
+}
+.classics-swatches i:first-child { margin-left: 0 }
+.classics-copy { min-width: 0; display: grid; gap: 2px }
+.classics-copy strong { font-size: 15px; line-height: 1.25 }
+.classics-copy p { font-size: 13px; color: var(--muted) }
+#market-classics-all { border: 1px solid var(--border); background-color: var(--panel); min-height: 34px; padding: 5px 12px; font-size: 13px }
+#market-classics-all:hover { border-color: var(--accent); color: var(--accent); background: var(--tint) }
 .copy-bar {
   margin: -8px 0 16px; padding: 10px 14px; border-radius: 12px; gap: 8px;
   background: var(--panel); border: 1px solid var(--border);
@@ -109,11 +143,17 @@ article { min-width: 0 }
   background: var(--panel);
 }
 .preview:hover { text-decoration: none }
+.cover-art {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  z-index: 0; pointer-events: none; display: block;
+}
 .sample {
-  position: relative; isolation: isolate; width: 100%; padding: 25px 27px 21px; min-height: 226px; aspect-ratio: 1.7;
+  position: relative; isolation: isolate; z-index: 1; width: 100%; padding: 25px 27px 21px; min-height: 226px; aspect-ratio: 1.7;
   display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
   font-size: 14px; color: #eceef4; background: #141522;
 }
+.sample[data-has-cover=true] { background: transparent !important }
+.sample[data-has-cover=true] > [data-ab-managed="true"][data-ab-layer="backdrop"] { opacity: .45 }
 .sample[data-mode=light] { background: #f1f2fb; color: #222337 }
 .sample[data-mode=dark][data-ab-palette=sakura] { background: #1a141e }
 .sample[data-mode=dark][data-ab-palette=frost] { background: #101c2b }
@@ -132,6 +172,13 @@ article { min-width: 0 }
 .preview:hover .action, .preview:focus-visible .action { opacity: 1 }
 .summary { gap: 7px; margin-top: 11px }
 .credit { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.credit-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap }
+.classic-badge {
+  display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 99px;
+  font-size: 11px; font-weight: 650; line-height: 1.45; letter-spacing: .01em;
+  color: var(--accent); background: var(--tint);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+}
 h2 { font-size: 17px; line-height: 1.25; font-weight: 680; letter-spacing: -.025em }
 .credit, .creator, .origin { font-size: 13px }
 .credit { color: var(--muted) }
@@ -184,6 +231,8 @@ dialog p { font-size: 14px }
   .toolbar > :is(select,button) { font-size: 13px; padding-inline: 8px }
   #market-count { font-size: 13px; white-space: nowrap }
   #market-context { padding: 12px 13px }
+  .classics-banner { padding: 12px 13px }
+  .classics-main { flex-wrap: wrap; gap: 8px 12px }
   .context-actions { width: 100% }
   .copy-bar { flex-wrap: wrap }
   .sample { aspect-ratio: 1.8; padding-inline: 23px 27px }

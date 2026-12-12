@@ -75,6 +75,16 @@
         <button id="market-clear" type="button" data-label="clear">Clear filters</button>
       </div>
     </section>
+    <section id="market-classics-banner" class="classics-banner" hidden>
+      <div class="classics-main">
+        <div class="classics-swatches" id="market-classics-swatches" aria-hidden="true"></div>
+        <div class="classics-copy">
+          <strong id="market-classics-title" data-label="classicsBannerTitle">Developer Classics</strong>
+          <p id="market-classics-desc" data-label="classicsBannerDesc">Six iconic developer color schemes adapted for AI chat with bespoke cover art and WCAG AA/AAA contrast.</p>
+        </div>
+      </div>
+      <button id="market-classics-all" type="button" data-label="reset">View all themes</button>
+    </section>
     <div id="market-copy-bar" class="copy-bar" hidden>
       <input id="market-copy-url" class="share-field" type="text" readonly>
       <button id="market-copy-close" type="button" data-label="close">Close</button>
@@ -126,6 +136,7 @@
   <template id="market-item">
     <article>
       <a class="preview">
+        <img class="cover-art" alt="" aria-hidden="true" loading="lazy" hidden>
         <div class="sample" aria-hidden="true">
           <div data-ab-role="user"></div>
           <div data-ab-role="assistant" data-ab-live-turn="true"><span></span></div>
@@ -133,7 +144,10 @@
         <div class="action"><span></span> ↗</div>
       </a>
       <div class="summary">
-        <div class="credit"><h2><a></a></h2><a class="creator"></a></div>
+        <div class="credit">
+          <div class="credit-head"><h2><a></a></h2><span class="classic-badge" hidden></span></div>
+          <a class="creator"></a>
+        </div>
         <button type="button" class="bookmark" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-5-7 5Z"/></svg></button>
         <button class="remix" type="button"></button>
       </div>

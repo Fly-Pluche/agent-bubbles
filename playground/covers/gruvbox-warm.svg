@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Gruvbox Warm theme cover">
+  <defs>
+    <linearGradient id="gv-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1d2021"/>
+      <stop offset="52%" stop-color="#282828"/>
+      <stop offset="100%" stop-color="#22201e"/>
+    </linearGradient>
+    <radialGradient id="gv-amber" cx="16%" cy="22%" r="54%">
+      <stop offset="0%" stop-color="#fabd2f" stop-opacity=".34"/>
+      <stop offset="48%" stop-color="#fe8019" stop-opacity=".14"/>
+      <stop offset="100%" stop-color="#282828" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gv-terra" cx="86%" cy="82%" r="52%">
+      <stop offset="0%" stop-color="#fb4934" stop-opacity=".22"/>
+      <stop offset="50%" stop-color="#d79921" stop-opacity=".12"/>
+      <stop offset="100%" stop-color="#282828" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="gv-dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="14" cy="14" r="1.4" fill="#ebdbb2" fill-opacity=".13"/>
+    </pattern>
+    <path id="gv-spark" d="M0-11 L2.4-2.4 L11 0 L2.4 2.4 L0 11 L-2.4 2.4 L-11 0 L-2.4-2.4 Z"/>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#gv-bg)"/>
+  <rect width="1200" height="630" fill="url(#gv-amber)"/>
+  <rect width="1200" height="630" fill="url(#gv-terra)"/>
+  <rect x="28" y="28" width="1144" height="574" rx="22" fill="url(#gv-dots)"/>
+
+  <!-- Retro Bauhaus / Gruvbox warm concentric sunset bands (upper-left) -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M40 248 A208 208 0 0 1 248 40" stroke="#fabd2f" stroke-opacity=".58" stroke-width="12"/>
+    <path d="M40 202 A162 162 0 0 1 202 40" stroke="#fe8019" stroke-opacity=".54" stroke-width="11"/>
+    <path d="M40 158 A118 118 0 0 1 158 40" stroke="#fb4934" stroke-opacity=".5" stroke-width="10"/>
+    <path d="M40 116 A76 76 0 0 1 116 40" stroke="#b8bb26" stroke-opacity=".46" stroke-width="9"/>
+  </g>
+
+  <!-- Retro angled cassette-stripe ribbon (upper-right) -->
+  <g opacity=".72" stroke-linecap="round">
+    <line x1="948" y1="62" x2="1152" y2="62" stroke="#fabd2f" stroke-width="6"/>
+    <line x1="984" y1="80" x2="1152" y2="80" stroke="#fe8019" stroke-width="6"/>
+    <line x1="1020" y1="98" x2="1152" y2="98" stroke="#fb4934" stroke-width="6"/>
+    <line x1="1056" y1="116" x2="1152" y2="116" stroke="#b8bb26" stroke-width="6"/>
+    <line x1="1092" y1="134" x2="1152" y2="134" stroke="#8ec07c" stroke-width="6"/>
+  </g>
+
+  <!-- Warm terracotta paper-step waves along bottom edge -->
+  <path d="M0 512 Q240 468 510 518 T1020 492 Q1122 480 1200 498 V630 H0Z" fill="#3c3836" fill-opacity=".68"/>
+  <path d="M0 512 Q240 468 510 518 T1020 492 Q1122 480 1200 498" fill="none" stroke="#d79921" stroke-opacity=".45" stroke-width="2"/>
+  <path d="M0 554 Q300 520 620 556 T1200 536 V630 H0Z" fill="#1d2021" fill-opacity=".92"/>
+  <path d="M0 554 Q300 520 620 556 T1200 536" fill="none" stroke="#fe8019" stroke-opacity=".36" stroke-width="1.6"/>
+
+  <!-- Warm amber keystroke sparks -->
+  <use href="#gv-spark" transform="translate(278 128)" fill="#fabd2f" opacity=".88"/>
+  <use href="#gv-spark" transform="translate(920 138) scale(.78)" fill="#fe8019" opacity=".76"/>
+  <use href="#gv-spark" transform="translate(1116 294) scale(.66)" fill="#ebdbb2" opacity=".62"/>
+  <use href="#gv-spark" transform="translate(108 388) scale(.68)" fill="#b8bb26" opacity=".68"/>
+
+  <!-- Tactile stitched paper-journal inner rule -->
+  <rect x="34" y="34" width="1132" height="562" rx="20" fill="none" stroke="#ebdbb2" stroke-opacity=".22" stroke-width="1.4" stroke-dasharray="6 8"/>
+  <rect x="20" y="20" width="1160" height="590" rx="28" fill="none" stroke="#504945" stroke-opacity=".86" stroke-width="1.6"/>
+
+  <!-- Authentic Gruvbox Warm palette strip -->
+  <g transform="translate(996 566)">
+    <rect x="-12" y="-12" width="164" height="36" rx="18" fill="#1d2021" fill-opacity=".88" stroke="#504945" stroke-opacity=".92" stroke-width="1.2"/>
+    <circle cx="12" cy="6" r="8" fill="#fabd2f"/>
+    <circle cx="40" cy="6" r="8" fill="#fe8019"/>
+    <circle cx="68" cy="6" r="8" fill="#fb4934"/>
+    <circle cx="96" cy="6" r="8" fill="#b8bb26"/>
+    <circle cx="124" cy="6" r="8" fill="#8ec07c"/>
+  </g>
+</svg>

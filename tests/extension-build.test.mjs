@@ -164,7 +164,7 @@ test('built runtime bundle follows the integration contract, deduplicates avatar
   assert.equal(sandbox.__AB_EXT_MOUNT__, firstHook);
 });
 
-test('built popup has no remote code, eval or inline scripts and generates all 20 localized themes without hardcoding', async t => {
+test('built popup has no remote code, eval or inline scripts and generates all 26 localized themes without hardcoding', async t => {
   const tmp = mkdtempSync(join(tmpdir(), 'ab-ext-catalog-'));
   t.after(() => rmSync(tmp, { recursive: true, force: true }));
   const out = join(tmp, 'dist-extension');
@@ -218,10 +218,13 @@ test('built popup has no remote code, eval or inline scripts and generates all 2
     }
   }
 
-  // Import generated catalog from the isolated build directory and verify all 20 themes match source recipes.
+  // Import generated catalog from the isolated build directory and verify all 26 themes match source recipes.
   const { THEMES } = await import(pathToFileURL(join(out, 'popup/catalog.mjs')).href);
-  assert.equal(THEMES.length, 20);
+  assert.equal(THEMES.length, 26);
   assert.deepEqual(THEMES.map(item => item.id), THEME_PAGES.map(page => page.id));
+  for (const classicId of ['catppuccin-mocha', 'tokyo-night-storm', 'rose-pine-moon', 'nord-aurora', 'gruvbox-warm', 'dracula-prism']) {
+    assert.ok(THEMES.some(item => item.id === classicId), `Extension catalog missing developer classic: ${classicId}`);
+  }
 
   const fileSet = new Set(files);
   let themedScenesCount = 0;
@@ -396,7 +399,7 @@ test('built extension popup renders cleanly in Chromium with search, category fi
   const { port } = server.address();
 
   const { evaluate, waitFor, errors } = await openTestPage(t, `http://127.0.0.1:${port}/popup/popup.html`, { monitor: true });
-  await waitFor('document.querySelectorAll(".theme-item").length === 20');
+  await waitFor('document.querySelectorAll(".theme-item").length === 26');
 
   const result = await evaluate(`(async () => {
     const check = (ok, msg) => { if (!ok) throw new Error(msg); };
@@ -447,8 +450,12 @@ test('built extension popup renders cleanly in Chromium with search, category fi
     search.dispatchEvent(new Event('input', { bubbles: true }));
     check(document.querySelectorAll('.theme-item').length === 1, 'ZH title search should match 1 theme');
     check(document.querySelector('.theme-item').dataset.themeId === 'kyoto-autumn', 'ZH search should match kyoto-autumn');
-    check(document.getElementById('theme-count').textContent === '1 / 20', 'Count should show 1 / 20');
+    check(document.getElementById('theme-count').textContent === '1 / 26', 'Count should show 1 / 26');
     check(document.getElementById('search-clear').hidden === false, 'Search clear button should be visible');
+
+    search.value = 'catppuccin';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    check(document.querySelectorAll('.theme-item').length === 1 && document.querySelector('.theme-item').dataset.themeId === 'catppuccin-mocha', 'Search should match Catppuccin Mocha');
 
     search.value = 'whale-fall';
     search.dispatchEvent(new Event('input', { bubbles: true }));
@@ -456,23 +463,23 @@ test('built extension popup renders cleanly in Chromium with search, category fi
 
     search.value = 'neon';
     search.dispatchEvent(new Event('input', { bubbles: true }));
-    check(document.querySelectorAll('.theme-item').length >= 4, 'Mood search for neon should match neon themes');
+    check(document.querySelectorAll('.theme-item').length >= 6, 'Mood search for neon should match neon themes');
 
     search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    check(search.value === '' && document.querySelectorAll('.theme-item').length === 20, 'Esc should clear search and restore all 20 themes');
+    check(search.value === '' && document.querySelectorAll('.theme-item').length === 26, 'Esc should clear search and restore all 26 themes');
 
     // Category filter pills.
     const clickFilter = id => document.querySelector('.filter-pill[data-filter="' + id + '"]').click();
     clickFilter('pinned');
     check(document.querySelectorAll('.theme-item').length === 0 && Boolean(document.querySelector('.empty-reset-btn')), 'Empty pinned filter should render empty state');
     document.querySelector('.empty-reset-btn').click();
-    check(document.querySelectorAll('.theme-item').length === 20, 'Empty reset button should restore All');
+    check(document.querySelectorAll('.theme-item').length === 26, 'Empty reset button should restore All');
 
     clickFilter('dark');
     const darkCount = document.querySelectorAll('.theme-item').length;
     clickFilter('light');
     const lightCount = document.querySelectorAll('.theme-item').length;
-    check(darkCount === 14 && lightCount === 6 && darkCount + lightCount === 20, 'Dark (14) + Light (6) should partition all 20 themes');
+    check(darkCount === 20 && lightCount === 6 && darkCount + lightCount === 26, 'Dark (20) + Light (6) should partition all 26 themes');
 
     clickFilter('atmospheric');
     const atmoCount = document.querySelectorAll('.theme-item').length;

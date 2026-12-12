@@ -114,7 +114,8 @@ test('WCAG 2.1 contrast math, recipe evaluation, and 1-click remediation work ac
   assert.equal(wcagGrade(3.4), 'AA-Large');
   assert.equal(wcagGrade(2.1), 'Fail');
 
-  // All 20 catalog themes pass WCAG AA in their native preview modes
+  // All 26 catalog themes pass WCAG AA in their native preview modes
+  assert.equal(THEME_PAGES.length, 26);
   for (const page of THEME_PAGES) {
     const raw = page.preset
       ? { basePreset: page.id, policy: { scope: 'bubbles+composer' } }
@@ -390,7 +391,27 @@ test('Online Studio & Theme Market ⌘K keyboard navigation, theme switching, an
   })()`);
   assert.equal(marketCheck.opened, true);
   assert.equal(marketCheck.themeCount, THEME_PAGES.length);
+  assert.equal(marketCheck.themeCount, 26);
   assert.notEqual(marketCheck.toggledMode, marketCheck.startMode);
+
+  // Verify ⌘K search in Theme Market discovers Catppuccin, Dracula, and Nord developer classics
+  const classicCmdk = await market.evaluate(`(() => {
+    document.getElementById('market-cmdk').click();
+    const input = document.getElementById('ab-cmdk-input');
+    const matches = {};
+    for (const q of ['Catppuccin', 'Dracula', 'Nord']) {
+      input.value = q;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      matches[q] = document.querySelector('#ab-cmdk-list [aria-selected="true"]')?.dataset.cmdkId || null;
+    }
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    return matches;
+  })()`);
+  assert.deepEqual(classicCmdk, {
+    Catppuccin: 'market-theme-catppuccin-mocha',
+    Dracula: 'market-theme-dracula-prism',
+    Nord: 'market-theme-nord-aurora',
+  });
 
   // Switch theme from Market via ⌘K (navigates to /themes/starship/)
   await market.evaluate(`(() => {
@@ -428,6 +449,7 @@ test('Online Studio & Theme Market ⌘K keyboard navigation, theme switching, an
             doc.querySelector('[name=mode][value=' + mode + ']').click();
           } else {
             if (doc.documentElement.dataset.mode !== mode) doc.getElementById('market-appearance').click();
+            doc.querySelector('#market-style [data-tag="classics"]')?.click();
           }
           const overflowClosed = doc.documentElement.scrollWidth - doc.documentElement.clientWidth;
           // Open Command Palette and ensure modal fits cleanly without overflow

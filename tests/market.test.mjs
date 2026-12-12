@@ -46,7 +46,7 @@ test('market filters, bookmarks, attribution and a live remix work from a Pages 
       const file = resolve(out, path.slice(prefix.length) + (path.endsWith('/') ? 'index.html' : ''));
       assert.ok(file.startsWith(out + sep));
       const types = { '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html',
-        '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png' };
+        '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
       const data = await readFile(file);
       res.writeHead(200, { 'Content-Type': types[extname(file)] }).end(data);
     } catch { res.writeHead(404).end(); }
@@ -61,7 +61,46 @@ test('market filters, bookmarks, attribution and a live remix work from a Pages 
     window.allSlugs = () => [...el('grid').children].map(row => row.dataset.marketTheme);
     window.choose = (id, value) => { el(id).value=value; el(id).dispatchEvent(new Event(id==='search'?'input':'change')) };
     if (document.documentElement.lang !== 'en') el('language').click();`);
+  assert.equal(THEME_PAGES.length, 26);
   assert.deepEqual(await run('allSlugs()'), THEME_PAGES.map(item => item.slug));
+  assert.equal(await run('el("count").textContent'), '26 themes');
+  // Classics filter pill showcases the 6 developer-classic themes with bespoke SVG covers.
+  const classicsState = await run(`(async () => {
+    const pill = document.querySelector('#market-style [data-tag="classics"]');
+    pill.click();
+    await new Promise(r => setTimeout(r, 120));
+    const slugs = allSlugs();
+    const covers = [...document.querySelectorAll('#market-grid .cover-art')].map(img => ({
+      hidden: img.hidden,
+      src: img.getAttribute('src'),
+      loaded: img.complete && img.naturalWidth > 0,
+    }));
+    const bannerVisible = !el('classics-banner').hidden;
+    const count = el('count').textContent;
+    const pressed = pill.getAttribute('aria-pressed');
+    el('classics-all').click();
+    return {
+      slugs, covers, bannerVisible, count, pressed,
+      restoredCount: el('count').textContent,
+      bannerHiddenAfter: el('classics-banner').hidden,
+    };
+  })()`);
+  const expectedClassics = THEME_PAGES.filter(p => p.classic).map(p => p.slug);
+  assert.deepEqual(classicsState.slugs, expectedClassics);
+  assert.equal(classicsState.count, '6 themes');
+  assert.equal(classicsState.pressed, 'true');
+  assert.equal(classicsState.bannerVisible, true);
+  assert.equal(classicsState.restoredCount, '26 themes');
+  assert.equal(classicsState.bannerHiddenAfter, true);
+  assert.equal(classicsState.covers.length, 6);
+  for (let i = 0; i < expectedClassics.length; i++) {
+    assert.equal(classicsState.covers[i].hidden, false);
+    assert.equal(classicsState.covers[i].src, `../playground/covers/${expectedClassics[i]}.svg`);
+    assert.equal(classicsState.covers[i].loaded, true, `SVG cover failed to load for ${expectedClassics[i]}`);
+  }
+  assert.deepEqual(await run(`choose('search','catppuccin'); allSlugs()`), ['catppuccin-mocha']);
+  assert.deepEqual(await run(`choose('search','德古拉'); allSlugs()`), ['dracula-prism']);
+  assert.deepEqual(await run(`choose('search',''); allSlugs()`), THEME_PAGES.map(item => item.slug));
   assert.equal(await run('document.querySelector("[data-market-theme=sakura] .preview").href'), base + 'themes/sakura/');
   assert.ok(await run('document.querySelectorAll(".sample[data-ab-runtime]").length < allSlugs().length'));
   assert.deepEqual(await run(`choose('search','夜樱'); allSlugs()`), ['sakura']);

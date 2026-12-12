@@ -13,7 +13,10 @@ const copy = {
     studio: 'Studio', commands: 'Commands', submit: 'Submit a theme', search: 'Search themes, authors or models',
     saved: 'Saved', either: 'All modes', dark: 'Dark', light: 'Light', mode: 'Preview mode',
     sort: 'Sort themes', curated: 'Recommended', latest: 'Newest', style: 'Style',
-    all: 'All themes', space: 'Space', nature: 'Nature', glass: 'Glass', neon: 'Neon',
+    all: 'All themes', classics: 'Classics', classicBadge: 'Classic',
+    classicsBannerTitle: 'Developer Classics',
+    classicsBannerDesc: 'Six iconic developer color schemes crafted for AI chat with bespoke cover art and WCAG AA/AAA contrast.',
+    space: 'Space', nature: 'Nature', glass: 'Glass', neon: 'Neon',
     cozy: 'Cozy', minimal: 'Minimal', pixel: 'Pixel', typing: 'Typing',
     local: 'Saved themes stay in this browser.', guide: 'Contributor guide ↗',
     remix: 'Remix', try: 'Try theme', save: 'Save', remove: 'Unsave', pending: 'Opening…',
@@ -52,7 +55,10 @@ const copy = {
     studio: '工作台', commands: '命令面板', submit: '投稿主题', search: '搜索主题、作者或模型',
     saved: '收藏', either: '全部明暗', dark: '深色', light: '浅色', mode: '预览明暗',
     sort: '主题排序', curated: '编辑推荐', latest: '最新收录', style: '主题风格',
-    all: '全部主题', space: '星空', nature: '自然', glass: '玻璃', neon: '霓虹',
+    all: '全部主题', classics: '经典配色', classicBadge: '经典',
+    classicsBannerTitle: '开发者经典配色合集',
+    classicsBannerDesc: '六套源自经典编辑器与终端的标志性配色，配备定制矢量封面并通过 WCAG AA/AAA 对比度校验。',
+    space: '星空', nature: '自然', glass: '玻璃', neon: '霓虹',
     cozy: '治愈', minimal: '极简', pixel: '像素', typing: '打字特效',
     local: '收藏只保存在此浏览器中。', guide: '投稿说明 ↗',
     remix: '改同款', try: '试玩主题', save: '收藏', remove: '取消收藏', pending: '打开中…',
@@ -95,6 +101,12 @@ const samples = {
   'kyoto-autumn': ['What color is Kyoto?', 'Maple red, edged with gold.', '京都是什么颜色？', '一抹枫红，镶着秋日的金边。'],
   'firefly-forest': ['Where’s the trail?', 'Follow the fireflies.', '小路在哪儿？', '跟着萤火虫走吧。'],
   'liquid-glass': ['Can we let the light in?', 'A little glass, a softer glow.', '能再透亮些吗？', '让光穿过玻璃，柔和一点。'],
+  'catppuccin-mocha': ['Espresso or matcha?', 'Velvety Mocha with soft mauve stars.', '来杯摩卡吗？', '天鹅绒摩卡，佐一缕淡紫星光。'],
+  'tokyo-night-storm': ['Storm rolling in?', 'Indigo rims, night rain, and cyan pulse.', '风暴要来了吗？', '东京夜蓝微光，细雨轻落。'],
+  'rose-pine-moon': ['Dusk already?', 'Muted iris, rose petals, and warm gold.', '暮色降临了吗？', '鸢尾紫、玫瑰粉与柔金月光。'],
+  'nord-aurora': ['Clear Arctic sky?', 'Polar frost slate lit by northern lights.', '今晚有极光吗？', '极地石板灰映出北欧极光。'],
+  'gruvbox-warm': ['Write on warm paper?', 'Retro amber tones on a quiet dot grid.', '换一张暖纸吗？', '复古琥珀暖棕，落在静谧点阵上。'],
+  'dracula-prism': ['Refract the night?', 'Orchid glass with crisp prism keystrokes.', '折射今夜的光吗？', '德古拉紫罗兰玻璃与棱镜键入。'],
   starlight: ['Find me a planet.', 'Look for the violet rings.', '帮我找一颗行星。', '看，那颗带着紫色星环。'],
   sakura: ['When will it bloom?', 'With the first keystroke.', '什么时候开花？', '敲下第一个字的时候。'],
   frost: ['How cold is it?', 'Cold enough to frost the corners.', '外面有多冷？', '看，连边角都结霜了。'],
@@ -171,7 +183,7 @@ async function mount(root) {
   } catch {
     if (active.get(root) !== entry) return;
     unmount(root);
-    root.style.backgroundImage = 'url("../playground/covers/' + page.slug + '.png")';
+    root.style.backgroundImage = 'url("../' + (page.cover || ('playground/covers/' + page.slug + '.png')) + '")';
     root.style.backgroundSize = 'cover';
     root.style.backgroundPosition = 'center';
   }
@@ -229,12 +241,23 @@ function card(page) {
   preview.querySelector('.action span').textContent = t('try');
   const root = preview.querySelector('.sample');
   root.dataset.mode = page.previewMode;
+  const coverArt = preview.querySelector('.cover-art');
+  if (page.cover?.endsWith('.svg')) {
+    coverArt.src = '../' + page.cover;
+    coverArt.hidden = false;
+    root.dataset.hasCover = 'true';
+  }
   const sample = samples[page.slug] || ['What’s new?', 'Try this look in your chat.', '换个风格？', '试试这套聊天气泡。'];
   root.querySelector('[data-ab-role=user]').textContent = sample[lang === 'zh' ? 2 : 0];
   root.querySelector('[data-ab-role=assistant] span').textContent = sample[lang === 'zh' ? 3 : 1];
   const title = row.querySelector('h2 a');
   title.href = preview.href;
   title.textContent = name(page);
+  const classicBadge = row.querySelector('.classic-badge');
+  if (page.classic && classicBadge) {
+    classicBadge.textContent = t('classicBadge');
+    classicBadge.hidden = false;
+  }
   const author = row.querySelector('.creator');
   author.href = authorQuery(page.author);
   author.textContent = page.author;
@@ -366,11 +389,15 @@ function matches(page) {
     return false;
   }
   if (savedOnly && !saved.has(page.slug)) return false;
-  if (tag && !page.tags.includes(tag)) return false;
+  if (tag === 'classics') {
+    if (!page.classic && page.collection !== 'classics') return false;
+  } else if (tag && !page.tags.includes(tag)) return false;
   if ($('mode').value && $('mode').value !== page.previewMode) return false;
   const query = $('search').value.trim().toLowerCase();
+  const classicTerms = page.classic ? ['classics', 'classic', 'developer', '经典', '经典配色'] : [];
   const text = [page.title, page.titleZh, page.id, page.slug, page.author, page.previewPersona, page.host,
-    page.description, ...page.tags.flatMap(value => [value, copy.en[value], copy.zh[value]])].join(' ').toLowerCase();
+    page.description, page.descriptionZh, page.mood, page.moodZh, ...classicTerms,
+    ...page.tags.flatMap(value => [value, copy.en[value], copy.zh[value]])].join(' ').toLowerCase();
   return query.split(/\s+/).every(word => text.includes(word));
 }
 
@@ -387,6 +414,8 @@ function render() {
   $('total').textContent = saved.size;
   $('count').textContent = t('count')(items.length);
   for (const button of $('style').children) button.setAttribute('aria-pressed', String(tag === button.dataset.tag));
+  const classicsBanner = $('classics-banner');
+  if (classicsBanner) classicsBanner.hidden = !(route.kind === 'all' && tag === 'classics');
   $('empty').hidden = items.length !== 0;
   const invalidList = route.kind === 'collection' && route.invalid;
   const noneSaved = !invalidList && savedOnly && saved.size === 0;
@@ -405,14 +434,34 @@ function translate() {
   $('copy-url').setAttribute('aria-label', t('linkLabel'));
   document.documentElement.dataset.mode = mode;
   $('appearance').setAttribute('aria-label', t(mode === 'dark' ? 'light' : 'dark'));
-  $('style').replaceChildren(...['', ...new Set(THEME_PAGES.flatMap(page => page.tags))].map(value => {
+  const classicPages = THEME_PAGES.filter(page => page.classic);
+  const styleValues = ['', ...(classicPages.length ? ['classics'] : []), ...new Set(THEME_PAGES.flatMap(page => page.tags))];
+  $('style').replaceChildren(...styleValues.map(value => {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.tag = value;
-    button.textContent = t(value || 'all');
+    if (value === 'classics') {
+      button.className = 'pill-classics';
+      const label = document.createElement('span');
+      label.textContent = t('classics');
+      const pillCount = document.createElement('span');
+      pillCount.className = 'pill-count';
+      pillCount.textContent = String(classicPages.length);
+      button.append(label, pillCount);
+    } else {
+      button.textContent = t(value || 'all');
+    }
     button.onclick = () => { tag = value; render(); };
     return button;
   }));
+  const swatchStrip = $('classics-swatches');
+  if (swatchStrip) {
+    swatchStrip.replaceChildren(...classicPages.map(page => {
+      const dot = document.createElement('i');
+      dot.style.background = page.swatches?.[2] || '#bd93f9';
+      return dot;
+    }));
+  }
   showContext();
   if ($('share-dialog').open) renderShareDialog();
   render();
@@ -456,6 +505,10 @@ $('reset').onclick = $('clear').onclick = () => {
   render();
   $('search').focus();
 };
+$('classics-all').onclick = () => {
+  tag = '';
+  render();
+};
 window.addEventListener('popstate', () => syncRoute(true));
 
 function buildMarketPaletteItems() {
@@ -484,6 +537,20 @@ function buildMarketPaletteItems() {
       keywords: ['studio', 'editor', 'customizer', 'workbench', '工作台', '客制化', '编辑'],
       keepFocusAfter: true,
       run: () => { location.assign('../'); },
+    },
+    {
+      id: 'market-action-filter-classics',
+      group: 'actions',
+      icon: 'sparkle',
+      title: zh
+        ? (tag === 'classics' ? '显示全部主题' : `筛选开发者经典配色 (${THEME_PAGES.filter(p => p.classic).length})`)
+        : (tag === 'classics' ? 'Show All Themes' : `Filter Developer Classics (${THEME_PAGES.filter(p => p.classic).length})`),
+      subtitle: zh ? '只看 6 套标志性开发者经典配色主题' : 'Show the 6 iconic developer color scheme themes',
+      keywords: ['classics', 'classic', 'developer', 'collection', 'filter', '经典', '经典配色', '合集', '筛选'],
+      run: () => {
+        tag = tag === 'classics' ? '' : 'classics';
+        render();
+      },
     },
     {
       id: 'market-action-toggle-saved',
@@ -540,16 +607,18 @@ function buildMarketPaletteItems() {
   const themes = THEME_PAGES.map(page => {
     const tagList = page.tags.map(value => copy[lang][value] || value).join(' · ');
     const altTitle = zh ? page.title : page.titleZh;
+    const classicKeywords = page.classic ? ['classics', 'classic', 'developer', '经典', '经典配色'] : [];
     return {
       id: 'market-theme-' + page.slug,
       group: 'themes',
       title: name(page),
-      subtitle: `${altTitle} · ${tagList}`,
+      subtitle: `${altTitle} · ${page.classic ? (zh ? '经典配色 · ' : 'Classic · ') : ''}${tagList}`,
       keywords: [
         page.title, page.titleZh, page.id, page.slug, page.author, page.previewMode, page.previewPersona,
-        page.description, ...page.tags.flatMap(value => [value, copy.en[value], copy.zh[value]]),
-      ],
-      swatch: swatchColors(page.id, page.sourceSlug || page.id),
+        page.description, page.descriptionZh, page.mood, page.moodZh, ...classicKeywords,
+        ...page.tags.flatMap(value => [value, copy.en[value], copy.zh[value]]),
+      ].filter(Boolean),
+      swatch: page.swatches || swatchColors(page.id, page.sourceSlug || page.id),
       badge: page.previewMode === 'dark' ? (zh ? '深色' : 'Dark') : (zh ? '浅色' : 'Light'),
       badgeTone: 'muted',
       keepFocusAfter: true,

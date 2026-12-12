@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Dracula Prism theme cover">
+  <defs>
+    <linearGradient id="dp-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#191a24"/>
+      <stop offset="48%" stop-color="#282a36"/>
+      <stop offset="100%" stop-color="#1e1f29"/>
+    </linearGradient>
+    <radialGradient id="dp-purple" cx="20%" cy="24%" r="56%">
+      <stop offset="0%" stop-color="#bd93f9" stop-opacity=".44"/>
+      <stop offset="48%" stop-color="#ff79c6" stop-opacity=".16"/>
+      <stop offset="100%" stop-color="#282a36" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="dp-cyan" cx="84%" cy="22%" r="54%">
+      <stop offset="0%" stop-color="#8be9fd" stop-opacity=".34"/>
+      <stop offset="52%" stop-color="#50fa7b" stop-opacity=".12"/>
+      <stop offset="100%" stop-color="#1e1f29" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="dp-beam-1" x1="0" y1="0" x2="1" y2=".4">
+      <stop offset="0%" stop-color="#bd93f9" stop-opacity=".56"/>
+      <stop offset="100%" stop-color="#bd93f9" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="dp-beam-2" x1="0" y1="0" x2="1" y2=".5">
+      <stop offset="0%" stop-color="#ff79c6" stop-opacity=".48"/>
+      <stop offset="100%" stop-color="#ff79c6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="dp-beam-3" x1="0" y1="0" x2="1" y2=".6">
+      <stop offset="0%" stop-color="#8be9fd" stop-opacity=".46"/>
+      <stop offset="100%" stop-color="#8be9fd" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="dp-beam-4" x1="0" y1="0" x2="1" y2=".7">
+      <stop offset="0%" stop-color="#50fa7b" stop-opacity=".34"/>
+      <stop offset="100%" stop-color="#50fa7b" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="dp-crystal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8f8f2" stop-opacity=".36"/>
+      <stop offset="45%" stop-color="#bd93f9" stop-opacity=".28"/>
+      <stop offset="100%" stop-color="#8be9fd" stop-opacity=".14"/>
+    </linearGradient>
+    <path id="dp-glint" d="M0-14 L3-3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3-3 Z"/>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#dp-bg)"/>
+  <rect width="1200" height="630" fill="url(#dp-purple)"/>
+  <rect width="1200" height="630" fill="url(#dp-cyan)"/>
+
+  <!-- Refracted specular prism beams fanning from upper-left crystal -->
+  <polygon points="184,142 1200,40 1200,116 196,174" fill="url(#dp-beam-1)"/>
+  <polygon points="196,166 1200,124 1200,204 202,202" fill="url(#dp-beam-2)"/>
+  <polygon points="200,194 1200,224 1200,308 198,232" fill="url(#dp-beam-3)"/>
+  <polygon points="194,224 1200,328 1200,398 184,254" fill="url(#dp-beam-4)"/>
+
+  <!-- Incoming pure light ray -->
+  <line x1="20" y1="220" x2="132" y2="180" stroke="#f8f8f2" stroke-opacity=".8" stroke-width="3.2" stroke-linecap="round"/>
+
+  <!-- Faceted glass prism triangle in upper-left -->
+  <g transform="translate(166 176)">
+    <polygon points="0,-78 74,56 -74,56" fill="url(#dp-crystal)" stroke="#bd93f9" stroke-width="2.2" stroke-linejoin="round"/>
+    <polygon points="0,-78 16,56 -74,56" fill="#ff79c6" fill-opacity=".14"/>
+    <polygon points="0,-78 74,56 16,56" fill="#8be9fd" fill-opacity=".12"/>
+    <line x1="0" y1="-78" x2="16" y2="56" stroke="#f8f8f2" stroke-opacity=".46" stroke-width="1.4"/>
+    <line x1="-38" y1="-8" x2="42" y2="-4" stroke="#8be9fd" stroke-opacity=".42" stroke-width="1.2"/>
+  </g>
+
+  <!-- Secondary crystalline shards framing bottom-left & top-right -->
+  <polygon points="942,56 1054,96 986,184 912,124" fill="#bd93f9" fill-opacity=".14" stroke="#8be9fd" stroke-opacity=".42" stroke-width="1.6"/>
+  <polygon points="1034,116 1138,162 1082,254 996,196" fill="#ff79c6" fill-opacity=".1" stroke="#ff79c6" stroke-opacity=".36" stroke-width="1.4"/>
+  <polygon points="48,478 162,434 214,556 76,588" fill="#44475a" fill-opacity=".45" stroke="#bd93f9" stroke-opacity=".38" stroke-width="1.5"/>
+
+  <!-- Crisp specular glass waves along lower edge -->
+  <path d="M0 526 Q280 472 580 524 T1200 492 V630 H0Z" fill="#1e1f29" fill-opacity=".9"/>
+  <path d="M0 526 Q280 472 580 524 T1200 492" fill="none" stroke="#bd93f9" stroke-opacity=".42" stroke-width="1.8"/>
+  <path d="M0 562 Q340 522 680 564 T1200 538" fill="none" stroke="#8be9fd" stroke-opacity=".32" stroke-width="1.4"/>
+
+  <!-- Prism glints & stars -->
+  <use href="#dp-glint" transform="translate(284 102)" fill="#f8f8f2" opacity=".92"/>
+  <use href="#dp-glint" transform="translate(974 94) scale(.86)" fill="#8be9fd" opacity=".88"/>
+  <use href="#dp-glint" transform="translate(1114 294) scale(.68)" fill="#ff79c6" opacity=".78"/>
+  <use href="#dp-glint" transform="translate(108 362) scale(.64)" fill="#50fa7b" opacity=".72"/>
+
+  <g fill="#f8f8f2">
+    <circle cx="84" cy="76" r="2.2" opacity=".68"/>
+    <circle cx="386" cy="76" r="1.9" opacity=".52"/>
+    <circle cx="788" cy="84" r="2.2" opacity=".55"/>
+    <circle cx="1142" cy="116" r="2.5" opacity=".74"/>
+    <circle cx="1016" cy="404" r="2.1" opacity=".48"/>
+  </g>
+
+  <!-- Outer hairline & authentic Dracula Prism palette strip -->
+  <rect x="20" y="20" width="1160" height="590" rx="28" fill="none" stroke="#44475a" stroke-opacity=".86" stroke-width="1.5"/>
+  <g transform="translate(996 566)">
+    <rect x="-12" y="-12" width="164" height="36" rx="18" fill="#191a24" fill-opacity=".88" stroke="#44475a" stroke-opacity=".95" stroke-width="1.2"/>
+    <circle cx="12" cy="6" r="8" fill="#bd93f9"/>
+    <circle cx="40" cy="6" r="8" fill="#ff79c6"/>
+    <circle cx="68" cy="6" r="8" fill="#8be9fd"/>
+    <circle cx="96" cy="6" r="8" fill="#50fa7b"/>
+    <circle cx="124" cy="6" r="8" fill="#f1fa8c"/>
+  </g>
+</svg>

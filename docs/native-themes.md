@@ -1,26 +1,29 @@
 # 原生配色与设计令牌导出 / Native Theme & Token Export
 
-**仅导出静态配色与设计令牌。** `exportNativeTheme()` 与 `agent-bubbles export-native` 将任意 Agent Bubbles 配方转换为 9 种主流开发者与终端生态格式：Codex Desktop、OpenCode、VS Code / Cursor / Windsurf、Zed、原生 CSS Custom Properties、Tailwind CSS v4 `@theme`、Base16 YAML、Ghostty 与 Alacritty。导出过程**纯文本、零外部依赖、浏览器与 Node.js 通用**，不会连接桌面客户端、不会修改你的本地设置，也不会嵌入壁纸或角色图片。导入前请先备份当前主题。
+**仅导出静态配色与设计令牌。** `exportNativeTheme()` 与 `agent-bubbles export-native` 将任意 Agent Bubbles 配方转换为 12 种主流开发者与终端生态格式：Codex Desktop、OpenCode、VS Code / Cursor / Windsurf、Zed、原生 CSS Custom Properties、Tailwind CSS v4 `@theme`、Base16 YAML、Ghostty、Alacritty、WezTerm、Kitty 与 Warp；配套的 `importExternalTheme()` 与 `agent-bubbles import-theme` 支持 7 种外部主题格式（VS Code / Cursor、Zed、Base16 / Base24、CSS 变量 / Tailwind v4、Ghostty、Kitty、Alacritty）自动识别与双向往返。整个流程**纯文本、零外部依赖、浏览器与 Node.js 通用**，不会连接桌面客户端、不会修改你的本地设置，也不会嵌入壁纸或角色图片。导入前请先备份当前主题。
 
-**Static color & token export only.** `exportNativeTheme()` and `agent-bubbles export-native` convert any Agent Bubbles recipe into 9 developer and terminal ecosystem formats: Codex Desktop, OpenCode, VS Code / Cursor / Windsurf, Zed, plain CSS Custom Properties, Tailwind CSS v4 `@theme`, Base16 YAML, Ghostty, and Alacritty. Export is **text-only, zero-dependency, and browser + Node safe** — it never touches desktop apps, modifies local settings, or embeds images. Back up your current theme before importing.
+**Static color & token export only.** `exportNativeTheme()` and `agent-bubbles export-native` convert any Agent Bubbles recipe into 12 developer and terminal ecosystem formats: Codex Desktop, OpenCode, VS Code / Cursor / Windsurf, Zed, plain CSS Custom Properties, Tailwind CSS v4 `@theme`, Base16 YAML, Ghostty, Alacritty, WezTerm, Kitty, and Warp. Companion `importExternalTheme()` and `agent-bubbles import-theme` support 7 external theme formats (`vscode`, `zed`, `base16`, `css-vars`, `ghostty`, `kitty`, `alacritty`) with automatic format detection and round-trip symmetry. Export and import are **text-only, zero-dependency, and browser + Node safe** — they never touch desktop apps, modify local settings, or embed images. Back up your current theme before importing.
 
-## 支持的 9 种导出目标 / Supported Export Formats
+## 支持的 12 种导出目标 / Supported Export Formats
 
 | Target (`--target`) | 适用生态 / Ecosystem | 文件名后缀 / Filename | MIME Type | 说明 / Notes |
 | --- | --- | --- | --- | --- |
 | `codex` *(default)* | Codex Desktop | `*.theme.txt` | `text/plain; charset=utf-8` | 单行 `codex-theme-v1:{...}` 分享串 / Single-line Codex share payload |
 | `opencode` | OpenCode TUI (V2) | `*.json` | `application/json; charset=utf-8` | OpenCode V2 单模式完整色阶 JSON / OpenCode V2 single-mode theme JSON |
-| `vscode` | VS Code, Cursor, Windsurf | `*.vscode.json` | `application/json; charset=utf-8` | `workbench.colorCustomizations` JSON（含侧栏、输入框、按钮与 Chat 配色） |
-| `zed` | Zed Editor (`v0.2.0`) | `*.zed.json` | `application/json; charset=utf-8` | Zed Theme Family v0.2.0 JSON（含表面层级、语法、终端与 `players`） |
-| `css-vars` | 任意 Web / 框架 / Any web app | `*.tokens.css` | `text/css; charset=utf-8` | `:root` 或 `[data-theme="<slug>"]` 的 `--ab-*` CSS 变量 |
-| `tailwind` | Tailwind CSS v4 | `*.tailwind.css` | `text/css; charset=utf-8` | 可直接贴入 `app.css` 的 `@theme { --color-chat-*: ...; }` 代码块 |
-| `base16` | Base16 / Tinted Theming（Neovim、Helix、Vim、tmux 等） | `*.base16.yaml` | `application/yaml; charset=utf-8` | 标准 Base16 YAML 方案（`base00`–`base0F`，完整支持 `import-theme` 双向往返） |
-| `ghostty` | Ghostty Terminal | `*.ghostty` | `text/plain; charset=utf-8` | 即拷即用 Ghostty 主题配置（背景、前景、光标、选区与 16 色 ANSI `palette`） |
-| `alacritty` | Alacritty Terminal (`v0.13+`) | `*.alacritty.toml` | `application/toml; charset=utf-8` | Alacritty v0.13+ TOML 主题（`[colors.primary/cursor/selection/normal/bright]`） |
+| `vscode` | VS Code, Cursor, Windsurf | `*.vscode.json` | `application/json; charset=utf-8` | `workbench.colorCustomizations` JSON（含侧栏、输入框、按钮与 Chat 配色，支持双向往返） |
+| `zed` | Zed Editor (`v0.2.0`) | `*.zed.json` | `application/json; charset=utf-8` | Zed Theme Family v0.2.0 JSON（含表面层级、语法、终端与 `players`，支持双向往返） |
+| `css-vars` | 任意 Web / 框架 / Any web app | `*.tokens.css` | `text/css; charset=utf-8` | `:root` 或 `[data-theme="<slug>"]` 的 `--ab-*` CSS 变量（支持双向往返） |
+| `tailwind` | Tailwind CSS v4 | `*.tailwind.css` | `text/css; charset=utf-8` | 可直接贴入 `app.css` 的 `@theme { --color-chat-*: ...; }` 代码块（支持双向往返） |
+| `base16` | Base16 / Tinted Theming（Neovim、Helix、Vim、tmux 等） | `*.base16.yaml` | `application/yaml; charset=utf-8` | 标准 Base16 YAML 方案（`base00`–`base0F`，支持双向往返） |
+| `ghostty` | Ghostty Terminal | `*.ghostty` | `text/plain; charset=utf-8` | 即拷即用 Ghostty 主题配置（背景、前景、光标、选区与 16 色 ANSI `palette`，支持双向往返） |
+| `alacritty` | Alacritty Terminal (`v0.13+`) | `*.alacritty.toml` | `application/toml; charset=utf-8` | Alacritty v0.13+ TOML 主题（`[colors.primary/cursor/selection/normal/bright]`，支持双向往返） |
+| `wezterm` | WezTerm Terminal | `*.wezterm.toml` | `application/toml; charset=utf-8` | WezTerm Color Scheme TOML（`[colors]` + `[metadata]`、`ansi` 与 `brights` 数组） |
+| `kitty` | Kitty Terminal | `*.kitty.conf` | `text/plain; charset=utf-8` | Kitty 主题配置（前景/背景、光标、选区、标签栏与 `color0`–`color15`，支持双向往返） |
+| `warp` | Warp Terminal | `*.warp.yaml` | `application/yaml; charset=utf-8` | Warp YAML 主题（`name`、`accent`、`cursor`、`details: darker\|lighter` 与 `terminal_colors`） |
 
-所有 9 种导出目标在浅色（`light`）和深色（`dark`）模式下都会自动校验 WCAG 2.1 AA（`>= 4.5:1`）前景/背景可读性，低对比度强调色会自动向正文色收敛。
+所有 12 种导出目标在浅色（`light`）和深色（`dark`）模式下都会自动校验 WCAG 2.1 AA（`>= 4.5:1`）前景/背景可读性，低对比度强调色会自动向正文色收敛。
 
-All 9 targets verify WCAG 2.1 AA (`>= 4.5:1`) foreground/background contrast in both `light` and `dark` modes, automatically shifting low-contrast accents toward readable ink.
+All 12 targets verify WCAG 2.1 AA (`>= 4.5:1`) foreground/background contrast in both `light` and `dark` modes, automatically shifting low-contrast accents toward readable ink.
 
 ---
 
@@ -338,18 +341,192 @@ Exports a clean Alacritty `v0.13+` TOML theme covering `[colors.primary]`, `[col
    cyan = "#81efdd"
    white = "#ffffff"
    ```
-3. Alacritty 会自动热重载配置；恢复时从 `import` 列表中移除该路径并删除文件即可。
+3. Alacritty 会自动热重载配置；恢复时从 `import` 列表中移除该路径并删除文件即可。也可通过 `agent-bubbles import-theme` 将任意 Alacritty TOML（含单引号与 `0x` 十六进制色值）回导为配方。
 
-Alacritty hot-reloads `alacritty.toml` automatically. Remove the entry from `import` and delete the theme file to revert.
+Alacritty hot-reloads `alacritty.toml` automatically. Remove the entry from `import` and delete the theme file to revert. You can also round-trip any Alacritty TOML theme (including single-quoted strings and `0x` hex colors) back into a recipe via `agent-bubbles import-theme`.
+
+---
+
+## 10. WezTerm 终端 / WezTerm Terminal (`wezterm`)
+
+导出标准 WezTerm Color Scheme TOML 文件，包含完整的 `[colors]`（`foreground`、`background`、`cursor_bg`、`cursor_fg`、`cursor_border`、`selection_fg`、`selection_bg`、8 色 `ansi` 数组与 8 色 `brights` 数组）以及 `[metadata]`（`name`、`author`），所有前景/背景、光标、选区与 ANSI 彩色均保证 `>= 4.5:1` 对比度并严格执行 TOML 字符串转义。
+
+Exports a valid WezTerm TOML color scheme with `[colors]` (`foreground`, `background`, `cursor_bg`, `cursor_fg`, `cursor_border`, `selection_fg`, `selection_bg`, 8-color `ansi`, and 8-color `brights`) plus `[metadata]` (`name`, `author`), guaranteed `>= 4.5:1` contrast, and strict TOML escaping.
+
+1. 将导出的 TOML 保存到 WezTerm 配色目录 `~/.config/wezterm/colors/`：
+   ```sh
+   mkdir -p ~/.config/wezterm/colors
+   node bin/cli.mjs export-native --target wezterm --mode dark --recipe examples/recipes/starship.json --out ~/.config/wezterm/colors/agent-bubbles-starship-dark.wezterm.toml
+   ```
+2. 在 `~/.wezterm.lua`（或 `~/.config/wezterm/wezterm.lua`）中按 `[metadata].name` 启用该配色：
+   ```lua
+   config.color_scheme = 'Agent Bubbles — Starship Dark'
+   ```
+   ```toml
+   # Agent Bubbles — Starship (dark) · WezTerm Color Scheme
+
+   [colors]
+   foreground = "#f1f1f3"
+   background = "#141932"
+   cursor_bg = "#a697ff"
+   cursor_fg = "#10131b"
+   cursor_border = "#a697ff"
+   selection_fg = "#f1f1f3"
+   selection_bg = "#3d3c6b"
+   ansi = [
+     "#2a2f45",
+     "#ff91a0",
+     "#65e6ac",
+     "#ffce82",
+     "#88caff",
+     "#c7afff",
+     "#5eead4",
+     "#f1f1f3",
+   ]
+   brights = [
+     "#a6a8b1",
+     "#ffa9b5",
+     "#87ecbe",
+     "#ffd99e",
+     "#a2d6ff",
+     "#d3c1ff",
+     "#81efdd",
+     "#ffffff",
+   ]
+
+   [metadata]
+   name = "Agent Bubbles — Starship Dark"
+   author = "Agent Bubbles"
+   ```
+3. WezTerm 会自动监听并热重载配置；恢复时改回 `config.color_scheme` 并删除该文件即可。
+
+WezTerm auto-reloads on config changes. Restore your previous `config.color_scheme` and remove the `.wezterm.toml` file to revert.
+
+---
+
+## 11. Kitty 终端 / Kitty Terminal (`kitty`)
+
+导出可直接 `include` 的 Kitty 终端 `.conf` 配色文件，包含 `foreground`、`background`、`selection_foreground`、`selection_background`、`cursor`、`cursor_text_color`、`active_tab_foreground`、`active_tab_background`、`inactive_tab_foreground`、`inactive_tab_background` 以及 `color0`–`color15`，支持通过 `importExternalTheme()` / `agent-bubbles import-theme` **无缝双向往返**。
+
+Exports a drop-in Kitty `.conf` theme covering `foreground`, `background`, `selection_foreground`, `selection_background`, `cursor`, `cursor_text_color`, `active_tab_*`, `inactive_tab_*`, and `color0`–`color15` — with guaranteed `>= 4.5:1` contrast and full round-trip support via `importExternalTheme()` / `agent-bubbles import-theme`.
+
+1. 将导出的配置保存到 `~/.config/kitty/themes/`：
+   ```sh
+   mkdir -p ~/.config/kitty/themes
+   node bin/cli.mjs export-native --target kitty --mode dark --recipe examples/recipes/whale-fall.json --out ~/.config/kitty/themes/agent-bubbles-whale-fall-dark.kitty.conf
+   ```
+2. 在 `~/.config/kitty/kitty.conf` 中引入该主题，然后重载（macOS `Ctrl+Cmd+,` / Linux `Ctrl+Shift+F5`）：
+   ```conf
+   include themes/agent-bubbles-whale-fall-dark.kitty.conf
+   ```
+   ```conf
+   # Agent Bubbles — Whale Fall (dark) · Kitty Theme
+   foreground #f0f2f4
+   background #062c40
+   selection_foreground #f0f2f4
+   selection_background #18586c
+   cursor #46cadd
+   cursor_text_color #10131b
+   active_tab_foreground #10131b
+   active_tab_background #46cadd
+   inactive_tab_foreground #a6b4bc
+   inactive_tab_background #052739
+   color0 #1d4052
+   color1 #ff91a0
+   color2 #65e6ac
+   color3 #ffce82
+   color4 #88caff
+   color5 #c7afff
+   color6 #5eead4
+   color7 #f0f2f4
+   color8 #a6b4bc
+   color9 #ffa9b5
+   color10 #87ecbe
+   color11 #ffd99e
+   color12 #a2d6ff
+   color13 #d3c1ff
+   color14 #81efdd
+   color15 #ffffff
+   ```
+3. 恢复时移除 `include` 行并删除文件即可；如需将现有 Kitty 主题回导为 Agent Bubbles 配方：
+   ```sh
+   node bin/cli.mjs import-theme ~/.config/kitty/themes/agent-bubbles-whale-fall-dark.kitty.conf --out whale-fall-kitty.json
+   ```
+
+Remove the `include` line and delete the file to revert. Round-trip any Kitty theme back into an Agent Bubbles recipe with `agent-bubbles import-theme`.
+
+---
+
+## 12. Warp 终端 / Warp Terminal (`warp`)
+
+导出符合 Warp Custom Themes 规范的 YAML 主题文件，包含 `name`、`accent`、`cursor`、`background`、`foreground`、`details: darker | lighter` 以及完整的 `terminal_colors.normal` / `terminal_colors.bright` 16 色 ANSI 调色板，保证 `>= 4.5:1` 可读性并严格执行 YAML 字符串转义。
+
+Exports a valid Warp custom YAML theme with `name`, `accent`, `cursor`, `background`, `foreground`, `details: darker | lighter`, and full `terminal_colors.normal` / `terminal_colors.bright` palettes, verified `>= 4.5:1` contrast, and strict YAML escaping.
+
+1. 将导出的 YAML 保存到 Warp 自定义主题目录（macOS：`~/.warp/themes/`；Linux：`${XDG_DATA_HOME:-$HOME/.local/share}/warp-terminal/themes/` 或 `~/.warp/themes/`）：
+   ```sh
+   mkdir -p ~/.warp/themes
+   node bin/cli.mjs export-native --target warp --mode dark --recipe examples/recipes/tokyo-rain.json --out ~/.warp/themes/agent-bubbles-tokyo-rain-dark.warp.yaml
+   ```
+2. 导出的 YAML 结构示例 / Example YAML output:
+   ```yaml
+   # Agent Bubbles — Tokyo Rain (dark) · Warp Theme
+   name: "Agent Bubbles — Tokyo Rain Dark"
+   accent: "#ff75b8"
+   cursor: "#ff75b8"
+   background: "#231830"
+   foreground: "#f2f1f3"
+   details: darker
+   terminal_colors:
+     normal:
+       black: "#382e44"
+       red: "#ff91a0"
+       green: "#65e6ac"
+       yellow: "#ffce82"
+       blue: "#88caff"
+       magenta: "#c7afff"
+       cyan: "#5eead4"
+       white: "#f2f1f3"
+     bright:
+       black: "#aca7b1"
+       red: "#ffa9b5"
+       green: "#87ecbe"
+       yellow: "#ffd99e"
+       blue: "#a2d6ff"
+       magenta: "#d3c1ff"
+       cyan: "#81efdd"
+       white: "#ffffff"
+   ```
+3. 打开 Warp 的 **Settings → Appearance → Themes** 即可选中 `Agent Bubbles — Tokyo Rain Dark`；恢复时切换回原主题并删除该 YAML 文件即可。
+
+Open **Settings → Appearance → Themes** in Warp and pick `Agent Bubbles — Tokyo Rain Dark`. Switch back and delete the file to revert.
+
+---
+
+## 支持的 7 种外部主题导入格式 / Supported External Theme Imports (7 Formats)
+
+`importExternalTheme()`（`agent-bubbles/import-theme`）与 `agent-bubbles import-theme` 支持线性 O(n)、零依赖、浏览器与 Node.js 通用的外部主题解析与自动识别（`format: 'auto'`），导入后自动匹配和谐材质、校验 WCAG 2.1 AA（`>= 4.5:1`）并输出严格合规的 `ThemeRecipe v2`：
+
+`importExternalTheme()` (`agent-bubbles/import-theme`) and `agent-bubbles import-theme` parse and auto-detect 7 external editor, CSS, and terminal theme ecosystems in linear O(n) time with zero dependencies, browser + Node safety, automatic WCAG 2.1 AA+ contrast enforcement, and strict `ThemeRecipe v2` validation:
+
+| Format (`--format`) | 适用生态 / Ecosystem | 支持语法 / Supported Syntax | 双向往返 / Round-Trip |
+| --- | --- | --- | --- |
+| `vscode` | VS Code / Cursor / Windsurf | Theme JSON/JSONC（含注释与尾逗号）或 `settings.json` `workbench.colorCustomizations`（支持 `--theme-index`） | `exportNativeTheme({ target: 'vscode' })` ↔ `importExternalTheme` |
+| `zed` | Zed Editor (`v0.2.0`) | Theme Family JSON/JSONC（含多主题 `themes[]` 与 8 位十六进制色值，支持 `--theme-index`） | `exportNativeTheme({ target: 'zed' })` ↔ `importExternalTheme` |
+| `base16` | Base16 / Base24 / Tinted Theming | Classic/Tinted YAML 或 JSON（含嵌套 `palette:`、带/不带 `#` 十六进制色值） | `exportNativeTheme({ target: 'base16' })` ↔ `importExternalTheme` |
+| `css-vars` | 原生 CSS / Tailwind CSS v4 | `:root`、`[data-theme="..."]`、`@theme`（支持 Hex、`rgb()`/`hsl()`、`var()` 间接引用与多区块 `--theme-index`） | `css-vars` / `tailwind` ↔ `importExternalTheme` |
+| `ghostty` | Ghostty Terminal | `background = #...`、`foreground = ...`、`cursor-color`、`selection-background`、`palette = N=#...`（支持 `#` 注释与省略 `#` 的裸十六进制） | `exportNativeTheme({ target: 'ghostty' })` ↔ `importExternalTheme` |
+| `kitty` | Kitty Terminal | 空格分隔 `background #...`、`foreground #...`、`cursor #...`、`selection_background`、`active_tab_background`、`color0`–`color15`（支持 `#` / `## name:` 注释） | `exportNativeTheme({ target: 'kitty' })` ↔ `importExternalTheme` |
+| `alacritty` | Alacritty Terminal (`v0.13+`) | `[colors.primary]`、`[colors.cursor]`、`[colors.selection]`、`[colors.normal]`、`[colors.bright]` TOML（支持双引号、单引号、`0x` 十六进制与点分/内联键） | `exportNativeTheme({ target: 'alacritty' })` ↔ `importExternalTheme` |
 
 ---
 
 ## 映射范围与诚实边界 / Scope & Honest Limitations
 
-- **会导出什么 / What carries over**：全局材质（`surface.palette`）、明暗模式（`light` / `dark`）、颜色来源（`follow-model` / `custom` / `neutral`）、显式指定的模型强调色、语义 diff/状态色、16 色 ANSI / Base16 调色板，以及（在 `css-vars` / `tailwind` 中）圆角、模糊度与用户气泡自定义色。所有核心前景/背景、光标与选区色对均保证 `>= 4.5:1` 对比度，且 `name` / `slug` 会经过严格白名单净化与转义，杜绝 CSS / YAML / TOML / 配置文件注入。
+- **会导出什么 / What carries over**：全局材质（`surface.palette`）、明暗模式（`light` / `dark`）、颜色来源（`follow-model` / `custom` / `neutral`）、显式指定的模型强调色、语义 diff/状态色、16 色 ANSI / Base16 调色板，以及（在 `css-vars` / `tailwind` 中）圆角、模糊度与用户气泡自定义色。所有核心前景/背景、光标、标签栏与选区色对均保证 `>= 4.5:1` 对比度，且 `name` / `slug` 会经过严格白名单净化与转义，杜绝 CSS / YAML / TOML / 配置文件注入。
 - **不会导出什么 / What requires the Engine or Extension**：气泡尖角与装饰件（`ornaments`）、打字粒子特效（`typingFx`）、背景动态粒子与壁纸（`backdrop`）、随模型切换的 Q 版角色与多状态动画（`mascot`），以及实时 DOM 注入能力。这些视觉与交互特性需要运行 [Agent Bubbles 引擎 / SDK](sdk.md) 或[浏览器扩展](extension.md)。
-- **单向快照与双向往返 / Snapshots vs Round-Trip**：`vscode`、`zed`、`base16`、`css-vars` 与 `tailwind` 支持通过 `agent-bubbles import-theme` / `importExternalTheme()` 重新导入为合法且符合 WCAG AA 的配方（但会丢失动效、饰件等非色彩层）；`codex`、`opencode`、`ghostty` 与 `alacritty` 为单向静态配色快照。若要在 Studio 中保留完整动效并继续二次编辑，请始终另存完整的 `recipe.json`。
-- **验证边界 / Verification Scope**：所有 9 种格式均经过自动化结构解析、防注入安全测试，以及全部 30 套主题 × 明暗双模式（60 组）的 WCAG 2.1 AA 对比度验证与 Base16 双向往返测试；Codex Desktop、OpenCode、VS Code/Cursor/Windsurf、Zed、Base16、Ghostty 与 Alacritty 均依据公开文档与官方 Schema 生成，不同客户端版本间仍建议在导入前做好备份。
+- **单向快照与双向往返 / Snapshots vs Round-Trip**：`vscode`、`zed`、`base16`、`css-vars`、`tailwind`、`ghostty`、`kitty` 与 `alacritty` 全部支持通过 `agent-bubbles import-theme` / `importExternalTheme()` 双向往返为严格合规且符合 WCAG AA+ 的配方（但会丢失动效、饰件等非色彩层）；`codex`、`opencode`、`wezterm` 与 `warp` 为单向静态配色快照。若要在 Studio 中保留完整动效并继续二次编辑，请始终另存完整的 `recipe.json`。
+- **验证边界 / Verification Scope**：所有 12 种导出格式与 7 种导入格式均经过自动化结构解析（含 Python `tomllib` 验证 Alacritty / WezTerm TOML 与 Ruby `YAML.safe_load` 验证 Base16 / Warp YAML）、防注入与抗 ReDoS 安全测试，以及全部 30 套主题 × 明暗双模式（60 组）的 WCAG 2.1 AA 对比度验证与完整双向往返测试（Base16、IDE、CSS、Ghostty、Kitty、Alacritty）；各生态格式均依据公开文档与官方 Schema 生成，不同客户端版本间仍建议在导入前做好备份。
 
 ---
 
@@ -360,6 +537,7 @@ Alacritty hot-reloads `alacritty.toml` automatically. Remove the entry from `imp
 从源码目录运行 / Run from a checkout (or `npx agent-bubbles`):
 
 ```sh
+# Export (12 ecosystem formats)
 node bin/cli.mjs export-native --target codex --mode dark --preset sakura-breeze
 node bin/cli.mjs export-native --target opencode --mode light --preset winter-snow --out snow-light.json
 node bin/cli.mjs export-native --target vscode --mode dark --recipe examples/recipes/catppuccin-mocha.json --out mocha.vscode.json
@@ -369,55 +547,57 @@ node bin/cli.mjs export-native --target tailwind --mode dark --recipe examples/r
 node bin/cli.mjs export-native --target base16 --mode dark --recipe examples/recipes/starship.json --out starship.base16.yaml
 node bin/cli.mjs export-native --target ghostty --mode dark --recipe examples/recipes/whale-fall.json --out whale-fall.ghostty
 node bin/cli.mjs export-native --target alacritty --mode dark --recipe examples/recipes/tokyo-night-storm.json --out tokyo-night.alacritty.toml
+node bin/cli.mjs export-native --target wezterm --mode dark --recipe examples/recipes/starship.json --out starship.wezterm.toml
+node bin/cli.mjs export-native --target kitty --mode dark --recipe examples/recipes/whale-fall.json --out whale-fall.kitty.conf
+node bin/cli.mjs export-native --target warp --mode dark --recipe examples/recipes/tokyo-rain.json --out tokyo-rain.warp.yaml
+
+# Import (7 external formats + auto detection)
+node bin/cli.mjs import-theme whale-fall.ghostty --out imported-ghostty.json
+node bin/cli.mjs import-theme whale-fall.kitty.conf --format kitty --out imported-kitty.json
+node bin/cli.mjs import-theme tokyo-night.alacritty.toml --format alacritty --out imported-alacritty.json
 ```
 
 ### Browser & Node ESM SDK
 
 ```js
 import { exportNativeTheme } from 'agent-bubbles/native-theme';
+import {
+  IMPORT_THEME_FORMATS,
+  detectImportFormat,
+  importExternalTheme,
+} from 'agent-bubbles/import-theme';
 
-// Supported targets (9 formats):
-// ['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind', 'base16', 'ghostty', 'alacritty']
+// Supported export targets (12 formats):
+// ['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind',
+//  'base16', 'ghostty', 'alacritty', 'wezterm', 'kitty', 'warp']
 console.log(exportNativeTheme.formats);
 
-const vscode = exportNativeTheme(
+// Supported import formats (auto + 7 concrete formats):
+// ['auto', 'vscode', 'zed', 'base16', 'css-vars', 'ghostty', 'kitty', 'alacritty']
+console.log(IMPORT_THEME_FORMATS);
+
+const wezterm = exportNativeTheme(
   { basePreset: 'cyber-neon' },
-  { target: 'vscode', mode: 'dark' },
+  { target: 'wezterm', mode: 'dark', name: 'Starship', slug: 'starship' },
 );
 
-const zed = exportNativeTheme(
-  { basePreset: 'winter-snow' },
-  { target: 'zed', mode: 'dark', name: 'Winter Snow', slug: 'winter-snow' },
-);
-
-// Passing `slug` switches css-vars from `:root` to `[data-theme="<slug>"]`.
-const cssVars = exportNativeTheme(
-  { basePreset: 'sakura-breeze' },
-  { target: 'css-vars', mode: 'light', slug: 'sakura-breeze' },
-);
-
-const tailwind = exportNativeTheme(
-  { basePreset: 'paper-journal' },
-  { target: 'tailwind', mode: 'dark' },
-);
-
-const base16 = exportNativeTheme(
-  { basePreset: 'cyber-neon' },
-  { target: 'base16', mode: 'dark', name: 'Starship', slug: 'starship' },
-);
-
-const ghostty = exportNativeTheme(
+const kitty = exportNativeTheme(
   { basePreset: 'imessage' },
-  { target: 'ghostty', mode: 'dark', name: 'Whale Fall', slug: 'whale-fall' },
+  { target: 'kitty', mode: 'dark', name: 'Whale Fall', slug: 'whale-fall' },
 );
 
-const alacritty = exportNativeTheme(
+const warp = exportNativeTheme(
   { basePreset: 'cyber-neon' },
-  { target: 'alacritty', mode: 'dark', name: 'Tokyo Night', slug: 'tokyo-night' },
+  { target: 'warp', mode: 'dark', name: 'Tokyo Rain', slug: 'tokyo-rain' },
 );
 
-// Every call returns { target, format, mode, filename, mime, text, colors }.
-console.log(base16.filename, base16.mime, ghostty.filename, alacritty.filename);
+// Round-trip Ghostty / Kitty / Alacritty / Base16 / VS Code / Zed / CSS back into a recipe:
+console.log(detectImportFormat(kitty.text)); // 'kitty'
+const imported = importExternalTheme(kitty.text);
+console.log(imported.ok, imported.format, imported.mode, imported.contrast.grade);
+
+// Every export returns { target, format, mode, filename, mime, text, colors }.
+console.log(wezterm.filename, kitty.filename, warp.filename);
 ```
 
 CLI 与模块默认导出 `codex` 格式，并采用配方指定的明暗模式（当配方 `mode` 为 `auto` 时默认导出 `dark`；Studio 预览弹窗默认跟随当前预览明暗模式）。

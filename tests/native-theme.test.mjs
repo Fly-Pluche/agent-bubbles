@@ -165,7 +165,73 @@ function parseAlacrittyToml(text) {
   return { header: lines[0], sections };
 }
 
-test('src/core/native-theme.mjs has zero node:* imports (browser-safe ESM), strict export surface, and exposes all 9 formats', () => {
+function parseKittyConfig(text) {
+  const lines = text.trimEnd().split('\n');
+  assert.match(lines[0], /^# [^\x00-\x1f\x7f]+$/, `Expected single-line Kitty header comment, got: ${lines[0]}`);
+  const config = {};
+  const colors = {};
+  for (const line of lines.slice(1)) {
+    const colorMatch = /^color(1[0-5]|[0-9]) (#[0-9a-f]{6})$/.exec(line);
+    if (colorMatch) {
+      const idx = Number(colorMatch[1]);
+      assert.equal(Object.hasOwn(colors, idx), false, `Duplicate Kitty color slot: color${idx}`);
+      colors[idx] = colorMatch[2];
+      continue;
+    }
+    const kvMatch = /^(foreground|background|selection_foreground|selection_background|cursor|cursor_text_color|active_tab_foreground|active_tab_background|inactive_tab_foreground|inactive_tab_background) (#[0-9a-f]{6})$/.exec(line);
+    assert.ok(kvMatch, `Unexpected Kitty config line: ${line}`);
+    assert.equal(Object.hasOwn(config, kvMatch[1]), false, `Duplicate Kitty key: ${kvMatch[1]}`);
+    config[kvMatch[1]] = kvMatch[2];
+  }
+  assert.deepEqual(Object.keys(config), [
+    'foreground',
+    'background',
+    'selection_foreground',
+    'selection_background',
+    'cursor',
+    'cursor_text_color',
+    'active_tab_foreground',
+    'active_tab_background',
+    'inactive_tab_foreground',
+    'inactive_tab_background',
+  ]);
+  assert.equal(Object.keys(colors).length, 16);
+  for (let i = 0; i < 16; i++) {
+    assert.match(colors[i], /^#[0-9a-f]{6}$/, `Missing Kitty color${i}`);
+  }
+  return { header: lines[0], config, colors };
+}
+
+function parseTomlBatchWithPython(texts) {
+  const script = [
+    'import json, sys, tomllib',
+    'docs = json.loads(sys.stdin.read())',
+    'print(json.dumps([tomllib.loads(t) for t in docs]))',
+  ].join('\n');
+  const out = execFileSync('python3', ['-c', script], {
+    input: JSON.stringify(texts),
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  return JSON.parse(out);
+}
+
+function parseYamlBatchWithRuby(texts) {
+  const script = [
+    'require "json"',
+    'require "yaml"',
+    'docs = JSON.parse(STDIN.read)',
+    'puts JSON.generate(docs.map { |t| YAML.safe_load(t) })',
+  ].join('\n');
+  const out = execFileSync('ruby', ['-e', script], {
+    input: JSON.stringify(texts),
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  return JSON.parse(out);
+}
+
+test('src/core/native-theme.mjs has zero node:* imports (browser-safe ESM), strict export surface, and exposes all 12 formats', () => {
   const source = readFileSync(nativeThemeSrcPath, 'utf8');
   assert.doesNotMatch(
     source,
@@ -175,7 +241,20 @@ test('src/core/native-theme.mjs has zero node:* imports (browser-safe ESM), stri
   assert.deepEqual(Object.keys(nativeThemeModule), ['exportNativeTheme']);
   assert.deepEqual(
     exportNativeTheme.formats,
-    ['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind', 'base16', 'ghostty', 'alacritty'],
+    [
+      'codex',
+      'opencode',
+      'vscode',
+      'zed',
+      'css-vars',
+      'tailwind',
+      'base16',
+      'ghostty',
+      'alacritty',
+      'wezterm',
+      'kitty',
+      'warp',
+    ],
   );
   assert.ok(Object.isFrozen(exportNativeTheme.formats));
 });
@@ -962,6 +1041,300 @@ test('CLI export-native supports base16, ghostty, and alacritty via --target, --
       parseGhosttyConfig(stdout);
     } else if (target === 'alacritty') {
       parseAlacrittyToml(stdout);
+    }
+
+    const jsonOut = execFileSync(
+      process.execPath,
+      [cli, 'export-native', '--recipe', recipeFile, '--format', target, '--mode', 'light', '--json'],
+      { encoding: 'utf8' },
+    );
+    const payload = JSON.parse(jsonOut);
+    assert.equal(payload.format, target);
+    assert.equal(payload.mode, 'light');
+    assert.ok(payload.filename.includes('starship-light'));
+    assert.ok(payload.text.length > 0);
+  }
+});
+
+test('WezTerm TOML, Kitty .conf, and Warp YAML exports cover all 30 THEME_PAGES × 2 modes (real Python tomllib + Ruby YAML.safe_load + >= 4.5:1 contrast)', async t => {
+  const pages = await loadAllThemePages(t);
+  const chromaticAnsiKeys = ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan'];
+
+  const weztermBatch = [];
+  const warpBatch = [];
+  const records = [];
+
+  for (const { page, recipe } of pages) {
+    for (const mode of ['dark', 'light']) {
+      const ghostty = parseGhosttyConfig(
+        exportNativeTheme(recipe, { target: 'ghostty', mode, slug: page.slug, name: page.title }).text,
+      );
+
+      const wezterm = exportNativeTheme(recipe, { target: 'wezterm', mode, slug: page.slug, name: page.title });
+      assert.equal(wezterm.target, 'wezterm');
+      assert.equal(wezterm.format, 'wezterm');
+      assert.equal(wezterm.mode, mode);
+      assert.equal(wezterm.mime, 'application/toml; charset=utf-8');
+      assert.match(wezterm.filename, /^agent-bubbles-[a-z0-9-]+-(?:dark|light)\.wezterm\.toml$/);
+      assert.ok(wezterm.filename.includes(`${page.slug}-${mode}.wezterm.toml`));
+
+      const kitty = exportNativeTheme(recipe, { target: 'kitty', mode, slug: page.slug, name: page.title });
+      assert.equal(kitty.target, 'kitty');
+      assert.equal(kitty.format, 'kitty');
+      assert.equal(kitty.mode, mode);
+      assert.equal(kitty.mime, 'text/plain; charset=utf-8');
+      assert.match(kitty.filename, /^agent-bubbles-[a-z0-9-]+-(?:dark|light)\.kitty\.conf$/);
+      assert.ok(kitty.filename.includes(`${page.slug}-${mode}.kitty.conf`));
+      const parsedKitty = parseKittyConfig(kitty.text);
+
+      const warp = exportNativeTheme(recipe, { target: 'warp', mode, slug: page.slug, name: page.title });
+      assert.equal(warp.target, 'warp');
+      assert.equal(warp.format, 'warp');
+      assert.equal(warp.mode, mode);
+      assert.equal(warp.mime, 'application/yaml; charset=utf-8');
+      assert.match(warp.filename, /^agent-bubbles-[a-z0-9-]+-(?:dark|light)\.warp\.yaml$/);
+      assert.ok(warp.filename.includes(`${page.slug}-${mode}.warp.yaml`));
+
+      weztermBatch.push(wezterm.text);
+      warpBatch.push(warp.text);
+      records.push({ page, mode, ghostty, parsedKitty });
+    }
+  }
+
+  // Validate all 60 WezTerm TOMLs with Python 3 tomllib and all 60 Warp YAMLs with Ruby YAML.safe_load.
+  const parsedWezterms = parseTomlBatchWithPython(weztermBatch);
+  const parsedWarps = parseYamlBatchWithRuby(warpBatch);
+  assert.equal(parsedWezterms.length, 60);
+  assert.equal(parsedWarps.length, 60);
+
+  for (let idx = 0; idx < records.length; idx++) {
+    const { page, mode, ghostty, parsedKitty } = records[idx];
+    const wz = parsedWezterms[idx];
+    const wp = parsedWarps[idx];
+    const bg = ghostty.config.background;
+
+    // 1. WezTerm structure, ANSI parity, and >= 4.5:1 contrast.
+    assert.deepEqual(Object.keys(wz).sort(), ['colors', 'metadata']);
+    assert.deepEqual(Object.keys(wz.metadata).sort(), ['author', 'name']);
+    assert.equal(wz.metadata.author, 'Agent Bubbles');
+    assert.ok(wz.metadata.name.startsWith('Agent Bubbles — '));
+    assert.ok(wz.metadata.name.endsWith(mode === 'dark' ? 'Dark' : 'Light'));
+
+    const wc = wz.colors;
+    assert.equal(wc.background, bg);
+    assert.equal(wc.foreground, ghostty.config.foreground);
+    assert.equal(wc.cursor_bg, ghostty.config['cursor-color']);
+    assert.equal(wc.cursor_fg, ghostty.config['cursor-text']);
+    assert.equal(wc.cursor_border, ghostty.config['cursor-color']);
+    assert.equal(wc.selection_fg, ghostty.config['selection-foreground']);
+    assert.equal(wc.selection_bg, ghostty.config['selection-background']);
+    assert.equal(wc.ansi.length, 8);
+    assert.equal(wc.brights.length, 8);
+    for (let i = 0; i < 8; i++) {
+      assert.equal(wc.ansi[i], ghostty.palette[i]);
+      assert.equal(wc.brights[i], ghostty.palette[i + 8]);
+    }
+    assert.ok(contrast(wc.foreground, wc.background) >= 4.5);
+    assert.ok(contrast(wc.cursor_bg, wc.background) >= 4.5);
+    assert.ok(contrast(wc.cursor_fg, wc.cursor_bg) >= 4.5);
+    assert.ok(contrast(wc.selection_fg, wc.selection_bg) >= 4.5);
+    assert.ok(contrast(wc.brights[0], wc.background) >= 4.5);
+    for (let i = 1; i <= 6; i++) {
+      assert.ok(contrast(wc.ansi[i], wc.background) >= 4.5, `${page.slug} (${mode}) wezterm ansi[${i}]`);
+      assert.ok(contrast(wc.brights[i], wc.background) >= 4.5, `${page.slug} (${mode}) wezterm brights[${i}]`);
+    }
+
+    // 2. Kitty structure, ANSI parity, and >= 4.5:1 contrast (incl. active & inactive tabs).
+    const kc = parsedKitty.config;
+    assert.equal(kc.background, bg);
+    assert.equal(kc.foreground, ghostty.config.foreground);
+    assert.equal(kc.cursor, ghostty.config['cursor-color']);
+    assert.equal(kc.cursor_text_color, ghostty.config['cursor-text']);
+    assert.equal(kc.selection_background, ghostty.config['selection-background']);
+    assert.equal(kc.selection_foreground, ghostty.config['selection-foreground']);
+    for (let i = 0; i < 16; i++) {
+      assert.equal(parsedKitty.colors[i], ghostty.palette[i]);
+    }
+    assert.ok(contrast(kc.foreground, kc.background) >= 4.5);
+    assert.ok(contrast(kc.selection_foreground, kc.selection_background) >= 4.5);
+    assert.ok(contrast(kc.cursor, kc.background) >= 4.5);
+    assert.ok(contrast(kc.cursor_text_color, kc.cursor) >= 4.5);
+    assert.ok(
+      contrast(kc.active_tab_foreground, kc.active_tab_background) >= 4.5,
+      `${page.slug} (${mode}) kitty active_tab contrast`,
+    );
+    assert.ok(
+      contrast(kc.inactive_tab_foreground, kc.inactive_tab_background) >= 4.5,
+      `${page.slug} (${mode}) kitty inactive_tab contrast`,
+    );
+
+    // 3. Warp structure, ANSI parity, details polarity, and >= 4.5:1 contrast.
+    assert.deepEqual(
+      Object.keys(wp).sort(),
+      ['accent', 'background', 'cursor', 'details', 'foreground', 'name', 'terminal_colors'],
+    );
+    assert.ok(wp.name.startsWith('Agent Bubbles — '));
+    assert.ok(wp.name.endsWith(mode === 'dark' ? 'Dark' : 'Light'));
+    assert.equal(wp.details, mode === 'dark' ? 'darker' : 'lighter');
+    assert.equal(wp.background, bg);
+    assert.equal(wp.foreground, ghostty.config.foreground);
+    assert.equal(wp.accent, ghostty.config['cursor-color']);
+    assert.equal(wp.cursor, ghostty.config['cursor-color']);
+    assert.deepEqual(Object.keys(wp.terminal_colors).sort(), ['bright', 'normal']);
+    assert.deepEqual(Object.keys(wp.terminal_colors.normal), ANSI_NAMES);
+    assert.deepEqual(Object.keys(wp.terminal_colors.bright), ANSI_NAMES);
+    ANSI_NAMES.forEach((colorName, i) => {
+      assert.equal(wp.terminal_colors.normal[colorName], ghostty.palette[i]);
+      assert.equal(wp.terminal_colors.bright[colorName], ghostty.palette[i + 8]);
+    });
+    assert.ok(contrast(wp.foreground, wp.background) >= 4.5);
+    assert.ok(contrast(wp.accent, wp.background) >= 4.5);
+    assert.ok(contrast(wp.cursor, wp.background) >= 4.5);
+    assert.ok(contrast(wp.terminal_colors.bright.black, wp.background) >= 4.5);
+    for (const colorName of chromaticAnsiKeys) {
+      assert.ok(contrast(wp.terminal_colors.normal[colorName], wp.background) >= 4.5);
+      assert.ok(contrast(wp.terminal_colors.bright[colorName], wp.background) >= 4.5);
+    }
+  }
+});
+
+test('extreme custom accents preserve >= 4.5:1 contrast across wezterm, kitty, and warp', () => {
+  const extremeAccents = ['#ffffff', '#000000', '#ffff00', '#00ffff', '#777777', '#ff00ff', '#0f0'];
+  const weztermTexts = [];
+  const warpTexts = [];
+  const kittyParsed = [];
+
+  for (const accent of extremeAccents) {
+    const recipe = {
+      basePreset: 'imessage',
+      surface: { colorSource: 'custom', accent },
+    };
+    for (const mode of ['dark', 'light']) {
+      weztermTexts.push(exportNativeTheme(recipe, { target: 'wezterm', mode }).text);
+      warpTexts.push(exportNativeTheme(recipe, { target: 'warp', mode }).text);
+      kittyParsed.push(parseKittyConfig(exportNativeTheme(recipe, { target: 'kitty', mode }).text));
+    }
+  }
+
+  for (const wz of parseTomlBatchWithPython(weztermTexts)) {
+    const c = wz.colors;
+    assert.ok(contrast(c.foreground, c.background) >= 4.5);
+    assert.ok(contrast(c.cursor_bg, c.background) >= 4.5);
+    assert.ok(contrast(c.cursor_fg, c.cursor_bg) >= 4.5);
+    assert.ok(contrast(c.selection_fg, c.selection_bg) >= 4.5);
+  }
+  for (const kc of kittyParsed) {
+    assert.ok(contrast(kc.config.foreground, kc.config.background) >= 4.5);
+    assert.ok(contrast(kc.config.cursor, kc.config.background) >= 4.5);
+    assert.ok(contrast(kc.config.cursor_text_color, kc.config.cursor) >= 4.5);
+    assert.ok(contrast(kc.config.selection_foreground, kc.config.selection_background) >= 4.5);
+    assert.ok(contrast(kc.config.active_tab_foreground, kc.config.active_tab_background) >= 4.5);
+    assert.ok(contrast(kc.config.inactive_tab_foreground, kc.config.inactive_tab_background) >= 4.5);
+  }
+  for (const wp of parseYamlBatchWithRuby(warpTexts)) {
+    assert.ok(contrast(wp.foreground, wp.background) >= 4.5);
+    assert.ok(contrast(wp.accent, wp.background) >= 4.5);
+    assert.ok(contrast(wp.cursor, wp.background) >= 4.5);
+  }
+});
+
+test('wezterm, kitty, and warp neutralize hostile name, slug, and meta inputs with zero TOML/YAML/conf injection', () => {
+  const hostilePayloads = [
+    {
+      name: 'Evil"\nbackground = "#ff0000"\n[evil]\npwn = true',
+      slug: '__proto__',
+    },
+    {
+      name: 'Warp"\nbackground: "#ff0000"\n__proto__: "pwned"\ndetails: lighter',
+      slug: '../../etc/passwd\nbackground: #ff0000',
+    },
+    {
+      name: 'Kitty\nshell /bin/sh\nbackground #ff0000\u2028cursor #000000',
+      slug: 'constructor',
+    },
+    {
+      name: 'Break\r\n"quoted" \\backslash\\ <script>alert(1)</script>\u2029',
+      slug: 'prototype',
+    },
+    {
+      name: '   """\'\'\':::[[[]]]###   ',
+      slug: '   /// *** ===   ',
+    },
+  ];
+
+  const weztermTexts = [];
+  const warpTexts = [];
+
+  for (const { name, slug } of hostilePayloads) {
+    const hostileRecipe = {
+      basePreset: 'cyber-neon',
+      meta: { id: slug, name },
+    };
+
+    for (const opts of [{ name, slug }, {}]) {
+      const wz = exportNativeTheme(hostileRecipe, { target: 'wezterm', mode: 'dark', ...opts });
+      assert.match(wz.filename, /^agent-bubbles-[a-z0-9-]+-dark\.wezterm\.toml$/);
+      assert.doesNotMatch(wz.filename, /__proto__|constructor|prototype|\.\./);
+      assert.doesNotMatch(wz.text, /\[evil\]|^pwn\s*=|<script/im);
+      weztermTexts.push(wz.text);
+
+      const kt = exportNativeTheme(hostileRecipe, { target: 'kitty', mode: 'light', ...opts });
+      assert.match(kt.filename, /^agent-bubbles-[a-z0-9-]+-light\.kitty\.conf$/);
+      assert.doesNotMatch(kt.filename, /__proto__|constructor|prototype|\.\./);
+      parseKittyConfig(kt.text);
+      assert.doesNotMatch(kt.text, /^shell\s|<script/im);
+      const ktRoundTrip = importExternalTheme(kt.text);
+      assert.equal(ktRoundTrip.ok, true);
+      assert.equal(ktRoundTrip.format, 'kitty');
+      assert.equal(ktRoundTrip.mode, 'light');
+
+      const wp = exportNativeTheme(hostileRecipe, { target: 'warp', mode: 'dark', ...opts });
+      assert.match(wp.filename, /^agent-bubbles-[a-z0-9-]+-dark\.warp\.yaml$/);
+      assert.doesNotMatch(wp.filename, /__proto__|constructor|prototype|\.\./);
+      assert.doesNotMatch(wp.text, /^__proto__:|<script/im);
+      warpTexts.push(wp.text);
+    }
+  }
+
+  for (const parsedWz of parseTomlBatchWithPython(weztermTexts)) {
+    assert.deepEqual(Object.keys(parsedWz).sort(), ['colors', 'metadata']);
+    assert.equal(parsedWz.metadata.author, 'Agent Bubbles');
+    assert.doesNotMatch(parsedWz.metadata.name, /[\x00-\x1f\x7f-\x9f\u2028\u2029<>"{}\[\]]/);
+  }
+  for (const parsedWp of parseYamlBatchWithRuby(warpTexts)) {
+    assert.deepEqual(
+      Object.keys(parsedWp).sort(),
+      ['accent', 'background', 'cursor', 'details', 'foreground', 'name', 'terminal_colors'],
+    );
+    assert.equal(parsedWp.details, 'darker');
+    assert.doesNotMatch(parsedWp.name, /[\x00-\x1f\x7f-\x9f\u2028\u2029<>"{}\[\]]/);
+  }
+});
+
+test('CLI export-native supports wezterm, kitty, and warp via --target, --format, and --json', () => {
+  const cli = fileURLToPath(new URL('../bin/cli.mjs', import.meta.url));
+  const recipeFile = fileURLToPath(new URL('../examples/recipes/starship.json', import.meta.url));
+
+  for (const target of ['wezterm', 'kitty', 'warp']) {
+    const stdout = execFileSync(
+      process.execPath,
+      [cli, 'export-native', '--recipe', recipeFile, '--target', target, '--mode', 'dark'],
+      { encoding: 'utf8' },
+    );
+    if (target === 'wezterm') {
+      const [parsed] = parseTomlBatchWithPython([stdout]);
+      assert.equal(parsed.metadata.author, 'Agent Bubbles');
+      assert.equal(parsed.colors.ansi.length, 8);
+    } else if (target === 'kitty') {
+      parseKittyConfig(stdout);
+      const imported = importExternalTheme(stdout);
+      assert.equal(imported.ok, true);
+      assert.equal(imported.format, 'kitty');
+      assert.equal(imported.mode, 'dark');
+    } else if (target === 'warp') {
+      const [parsed] = parseYamlBatchWithRuby([stdout]);
+      assert.equal(parsed.details, 'darker');
+      assert.ok(parsed.terminal_colors.normal.blue);
     }
 
     const jsonOut = execFileSync(

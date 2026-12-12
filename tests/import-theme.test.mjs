@@ -58,7 +58,10 @@ function assertValidAccessibleResult(result, { expectedFormat, expectedMode, min
 }
 
 test('src/core/import-theme.mjs has zero node:* imports across its full transitive ESM graph and freezes formats', async () => {
-  assert.deepEqual(IMPORT_THEME_FORMATS, ['auto', 'vscode', 'zed', 'base16', 'css-vars']);
+  assert.deepEqual(
+    IMPORT_THEME_FORMATS,
+    ['auto', 'vscode', 'zed', 'base16', 'css-vars', 'ghostty', 'kitty', 'alacritty'],
+  );
   assert.ok(Object.isFrozen(IMPORT_THEME_FORMATS));
 
   const visited = new Set();
@@ -616,4 +619,368 @@ test('Adversarial inputs: oversized payloads, malformed JSON/CSS, prototype poll
   const elapsed = performance.now() - start;
   assert.equal(fastJsonc.ok, true);
   assert.ok(elapsed < 250, `Expected linear-time JSONC parsing (< 250ms), took ${elapsed.toFixed(1)}ms`);
+});
+
+test('Ghostty, Kitty, and Alacritty external terminal theme parsing (comments, bare hex, single quotes, 0x hex, inline tables)', () => {
+  // 1. Ghostty: comments, bare hex without #, spaced palette, non-color cursor fallback, light & dark.
+  const ghosttyDark = `
+# Theme: Tokyo Night Ghostty
+font-family = JetBrains Mono
+background = 1a1b26 # dark canvas
+foreground = #c0caf5
+cursor-color = cell-foreground
+selection-background = 283457
+selection-foreground = c0caf5
+palette = 0=15161e
+palette = 1=#f7768e
+palette = 2=#9ece6a
+palette = 4 = 7aa2f7 # blue accent
+palette = 8=#414868
+palette = 15=#c0caf5
+`;
+  assert.equal(detectImportFormat(ghosttyDark), 'ghostty');
+  const gDark = importExternalTheme(ghosttyDark);
+  assertValidAccessibleResult(gDark, { expectedFormat: 'ghostty', expectedMode: 'dark' });
+  assert.equal(gDark.name, 'Tokyo Night Ghostty');
+  assert.equal(gDark.extractedColors.canvas, '#1a1b26');
+  assert.equal(gDark.extractedColors.foreground, '#c0caf5');
+  assert.equal(gDark.extractedColors.userBg, '#283457');
+  assert.equal(gDark.extractedColors.accent, '#7aa2f7'); // fell back cleanly from cell-foreground to palette 4
+  assert.equal(gDark.extractedColors.border, '#414868');
+  assert.equal(importExternalTheme(ghosttyDark, { themeIndex: 1 }).code, 'INVALID_THEME_INDEX');
+
+  const ghosttyLight = `
+background = #fff8ee
+foreground = #2b2420
+cursor-color = #bc4527
+selection-background = #eed6c4
+palette = 0=#2b2420
+palette = 7=#efe4d4
+`;
+  assert.equal(detectImportFormat(ghosttyLight), 'ghostty');
+  const gLight = importExternalTheme(ghosttyLight, { format: 'ghostty', name: 'Warm Paper Ghostty' });
+  assertValidAccessibleResult(gLight, { expectedFormat: 'ghostty', expectedMode: 'light' });
+  assert.equal(gLight.name, 'Warm Paper Ghostty');
+  assert.equal(gLight.extractedColors.surface, '#efe4d4'); // polarity-aware: picked light white (7), not dark black (0)!
+  assert.equal(gLight.extractedColors.accent, '#bc4527');
+
+  // 2. Kitty: modeline + ## name header, multi-space/tab alignment, active_tab_background, trailing comments.
+  const kittyDark = `
+# vim:ft=kitty
+## name: Catppuccin Mocha Kitty
+## author: Catppuccin
+font_family             JetBrainsMono Nerd Font
+foreground              #cdd6f4
+background              #1e1e2e   # base
+selection_foreground    none
+selection_background    #45475a
+cursor\t\t\t#f5e0dc
+active_tab_foreground   #11111b
+active_tab_background   #cba6f7
+inactive_tab_background #181825
+color0                  #45475a
+color4                  #89b4fa
+color8                  #585b70
+color15                 #a6adc8
+`;
+  assert.equal(detectImportFormat(kittyDark), 'kitty');
+  const kDark = importExternalTheme(kittyDark);
+  assertValidAccessibleResult(kDark, { expectedFormat: 'kitty', expectedMode: 'dark' });
+  assert.equal(kDark.name, 'Catppuccin Mocha Kitty');
+  assert.equal(kDark.extractedColors.canvas, '#1e1e2e');
+  assert.equal(kDark.extractedColors.surface, '#181825');
+  assert.equal(kDark.extractedColors.foreground, '#cdd6f4');
+  assert.equal(kDark.extractedColors.userBg, '#45475a');
+  assert.equal(kDark.extractedColors.accent, '#cba6f7');
+  assert.equal(importExternalTheme(kittyDark, { themeIndex: 1 }).code, 'INVALID_THEME_INDEX');
+
+  const kittyLight = `
+# Theme: Rosé Pine Dawn Kitty
+background #faf4ed
+foreground #575279
+cursor #286983
+selection_background #dfdad9
+color0 #575279
+color7 #f2e9e1
+`;
+  assert.equal(detectImportFormat(kittyLight), 'kitty');
+  const kLight = importExternalTheme(kittyLight);
+  assertValidAccessibleResult(kLight, { expectedFormat: 'kitty', expectedMode: 'light' });
+  assert.equal(kLight.name, 'Rosé Pine Dawn Kitty');
+  assert.equal(kLight.extractedColors.canvas, '#faf4ed');
+  assert.equal(kLight.extractedColors.surface, '#f2e9e1');
+  assert.equal(kLight.extractedColors.accent, '#286983');
+
+  // 3. Alacritty TOML: single-quoted strings, 0x/0X hexes, comments, non-color sections, indexed_colors.
+  const alacritty0x = `
+# Theme: Tomorrow Night 0x
+[window]
+opacity = 0.95
+
+[colors.primary] # main colors
+background = '0x1d1f21' # single quoted 0x
+foreground = '0xC5C8C6'
+
+[colors.cursor]
+text = '0x1d1f21'
+cursor = "0x81a2be"
+
+[colors.selection]
+text = 'CellForeground'
+background = '0x373b41'
+
+[colors.normal]
+black = '0x282a2e'
+red = '0xcc6666'
+green = '0xb5bd68'
+yellow = '0xf0c674'
+blue = '0x81a2be'
+magenta = '0xb294bb'
+cyan = '0x8abeb7'
+white = '0xc5c8c6'
+
+[colors.bright]
+black = '0x666666'
+white = '0xffffff'
+
+[[colors.indexed_colors]]
+index = 16
+color = "0xde935f"
+`;
+  assert.equal(detectImportFormat(alacritty0x), 'alacritty');
+  const aDark = importExternalTheme(alacritty0x);
+  assertValidAccessibleResult(aDark, { expectedFormat: 'alacritty', expectedMode: 'dark' });
+  assert.equal(aDark.name, 'Tomorrow Night 0x');
+  assert.equal(aDark.extractedColors.canvas, '#1d1f21');
+  assert.equal(aDark.extractedColors.foreground, '#c5c8c6');
+  assert.equal(aDark.extractedColors.surface, '#282a2e');
+  assert.equal(aDark.extractedColors.userBg, '#373b41');
+  assert.equal(aDark.extractedColors.accent, '#81a2be');
+  assert.equal(aDark.extractedColors.border, '#666666');
+  assert.equal(importExternalTheme(alacritty0x, { themeIndex: 1 }).code, 'INVALID_THEME_INDEX');
+
+  // Alacritty dotted keys & inline table + structured JS object.
+  const alacrittyInline = `
+[colors]
+primary = { background = '#faf4ed', foreground = '#575279' }
+normal.blue = '0x286983'
+`;
+  assert.equal(detectImportFormat(alacrittyInline), 'alacritty');
+  const aInline = importExternalTheme(alacrittyInline);
+  assertValidAccessibleResult(aInline, { expectedFormat: 'alacritty', expectedMode: 'light' });
+  assert.equal(aInline.extractedColors.canvas, '#faf4ed');
+  assert.equal(aInline.extractedColors.accent, '#286983');
+
+  const alacrittyObj = {
+    colors: {
+      primary: { background: '0x0f172a', foreground: '#f8fafc' },
+      normal: { blue: '#38bdf8' },
+    },
+  };
+  assert.equal(detectImportFormat(alacrittyObj), 'alacritty');
+  const aObj = importExternalTheme(alacrittyObj, { name: 'Alacritty Object' });
+  assertValidAccessibleResult(aObj, { expectedFormat: 'alacritty', expectedMode: 'dark' });
+  assert.equal(aObj.extractedColors.canvas, '#0f172a');
+  assert.equal(aObj.extractedColors.accent, '#38bdf8');
+
+  // 4. Non-collision: WezTerm TOML and Warp YAML must NOT be mis-detected as Alacritty, Ghostty, Kitty, or Base16.
+  const weztermText = exportNativeTheme({ basePreset: 'cyber-neon' }, { target: 'wezterm', mode: 'dark' }).text;
+  const warpText = exportNativeTheme({ basePreset: 'cyber-neon' }, { target: 'warp', mode: 'dark' }).text;
+  assert.equal(detectImportFormat(weztermText), null);
+  assert.equal(detectImportFormat(warpText), null);
+  assert.equal(importExternalTheme(weztermText).code, 'UNKNOWN_FORMAT');
+  assert.equal(importExternalTheme(warpText).code, 'UNKNOWN_FORMAT');
+
+  // 5. Quoted Ghostty palette entries (`palette = "4=#89b4fa"`, single quotes, spaced `4 = #...`).
+  const ghosttyQuotedPalette = `
+background = "#1e1e2e"
+foreground = "#cdd6f4"
+palette = "4=#89b4fa"
+palette = '5=#cba6f7' # mauve
+palette = 2 = #a6e3a1 # green
+`;
+  assert.equal(detectImportFormat(ghosttyQuotedPalette), 'ghostty');
+  const gQuoted = importExternalTheme(ghosttyQuotedPalette);
+  assertValidAccessibleResult(gQuoted, { expectedFormat: 'ghostty', expectedMode: 'dark' });
+  assert.equal(gQuoted.extractedColors.canvas, '#1e1e2e');
+  assert.equal(gQuoted.extractedColors.accent, '#89b4fa');
+
+  // 6. Auto-detect parity when terminal/Base16 `#` comments contain both `--` and `/*` (never aborted by CSS parser).
+  const commentEdgeCases = [
+    [
+      'kitty',
+      '# Catppuccin Mocha -- Kitty theme\n# Install into ~/.config/kitty/themes/*\nbackground #1e1e2e\nforeground #cdd6f4\ncolor4 #89b4fa\n',
+    ],
+    [
+      'ghostty',
+      '# Catppuccin Mocha -- Ghostty theme\n# Path: ~/.config/ghostty/themes/*\nbackground = #1e1e2e\nforeground = #cdd6f4\npalette = "4=#89b4fa"\n',
+    ],
+    [
+      'alacritty',
+      '# Catppuccin Mocha -- Alacritty theme\n# Path: ~/.config/alacritty/themes/*\n[colors.primary]\nbackground = "#1e1e2e"\nforeground = "#cdd6f4"\n[colors.normal]\nblue = "#89b4fa"\n',
+    ],
+    [
+      'base16',
+      '# Catppuccin Mocha -- Base16\n# Install into ~/.config/tinted-theming/*\nbase00: "1e1e2e"\nbase05: "cdd6f4"\nbase0D: "89b4fa"\n',
+    ],
+  ];
+  for (const [expectedFmt, payload] of commentEdgeCases) {
+    assert.equal(detectImportFormat(payload), expectedFmt, `detectImportFormat failed on -- + /* comment for ${expectedFmt}`);
+    const res = importExternalTheme(payload);
+    assertValidAccessibleResult(res, { expectedFormat: expectedFmt, expectedMode: 'dark' });
+    assert.equal(res.extractedColors.canvas, '#1e1e2e');
+    assert.equal(res.extractedColors.accent, '#89b4fa');
+  }
+  // Genuine broken CSS with `--` + unterminated `/*` still reports PARSE_ERROR cleanly.
+  const brokenCssComment = ':root { /* unterminated --bg: #111; }';
+  assert.equal(detectImportFormat(brokenCssComment), null);
+  assert.equal(importExternalTheme(brokenCssComment).code, 'PARSE_ERROR');
+});
+
+test('Full 30-theme × 3-terminal-format (ghostty, kitty, alacritty) × 2-mode round-trip symmetry (180 imports)', async t => {
+  const pages = await loadAllThemePages(t);
+  const targets = ['ghostty', 'kitty', 'alacritty'];
+  let totalVerified = 0;
+
+  for (const { page, recipe } of pages) {
+    for (const mode of ['dark', 'light']) {
+      for (const target of targets) {
+        const exported = exportNativeTheme(recipe, {
+          target,
+          mode,
+          slug: page.slug,
+          name: page.title,
+        });
+
+        assert.equal(
+          detectImportFormat(exported.text),
+          target,
+          `detectImportFormat mismatch for ${page.slug} (${mode}, ${target})`,
+        );
+
+        const imported = importExternalTheme(exported.text);
+        assertValidAccessibleResult(imported, {
+          expectedFormat: target,
+          expectedMode: mode,
+          minRatio: 4.5,
+        });
+        assert.equal(
+          imported.extractedColors.canvas,
+          exported.colors.paper.toLowerCase(),
+          `Canvas mismatch for ${page.slug} (${mode}, ${target})`,
+        );
+        assert.ok(
+          imported.extractedColors.foreground && imported.extractedColors.accent,
+          `Expected foreground & accent for ${page.slug} (${mode}, ${target})`,
+        );
+        totalVerified += 1;
+      }
+    }
+  }
+
+  assert.equal(totalVerified, 180);
+});
+
+test('Terminal importers upgrade low-contrast accents to WCAG AA/AAA and neutralize adversarial/ReDoS/oversized inputs', () => {
+  // 1. Low-contrast hostile terminal themes upgraded cleanly for AA (4.5:1) & AAA (7:1).
+  const hostileGhostty = 'background = #ffffff\nforeground = #111111\ncursor-color = #ffff00\n';
+  const gAA = importExternalTheme(hostileGhostty);
+  assertValidAccessibleResult(gAA, { expectedFormat: 'ghostty', expectedMode: 'light', minRatio: 4.5 });
+  assert.notEqual(gAA.recipe.surface.accent, '#ffff00');
+  assert.ok(gAA.warnings.some(w => /#ffff00/i.test(w)));
+
+  const hostileKitty = 'background #141932\nforeground #eef2ff\ncursor #2d1b4e\n';
+  const kAAA = importExternalTheme(hostileKitty, { minRatio: 7 });
+  assertValidAccessibleResult(kAAA, { expectedFormat: 'kitty', expectedMode: 'dark', minRatio: 7 });
+
+  const hostileAlacritty = '[colors.primary]\nbackground = "#ffffff"\nforeground = "#111111"\n[colors.cursor]\ncursor = "#eeeeee"\n';
+  const aAA = importExternalTheme(hostileAlacritty);
+  assertValidAccessibleResult(aAA, { expectedFormat: 'alacritty', expectedMode: 'light', minRatio: 4.5 });
+
+  // 2. Oversized terminal payloads (> 512 KiB) rejected cleanly.
+  const hugeGhostty = 'background = #1a1b26\nforeground = #c0caf5\n' + '# pad\n'.repeat(100_000);
+  assert.equal(detectImportFormat(hugeGhostty), null);
+  assert.equal(importExternalTheme(hugeGhostty).code, 'INPUT_TOO_LARGE');
+
+  const hugeKitty = 'background #1a1b26\nforeground #c0caf5\n' + '# pad\n'.repeat(100_000);
+  assert.equal(detectImportFormat(hugeKitty), null);
+  assert.equal(importExternalTheme(hugeKitty).code, 'INPUT_TOO_LARGE');
+
+  const hugeAlacritty = '[colors.primary]\nbackground = "#1a1b26"\n' + '# pad\n'.repeat(100_000);
+  assert.equal(detectImportFormat(hugeAlacritty), null);
+  assert.equal(importExternalTheme(hugeAlacritty).code, 'INPUT_TOO_LARGE');
+
+  // 3. Malformed Alacritty TOML & empty-color explicit terminal formats.
+  for (const brokenToml of [
+    '[colors.primary\nbackground = "#1a1b26"',
+    '[colors.primary]\nbackground = "#1a1b26',
+    "[colors.primary]\nbackground = '#1a1b26",
+    '[colors]\nprimary = { background = "#1a1b26"',
+    'colors.primary.background = "#1a1b26',
+  ]) {
+    assert.equal(detectImportFormat(brokenToml), null);
+    assert.equal(importExternalTheme(brokenToml).code, 'PARSE_ERROR');
+    assert.equal(importExternalTheme(brokenToml, { format: 'alacritty' }).code, 'PARSE_ERROR');
+  }
+
+  assert.equal(importExternalTheme('# comments only\nbackground = not-a-color', { format: 'ghostty' }).code, 'NO_COLORS_FOUND');
+  assert.equal(importExternalTheme('# comments only\nbackground not-a-color', { format: 'kitty' }).code, 'NO_COLORS_FOUND');
+  assert.equal(importExternalTheme('[colors.primary]\nbackground = "not-a-color"', { format: 'alacritty' }).code, 'NO_COLORS_FOUND');
+
+  // 4. Prototype-pollution payloads across Ghostty, Kitty, and Alacritty.
+  for (const protoPayload of [
+    '__proto__ = #112233\nbackground = #1a1b26\nforeground = #c0caf5\n',
+    'constructor = #112233\nbackground = #1a1b26\n',
+    '__proto__ #112233\nbackground #1a1b26\nforeground #c0caf5\n',
+    'background #1a1b26\nprototype #112233\n',
+    '[colors.__proto__]\nbackground = "#1a1b26"\n',
+    '[colors."__proto__"]\nbackground = "#1a1b26"\n',
+    '[colors.primary]\nconstructor = "#112233"\nbackground = "#1a1b26"\n',
+    '[colors]\nprimary = { __proto__ = "#112233", background = "#1a1b26" }\n',
+  ]) {
+    assert.equal(detectImportFormat(protoPayload), null, `Expected null detect for proto payload: ${protoPayload}`);
+    const res = importExternalTheme(protoPayload);
+    assert.equal(res.ok, false);
+    assert.equal(res.code, 'PROTOTYPE_POLLUTION', `Expected PROTOTYPE_POLLUTION for: ${protoPayload}`);
+  }
+  assert.equal(({}).abPolluted, undefined);
+
+  // 5. XSS / CSS injection in terminal comments and color values.
+  const xssKitty = `
+## name: <script>alert("xss")</script> javascript:alert(1) */ } @import url(x); /*
+background #1a1b26
+foreground expression(alert(1))
+cursor #7aa2f7
+`;
+  const xssKittyRes = importExternalTheme(xssKitty);
+  assertValidAccessibleResult(xssKittyRes, { expectedFormat: 'kitty', expectedMode: 'dark' });
+  assert.doesNotMatch(xssKittyRes.name, /<|>|script|javascript:|@import|\/\*|\*\/|[{};]|[\x00-\x1f\x7f]/i);
+  assert.equal(xssKittyRes.extractedColors.foreground, null);
+  assert.equal(xssKittyRes.extractedColors.accent, '#7aa2f7');
+
+  const xssGhostty = `
+# Theme: <img src=x onerror=alert(1)> Clean Terminal
+background = #1a1b26
+foreground = url(javascript:alert(1))
+cursor-color = #7aa2f7
+`;
+  const xssGhosttyRes = importExternalTheme(xssGhostty);
+  assertValidAccessibleResult(xssGhosttyRes, { expectedFormat: 'ghostty', expectedMode: 'dark' });
+  assert.equal(xssGhosttyRes.name, 'Clean Terminal');
+  assert.equal(xssGhosttyRes.extractedColors.foreground, null);
+
+  // 6. Linear O(n) ReDoS resilience across Ghostty, Kitty, and Alacritty (~200 KB tricky payloads).
+  const trickyPayloads = [
+    ['ghostty', 'background = #1a1b26\nforeground = #c0caf5\ncursor-color = #7aa2f7\n' + ('# ' + 'a'.repeat(120) + '\n').repeat(1500)],
+    ['kitty', 'background #1a1b26\nforeground #c0caf5\ncursor #7aa2f7\n' + ('font_family ' + ' '.repeat(80) + 'mono\n').repeat(1500)],
+    ['alacritty', '[colors.primary]\nbackground = "#1a1b26"\nforeground = "#c0caf5"\n[colors.cursor]\ncursor = "#7aa2f7"\n' + ('# ' + '='.repeat(120) + '\n').repeat(1500)],
+  ];
+  for (const [expectedFmt, payload] of trickyPayloads) {
+    const t0 = performance.now();
+    const res = importExternalTheme(payload);
+    const dt = performance.now() - t0;
+    assert.equal(res.ok, true, `Expected linear-time parse to succeed for ${expectedFmt}`);
+    assert.equal(res.format, expectedFmt);
+    assert.ok(dt < 250, `Expected linear-time ${expectedFmt} parsing (< 250ms), took ${dt.toFixed(1)}ms`);
+  }
 });

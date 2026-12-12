@@ -14,9 +14,20 @@ export const IMPORT_THEME_FORMATS = Object.freeze([
   'zed',
   'base16',
   'css-vars',
+  'ghostty',
+  'kitty',
+  'alacritty',
 ]);
 
-const CONCRETE_FORMATS = new Set(['vscode', 'zed', 'base16', 'css-vars']);
+const CONCRETE_FORMATS = new Set([
+  'vscode',
+  'zed',
+  'base16',
+  'css-vars',
+  'ghostty',
+  'kitty',
+  'alacritty',
+]);
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const DEFAULT_MAX_BYTES = 524288;
 const MAX_TREE_DEPTH = 24;
@@ -85,7 +96,120 @@ const VSCODE_EXACT_KEYS = new Set([
 const BASE16_KEY_RE = /^base(?:0[0-9a-f]|1[0-7])$/i;
 const BARE_HEX6_RE = /^[0-9a-f]{6}$/i;
 const BARE_HEX8_RE = /^[0-9a-f]{8}$/i;
+const OX_HEX6_RE = /^0x[0-9a-f]{6}$/i;
+const OX_HEX8_RE = /^0x[0-9a-f]{8}$/i;
 const CSS_PROP_NAME_RE = /^--[A-Za-z0-9_-]{1,80}$/;
+
+const GHOSTTY_COLOR_KEYS = new Set([
+  'background',
+  'foreground',
+  'cursor-color',
+  'cursor-text',
+  'selection-background',
+  'selection-foreground',
+  'split-divider-color',
+  'unfocused-split-fill',
+  'bold-color',
+]);
+
+const GHOSTTY_SIGNATURE_KEYS = new Set([
+  'cursor-color',
+  'cursor-text',
+  'selection-background',
+  'selection-foreground',
+  'split-divider-color',
+  'unfocused-split-fill',
+  'bold-color',
+]);
+
+const KITTY_COLOR_KEYS = new Set([
+  'background',
+  'foreground',
+  'selection_background',
+  'selection_foreground',
+  'cursor',
+  'cursor_text_color',
+  'url_color',
+  'active_tab_foreground',
+  'active_tab_background',
+  'inactive_tab_foreground',
+  'inactive_tab_background',
+  'tab_bar_background',
+  'active_border_color',
+  'inactive_border_color',
+  'bell_border_color',
+  'mark1_foreground',
+  'mark1_background',
+  'mark2_foreground',
+  'mark2_background',
+  'mark3_foreground',
+  'mark3_background',
+]);
+
+const KITTY_SIGNATURE_KEYS = new Set([
+  'selection_background',
+  'selection_foreground',
+  'cursor',
+  'cursor_text_color',
+  'url_color',
+  'active_tab_foreground',
+  'active_tab_background',
+  'inactive_tab_foreground',
+  'inactive_tab_background',
+  'tab_bar_background',
+  'active_border_color',
+  'inactive_border_color',
+  'bell_border_color',
+]);
+
+const KITTY_COLOR_SLOT_RE = /^color(\d{1,3})$/;
+
+const ALACRITTY_SECTIONS = new Set([
+  'colors.primary',
+  'colors.cursor',
+  'colors.vi_mode_cursor',
+  'colors.selection',
+  'colors.normal',
+  'colors.bright',
+  'colors.dim',
+]);
+
+const ALACRITTY_COLOR_KEYS = new Set([
+  'colors.primary.background',
+  'colors.primary.foreground',
+  'colors.primary.dim_foreground',
+  'colors.primary.bright_foreground',
+  'colors.cursor.text',
+  'colors.cursor.cursor',
+  'colors.vi_mode_cursor.text',
+  'colors.vi_mode_cursor.cursor',
+  'colors.selection.text',
+  'colors.selection.background',
+  'colors.normal.black',
+  'colors.normal.red',
+  'colors.normal.green',
+  'colors.normal.yellow',
+  'colors.normal.blue',
+  'colors.normal.magenta',
+  'colors.normal.cyan',
+  'colors.normal.white',
+  'colors.bright.black',
+  'colors.bright.red',
+  'colors.bright.green',
+  'colors.bright.yellow',
+  'colors.bright.blue',
+  'colors.bright.magenta',
+  'colors.bright.cyan',
+  'colors.bright.white',
+  'colors.dim.black',
+  'colors.dim.red',
+  'colors.dim.green',
+  'colors.dim.yellow',
+  'colors.dim.blue',
+  'colors.dim.magenta',
+  'colors.dim.cyan',
+  'colors.dim.white',
+]);
 
 function fail(code, error, warnings = []) {
   return { ok: false, error, code, warnings };
@@ -538,9 +662,10 @@ function parseFunctionalColor(raw) {
 
 /**
  * Parse HEX (#RGB/#RGBA/#RRGGBB/#RRGGBBAA), optional bare 6/8-digit hex
- * (Base16), and CSS rgb()/rgba()/hsl()/hsla() color strings into { r, g, b, a }.
+ * (Base16 / Ghostty), optional 0x-prefixed hex (Alacritty), and CSS
+ * rgb()/rgba()/hsl()/hsla() color strings into { r, g, b, a }.
  */
-function parseColor(value, { allowBareHex = false } = {}) {
+function parseColor(value, { allowBareHex = false, allow0xHex = false } = {}) {
   if (typeof value !== 'string') return null;
   let trimmed = value.trim();
   if (!trimmed || trimmed.length > 80) return null;
@@ -552,6 +677,9 @@ function parseColor(value, { allowBareHex = false } = {}) {
   if (trimmed[0] === '#') {
     return parseHexColor(trimmed);
   }
+  if (allow0xHex && (OX_HEX6_RE.test(trimmed) || OX_HEX8_RE.test(trimmed))) {
+    return parseHexColor('#' + trimmed.slice(2));
+  }
   if (allowBareHex && (BARE_HEX6_RE.test(trimmed) || BARE_HEX8_RE.test(trimmed))) {
     return parseHexColor('#' + trimmed);
   }
@@ -561,8 +689,12 @@ function parseColor(value, { allowBareHex = false } = {}) {
   return null;
 }
 
-function resolveOpaqueHex(value, backdropHex = null, { allowBareHex = false, minAlpha = 0.15, keepVividAlpha = false } = {}) {
-  const parsed = parseColor(value, { allowBareHex });
+function resolveOpaqueHex(
+  value,
+  backdropHex = null,
+  { allowBareHex = false, allow0xHex = false, minAlpha = 0.15, keepVividAlpha = false } = {},
+) {
+  const parsed = parseColor(value, { allowBareHex, allow0xHex });
   if (!parsed || parsed.a < minAlpha) return null;
   if (parsed.a >= 0.99 || (keepVividAlpha && parsed.a >= 0.5)) {
     return rgbToHex(parsed);
@@ -1044,6 +1176,481 @@ function cssBlockHasColors(varMap) {
 }
 
 // ---------------------------------------------------------------------------
+// Terminal theme parsers: Ghostty, Kitty, Alacritty TOML (linear O(n), zero ReDoS)
+// ---------------------------------------------------------------------------
+
+function extractHashHeaderHint(lines) {
+  const limit = Math.min(lines.length, 20);
+  for (let idx = 0; idx < limit; idx++) {
+    const trimmed = lines[idx].trim();
+    if (!trimmed) continue;
+    if (trimmed[0] !== '#') break;
+    let start = 0;
+    while (start < trimmed.length && trimmed[start] === '#') start += 1;
+    const comment = trimmed.slice(start).trim().slice(0, 256);
+    if (!comment) continue;
+    const abMatch = /^Agent Bubbles\s*[—–-]\s*([^()\n·]+)/i.exec(comment);
+    if (abMatch) return abMatch[1].trim();
+    const namedMatch = /^(?:Theme|Name|Scheme)\s*:\s*([^\n·]+)/i.exec(comment);
+    if (namedMatch) return namedMatch[1].trim();
+  }
+  return null;
+}
+
+function unquoteTerminalScalar(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const q = trimmed[0];
+  if (q === '"' || q === "'") {
+    let val = '';
+    for (let i = 1; i < trimmed.length; i++) {
+      const ch = trimmed[i];
+      if (q === '"' && ch === '\\' && i + 1 < trimmed.length) {
+        val += trimmed[i + 1];
+        i += 1;
+        continue;
+      }
+      if (ch === q) {
+        const tail = trimmed.slice(i + 1).trim();
+        if (tail && tail[0] !== '#') return '';
+        return val.trim();
+      }
+      val += ch;
+    }
+    return '';
+  }
+  for (let i = 1; i < trimmed.length; i++) {
+    if (trimmed[i] === '#' && (trimmed[i - 1] === ' ' || trimmed[i - 1] === '\t')) {
+      return trimmed.slice(0, i).trim();
+    }
+  }
+  return trimmed;
+}
+
+function parseGhosttyConfig(source) {
+  const text = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source;
+  const lines = text.split(/\r?\n/);
+  const headerHint = extractHashHeaderHint(lines);
+  const props = new Map();
+  const palette = new Map();
+  let hasSectionHeader = false;
+  let recognizedColorCount = 0;
+  let hasSignatureKey = false;
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed[0] === '#') continue;
+    if (trimmed[0] === '[') {
+      hasSectionHeader = true;
+      continue;
+    }
+
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx <= 0) continue;
+
+    const key = trimmed.slice(0, eqIdx).trim().toLowerCase();
+    if (!key || key.length > 64 || !/^[a-z0-9_-]+$/.test(key)) continue;
+
+    if (DANGEROUS_KEYS.has(key)) {
+      return fail('PROTOTYPE_POLLUTION', `Disallowed prototype-polluting key "${key}" in Ghostty config.`);
+    }
+
+    const rawVal = trimmed.slice(eqIdx + 1).trim();
+    if (key === 'palette') {
+      const paletteSpec = (rawVal[0] === '"' || rawVal[0] === "'")
+        ? unquoteTerminalScalar(rawVal)
+        : rawVal;
+      const innerEq = paletteSpec.indexOf('=');
+      if (innerEq <= 0) continue;
+      const idxStr = paletteSpec.slice(0, innerEq).trim();
+      if (!/^\d{1,3}$/.test(idxStr)) continue;
+      const idx = Number(idxStr);
+      if (idx < 0 || idx > 255) continue;
+      const colorStr = unquoteTerminalScalar(paletteSpec.slice(innerEq + 1));
+      if (!colorStr) continue;
+      palette.set(idx, colorStr);
+      if (parseColor(colorStr, { allowBareHex: true })) {
+        recognizedColorCount += 1;
+        hasSignatureKey = true;
+      }
+    } else if (GHOSTTY_COLOR_KEYS.has(key)) {
+      const val = unquoteTerminalScalar(rawVal);
+      if (!val) continue;
+      props.set(key, val);
+      if (parseColor(val, { allowBareHex: true })) {
+        recognizedColorCount += 1;
+        if (GHOSTTY_SIGNATURE_KEYS.has(key)) hasSignatureKey = true;
+      }
+    }
+  }
+
+  return { ok: true, headerHint, props, palette, hasSectionHeader, recognizedColorCount, hasSignatureKey };
+}
+
+function isGhosttyConfig(parsed) {
+  if (!parsed || !parsed.ok || parsed.hasSectionHeader || parsed.recognizedColorCount < 1) {
+    return false;
+  }
+  if (parsed.hasSignatureKey) return true;
+  const bg = parsed.props.get('background');
+  const fg = parsed.props.get('foreground');
+  return Boolean(
+    bg && fg
+    && parseColor(bg, { allowBareHex: true })
+    && parseColor(fg, { allowBareHex: true }),
+  );
+}
+
+function parseKittyConfig(source) {
+  const text = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source;
+  const lines = text.split(/\r?\n/);
+  const headerHint = extractHashHeaderHint(lines);
+  const props = new Map();
+  const palette = new Map();
+  let recognizedColorCount = 0;
+  let hasSignatureKey = false;
+  let dangerousKeyFound = null;
+  let dangerousKeyLooksLikeColor = false;
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed[0] === '#') continue;
+
+    let wsIdx = -1;
+    for (let i = 0; i < trimmed.length; i++) {
+      if (trimmed[i] === ' ' || trimmed[i] === '\t') {
+        wsIdx = i;
+        break;
+      }
+    }
+    if (wsIdx <= 0) continue;
+
+    const key = trimmed.slice(0, wsIdx).toLowerCase();
+    if (key.length > 64 || !/^[a-z0-9_]+$/.test(key)) continue;
+
+    let restStart = wsIdx;
+    while (restStart < trimmed.length && (trimmed[restStart] === ' ' || trimmed[restStart] === '\t')) {
+      restStart += 1;
+    }
+    if (restStart >= trimmed.length) continue;
+    const firstValCh = trimmed[restStart];
+    if (firstValCh === '=' || firstValCh === ':') continue;
+
+    let valEnd = restStart;
+    while (valEnd < trimmed.length && trimmed[valEnd] !== ' ' && trimmed[valEnd] !== '\t') {
+      valEnd += 1;
+    }
+    const val = trimmed.slice(restStart, valEnd);
+    if (!val) continue;
+
+    if (DANGEROUS_KEYS.has(key)) {
+      dangerousKeyFound = key;
+      if (parseColor(val) !== null || /^['"]?#?[0-9a-f]{3,8}['"]?$/i.test(val)) {
+        dangerousKeyLooksLikeColor = true;
+      }
+      continue;
+    }
+
+    const slotMatch = KITTY_COLOR_SLOT_RE.exec(key);
+    if (slotMatch) {
+      const idx = Number(slotMatch[1]);
+      if (idx >= 0 && idx <= 255) {
+        palette.set(idx, val);
+        if (parseColor(val)) {
+          recognizedColorCount += 1;
+          hasSignatureKey = true;
+        }
+      }
+    } else if (KITTY_COLOR_KEYS.has(key)) {
+      props.set(key, val);
+      if (parseColor(val)) {
+        recognizedColorCount += 1;
+        if (KITTY_SIGNATURE_KEYS.has(key)) hasSignatureKey = true;
+      }
+    }
+  }
+
+  if (dangerousKeyFound && (dangerousKeyLooksLikeColor || recognizedColorCount > 0)) {
+    return fail('PROTOTYPE_POLLUTION', `Disallowed prototype-polluting key "${dangerousKeyFound}" in Kitty config.`);
+  }
+
+  return { ok: true, headerHint, props, palette, recognizedColorCount, hasSignatureKey, dangerousKeyFound };
+}
+
+function isKittyConfig(parsed) {
+  if (!parsed || !parsed.ok || parsed.recognizedColorCount < 1) {
+    return false;
+  }
+  if (parsed.hasSignatureKey) return true;
+  const bg = parsed.props.get('background');
+  const fg = parsed.props.get('foreground');
+  return Boolean(bg && fg && parseColor(bg) && parseColor(fg));
+}
+
+function stripTomlLineComment(raw) {
+  let quote = null;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (quote) {
+      if (quote === '"' && ch === '\\') {
+        i += 1;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '#') {
+      return raw.slice(0, i).trim();
+    }
+  }
+  return raw.trim();
+}
+
+function parseTomlKeyPath(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 160) return null;
+  const segments = [];
+  let i = 0;
+  while (i < trimmed.length) {
+    while (i < trimmed.length && (trimmed[i] === ' ' || trimmed[i] === '\t')) i += 1;
+    if (i >= trimmed.length) break;
+    let seg = '';
+    const q = trimmed[i];
+    if (q === '"' || q === "'") {
+      i += 1;
+      let closed = false;
+      while (i < trimmed.length) {
+        if (q === '"' && trimmed[i] === '\\' && i + 1 < trimmed.length) {
+          seg += trimmed[i + 1];
+          i += 2;
+          continue;
+        }
+        if (trimmed[i] === q) {
+          closed = true;
+          i += 1;
+          break;
+        }
+        seg += trimmed[i];
+        i += 1;
+      }
+      if (!closed || !seg) return null;
+    } else {
+      const start = i;
+      while (i < trimmed.length && trimmed[i] !== '.' && trimmed[i] !== ' ' && trimmed[i] !== '\t') {
+        i += 1;
+      }
+      seg = trimmed.slice(start, i);
+      if (!seg || !/^[A-Za-z0-9_-]{1,64}$/.test(seg)) return null;
+    }
+    segments.push(seg);
+    while (i < trimmed.length && (trimmed[i] === ' ' || trimmed[i] === '\t')) i += 1;
+    if (i < trimmed.length) {
+      if (trimmed[i] !== '.') return null;
+      i += 1;
+      if (i >= trimmed.length) return null;
+    }
+  }
+  return segments.length > 0 ? segments : null;
+}
+
+function parseTomlScalar(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: false, syntaxError: true };
+  const q = trimmed[0];
+  if (q === '"' || q === "'") {
+    let val = '';
+    for (let i = 1; i < trimmed.length; i++) {
+      const ch = trimmed[i];
+      if (q === '"' && ch === '\\') {
+        if (i + 1 >= trimmed.length) return { ok: false, syntaxError: true };
+        val += trimmed[i + 1];
+        i += 1;
+        continue;
+      }
+      if (ch === q) {
+        const tail = trimmed.slice(i + 1).trim();
+        if (tail) return { ok: false, syntaxError: true };
+        return { ok: true, value: val };
+      }
+      val += ch;
+    }
+    return { ok: false, syntaxError: true };
+  }
+  return { ok: true, value: trimmed };
+}
+
+function splitTomlInlineEntries(body) {
+  const entries = [];
+  let quote = null;
+  let start = 0;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (quote) {
+      if (quote === '"' && ch === '\\') i += 1;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === ',') {
+      entries.push(body.slice(start, i));
+      start = i + 1;
+    }
+  }
+  if (quote) return null;
+  entries.push(body.slice(start));
+  return entries;
+}
+
+function parseAlacrittyToml(source) {
+  const text = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source;
+  const lines = text.split(/\r?\n/);
+  const headerHint = extractHashHeaderHint(lines);
+  const values = new Map();
+  let currentSection = '';
+  let hasAlacrittyHint = false;
+  let alacrittyColorCount = 0;
+  let hasSyntaxError = false;
+
+  const recordValue = (fullKey, val) => {
+    if (!ALACRITTY_COLOR_KEYS.has(fullKey)) return;
+    hasAlacrittyHint = true;
+    values.set(fullKey, val);
+    if (parseColor(val, { allow0xHex: true })) {
+      alacrittyColorCount += 1;
+    }
+  };
+
+  for (const rawLine of lines) {
+    const cleaned = stripTomlLineComment(rawLine);
+    if (!cleaned) continue;
+
+    if (cleaned[0] === '[') {
+      const isArrayTable = cleaned.startsWith('[[');
+      const closeDelim = isArrayTable ? ']]' : ']';
+      if (!cleaned.endsWith(closeDelim)) {
+        if (/^\[+colors\b/i.test(cleaned)) hasAlacrittyHint = true;
+        hasSyntaxError = true;
+        continue;
+      }
+      const inner = cleaned.slice(isArrayTable ? 2 : 1, cleaned.length - closeDelim.length).trim();
+      const segs = parseTomlKeyPath(inner);
+      if (!segs) {
+        if (/^colors\b/i.test(inner)) hasAlacrittyHint = true;
+        hasSyntaxError = true;
+        continue;
+      }
+      for (const seg of segs) {
+        if (DANGEROUS_KEYS.has(seg)) {
+          return fail('PROTOTYPE_POLLUTION', `Disallowed prototype-polluting key "${seg}" in Alacritty TOML.`);
+        }
+      }
+      currentSection = segs.map(s => s.toLowerCase()).join('.');
+      if (ALACRITTY_SECTIONS.has(currentSection)) {
+        hasAlacrittyHint = true;
+      }
+      continue;
+    }
+
+    const eqIdx = cleaned.indexOf('=');
+    if (eqIdx <= 0) continue;
+
+    const lhs = cleaned.slice(0, eqIdx).trim();
+    const rhs = cleaned.slice(eqIdx + 1).trim();
+    const keySegs = parseTomlKeyPath(lhs);
+    if (!keySegs) continue;
+
+    for (const seg of keySegs) {
+      if (DANGEROUS_KEYS.has(seg)) {
+        return fail('PROTOTYPE_POLLUTION', `Disallowed prototype-polluting key "${seg}" in Alacritty TOML.`);
+      }
+    }
+
+    const keyPath = keySegs.map(s => s.toLowerCase()).join('.');
+    const fullKey = currentSection ? `${currentSection}.${keyPath}` : keyPath;
+    if (ALACRITTY_COLOR_KEYS.has(fullKey) || ALACRITTY_SECTIONS.has(fullKey)) {
+      hasAlacrittyHint = true;
+    }
+
+    if (rhs.startsWith('{')) {
+      if (!rhs.endsWith('}')) {
+        hasSyntaxError = true;
+        continue;
+      }
+      const entries = splitTomlInlineEntries(rhs.slice(1, -1));
+      if (!entries) {
+        hasSyntaxError = true;
+        continue;
+      }
+      for (const entry of entries) {
+        const piece = entry.trim();
+        if (!piece) continue;
+        const innerEq = piece.indexOf('=');
+        if (innerEq <= 0) {
+          hasSyntaxError = true;
+          continue;
+        }
+        const subSegs = parseTomlKeyPath(piece.slice(0, innerEq).trim());
+        if (!subSegs) {
+          hasSyntaxError = true;
+          continue;
+        }
+        for (const seg of subSegs) {
+          if (DANGEROUS_KEYS.has(seg)) {
+            return fail('PROTOTYPE_POLLUTION', `Disallowed prototype-polluting key "${seg}" in Alacritty TOML.`);
+          }
+        }
+        const parsedVal = parseTomlScalar(piece.slice(innerEq + 1));
+        if (!parsedVal.ok) {
+          hasSyntaxError = true;
+          continue;
+        }
+        recordValue(`${fullKey}.${subSegs.map(s => s.toLowerCase()).join('.')}`, parsedVal.value);
+      }
+      continue;
+    }
+
+    const parsedVal = parseTomlScalar(rhs);
+    if (!parsedVal.ok) {
+      hasSyntaxError = true;
+      continue;
+    }
+    recordValue(fullKey, parsedVal.value);
+  }
+
+  return { ok: true, headerHint, values, hasAlacrittyHint, alacrittyColorCount, hasSyntaxError };
+}
+
+function isAlacrittyToml(parsed) {
+  return Boolean(parsed && parsed.ok && parsed.alacrittyColorCount >= 1);
+}
+
+function extractAlacrittyFromObject(obj) {
+  const values = new Map();
+  let alacrittyColorCount = 0;
+  if (!isPlainObject(obj) || !isPlainObject(obj.colors)) {
+    return { values, alacrittyColorCount };
+  }
+  const subTables = ['primary', 'cursor', 'vi_mode_cursor', 'selection', 'normal', 'bright', 'dim'];
+  for (const sub of subTables) {
+    const table = obj.colors[sub];
+    if (!isPlainObject(table)) continue;
+    for (const [k, v] of Object.entries(table)) {
+      if (typeof v !== 'string') continue;
+      const fullKey = `colors.${sub}.${k.toLowerCase()}`;
+      if (!ALACRITTY_COLOR_KEYS.has(fullKey)) continue;
+      values.set(fullKey, v);
+      if (parseColor(v, { allow0xHex: true })) {
+        alacrittyColorCount += 1;
+      }
+    }
+  }
+  return { values, alacrittyColorCount };
+}
+
+// ---------------------------------------------------------------------------
 // Format detection
 // ---------------------------------------------------------------------------
 
@@ -1087,18 +1694,26 @@ function detectObjectFormat(obj) {
     }
   }
 
-  // 3. Base16 / Base24 JSON
+  // 3. Alacritty structured object (`{ colors: { primary: {...}, normal: {...} } }`)
+  if (isPlainObject(obj.colors)) {
+    const alacObj = extractAlacrittyFromObject(obj);
+    if (alacObj.alacrittyColorCount >= 1) {
+      return 'alacritty';
+    }
+  }
+
+  // 4. Base16 / Base24 JSON
   const b16 = extractBase16FromObject(obj);
   if (isBase16PaletteMap(b16.palette, b16.meta)) {
     return 'base16';
   }
 
-  // 4. Bare VS Code color dictionary (e.g. direct copy of colorCustomizations body)
+  // 5. Bare VS Code color dictionary (e.g. direct copy of colorCustomizations body)
   if (looksLikeVsCodeColorMap(obj)) {
     return 'vscode';
   }
 
-  // 5. Plain object of CSS custom properties (`{ '--bg': '#111', '--accent': '#5b6cff' }`)
+  // 6. Plain object of CSS custom properties (`{ '--bg': '#111', '--accent': '#5b6cff' }`)
   for (const [k, v] of Object.entries(obj)) {
     if (CSS_PROP_NAME_RE.test(k) && typeof v === 'string' && parseColor(v)) {
       return 'css-vars';
@@ -1110,7 +1725,8 @@ function detectObjectFormat(obj) {
 
 /**
  * Safely inspect a string or plain object and detect its external theme format:
- * `'vscode'`, `'zed'`, `'base16'`, `'css-vars'`, or `null` if unrecognizable/unsafe.
+ * `'vscode'`, `'zed'`, `'base16'`, `'css-vars'`, `'ghostty'`, `'kitty'`, `'alacritty'`,
+ * or `null` if unrecognizable/unsafe.
  */
 export function detectImportFormat(input) {
   if (typeof input === 'string') {
@@ -1134,10 +1750,33 @@ export function detectImportFormat(input) {
       }
     }
 
+    // Check Alacritty TOML (`[colors.primary]`, `[colors.normal]`, etc.).
+    const alac = parseAlacrittyToml(trimmed);
+    if (!alac.ok) return null;
+    if (alac.hasAlacrittyHint && alac.hasSyntaxError) return null;
+    if (isAlacrittyToml(alac)) {
+      return 'alacritty';
+    }
+
     // Check Base16 / Base24 YAML.
     const yaml = parseBase16Yaml(trimmed);
-    if (yaml.ok && isBase16PaletteMap(yaml.palette, yaml.meta)) {
+    if (!yaml.ok) return null;
+    if (isBase16PaletteMap(yaml.palette, yaml.meta)) {
       return 'base16';
+    }
+
+    // Check Ghostty terminal config (`background = #...`, `palette = 0=#...`).
+    const ghostty = parseGhosttyConfig(trimmed);
+    if (!ghostty.ok) return null;
+    if (isGhosttyConfig(ghostty)) {
+      return 'ghostty';
+    }
+
+    // Check Kitty terminal config (`background #...`, `color0 #...`).
+    const kitty = parseKittyConfig(trimmed);
+    if (!kitty.ok) return null;
+    if (isKittyConfig(kitty)) {
+      return 'kitty';
     }
 
     return null;
@@ -1683,6 +2322,272 @@ function extractCssVars(blocks, headerHint, { themeIndex = 0, name }) {
   };
 }
 
+function sameColorPolarity(hexA, hexB) {
+  const darkA = relativeLuminance(hexA) < MODE_LUMINANCE_THRESHOLD;
+  const darkB = relativeLuminance(hexB) < MODE_LUMINANCE_THRESHOLD;
+  return darkA === darkB;
+}
+
+function buildTerminalExtractedColors({
+  background,
+  foreground,
+  selectionBg,
+  tabSurfaceBg = null,
+  ansiBlack = null,
+  ansiWhite = null,
+  ansiBrightWhite = null,
+  accent,
+  border,
+}) {
+  const canvas = background || null;
+  const isDarkBg = canvas
+    ? relativeLuminance(canvas) < MODE_LUMINANCE_THRESHOLD
+    : (foreground ? relativeLuminance(foreground) >= 0.4 : true);
+
+  let surface = null;
+  if (tabSurfaceBg && (!canvas || sameColorPolarity(tabSurfaceBg, canvas))) {
+    surface = tabSurfaceBg;
+  }
+  if (!surface) {
+    const ansiSurface = isDarkBg ? ansiBlack : ansiWhite;
+    if (ansiSurface && (!canvas || sameColorPolarity(ansiSurface, canvas))) {
+      surface = ansiSurface;
+    }
+  }
+  if (!surface && selectionBg && (!canvas || sameColorPolarity(selectionBg, canvas))) {
+    surface = selectionBg;
+  }
+  if (!surface) surface = canvas;
+
+  const userBg = selectionBg || surface || canvas;
+  const assistantBg = surface || canvas;
+  const composerBg = surface || canvas;
+
+  let resolvedFg = foreground;
+  if (!resolvedFg) {
+    const candidateFg = isDarkBg ? (ansiWhite || ansiBrightWhite) : ansiBlack;
+    if (candidateFg && (!canvas || !sameColorPolarity(candidateFg, canvas))) {
+      resolvedFg = candidateFg;
+    }
+  }
+
+  return {
+    surfaceMatchHex: canvas || surface,
+    extractedColors: {
+      canvas,
+      surface,
+      userBg,
+      assistantBg,
+      composerBg,
+      accent: accent || null,
+      foreground: resolvedFg || null,
+      border: border || null,
+    },
+  };
+}
+
+function extractGhostty(parsed, { themeIndex = 0, name }) {
+  if (themeIndex !== 0) {
+    return fail('INVALID_THEME_INDEX', `themeIndex ${themeIndex} is out of range for Ghostty theme.`);
+  }
+  const opts = { allowBareHex: true };
+  const get = key => {
+    if (key.startsWith('palette:')) {
+      return parsed.palette.get(Number(key.slice(8)));
+    }
+    return parsed.props.get(key);
+  };
+
+  const background = pickFirstColor(get, ['background'], null, { ...opts, minAlpha: 0.5 });
+  const foreground = pickFirstColor(get, ['foreground'], background, opts);
+  const selectionBg = pickFirstColor(get, ['selection-background'], background, opts);
+  const ansiBlack = pickFirstColor(get, ['palette:0'], background, opts);
+  const ansiWhite = pickFirstColor(get, ['palette:7'], background, opts);
+  const ansiBrightWhite = pickFirstColor(get, ['palette:15'], background, opts);
+  const accent = pickBestAccent(
+    get,
+    [
+      'cursor-color',
+      'palette:4',
+      'palette:5',
+      'palette:6',
+      'palette:2',
+      'palette:1',
+      'palette:3',
+      'palette:12',
+      'palette:13',
+      'palette:14',
+      'palette:10',
+      'palette:9',
+      'palette:11',
+    ],
+    background,
+    opts,
+  );
+  const border = pickFirstColor(
+    get,
+    ['split-divider-color', 'palette:8', 'selection-background', 'palette:0'],
+    background,
+    opts,
+  );
+
+  const built = buildTerminalExtractedColors({
+    background,
+    foreground,
+    selectionBg,
+    ansiBlack,
+    ansiWhite,
+    ansiBrightWhite,
+    accent,
+    border,
+  });
+
+  return {
+    ok: true,
+    name: sanitizeThemeName(name ?? parsed.headerHint, 'Imported Ghostty Theme'),
+    modeHint: null,
+    surfaceMatchHex: built.surfaceMatchHex,
+    extractedColors: built.extractedColors,
+    designHints: {},
+  };
+}
+
+function extractKitty(parsed, { themeIndex = 0, name }) {
+  if (themeIndex !== 0) {
+    return fail('INVALID_THEME_INDEX', `themeIndex ${themeIndex} is out of range for Kitty theme.`);
+  }
+  const get = key => {
+    if (key.startsWith('color')) {
+      const m = KITTY_COLOR_SLOT_RE.exec(key);
+      if (m) return parsed.palette.get(Number(m[1]));
+    }
+    return parsed.props.get(key);
+  };
+
+  const background = pickFirstColor(get, ['background'], null, { minAlpha: 0.5 });
+  const foreground = pickFirstColor(get, ['foreground'], background);
+  const selectionBg = pickFirstColor(get, ['selection_background'], background);
+  const tabSurfaceBg = pickFirstColor(get, ['inactive_tab_background', 'tab_bar_background'], background);
+  const ansiBlack = pickFirstColor(get, ['color0'], background);
+  const ansiWhite = pickFirstColor(get, ['color7'], background);
+  const ansiBrightWhite = pickFirstColor(get, ['color15'], background);
+  const accent = pickBestAccent(
+    get,
+    [
+      'active_tab_background',
+      'cursor',
+      'url_color',
+      'active_border_color',
+      'color4',
+      'color5',
+      'color6',
+      'color2',
+      'color1',
+      'color3',
+      'color12',
+      'color13',
+      'color14',
+      'color10',
+      'color9',
+      'color11',
+    ],
+    background,
+  );
+  const border = pickFirstColor(
+    get,
+    ['inactive_border_color', 'active_border_color', 'color8', 'selection_background', 'color0'],
+    background,
+  );
+
+  const built = buildTerminalExtractedColors({
+    background,
+    foreground,
+    selectionBg,
+    tabSurfaceBg,
+    ansiBlack,
+    ansiWhite,
+    ansiBrightWhite,
+    accent,
+    border,
+  });
+
+  return {
+    ok: true,
+    name: sanitizeThemeName(name ?? parsed.headerHint, 'Imported Kitty Theme'),
+    modeHint: null,
+    surfaceMatchHex: built.surfaceMatchHex,
+    extractedColors: built.extractedColors,
+    designHints: {},
+  };
+}
+
+function extractAlacritty(valuesMap, headerHint, { themeIndex = 0, name }) {
+  if (themeIndex !== 0) {
+    return fail('INVALID_THEME_INDEX', `themeIndex ${themeIndex} is out of range for Alacritty theme.`);
+  }
+  const opts = { allow0xHex: true };
+  const get = key => valuesMap.get(key);
+
+  const background = pickFirstColor(get, ['colors.primary.background'], null, { ...opts, minAlpha: 0.5 });
+  const foreground = pickFirstColor(
+    get,
+    ['colors.primary.foreground', 'colors.primary.bright_foreground', 'colors.primary.dim_foreground'],
+    background,
+    opts,
+  );
+  const selectionBg = pickFirstColor(get, ['colors.selection.background'], background, opts);
+  const ansiBlack = pickFirstColor(get, ['colors.normal.black'], background, opts);
+  const ansiWhite = pickFirstColor(get, ['colors.normal.white'], background, opts);
+  const ansiBrightWhite = pickFirstColor(get, ['colors.bright.white'], background, opts);
+  const accent = pickBestAccent(
+    get,
+    [
+      'colors.cursor.cursor',
+      'colors.vi_mode_cursor.cursor',
+      'colors.normal.blue',
+      'colors.normal.magenta',
+      'colors.normal.cyan',
+      'colors.normal.green',
+      'colors.normal.red',
+      'colors.normal.yellow',
+      'colors.bright.blue',
+      'colors.bright.magenta',
+      'colors.bright.cyan',
+      'colors.bright.green',
+      'colors.bright.red',
+      'colors.bright.yellow',
+    ],
+    background,
+    opts,
+  );
+  const border = pickFirstColor(
+    get,
+    ['colors.bright.black', 'colors.selection.background', 'colors.normal.black'],
+    background,
+    opts,
+  );
+
+  const built = buildTerminalExtractedColors({
+    background,
+    foreground,
+    selectionBg,
+    ansiBlack,
+    ansiWhite,
+    ansiBrightWhite,
+    accent,
+    border,
+  });
+
+  return {
+    ok: true,
+    name: sanitizeThemeName(name ?? headerHint, 'Imported Alacritty Theme'),
+    modeHint: null,
+    surfaceMatchHex: built.surfaceMatchHex,
+    extractedColors: built.extractedColors,
+    designHints: {},
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Mode inference, palette harmony matching & WCAG AA+ recipe synthesis
 // ---------------------------------------------------------------------------
@@ -1931,13 +2836,13 @@ function synthesizeAccessibleRecipe({ mode, extractedColors, surfaceMatchHex, de
 // ---------------------------------------------------------------------------
 
 /**
- * Import an external VS Code, Cursor, Zed, Base16/Base24, or CSS `:root`/`@theme`
- * theme into a validated, WCAG 2.1 AA+ Agent Bubbles recipe without throwing on
- * hostile or malformed input.
+ * Import an external VS Code, Cursor, Zed, Base16/Base24, CSS `:root`/`@theme`,
+ * Ghostty, Kitty, or Alacritty theme into a validated, WCAG 2.1 AA+ Agent Bubbles
+ * recipe without throwing on hostile or malformed input.
  *
  * @param {string | Record<string, unknown>} input
  * @param {object} [options]
- * @param {'auto' | 'vscode' | 'zed' | 'base16' | 'css-vars'} [options.format='auto']
+ * @param {'auto' | 'vscode' | 'zed' | 'base16' | 'css-vars' | 'ghostty' | 'kitty' | 'alacritty'} [options.format='auto']
  * @param {number} [options.themeIndex=0]
  * @param {string} [options.name]
  * @param {number} [options.minRatio=4.5]
@@ -1979,6 +2884,9 @@ export function importExternalTheme(input, options = {}) {
   let parsedObj = null;
   let parsedCss = null;
   let parsedBase16Yaml = null;
+  let parsedGhostty = null;
+  let parsedKitty = null;
+  let parsedAlacritty = null;
   let resolvedFormat = formatOpt === 'auto' ? null : formatOpt;
 
   if (typeof input === 'string') {
@@ -2008,6 +2916,24 @@ export function importExternalTheme(input, options = {}) {
       const css = parseCssBlocks(trimmed);
       if (!css.ok) return css;
       parsedCss = css;
+    } else if (resolvedFormat === 'ghostty') {
+      const ghostty = parseGhosttyConfig(trimmed);
+      if (!ghostty.ok) return ghostty;
+      parsedGhostty = ghostty;
+    } else if (resolvedFormat === 'kitty') {
+      const kitty = parseKittyConfig(trimmed);
+      if (!kitty.ok) return kitty;
+      if (kitty.dangerousKeyFound) {
+        return fail('PROTOTYPE_POLLUTION', `Disallowed prototype-polluting key "${kitty.dangerousKeyFound}" in Kitty config.`, warnings);
+      }
+      parsedKitty = kitty;
+    } else if (resolvedFormat === 'alacritty') {
+      const alac = parseAlacrittyToml(trimmed);
+      if (!alac.ok) return alac;
+      if (alac.hasSyntaxError) {
+        return fail('PARSE_ERROR', 'Invalid Alacritty TOML syntax.', warnings);
+      }
+      parsedAlacritty = alac;
     } else {
       // Auto-detect format with accurate error reporting on hostile/malformed inputs.
       if (startsLikeJsonObject(trimmed)) {
@@ -2016,12 +2942,25 @@ export function importExternalTheme(input, options = {}) {
         parsedObj = parsed.data;
         resolvedFormat = detectObjectFormat(parsedObj);
       } else {
+        let cssError = null;
         if (trimmed.includes('--') || /^(?::root\b|@theme\b|\[data-theme\b|\/\*)/i.test(trimmed)) {
           const css = parseCssBlocks(trimmed);
-          if (!css.ok) return css;
-          if (css.blocks.some(block => cssBlockHasColors(block.vars))) {
+          if (!css.ok) {
+            cssError = css;
+          } else if (css.blocks.some(block => cssBlockHasColors(block.vars))) {
             parsedCss = css;
             resolvedFormat = 'css-vars';
+          }
+        }
+        if (!resolvedFormat) {
+          const alac = parseAlacrittyToml(trimmed);
+          if (!alac.ok) return alac;
+          if (alac.hasAlacrittyHint && alac.hasSyntaxError) {
+            return fail('PARSE_ERROR', 'Invalid Alacritty TOML syntax.', warnings);
+          }
+          if (isAlacrittyToml(alac)) {
+            parsedAlacritty = alac;
+            resolvedFormat = 'alacritty';
           }
         }
         if (!resolvedFormat) {
@@ -2031,6 +2970,25 @@ export function importExternalTheme(input, options = {}) {
             parsedBase16Yaml = yaml;
             resolvedFormat = 'base16';
           }
+        }
+        if (!resolvedFormat) {
+          const ghostty = parseGhosttyConfig(trimmed);
+          if (!ghostty.ok) return ghostty;
+          if (isGhosttyConfig(ghostty)) {
+            parsedGhostty = ghostty;
+            resolvedFormat = 'ghostty';
+          }
+        }
+        if (!resolvedFormat) {
+          const kitty = parseKittyConfig(trimmed);
+          if (!kitty.ok) return kitty;
+          if (isKittyConfig(kitty)) {
+            parsedKitty = kitty;
+            resolvedFormat = 'kitty';
+          }
+        }
+        if (!resolvedFormat && cssError) {
+          return cssError;
         }
       }
     }
@@ -2042,13 +3000,13 @@ export function importExternalTheme(input, options = {}) {
       resolvedFormat = detectObjectFormat(parsedObj);
     }
   } else {
-    return fail('INVALID_INPUT', 'Expected a theme string (JSON/JSONC, YAML, or CSS) or plain object.', warnings);
+    return fail('INVALID_INPUT', 'Expected a theme string (JSON/JSONC, YAML, CSS, TOML, or terminal config) or plain object.', warnings);
   }
 
   if (!resolvedFormat || !CONCRETE_FORMATS.has(resolvedFormat)) {
     return fail(
       'UNKNOWN_FORMAT',
-      'Unable to recognize theme format. Supported formats: vscode, zed, base16, css-vars.',
+      'Unable to recognize theme format. Supported formats: vscode, zed, base16, css-vars, ghostty, kitty, alacritty.',
       warnings,
     );
   }
@@ -2092,6 +3050,37 @@ export function importExternalTheme(input, options = {}) {
       extracted = extractCssVars([{ selector: ':root', vars, colorScheme }], null, { themeIndex, name: customName });
     } else {
       return fail('UNKNOWN_FORMAT', 'CSS custom property theme input must be a CSS string or variable map object.', warnings);
+    }
+  } else if (resolvedFormat === 'ghostty') {
+    if (!parsedGhostty) {
+      return fail('UNKNOWN_FORMAT', 'Ghostty theme input must be a Ghostty config string.', warnings);
+    }
+    if (parsedGhostty.recognizedColorCount < 1) {
+      return fail('NO_COLORS_FOUND', 'No valid Ghostty theme colors were found.', warnings);
+    }
+    extracted = extractGhostty(parsedGhostty, { themeIndex, name: customName });
+  } else if (resolvedFormat === 'kitty') {
+    if (!parsedKitty) {
+      return fail('UNKNOWN_FORMAT', 'Kitty theme input must be a Kitty config string.', warnings);
+    }
+    if (parsedKitty.recognizedColorCount < 1) {
+      return fail('NO_COLORS_FOUND', 'No valid Kitty theme colors were found.', warnings);
+    }
+    extracted = extractKitty(parsedKitty, { themeIndex, name: customName });
+  } else if (resolvedFormat === 'alacritty') {
+    if (parsedAlacritty) {
+      if (parsedAlacritty.alacrittyColorCount < 1) {
+        return fail('NO_COLORS_FOUND', 'No valid Alacritty theme colors were found.', warnings);
+      }
+      extracted = extractAlacritty(parsedAlacritty.values, parsedAlacritty.headerHint, { themeIndex, name: customName });
+    } else if (parsedObj) {
+      const alacObj = extractAlacrittyFromObject(parsedObj);
+      if (alacObj.alacrittyColorCount < 1) {
+        return fail('NO_COLORS_FOUND', 'No valid Alacritty theme colors were found.', warnings);
+      }
+      extracted = extractAlacritty(alacObj.values, null, { themeIndex, name: customName });
+    } else {
+      return fail('UNKNOWN_FORMAT', 'Alacritty theme input must be a TOML string or structured colors object.', warnings);
     }
   }
 

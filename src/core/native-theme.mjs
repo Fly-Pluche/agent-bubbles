@@ -12,6 +12,9 @@ const NATIVE_THEME_FORMATS = Object.freeze([
   'base16',
   'ghostty',
   'alacritty',
+  'wezterm',
+  'kitty',
+  'warp',
 ]);
 
 const FLAGSHIP_PALETTES = new Set([
@@ -144,7 +147,7 @@ function sanitizeDisplayName(value, fallback) {
 // and single-line comments across terminal/scheme exporters.
 function escapeQuotedString(value) {
   return String(value)
-    .replace(/[\x00-\x1f\x7f]/g, ' ')
+    .replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g, ' ')
     .replace(/\\/g, '\\\\')
     .replace(/"/g, '\\"')
     .replace(/ {2,}/g, ' ')
@@ -600,7 +603,7 @@ function tailwindTheme(tokens, mode, displayName) {
   return lines.join('\n') + '\n';
 }
 
-// Derive WCAG 2.1 AA-verified 16-color ANSI terminal tokens shared by Ghostty and Alacritty.
+// Derive WCAG 2.1 AA-verified 16-color ANSI terminal tokens shared by Ghostty, Alacritty, WezTerm, Kitty, and Warp.
 function deriveTerminalPalette(tokens, colors, mode) {
   const dark = mode === 'dark';
   const background = tokens.editorBg;
@@ -783,12 +786,100 @@ function alacrittyTheme(tokens, colors, mode, displayName) {
   return lines.join('\n') + '\n';
 }
 
+function weztermTheme(tokens, colors, mode, displayName) {
+  const dark = mode === 'dark';
+  const modeLabel = dark ? 'Dark' : 'Light';
+  const safeName = escapeQuotedString(displayName);
+  const term = deriveTerminalPalette(tokens, colors, mode);
+  const lines = [
+    `# Agent Bubbles — ${safeName} (${mode}) · WezTerm Color Scheme`,
+    '',
+    '[colors]',
+    `foreground = "${term.foreground}"`,
+    `background = "${term.background}"`,
+    `cursor_bg = "${term.cursorColor}"`,
+    `cursor_fg = "${term.cursorText}"`,
+    `cursor_border = "${term.cursorColor}"`,
+    `selection_fg = "${term.selectionFg}"`,
+    `selection_bg = "${term.selectionBg}"`,
+    'ansi = [',
+    ...term.palette16.slice(0, 8).map(hex => `  "${hex}",`),
+    ']',
+    'brights = [',
+    ...term.palette16.slice(8, 16).map(hex => `  "${hex}",`),
+    ']',
+    '',
+    '[metadata]',
+    `name = "Agent Bubbles — ${safeName} ${modeLabel}"`,
+    'author = "Agent Bubbles"',
+  ];
+  return lines.join('\n') + '\n';
+}
+
+function kittyTheme(tokens, colors, mode, displayName) {
+  const safeName = escapeQuotedString(displayName);
+  const term = deriveTerminalPalette(tokens, colors, mode);
+  const activeTabBg = term.cursorColor;
+  const activeTabFg = bestInkFor(activeTabBg, '#ffffff', '#10131b');
+  const lines = [
+    `# Agent Bubbles — ${safeName} (${mode}) · Kitty Theme`,
+    `foreground ${term.foreground}`,
+    `background ${term.background}`,
+    `selection_foreground ${term.selectionFg}`,
+    `selection_background ${term.selectionBg}`,
+    `cursor ${term.cursorColor}`,
+    `cursor_text_color ${term.cursorText}`,
+    `active_tab_foreground ${activeTabFg}`,
+    `active_tab_background ${activeTabBg}`,
+    `inactive_tab_foreground ${tokens.mutedInk}`,
+    `inactive_tab_background ${tokens.chrome}`,
+    ...term.palette16.map((hex, idx) => `color${idx} ${hex}`),
+  ];
+  return lines.join('\n') + '\n';
+}
+
+function warpTheme(tokens, colors, mode, displayName) {
+  const dark = mode === 'dark';
+  const modeLabel = dark ? 'Dark' : 'Light';
+  const safeName = escapeQuotedString(displayName);
+  const term = deriveTerminalPalette(tokens, colors, mode);
+  const lines = [
+    `# Agent Bubbles — ${safeName} (${mode}) · Warp Theme`,
+    `name: "Agent Bubbles — ${safeName} ${modeLabel}"`,
+    `accent: "${term.cursorColor}"`,
+    `cursor: "${term.cursorColor}"`,
+    `background: "${term.background}"`,
+    `foreground: "${term.foreground}"`,
+    `details: ${dark ? 'darker' : 'lighter'}`,
+    'terminal_colors:',
+    '  normal:',
+    `    black: "${term.normal.black}"`,
+    `    red: "${term.normal.red}"`,
+    `    green: "${term.normal.green}"`,
+    `    yellow: "${term.normal.yellow}"`,
+    `    blue: "${term.normal.blue}"`,
+    `    magenta: "${term.normal.magenta}"`,
+    `    cyan: "${term.normal.cyan}"`,
+    `    white: "${term.normal.white}"`,
+    '  bright:',
+    `    black: "${term.bright.black}"`,
+    `    red: "${term.bright.red}"`,
+    `    green: "${term.bright.green}"`,
+    `    yellow: "${term.bright.yellow}"`,
+    `    blue: "${term.bright.blue}"`,
+    `    magenta: "${term.bright.magenta}"`,
+    `    cyan: "${term.bright.cyan}"`,
+    `    white: "${term.bright.white}"`,
+  ];
+  return lines.join('\n') + '\n';
+}
+
 /** Export colors and design tokens only. This function never opens, embeds or installs recipe assets. */
 export function exportNativeTheme(recipe, { target, format, mode, name, slug } = {}) {
   const resolvedTarget = target !== undefined ? target : (format !== undefined ? format : 'codex');
   if (typeof resolvedTarget !== 'string' || !NATIVE_THEME_FORMATS.includes(resolvedTarget)) {
     throw new TypeError(
-      'Unsupported native theme target. Expected codex or opencode (also supports vscode, zed, css-vars, tailwind, base16, ghostty, alacritty).',
+      'Unsupported native theme target. Expected codex or opencode (also supports vscode, zed, css-vars, tailwind, base16, ghostty, alacritty, wezterm, kitty, warp).',
     );
   }
   const normalized = normalizeRecipe(recipe, { strict: true });
@@ -907,13 +998,50 @@ export function exportNativeTheme(recipe, { target, format, mode, name, slug } =
     };
   }
 
-  const text = alacrittyTheme(tokens, colors, mode, displayName);
+  if (resolvedTarget === 'alacritty') {
+    const text = alacrittyTheme(tokens, colors, mode, displayName);
+    return {
+      target: 'alacritty',
+      format: 'alacritty',
+      mode,
+      filename: fileBase + '.alacritty.toml',
+      mime: 'application/toml; charset=utf-8',
+      text,
+      colors,
+    };
+  }
+  if (resolvedTarget === 'wezterm') {
+    const text = weztermTheme(tokens, colors, mode, displayName);
+    return {
+      target: 'wezterm',
+      format: 'wezterm',
+      mode,
+      filename: fileBase + '.wezterm.toml',
+      mime: 'application/toml; charset=utf-8',
+      text,
+      colors,
+    };
+  }
+  if (resolvedTarget === 'kitty') {
+    const text = kittyTheme(tokens, colors, mode, displayName);
+    return {
+      target: 'kitty',
+      format: 'kitty',
+      mode,
+      filename: fileBase + '.kitty.conf',
+      mime: 'text/plain; charset=utf-8',
+      text,
+      colors,
+    };
+  }
+
+  const text = warpTheme(tokens, colors, mode, displayName);
   return {
-    target: 'alacritty',
-    format: 'alacritty',
+    target: 'warp',
+    format: 'warp',
     mode,
-    filename: fileBase + '.alacritty.toml',
-    mime: 'application/toml; charset=utf-8',
+    filename: fileBase + '.warp.yaml',
+    mime: 'application/yaml; charset=utf-8',
     text,
     colors,
   };

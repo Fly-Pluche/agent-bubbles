@@ -1,33 +1,74 @@
-# 主题市场 / Theme market
+# 主题市场与试玩体验 / Theme Market & Live Try
 
-[浏览主题市场 / Open the market](https://fly-pluche.github.io/agent-bubbles/market/) · [投稿说明 / Contribute](../CONTRIBUTING.md)
+[浏览 26 套主题市场 / Open the 26-theme market](https://fly-pluche.github.io/agent-bubbles/market/) · [投稿说明 / Contribute](../CONTRIBUTING.md)
 
-## 选择和改编主题
+## 中文指南
 
-- 可以用中英文主题名称、作者、模型或风格搜索。明暗筛选匹配作者设置的预览模式。页面明暗按钮只切换网站外观，不会改动配方。
-- 「编辑推荐」沿用维护者的目录顺序，「最新收录」根据首次收录日期排序。页面没有虚构的点赞量或下载排名。
-- 点主题进入试玩，点「改同款」把完整配方和原作标识带入 Studio。点署名进入作者页，页面顶部会展示真实作者名、GitHub 链接、收录数量，并提供「分享作者合集」与「浏览衍生」入口。点「改编自」返回原作，点「衍生」查看基于该主题的其他作品。
-- 书签只保存在当前浏览器的本地存储，更换浏览器、切换域名或清除站点数据后不会同步。浏览器拒绝写入时仍可在当前页面临时收藏。
-- 点「分享合集」可将当前已收藏的主题生成明确可预览的公开列表链接（`?list=slug1,slug2`）。弹窗会明确列出将包含哪些主题；链接只含经过校验与去重的公开主题编号、不含任何私人数据，且始终生成公开规范地址（不含 `localhost`）。接收方打开后可试玩、改同款、单独收藏或返回全部主题，原有本地收藏不会被同步、修改或自动合并。剪贴板不可用时可直接手动选中复制。
-- 「投稿主题」打开流程说明。打开 GitHub 表单不会自动发布，也不会自动上传配方。请先移除隐私内容，再手动提交。
+### 1. 26 套主题与开发者经典配色（6 套）
 
-## Choose and remix
+主题市场与在线 Studio、试玩页和浏览器扩展共享同一套 **26 主题目录**（7 套内置风格预设 + 19 套精选配方）：
 
-Search by either language, author credit, model or style. The light and dark filter uses each theme’s default preview mode. Changing the site appearance keeps these previews intact. Recommended follows the maintained catalog order. Newest sorts by date added.
+- **开发者经典配色合集（`经典配色 6`）**：精选 6 套源自经典编辑器与终端的标志性主题——**卡布奇诺摩卡（Catppuccin Mocha）**、**东京之夜·风暴（Tokyo Night Storm）**、**玫瑰松·暮月（Rosé Pine Moon）**、**北欧极光（Nord Aurora）**、**复古暖棕（Gruvbox Warm）**与**德古拉棱镜（Dracula Prism）**。每套配备专属定制矢量封面（`playground/covers/<slug>.svg`）、`经典` 徽章，并通过深浅双模 WCAG AA/AAA 对比度校验。点击顶部 `经典配色 6` 筛选胶囊即可进入合集横幅视图。
+- **全站 `⌘K` / `Ctrl+K` 命令面板**：在主题市场、在线 Studio 与任意主题试玩页均可按 `⌘K`（Windows/Linux 为 `Ctrl+K`）或点击顶部 `命令面板` 按钮，用键盘模糊检索全部 26 套主题、切换页面明暗与中/英文，或直接跳转到 Studio、市场与常用操作。
+- **搜索、排序与署名**：支持按中/英文主题名、作者、模型、氛围或标签搜索；明暗筛选匹配作者设置的默认预览模式，页面右上角外观切换只改网站底色而不改配方。「编辑推荐」沿用维护者目录顺序，「最新收录」按收录日期排序，无虚构点赞或下载榜单。
 
-Click a theme to try it, or select **Remix** to load its recipe and source ID in Studio. Click an author credit to open their profile strip with their public name, GitHub link, authored count, a button to copy the author link, and a **Browse remixes** link. Follow the original and remix links to explore related designs.
+### 2. 试玩页：Before / After 前后对比滑帘与多比例分享卡
 
-Bookmarks stay in this browser and origin. If storage is blocked, they last for the open page only. Select **Share collection** to create an explicit, previewable list link (`?list=slug1,slug2`) for your saved themes. The dialog shows an empty state when nothing is saved, lists every theme included in the link, uses the canonical public URL (never `localhost`), and provides a manual copy fallback if clipboard access is blocked. Links only carry validated, deduplicated public catalog slugs—never private data. Opening a shared list never syncs, modifies, or merges the recipient’s own bookmarks; they can try, remix, bookmark themes individually, or return to all themes. **Submit a theme** explains how to open the public GitHub form. You choose what to paste and whether to publish.
+点开任意主题卡片进入独立试玩页（`/themes/<slug>/`）：
 
-## 维护与收录 / Maintainer review
+- **Before / After 前后对比滑帘**：点击顶部 **「前后对比 / Before / After」**，用鼠标拖动或键盘方向键移动分屏手柄，实时对比「原生无主题（Plain Native）」与「Agent Bubbles」在气泡、背景、代码与输入框上的差异。
+- **同步打字与三端同屏对比**：可在试玩页直接打字体验全部 10 款打字特效（含全新 `aurora-ribbon` 与 `matrix-glyph`）、切换多轮示例、模型与状态、播放演示，或点击「同屏对比」并排试用三端效果。
+- **多比例 PNG 分享卡 + 一键复制图片**：点击 **「生成展示卡 / Create card」**，可在 5 种画幅间即时切换——`1.91:1`（1200×630 横版封面）、`16:9`（1200×675 社交横屏）、`4:3`（1200×900 图文/小红书/B站）、`1:1`（1080×1080 方形展示）与 `4:5`（1080×1350 竖版海报）。预览底部展示实时色板与 WCAG 对比度徽章，支持 **「复制图片（Copy PNG）」** 一键写入剪贴板或 **「下载 PNG」**（全部本地绘制示例对话，不截取真实聊天）。
 
-1. 在 Studio 中重新导入配方，检查来源、公开署名和许可。移除个人信息、私有模型名称和未核验的图片。Import the recipe, verify public attribution and permissions, and check for private data.
-2. 新增示例 JSON 后运行下方检查。Add the JSON under `examples/recipes/` and run the checks below. The recipe must round-trip without embedded images.
-3. 收录后在 `playground/featured.mjs` 中登记预览模式、模型和公开署名，在 `playground/theme-pages.mjs` 中登记稳定地址、原作、收录日期和风格。另更新 `playground/i18n.mjs`、`playground/swatches.mjs` 和 `playground/covers/<slug>.png`。After review, add a catalog entry, bilingual labels, swatches and a cover from the working preview. The market uses this shared catalog.
-4. 检查主题、市场和改编链接。Verify the gallery, preview and Studio remix under both the domain root and a Pages subdirectory. The market URL supports `?author=Fly-Pluche`, `?author=Fly-Pluche&remixes=1`, `?source=cyber-neon` and `?list=starship,sakura`.
+### 3. 收藏、作者主页与合集分享
+
+- 点主题进入试玩，点「改同款」把完整配方与原作标识带入 Studio；点署名进入作者页，展示公开署名、GitHub 链接、收录数及「分享作者合集」与「浏览衍生」入口。
+- 书签仅保存在当前浏览器的 `localStorage` 中（存储受限时仅当前页有效），不上传不跨端同步。
+- 点「分享合集」可将当前已收藏主题生成可预览的公开列表链接（`?list=slug1,slug2`）。链接只含经过校验与去重的公开主题编号，且始终使用公开规范地址（不含 `localhost`）；打开他人分享链接不会同步、覆盖或合并接收方原有收藏。
+- 「投稿主题」打开流程说明与 GitHub 表单链接，不会自动发布或上传文件；投稿前请先清除私有数据。
+
+---
+
+## English
+
+### 1. 26 Live Themes & the Developer Classics Collection (6)
+
+The Theme Market, Online Studio, Try pages, and browser extension share one unified **26-theme catalog** (7 built-in presets + 19 curated recipes):
+
+- **Developer Classics (`Classics 6`)**: Six iconic editor/terminal color schemes adapted for AI chat—**Catppuccin Mocha**, **Tokyo Night Storm**, **Rosé Pine Moon**, **Nord Aurora**, **Gruvbox Warm**, and **Dracula Prism**—each paired with bespoke vector cover art (`playground/covers/<slug>.svg`), a `Classic` badge, and verified WCAG AA/AAA contrast. Click the **Classics 6** filter pill to open the spotlight banner and browse all six together.
+- **Universal `⌘K` / `Ctrl+K` Command Palette**: Available across the Theme Market, Studio, and every Try page. Press `⌘K` (or `Ctrl+K`) to jump straight to any of the 26 themes, switch appearance or language, or run quick actions without leaving the keyboard.
+- **Search, sorting & credits**: Search in English or Chinese by title, author, model, mood, or style tag. The light/dark filter matches each theme's default preview mode; toggling site appearance leaves theme previews intact. **Recommended** follows the maintained catalog order and **Newest** sorts by date added—no fabricated popularity metrics.
+
+### 2. Try Pages: Before / After Split Curtain & Multi-Aspect Share Cards
+
+Open any theme card to launch its live Try page (`/themes/<slug>/`):
+
+- **Before / After split curtain**: Click **Before / After** and drag the handle (or focus it and use arrow keys) to compare **Plain Native** vs. **Agent Bubbles** side-by-side over the same live conversation.
+- **Live typing & side-by-side comparison**: Type directly in the composer to feel all 10 typing effects (including `aurora-ribbon` and `matrix-glyph`), switch models/status/samples, run **Play demo**, or open **Side by side** to compare three hosts at once.
+- **Multi-aspect PNG Share Cards + 1-click Copy PNG**: Click **Create card** to render local posters across 5 aspect ratios—`1.91:1` Wide OG (1200×630), `16:9` Social/GitHub/X (1200×675), `4:3` Editorial (1200×900), `1:1` Square (1080×1080), and `4:5` Portrait (1080×1350)—complete with live palette swatches, WCAG contrast badge, **Copy PNG** to clipboard, and **Download PNG** (drawn locally from sample messages only).
+
+### 3. Bookmarks, Creator Profiles & Collection Sharing
+
+- Click a theme to try it, or select **Remix** to load its recipe and source ID in Studio. Click an author credit to inspect their profile strip (public name, GitHub link, authored count, **Share author**, and **Browse remixes**).
+- Bookmarks stay local in this browser and origin (falling back to session-only if storage is blocked).
+- Select **Share collection** to generate an explicit, previewable link (`?list=slug1,slug2`) using the canonical public URL (never `localhost`). Links carry only validated, deduplicated public catalog slugs—never private data—and opening a shared list never modifies or merges the recipient's own bookmarks.
+- **Submit a theme** opens the public GitHub submission guide; nothing is uploaded automatically.
+
+---
+
+## 维护与收录 / Maintainer Review
+
+1. **校验与对比度检查**：在 Studio 重新导入配方并核对署名、来源与许可，移除任何个人信息、私有模型名或未核验图片；将配方 JSON 放到 `examples/recipes/`（也可用 `node bin/cli.mjs init-theme <id>` 生成脚手架），运行严格校验与 WCAG 审计。
+   Import the recipe in Studio, verify public attribution and permissions, remove private data, place the JSON in `examples/recipes/`, and run strict validation + contrast auditing.
+2. **登记目录与封面**：在 `playground/featured.mjs` / `playground/theme-pages.mjs` 登记元数据（含稳定地址、原作、收录日期、标签与集合），按需更新 `playground/i18n.mjs`、`playground/swatches.mjs`，并提供 `playground/covers/<slug>.svg`（或 `.png`）。
+   Register catalog metadata, bilingual labels, swatches, and a cover (`playground/covers/<slug>.svg` or `.png`). The Market, Studio, Try pages, and Extension all consume this shared catalog.
+3. **验证路由与构建**：验证根路径与子路径下的市场、试玩页、命令面板、改编链接（支持 `?author=Fly-Pluche`、`?author=Fly-Pluche&remixes=1`、`?source=cyber-neon`、`?list=catppuccin-mocha,starship`）与扩展目录构建。
 
 ```sh
 npm run check
+npm run validate:recipes
+node bin/cli.mjs audit examples/recipes/<slug>.json --mode both
 npm run build:studio
+npm run build:extension
 npm test
 ```

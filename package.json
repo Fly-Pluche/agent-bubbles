@@ -84,6 +84,7 @@
     "preview": "node bin/cli.mjs preview",
     "build:studio": "node scripts/build-studio.mjs",
     "build:extension": "node scripts/build-extension.mjs",
+    "package:extension": "node scripts/package-extension.mjs",
     "build": "node bin/cli.mjs build",
     "install-autostart": "node bin/cli.mjs install-autostart",
     "uninstall-autostart": "node bin/cli.mjs uninstall-autostart",

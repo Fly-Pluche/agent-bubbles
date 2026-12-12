@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync, execSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { buildExtension } from '../scripts/build-extension.mjs';
+import { createZipBuffer, packageExtension, verifyZipBuffer } from '../scripts/package-extension.mjs';
 import { compileThemeCss } from '../src/core/compile.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
 import { THEME_PAGES } from '../playground/theme-pages.mjs';
@@ -258,8 +259,53 @@ test('buildExtension refuses unsafe output paths and npm package remains isolate
   const packedPaths = pack.files.map(file => file.path);
   assert.ok(packedPaths.includes('docs/extension.md'), 'The install guide linked from README should ship with npm');
   for (const path of packedPaths) {
-    assert.doesNotMatch(path, /^(?:extension|dist-extension)\//);
+    assert.doesNotMatch(path, /^(?:extension|dist-extension|dist)\//);
     assert.notEqual(path, 'scripts/build-extension.mjs');
+    assert.notEqual(path, 'scripts/package-extension.mjs');
     assert.doesNotMatch(path, /^tests\/extension/);
   }
+});
+
+test('packageExtension builds a deterministic verified zip without wiping sibling files or leaking into npm pack', async t => {
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'ab-ext-zip-')));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+
+  const outDir = join(tmp, 'dist');
+  execFileSync(process.execPath, ['-e', `import('node:fs').then(fs => { fs.mkdirSync(${JSON.stringify(outDir)}, { recursive: true }); fs.writeFileSync(${JSON.stringify(join(outDir, 'theme.css'))}, '/* sibling build */'); })`]);
+
+  const zipPath = join(outDir, 'agent-bubbles-extension.zip');
+  const first = await packageExtension({ out: zipPath });
+  assert.equal(first.out, zipPath);
+  assert.ok(first.bytes > 10000);
+  assert.ok(first.files.includes('manifest.json'));
+  assert.ok(first.files.includes('runtime/runtime.js'));
+  assert.ok(first.files.includes('popup/catalog.mjs'));
+
+  // Sibling file in output dir must survive untouched.
+  assert.equal(readFileSync(join(outDir, 'theme.css'), 'utf8'), '/* sibling build */');
+
+  // Verify zip contents in-process via central directory & CRC-32.
+  const zipBuf = readFileSync(zipPath);
+  const archived = verifyZipBuffer(zipBuf, first.files);
+  assert.ok(archived.includes('manifest.json'));
+  assert.ok(archived.includes('runtime/runtime.js'));
+  assert.ok(archived.includes('popup/catalog.mjs'));
+
+  // Re-packaging from the same built extension directory produces byte-for-byte deterministic output.
+  const extDir = join(tmp, 'built-ext');
+  await buildExtension({ out: extDir });
+  const det1 = await packageExtension({ out: zipPath, extensionDir: extDir });
+  const det1Buf = readFileSync(zipPath);
+  const det2 = await packageExtension({ out: zipPath, extensionDir: extDir });
+  assert.equal(det2.sha256, det1.sha256);
+  assert.deepEqual(readFileSync(zipPath), det1Buf);
+
+  // Unsafe output path guards.
+  await assert.rejects(() => packageExtension({ out: '../escape.zip' }), /Invalid extension zip output path/);
+  await assert.rejects(() => packageExtension({ out: join(tmp, 'not-a-zip.tar') }), /must end with \.zip/);
+  await assert.rejects(() => packageExtension({ out: join(root, 'src/bad.zip') }), /repository directory/);
+  await assert.rejects(() => packageExtension({ out: 'evil.zip' }), /repository directory/);
+  assert.equal(existsSync(join(root, 'evil.zip')), false);
+  assert.throws(() => createZipBuffer([{ name: '../escape.txt', data: Buffer.from('x') }]), /Invalid zip entry name/);
+  assert.throws(() => createZipBuffer([{ name: 'bad\0name.txt', data: Buffer.from('x') }]), /Invalid zip entry name/);
 });

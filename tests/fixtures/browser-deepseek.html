@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>DeepSeek Fixture</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #181a1f; color: #e8ecf4; }
+    aside { width: 220px; padding: 12px; }
+    header { height: 48px; padding: 8px 16px; display: flex; align-items: center; }
+    main { max-width: 760px; margin: 0 auto; padding: 16px; }
+    .ds-message-content { padding: 10px 14px; border-radius: 16px; }
+    .ds-markdown { padding: 8px 0; }
+    .ds-chat-input { margin-top: 16px; padding: 12px; border: 1px solid #3c4252; border-radius: 18px; }
+    #chat-input { width: 100%; min-height: 36px; resize: none; background: transparent; color: inherit; border: 0; outline: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  </style>
+</head>
+<body data-ds-dark-theme="dark">
+  <aside aria-label="Sidebar">
+    <a href="/a/chat/s/old">Older thread</a>
+    <div class="ds-message" id="ds-nav-msg"><div class="ds-markdown" id="ds-nav-md"><p>Sidebar preview</p></div></div>
+  </aside>
+  <header>
+    <button type="button" data-testid="model-switcher" aria-label="DeepSeek-R1">DeepSeek-R1</button>
+  </header>
+  <main id="deepseek-main">
+    <div id="deepseek-thread">
+      <div class="ds-message" id="ds-user-turn-1">
+        <div class="ds-message-content" id="ds-user-1">How does B-tree indexing work?</div>
+      </div>
+      <div class="ds-message" id="ds-assistant-turn-1">
+        <div class="ds-think-content" id="ds-thinking">
+          <div class="ds-markdown" id="ds-thinking-md"><p>Internal DeepSeek-R1 chain of thought that must not be tagged.</p></div>
+        </div>
+        <div class="ds-markdown ds-markdown--block" id="ds-assistant-1">
+          <p>A B-tree keeps keys sorted in balanced multi-way nodes so disk lookups stay logarithmic.</p>
+          <div class="ds-markdown" id="ds-nested-md"><p>Nested markdown block inside reply.</p></div>
+          <div class="md-code-block" id="ds-code-widget">
+            <pre><code>CREATE INDEX idx_users_email ON users(email);</code></pre>
+          </div>
+        </div>
+        <div class="ds-message-actions" id="ds-feedback">
+          <button type="button" data-testid="copy-button">Copy</button>
+          <button type="button" data-testid="feedback-good">Good</button>
+        </div>
+      </div>
+      <div class="ds-message" style="display: none" id="ds-hidden-turn">
+        <div class="ds-markdown" id="ds-hidden-md"><p>Hidden DeepSeek response.</p></div>
+      </div>
+    </div>
+
+    <div role="alert" class="sr-only" id="ds-sr-alert">Hidden accessibility alert</div>
+
+    <div class="ds-chat-input" id="ds-composer">
+      <div class="ds-editor-wrap">
+        <textarea id="chat-input" class="ds-scroll-area" rows="2" aria-label="Message DeepSeek"></textarea>
+      </div>
+      <div class="ds-composer-actions">
+        <button type="button" data-testid="send-button" aria-label="Send">Send</button>
+      </div>
+    </div>
+  </main>
+
+  <div role="dialog" aria-modal="true" id="ds-dialog" hidden>
+    <div class="ds-message" id="ds-dialog-msg">
+      <div class="ds-markdown" id="ds-dialog-md"><p>Dialog preview message.</p></div>
+    </div>
+    <div class="ds-chat-input" id="ds-dialog-composer">
+      <textarea class="ds-scroll-area" id="ds-dialog-editor"></textarea>
+    </div>
+  </div>
+</body>
+</html>

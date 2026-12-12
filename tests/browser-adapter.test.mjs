@@ -10,6 +10,8 @@ import { openTestPage, browserRequired } from './chromium.mjs';
 
 const chatGptFixtureUrl = new URL('./fixtures/browser-chatgpt.html', import.meta.url).href;
 const geminiFixtureUrl = new URL('./fixtures/browser-gemini.html', import.meta.url).href;
+const claudeFixtureUrl = new URL('./fixtures/browser-claude.html', import.meta.url).href;
+const deepSeekFixtureUrl = new URL('./fixtures/browser-deepseek.html', import.meta.url).href;
 
 const testRecipe = {
   basePreset: 'qq-chibi',
@@ -95,10 +97,14 @@ test('inline-bundle emits strict classic browser extension fragment without addi
   assert.match(browserBundle, /\nconst attachRuntime = abModule\d+\.attachRuntime;$/);
   assert.ok(browserBundle.includes('https://chatgpt.com'));
   assert.ok(browserBundle.includes('https://gemini.google.com'));
+  assert.ok(browserBundle.includes('https://claude.ai'));
+  assert.ok(browserBundle.includes('https://chat.deepseek.com'));
   assert.ok(browserBundle.includes('canAttach'));
 
   const defaultGeneric = bundleRuntime({ target: 'generic', bundleAllModules: true });
   assert.equal(defaultGeneric.includes('https://chatgpt.com'), false);
+  assert.equal(defaultGeneric.includes('https://claude.ai'), false);
+  assert.equal(defaultGeneric.includes('https://chat.deepseek.com'), false);
   assert.match(defaultGeneric, /\nconst attachRuntime = abModule\d+\.attachRuntime;$/);
 
   assert.doesNotThrow(() => new Function(`
@@ -152,15 +158,26 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
   const rejectedOrigins = [
     'http://chatgpt.com/',
     'http://gemini.google.com/',
+    'http://claude.ai/',
+    'http://chat.deepseek.com/',
     'https://chatgpt.com:8443/',
     'https://gemini.google.com:8443/',
+    'https://claude.ai:8443/',
+    'https://chat.deepseek.com:8443/',
     'https://sub.chatgpt.com/',
+    'https://docs.claude.ai/',
+    'https://deepseek.com/',
+    'https://platform.deepseek.com/',
     'https://chatgpt.com.evil.com/',
+    'https://claude.ai.evil.com/',
+    'https://chat.deepseek.com.evil.com/',
     'https://evil-chatgpt.com/',
     'https://chat.openai.com/',
     'https://aistudio.google.com/',
     'https://gemini.google.com.evil.com/',
     'https://user:pass@chatgpt.com/',
+    'https://user:pass@claude.ai/',
+    'https://user:pass@chat.deepseek.com/',
     'https://example.com/',
     'file:///tmp/chatgpt.html',
     'about:blank',
@@ -200,6 +217,8 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
       chatgptSubframe: checkWith('https://chatgpt.com/c/abc-123', { subframe: true }),
       // Cross-host mismatch: gemini origin on chatgpt DOM must be rejected.
       geminiOriginOnChatGptDom: checkWith('https://gemini.google.com/app'),
+      claudeOriginOnChatGptDom: checkWith('https://claude.ai/chat/123'),
+      deepSeekOriginOnChatGptDom: checkWith('https://chat.deepseek.com/a/chat/s/123'),
       rejected: Object.fromEntries(origins.map(o => [o, checkWith(o)])),
     };
   })(${JSON.stringify(rejectedOrigins)}, ${JSON.stringify(browserBundle)})`);
@@ -207,6 +226,8 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
   assert.equal(matrix.chatgptTop, true);
   assert.equal(matrix.chatgptSubframe, false);
   assert.equal(matrix.geminiOriginOnChatGptDom, false);
+  assert.equal(matrix.claudeOriginOnChatGptDom, false);
+  assert.equal(matrix.deepSeekOriginOnChatGptDom, false);
   for (const origin of rejectedOrigins) {
     assert.equal(matrix.rejected[origin], false, 'Expected origin rejection for ' + origin);
   }
@@ -251,6 +272,14 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
       promptOutsideForm: testDom('https://chatgpt.com/', '<main><div id="prompt-textarea" contenteditable="true" style="height:40px"></div></main>'),
       geminiAboutPage: testDom('https://gemini.google.com/about', '<main><h1>About Gemini</h1><p>Landing copy</p></main>'),
       geminiNonEditableRich: testDom('https://gemini.google.com/app', '<main><div class="input-area-container"><rich-textarea><div contenteditable="false" style="height:40px"></div></rich-textarea></div></main>'),
+      claudePasswordForm: testDom('https://claude.ai/login', '<main><form><input type="password"><div class="ProseMirror" contenteditable="true" style="height:40px"></div></form></main>'),
+      deepSeekSidebarOnly: testDom('https://chat.deepseek.com/chat/1', '<aside><div class="ds-message"><div class="ds-markdown"><p>Nav preview</p></div></div></aside>'),
+      claudeLoginPage: testDom('https://claude.ai/login', '<main><form><input type="email"><button type="submit">Continue</button></form></main>'),
+      claudeStandaloneProseMirror: testDom('https://claude.ai/settings', '<main><div class="ProseMirror" contenteditable="true" style="height:40px"></div></main>'),
+      claudeStrayStreaming: testDom('https://claude.ai/pricing', '<main><div data-is-streaming="false"><p>Marketing copy</p></div></main>'),
+      deepSeekLoginPage: testDom('https://chat.deepseek.com/sign_in', '<main><form><input type="email"><input type="password"><button>Sign in</button></form></main>'),
+      deepSeekStrayMessageNotice: testDom('https://chat.deepseek.com/sign_in', '<main><div class="ds-message">Please sign in to continue</div></main>'),
+      deepSeekBareTextarea: testDom('https://chat.deepseek.com/settings', '<main><textarea class="ds-scroll-area" style="height:40px"></textarea></main>'),
     };
   })(${JSON.stringify(browserBundle)})`);
 
@@ -560,4 +589,303 @@ test('Gemini adapter tags wrappers safely, reacts to SPA mutations, preserves ty
   })()`);
 
   assert.deepEqual(result, { ok: true });
+});
+
+test('Claude adapter tags wrappers safely, reacts to SPA mutations, preserves typing, cleans up and reapplies', {
+  ...browserRequired,
+  timeout: 60_000,
+}, async t => {
+  const { evaluate } = await openTestPage(t, claudeFixtureUrl);
+  const mountHelper = buildExtensionMountHelper('https://claude.ai', '/chat/test-1');
+
+  const result = await evaluate(`(async () => {
+    const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+    const wait = async (pred, msg) => {
+      for (let i = 0; i < 80; i++) {
+        if (pred()) return;
+        await new Promise(r => setTimeout(r, 25));
+      }
+      throw new Error(msg);
+    };
+
+    const subMount = ${mountHelper}(
+      'https://claude.ai/chat/test-1',
+      true,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on claude.ai must be refused');
+
+    const crossHost = ${mountHelper}(
+      'https://chat.deepseek.com/a/chat/s/1',
+      false,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(crossHost.mounted === false, 'DeepSeek origin on Claude DOM must be refused');
+
+    const mount = ${mountHelper}(
+      'https://claude.ai/chat/test-1',
+      false,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(mount.mounted === true && Boolean(window.__AGENT_BUBBLES__), 'Expected Claude mount to succeed');
+
+    const root = document.documentElement;
+    const composer = document.getElementById('claude-composer');
+    const editor = document.getElementById('claude-editor');
+    const userBubble = document.getElementById('claude-user-1');
+    const assistantBody = document.getElementById('claude-assistant-1');
+
+    check(composer.dataset.abRole === 'composer', 'Expected Claude composer wrapper to be tagged');
+    check(!editor.dataset.abRole && !editor.querySelector('[data-ab-managed]'), 'Claude ProseMirror editor must stay untouched');
+    check(userBubble.dataset.abRole === 'user', 'Expected Claude user message to be tagged');
+    check(assistantBody.dataset.abRole === 'assistant' && assistantBody.dataset.abLiveTurn === 'true', 'Expected Claude assistant reply to be tagged and live');
+    check(document.querySelectorAll('[data-ab-role="user"]').length === 1, 'Expected 1 Claude user role');
+    check(document.querySelectorAll('[data-ab-role="assistant"]').length === 1, 'Expected 1 Claude assistant role');
+    check(document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Expected 1 Claude composer role');
+
+    for (const id of ['claude-nav-user', 'claude-nav-md', 'claude-thinking', 'claude-thinking-md', 'claude-nested-md', 'claude-code-widget', 'claude-artifact', 'claude-artifact-md', 'claude-feedback', 'claude-hidden-turn', 'claude-hidden-md', 'claude-dialog-msg', 'claude-dialog-md', 'claude-dialog-composer']) {
+      check(!document.getElementById(id).dataset.abRole, 'Excluded Claude node must not be tagged: ' + id);
+    }
+
+    check(root.dataset.abPersona === 'claude', 'Expected claude persona, got ' + root.dataset.abPersona);
+    check(root.dataset.abMode === 'dark', 'Expected dark mode from data-mode, got ' + root.dataset.abMode);
+    check(root.dataset.abStatus === 'idle', 'Expected initial idle status, got ' + root.dataset.abStatus);
+    const mascotImg = composer.querySelector(':scope > [data-ab-slot="mascot"] img');
+    check(mascotImg && mascotImg.src.startsWith('data:image/'), 'Expected builtin avatar in Claude composer mascot');
+
+    editor.textContent = 'Draft Claude prompt';
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, data: 't' }));
+    check(editor.textContent === 'Draft Claude prompt' && !editor.querySelector('[data-ab-managed]'), 'Claude editor disrupted during typing');
+    check(Boolean(composer.querySelector(':scope > [data-ab-slot="typing-fx"] i')), 'Expected Claude typing FX particles');
+
+    // Inline message edit untags and restores cleanly.
+    const editBox = document.createElement('textarea');
+    editBox.style.width = '200px';
+    editBox.style.height = '40px';
+    userBubble.append(editBox);
+    await wait(() => !userBubble.dataset.abRole, 'Claude inline edit should untag user bubble');
+    editBox.remove();
+    await wait(() => userBubble.dataset.abRole === 'user', 'Exiting Claude inline edit should re-tag user bubble');
+
+    // SPA mutation using [data-testid="assistant-message"] and streaming state.
+    const thread = document.getElementById('claude-thread');
+    const turn2 = document.createElement('div');
+    turn2.innerHTML = '<div data-testid="user-message" id="claude-user-2"><p>Second question</p></div>'
+      + '<div data-testid="assistant-message" data-is-streaming="true" id="claude-turn-2"><div class="font-claude-message" id="claude-assistant-2"><p>Second Claude reply with detail.</p></div></div>';
+    thread.append(turn2);
+    await wait(() => document.getElementById('claude-user-2')?.dataset.abRole === 'user'
+      && document.getElementById('claude-assistant-2')?.dataset.abRole === 'assistant'
+      && document.getElementById('claude-assistant-2')?.dataset.abLiveTurn === 'true'
+      && !assistantBody.dataset.abLiveTurn
+      && root.dataset.abStatus === 'thinking', 'Claude SPA streaming turn did not tag or set thinking');
+
+    document.getElementById('claude-turn-2').setAttribute('data-is-streaming', 'false');
+    await wait(() => root.dataset.abStatus === 'done', 'Clearing data-is-streaming did not set done');
+
+    const errBanner = document.createElement('div');
+    errBanner.dataset.testid = 'error-message';
+    errBanner.textContent = 'Rate limited';
+    document.getElementById('claude-main').append(errBanner);
+    await wait(() => root.dataset.abStatus === 'error', 'Claude error banner did not set error');
+    errBanner.remove();
+    await wait(() => root.dataset.abStatus === 'idle', 'Removing Claude error banner did not recover');
+
+    const dlg = document.getElementById('claude-dialog');
+    dlg.hidden = false;
+    await wait(() => composer.dataset.abComposerQuiet === 'true' && !composer.querySelector(':scope > [data-ab-slot="mascot"]'), 'Open Claude dialog did not quiet composer');
+    check(!document.getElementById('claude-dialog-md').dataset.abRole && !document.getElementById('claude-dialog-composer').dataset.abRole, 'Open Claude dialog nodes must not be tagged');
+    dlg.hidden = true;
+    await wait(() => Boolean(composer.querySelector(':scope > [data-ab-slot="mascot"]')), 'Closing Claude dialog did not restore mascot');
+
+    root.setAttribute('data-mode', 'light');
+    await wait(() => root.dataset.abMode === 'light', 'Claude light mode toggle failed');
+
+    const remounted = mount.mountWith({ ...${JSON.stringify(testRecipe)}, basePreset: 'paper-journal' });
+    check(remounted === true && root.dataset.abSkin === 'paper-journal', 'Claude reapply failed');
+    check(composer.querySelectorAll(':scope > [data-ab-slot="mascot"]').length === 1, 'Claude reapply duplicated mascot');
+
+    window.__AGENT_BUBBLES__.destroy();
+    check(window.__AGENT_BUBBLES__ === undefined, 'Claude destroy() did not delete handle');
+    check(document.querySelectorAll('[data-ab-managed="true"], [data-ab-role], [data-ab-skin]').length === 0, 'Claude destroy() left artifacts');
+    check(editor.textContent === 'Draft Claude prompt', 'Claude destroy() altered editor');
+
+    check(mount.mountWith(${JSON.stringify(testRecipe)}) === true, 'Claude reapply after destroy failed');
+    window.__AGENT_BUBBLES__.destroy();
+    return { ok: true };
+  })()`);
+
+  assert.deepEqual(result, { ok: true });
+});
+
+test('DeepSeek adapter tags wrappers safely, reacts to SPA mutations, preserves typing, cleans up and reapplies', {
+  ...browserRequired,
+  timeout: 60_000,
+}, async t => {
+  const { evaluate } = await openTestPage(t, deepSeekFixtureUrl);
+  const mountHelper = buildExtensionMountHelper('https://chat.deepseek.com', '/a/chat/s/test-1');
+
+  const result = await evaluate(`(async () => {
+    const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+    const wait = async (pred, msg) => {
+      for (let i = 0; i < 80; i++) {
+        if (pred()) return;
+        await new Promise(r => setTimeout(r, 25));
+      }
+      throw new Error(msg);
+    };
+
+    const subMount = ${mountHelper}(
+      'https://chat.deepseek.com/a/chat/s/test-1',
+      true,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on chat.deepseek.com must be refused');
+
+    const crossHost = ${mountHelper}(
+      'https://claude.ai/chat/1',
+      false,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(crossHost.mounted === false, 'Claude origin on DeepSeek DOM must be refused');
+
+    const mount = ${mountHelper}(
+      'https://chat.deepseek.com/a/chat/s/test-1',
+      false,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(mount.mounted === true && Boolean(window.__AGENT_BUBBLES__), 'Expected DeepSeek mount to succeed');
+
+    const root = document.documentElement;
+    const composer = document.getElementById('ds-composer');
+    const editor = document.getElementById('chat-input');
+    const userBubble = document.getElementById('ds-user-1');
+    const assistantMd = document.getElementById('ds-assistant-1');
+
+    check(composer.dataset.abRole === 'composer', 'Expected DeepSeek composer wrapper to be tagged');
+    check(!editor.dataset.abRole, 'DeepSeek #chat-input must never be tagged directly');
+    check(userBubble.dataset.abRole === 'user', 'Expected DeepSeek user bubble to be tagged');
+    check(assistantMd.dataset.abRole === 'assistant' && assistantMd.dataset.abLiveTurn === 'true', 'Expected DeepSeek assistant markdown to be tagged and live');
+    check(document.querySelectorAll('[data-ab-role="user"]').length === 1, 'Expected 1 DeepSeek user role');
+    check(document.querySelectorAll('[data-ab-role="assistant"]').length === 1, 'Expected 1 DeepSeek assistant role');
+    check(document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Expected 1 DeepSeek composer role');
+
+    for (const id of ['ds-nav-msg', 'ds-nav-md', 'ds-thinking', 'ds-thinking-md', 'ds-nested-md', 'ds-code-widget', 'ds-feedback', 'ds-hidden-turn', 'ds-hidden-md', 'ds-dialog-msg', 'ds-dialog-md', 'ds-dialog-composer']) {
+      check(!document.getElementById(id).dataset.abRole, 'Excluded DeepSeek node must not be tagged: ' + id);
+    }
+
+    check(root.dataset.abPersona === 'deepseek', 'Expected deepseek persona, got ' + root.dataset.abPersona);
+    check(root.dataset.abMode === 'dark', 'Expected dark mode from data-ds-dark-theme, got ' + root.dataset.abMode);
+    check(root.dataset.abStatus === 'idle', 'Expected initial idle status, got ' + root.dataset.abStatus);
+    const mascotImg = composer.querySelector(':scope > [data-ab-slot="mascot"] img');
+    check(mascotImg && mascotImg.src.startsWith('data:image/'), 'Expected builtin avatar in DeepSeek composer mascot');
+
+    editor.value = 'Draft DeepSeek prompt';
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, data: 't' }));
+    check(editor.value === 'Draft DeepSeek prompt', 'DeepSeek editor disrupted during typing');
+    check(Boolean(composer.querySelector(':scope > [data-ab-slot="typing-fx"] i')), 'Expected DeepSeek typing FX particles');
+
+    // Inline message edit inside .ds-message untags and restores cleanly.
+    const editBox = document.createElement('textarea');
+    editBox.className = 'ds-scroll-area';
+    editBox.style.width = '200px';
+    editBox.style.height = '40px';
+    document.getElementById('ds-user-turn-1').append(editBox);
+    await wait(() => !userBubble.dataset.abRole && document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'DeepSeek inline edit should untag user bubble without adding a composer');
+    editBox.remove();
+    await wait(() => userBubble.dataset.abRole === 'user', 'Exiting DeepSeek inline edit should re-tag user bubble');
+
+    // SPA mutation with explicit role markers and streaming state.
+    const thread = document.getElementById('deepseek-thread');
+    const user2 = document.createElement('div');
+    user2.className = 'ds-message';
+    user2.dataset.role = 'user';
+    user2.id = 'ds-user-2';
+    user2.textContent = 'Explain LSM trees too.';
+    const assistant2 = document.createElement('div');
+    assistant2.className = 'ds-message';
+    assistant2.dataset.role = 'assistant';
+    assistant2.setAttribute('aria-busy', 'true');
+    assistant2.id = 'ds-assistant-turn-2';
+    assistant2.innerHTML = '<div class="ds-markdown" id="ds-assistant-2"><p>LSM trees buffer writes in memory and flush sorted runs.</p></div>';
+    thread.append(user2, assistant2);
+    await wait(() => user2.dataset.abRole === 'user'
+      && document.getElementById('ds-assistant-2')?.dataset.abRole === 'assistant'
+      && document.getElementById('ds-assistant-2')?.dataset.abLiveTurn === 'true'
+      && !assistantMd.dataset.abLiveTurn
+      && root.dataset.abStatus === 'thinking', 'DeepSeek SPA streaming turn did not tag or set thinking');
+
+    assistant2.removeAttribute('aria-busy');
+    await wait(() => root.dataset.abStatus === 'done', 'Clearing DeepSeek aria-busy did not set done');
+
+    const errBanner = document.createElement('div');
+    errBanner.className = 'ds-error-message';
+    errBanner.textContent = 'Server busy';
+    document.getElementById('deepseek-main').append(errBanner);
+    await wait(() => root.dataset.abStatus === 'error', 'DeepSeek error banner did not set error');
+    errBanner.remove();
+    await wait(() => root.dataset.abStatus === 'idle', 'Removing DeepSeek error banner did not recover');
+
+    const dlg = document.getElementById('ds-dialog');
+    dlg.hidden = false;
+    await wait(() => composer.dataset.abComposerQuiet === 'true' && !composer.querySelector(':scope > [data-ab-slot="mascot"]'), 'Open DeepSeek dialog did not quiet composer');
+    check(!document.getElementById('ds-dialog-md').dataset.abRole && !document.getElementById('ds-dialog-composer').dataset.abRole, 'Open DeepSeek dialog nodes must not be tagged');
+    dlg.hidden = true;
+    await wait(() => Boolean(composer.querySelector(':scope > [data-ab-slot="mascot"]')), 'Closing DeepSeek dialog did not restore mascot');
+
+    document.body.setAttribute('data-ds-dark-theme', 'light');
+    await wait(() => root.dataset.abMode === 'light', 'DeepSeek light mode toggle failed');
+
+    const remounted = mount.mountWith({ ...${JSON.stringify(testRecipe)}, basePreset: 'winter-snow' });
+    check(remounted === true && root.dataset.abSkin === 'winter-snow', 'DeepSeek reapply failed');
+    check(composer.querySelectorAll(':scope > [data-ab-slot="mascot"]').length === 1, 'DeepSeek reapply duplicated mascot');
+
+    window.__AGENT_BUBBLES__.destroy();
+    check(window.__AGENT_BUBBLES__ === undefined, 'DeepSeek destroy() did not delete handle');
+    check(document.querySelectorAll('[data-ab-managed="true"], [data-ab-role], [data-ab-skin]').length === 0, 'DeepSeek destroy() left artifacts');
+    check(editor.value === 'Draft DeepSeek prompt', 'DeepSeek destroy() altered editor');
+
+    check(mount.mountWith(${JSON.stringify(testRecipe)}) === true, 'DeepSeek reapply after destroy failed');
+    window.__AGENT_BUBBLES__.destroy();
+    return { ok: true };
+  })()`);
+
+  assert.deepEqual(result, { ok: true });
+});
+
+test('DeepSeek locates its composer by structure when there is no form or stable wrapper class', browserRequired, async t => {
+  const { evaluate, errors } = await openTestPage(t, deepSeekFixtureUrl);
+  const result = await evaluate(`(() => {
+    document.body.innerHTML = '<main><div id="opaque-card">' +
+      '<div><textarea id="chat-input" class="ds-scroll-area">Unsent draft</textarea></div>' +
+      '<div><button type="button" aria-label="Send">Send</button></div></div></main>';
+    const mount = ${buildExtensionMountHelper('https://chat.deepseek.com')}(
+      'https://chat.deepseek.com/', false, ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)}, ${JSON.stringify(testRecipe)}, {}
+    );
+    const card = document.getElementById('opaque-card');
+    const editor = document.getElementById('chat-input');
+    const state = [mount.mounted, card.dataset.abRole, editor.hasAttribute('data-ab-role')];
+    window.__AGENT_BUBBLES__.destroy();
+    return [...state, editor.value, card.hasAttribute('data-ab-role')];
+  })()`);
+  assert.deepEqual(result, [true, 'composer', false, 'Unsent draft', false]);
+  assert.deepEqual(errors, []);
 });

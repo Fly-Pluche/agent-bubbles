@@ -1,11 +1,15 @@
 export const SUPPORTED_ORIGINS = Object.freeze([
   'https://chatgpt.com',
   'https://gemini.google.com',
+  'https://claude.ai',
+  'https://chat.deepseek.com',
 ]);
 
 export const HOST_LABELS = Object.freeze({
   'https://chatgpt.com': 'ChatGPT',
   'https://gemini.google.com': 'Gemini',
+  'https://claude.ai': 'Claude',
+  'https://chat.deepseek.com': 'DeepSeek',
 });
 
 export const RUNTIME_CSS_FILE = 'runtime/theme.css';
@@ -23,7 +27,7 @@ export function classifyTabUrl(rawUrl) {
   } catch {
     return { supported: false, origin: null, hostLabel: null };
   }
-  if (parsed.protocol !== 'https:' || !SUPPORTED_ORIGINS.includes(parsed.origin)) {
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || !SUPPORTED_ORIGINS.includes(parsed.origin)) {
     return { supported: false, origin: parsed.origin, hostLabel: null };
   }
   return {

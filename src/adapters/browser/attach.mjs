@@ -4,7 +4,12 @@ import { isManagedNode } from '../../core/slots.mjs';
 const ALLOWED_ORIGINS = Object.freeze({
   'https://chatgpt.com': 'chatgpt',
   'https://gemini.google.com': 'gemini',
+  'https://claude.ai': 'claude',
+  'https://chat.deepseek.com': 'deepseek',
 });
+
+const STOP_LABEL_RE = /^(?:stop|stop response|stop generating|stop generation|stop streaming|停止|停止回答|停止生成)$/i;
+const AUTH_INPUT_SEL = 'input[type="password"], input[type="email"]';
 
 const HIDDEN_SEL = '[hidden], [aria-hidden="true"], [inert], .sr-only, .visually-hidden';
 const DIALOG_SEL = 'dialog[open], [role="dialog"], [role="alertdialog"]';
@@ -53,6 +58,39 @@ const GEMINI_COMPOSER_WRAPPERS = [
   'form',
 ];
 const GEMINI_MARKDOWN_SEL = '.markdown-main-panel, .markdown, [data-markdown-root]';
+
+const CLAUDE_EXCLUDED_ASSISTANT_ANCESTOR = [
+  EXCLUDED_MESSAGE_ANCESTOR, 'form', 'fieldset', 'div[data-testid="user-message"]',
+  '[data-testid*="thought"]', '[data-testid*="thinking"]', '[data-testid*="reasoning"]',
+  '[data-testid*="feedback"]', '[data-testid*="action-bar"]', '[data-testid="message-actions"]',
+  '[data-testid*="artifact"]', '[data-testid*="code-block"]', '[data-testid*="copy"]',
+  '[data-testid*="thumbs"]', '.code-block',
+].join(', ');
+const CLAUDE_EDITOR_SEL = '.ProseMirror[contenteditable]:not([contenteditable="false"]):not(#prompt-textarea), [data-testid="chat-input"][contenteditable]:not([contenteditable="false"])';
+const CLAUDE_COMPOSER_WRAPPERS = [
+  '[data-testid="chat-input-ssr"]', '[data-testid="chat-input-container"]',
+  '[data-testid="composer"]', '[data-chat-input-container]', 'fieldset', 'form',
+];
+const CLAUDE_ASSISTANT_BODY_SEL = '.font-claude-message, .font-claude-response';
+const CLAUDE_ASSISTANT_ROOT_SEL = '[data-is-streaming], [data-testid="assistant-message"]';
+const CLAUDE_MSG_SEL = `div[data-testid="user-message"], ${CLAUDE_ASSISTANT_ROOT_SEL}, ${CLAUDE_ASSISTANT_BODY_SEL}`;
+
+const DEEPSEEK_USER_MARKER_SEL = '[data-role="user"], [data-message-role="user"], [data-author="user"], .ds-message--user, .ds-message-user';
+const DEEPSEEK_ASSISTANT_MARKER_SEL = '[data-role="assistant"], [data-message-role="assistant"], [data-author="assistant"], .ds-message--assistant, .ds-message-assistant';
+const DEEPSEEK_EXCLUDED_ASSISTANT_ANCESTOR = [
+  EXCLUDED_MESSAGE_ANCESTOR, 'form', DEEPSEEK_USER_MARKER_SEL,
+  '.ds-think-content', '.ds-reasoning', '[data-role="reasoning"]', '[data-role="thinking"]',
+  '[data-testid*="think"]', '[data-testid*="thought"]', '[data-testid*="reasoning"]',
+  '.md-code-block', '.ds-code-block', '.ds-markdown-code',
+  '.ds-message-actions', '.ds-message-footer', '.ds-feedback',
+  '[data-testid*="feedback"]', '[data-testid*="action"]', '[data-testid*="copy"]', '[data-testid*="code-block"]',
+].join(', ');
+const DEEPSEEK_EDITOR_SEL = '#chat-input, textarea.ds-scroll-area';
+const DEEPSEEK_COMPOSER_WRAPPERS = [
+  '.ds-chat-input', '.ds-composer', '[data-testid="chat-input-container"]', '[data-testid="composer"]', 'form',
+];
+const DEEPSEEK_MSG_SEL = `.ds-message, .ds-markdown, ${DEEPSEEK_USER_MARKER_SEL}, ${DEEPSEEK_ASSISTANT_MARKER_SEL}`;
+const DEEPSEEK_NON_USER_DESCENDANT_SEL = '.ds-markdown, .ds-think-content, .ds-reasoning, details, [role="progressbar"], [data-role="reasoning"], [data-role="thinking"], [data-testid*="think"], [data-testid*="thought"], [data-testid*="reasoning"]';
 
 function isTopFrame(doc) {
   const view = doc?.defaultView;
@@ -169,7 +207,9 @@ function hasOpenDialog(root, inScope, visible) {
 function readThemeMode(root) {
   const doc = root.ownerDocument;
   const body = doc?.body;
-  const attr = root.getAttribute('data-theme') || body?.getAttribute('data-theme');
+  const attr = root.getAttribute('data-theme') || body?.getAttribute('data-theme')
+    || root.getAttribute('data-mode') || body?.getAttribute('data-mode')
+    || root.getAttribute('data-ds-dark-theme') || body?.getAttribute('data-ds-dark-theme');
   if (attr === 'dark' || attr === 'light') return attr;
   if (root.classList.contains('dark') || root.classList.contains('dark-theme')
     || body?.classList.contains('dark') || body?.classList.contains('dark-theme')) return 'dark';
@@ -177,6 +217,35 @@ function readThemeMode(root) {
     || body?.classList.contains('light') || body?.classList.contains('light-theme')) return 'light';
   const scheme = root.style?.colorScheme || body?.style?.colorScheme;
   if (scheme === 'dark' || scheme === 'light') return scheme;
+}
+
+function overlapsAny(target, list) {
+  return list.some(node => node === target || node.contains(target) || target.contains(node));
+}
+
+function isSafeWrapper(el, editor, root, inScope, visible, excludedAncestor, messageSel) {
+  if (!el || el === editor || el.matches(EDITOR_NODE_SEL)) return false;
+  if (el === root || el === root.ownerDocument?.body || el.tagName === 'MAIN') return false;
+  if (!inScope(el) || !visible(el)) return false;
+  if (el.closest(excludedAncestor)) return false;
+  if (messageSel && (el.closest(messageSel) || el.querySelector(messageSel))) return false;
+  if (el.querySelector(AUTH_INPUT_SEL)) return false;
+  return true;
+}
+
+function findTopLevelTargets(container, selector, inScope, visible, excludedAncestor) {
+  return dedupeTopLevel(Array.from(container.querySelectorAll(selector)).filter(el =>
+    inScope(el) && visible(el)
+    && !el.matches(EDITOR_NODE_SEL)
+    && !el.closest(excludedAncestor)
+    && !el.parentElement?.closest(selector)
+    && hasVisibleContent(el)
+  ));
+}
+
+function defaultEffectRoot(root, selector = 'main') {
+  const main = Array.from(root.querySelectorAll(selector)).find(el => inDocumentScope(root, el) && isVisible(el));
+  return main || root.ownerDocument?.body || null;
 }
 
 function conversationKey(root) {
@@ -512,6 +581,292 @@ const geminiAdapter = {
   },
 };
 
+function readPickerPersona(root, selector, excludedClosest) {
+  const picker = root.querySelector(selector);
+  if (picker && isVisible(picker) && !picker.closest(excludedClosest)) {
+    return [picker.getAttribute('aria-label'), picker.textContent];
+  }
+  return [];
+}
+
+function createSiteSyncRoles({ findComposers, findUsers, findAssistants, assistantFirst = false }) {
+  return function syncRoles({ root, recipe, inScope, isVisible: visible, user, composer, assistantTurn, substantial }) {
+    const check = el => visible(el) && isVisible(el);
+    const quiet = hasOpenDialog(root, inScope, check);
+    const composers = findComposers(root, inScope, check);
+    for (const node of composers) composer(node, quiet);
+
+    let users;
+    let groups;
+    if (assistantFirst) {
+      groups = findAssistants(root, inScope, check, composers);
+      users = findUsers(root, inScope, check, composers, groups);
+    } else {
+      users = findUsers(root, inScope, check, composers);
+      groups = findAssistants(root, inScope, check, composers, users);
+    }
+    for (const node of users) user(node);
+
+    const newest = Array.from(groups.keys()).at(-1);
+    for (const [turn, nodes] of groups) {
+      const selected = filterAssistantNodes(dedupeTopLevel(nodes), recipe, substantial);
+      if (selected.length) assistantTurn(selected, { live: turn === newest });
+    }
+  };
+}
+
+function detectSiteStatus(root, visible, {
+  findComposers, lastTurn, errorSel, stopBtnSel, stopTestIds, isStreaming,
+}) {
+  const inScope = el => inDocumentScope(root, el);
+  const check = el => inScope(el) && visible(el) && !el.closest(HIDDEN_SEL);
+  const composers = findComposers(root, inScope, check);
+  const turn = lastTurn(root, inScope, check, composers);
+
+  if (Array.from(root.querySelectorAll(errorSel)).some(check)) return 'error';
+  if (composers.some(c => Array.from(c.querySelectorAll('[role="alert"]')).some(check))
+    || Array.from(turn?.querySelectorAll('[role="alert"]') || []).some(check)) {
+    return 'error';
+  }
+  if (composers.some(c => Array.from(c.querySelectorAll(stopBtnSel)).some(btn =>
+    check(btn) && (stopTestIds.includes(btn.getAttribute('data-testid'))
+      || STOP_LABEL_RE.test((btn.getAttribute('aria-label') || '').trim()))
+  ))) {
+    return 'thinking';
+  }
+  return isStreaming(root, inScope, check, turn) ? 'thinking' : null;
+}
+
+function findClaudeComposers(root, inScope, visible) {
+  const candidates = [];
+  for (const editor of root.querySelectorAll(CLAUDE_EDITOR_SEL)) {
+    if (!inScope(editor) || !visible(editor)) continue;
+    if (editor.closest(EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(CLAUDE_MSG_SEL)) continue;
+    if (editor.closest('[data-message-author-role], [data-type="unified-composer"]')) continue;
+    for (const sel of CLAUDE_COMPOSER_WRAPPERS) {
+      const candidate = editor.closest(sel);
+      if (isSafeWrapper(candidate, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, CLAUDE_MSG_SEL)) {
+        candidates.push(candidate);
+        break;
+      }
+    }
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function findClaudeUsers(root, inScope, visible, composers) {
+  const candidates = [];
+  for (const msg of root.querySelectorAll('div[data-testid="user-message"]')) {
+    if (!inScope(msg) || !visible(msg) || msg.matches(EDITOR_NODE_SEL)) continue;
+    if (msg.closest(EXCLUDED_MESSAGE_ANCESTOR) || msg.closest('form, fieldset')) continue;
+    if (msg.parentElement?.closest('div[data-testid="user-message"]')) continue;
+    if (containsVisibleEditor(msg, visible) || !hasVisibleContent(msg) || overlapsAny(msg, composers)) continue;
+    candidates.push(msg);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function findClaudeAssistantTurns(root, inScope, visible, composers, users) {
+  const groups = new Map();
+  const isCleanBox = el => visible(el) && !el.matches(EDITOR_NODE_SEL)
+    && !el.querySelector('details, [data-testid*="thought"], [data-testid*="thinking"], [data-testid*="reasoning"], [data-testid*="action-bar"], [data-testid="message-actions"], [data-testid*="feedback"]')
+    && hasVisibleContent(el);
+
+  for (const turnRoot of root.querySelectorAll(CLAUDE_ASSISTANT_ROOT_SEL)) {
+    if (!inScope(turnRoot) || turnRoot.closest(CLAUDE_EXCLUDED_ASSISTANT_ANCESTOR)) continue;
+    if (turnRoot.parentElement?.closest(CLAUDE_ASSISTANT_ROOT_SEL) || containsVisibleEditor(turnRoot, visible)) continue;
+
+    let targets = findTopLevelTargets(turnRoot, CLAUDE_ASSISTANT_BODY_SEL, inScope, visible, CLAUDE_EXCLUDED_ASSISTANT_ANCESTOR);
+    if (!targets.length && turnRoot.matches(CLAUDE_ASSISTANT_BODY_SEL) && visible(turnRoot)
+      && !turnRoot.matches(EDITOR_NODE_SEL) && hasVisibleContent(turnRoot)) {
+      targets = [turnRoot];
+    }
+    if (!targets.length && turnRoot.matches('[data-testid="assistant-message"]') && isCleanBox(turnRoot)) {
+      targets = [turnRoot];
+    }
+    if (!targets.length) {
+      targets = findTopLevelTargets(turnRoot, '[data-testid="assistant-message"]', inScope, visible, CLAUDE_EXCLUDED_ASSISTANT_ANCESTOR)
+        .filter(isCleanBox);
+    }
+    targets = targets.filter(target => !overlapsAny(target, composers) && !overlapsAny(target, users));
+    if (targets.length) groups.set(turnRoot, targets);
+  }
+
+  for (const body of root.querySelectorAll(CLAUDE_ASSISTANT_BODY_SEL)) {
+    if (body.closest(CLAUDE_ASSISTANT_ROOT_SEL) || !inScope(body) || !visible(body) || body.matches(EDITOR_NODE_SEL)) continue;
+    if (body.closest(CLAUDE_EXCLUDED_ASSISTANT_ANCESTOR) || body.parentElement?.closest(CLAUDE_ASSISTANT_BODY_SEL)) continue;
+    if (containsVisibleEditor(body, visible) || !hasVisibleContent(body)) continue;
+    if (overlapsAny(body, composers) || overlapsAny(body, users)) continue;
+    const turn = body.closest('[data-test-render-count]') || body;
+    if (!groups.has(turn)) groups.set(turn, []);
+    groups.get(turn).push(body);
+  }
+  return groups;
+}
+
+const claudeAdapter = {
+  defaultPersona: 'claude',
+  editorSelector: '.ProseMirror[contenteditable="true"], .ProseMirror[contenteditable=""], [data-testid="chat-input"][contenteditable="true"], [data-testid="chat-input"][contenteditable=""]',
+  attributes: [
+    'data-theme', 'data-mode', 'data-testid', 'data-is-streaming', 'role',
+    'open', 'inert', 'disabled', 'aria-busy', 'contenteditable',
+  ],
+  syncRoles: createSiteSyncRoles({
+    findComposers: findClaudeComposers,
+    findUsers: findClaudeUsers,
+    findAssistants: findClaudeAssistantTurns,
+  }),
+  personaSources: root => readPickerPersona(
+    root,
+    '[data-testid="model-selector-dropdown"], [data-testid="model-switcher"]',
+    `${CLAUDE_MSG_SEL}, form, fieldset`,
+  ),
+  status: (root, visible) => detectSiteStatus(root, visible, {
+    findComposers: findClaudeComposers,
+    lastTurn: (r, inScope) => Array.from(r.querySelectorAll(CLAUDE_ASSISTANT_ROOT_SEL))
+      .filter(el => inScope(el) && !el.closest(CLAUDE_EXCLUDED_ASSISTANT_ANCESTOR)).at(-1),
+    errorSel: '[data-testid="error-message"], [data-testid="chat-error"], [data-testid*="error-banner"]',
+    stopBtnSel: 'button:not(:disabled)',
+    stopTestIds: ['stop-button', 'stop-response-button'],
+    isStreaming: (r, inScope) => Array.from(r.querySelectorAll('[data-is-streaming="true"]'))
+      .some(el => inScope(el) && isElementShown(el) && !el.closest(CLAUDE_EXCLUDED_ASSISTANT_ANCESTOR)),
+  }),
+  mode: readThemeMode,
+  conversationKey,
+  effectRoot: root => defaultEffectRoot(root, 'main'),
+};
+
+function findDeepSeekComposers(root, inScope, visible) {
+  const candidates = [];
+  for (const editor of root.querySelectorAll(DEEPSEEK_EDITOR_SEL)) {
+    if (!inScope(editor) || !visible(editor)) continue;
+    if (editor.closest(EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(DEEPSEEK_MSG_SEL)) continue;
+    let target = null;
+    for (const sel of DEEPSEEK_COMPOSER_WRAPPERS) {
+      const candidate = editor.closest(sel);
+      if (isSafeWrapper(candidate, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, DEEPSEEK_MSG_SEL)) {
+        target = candidate;
+        break;
+      }
+    }
+    if (!target) {
+      let fallback = null;
+      for (let depth = 0, cur = editor.parentElement; depth < 3 && cur; depth++, cur = cur.parentElement) {
+        if (!isSafeWrapper(cur, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, DEEPSEEK_MSG_SEL)) break;
+        if (!fallback && editor.id === 'chat-input') fallback = cur;
+        if (cur.querySelector('button, [role="button"]')) {
+          target = cur;
+          break;
+        }
+      }
+      target = target || fallback;
+    }
+    if (target) candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function findDeepSeekAssistantTurns(root, inScope, visible, composers) {
+  const groups = new Map();
+  const rootSel = `.ds-message, ${DEEPSEEK_ASSISTANT_MARKER_SEL}`;
+  for (const msg of root.querySelectorAll(rootSel)) {
+    if (!inScope(msg) || msg.closest(DEEPSEEK_EXCLUDED_ASSISTANT_ANCESTOR)) continue;
+    if (msg.parentElement?.closest(rootSel) || containsVisibleEditor(msg, visible)) continue;
+
+    let targets = findTopLevelTargets(msg, '.ds-markdown', inScope, visible, DEEPSEEK_EXCLUDED_ASSISTANT_ANCESTOR);
+    if (!targets.length && msg.matches(DEEPSEEK_ASSISTANT_MARKER_SEL) && visible(msg)
+      && !msg.matches(EDITOR_NODE_SEL)
+      && !msg.querySelector('.ds-think-content, .ds-reasoning, details, .ds-message-actions, .ds-message-footer, .ds-feedback, [data-testid*="feedback"], [data-testid*="thought"], [data-testid*="reasoning"]')
+      && hasVisibleContent(msg)) {
+      targets = [msg];
+    }
+    targets = targets.filter(target => !overlapsAny(target, composers));
+    if (targets.length) groups.set(msg, targets);
+  }
+  return groups;
+}
+
+function findDeepSeekUsers(root, inScope, visible, composers, assistantGroups) {
+  const candidates = [];
+  const hasChatContext = composers.length > 0 || assistantGroups.size > 0;
+  const userSel = `${DEEPSEEK_USER_MARKER_SEL}, .ds-message`;
+  const assistantNodes = Array.from(assistantGroups.values()).flat();
+
+  for (const msg of root.querySelectorAll(userSel)) {
+    const explicitUser = msg.matches(DEEPSEEK_USER_MARKER_SEL);
+    if (!explicitUser && !hasChatContext) continue;
+    if (!inScope(msg) || msg.closest(EXCLUDED_MESSAGE_ANCESTOR) || msg.closest('form')) continue;
+    if (msg.closest(DEEPSEEK_ASSISTANT_MARKER_SEL) || msg.parentElement?.closest(userSel)) continue;
+    if (containsVisibleEditor(msg, visible)) continue;
+    if (!explicitUser && (
+      assistantGroups.has(msg)
+      || msg.querySelector(DEEPSEEK_ASSISTANT_MARKER_SEL)
+      || msg.querySelector(DEEPSEEK_NON_USER_DESCENDANT_SEL)
+      || msg.getAttribute('aria-busy') === 'true'
+      || msg.getAttribute('data-is-streaming') === 'true'
+      || msg.getAttribute('data-streaming') === 'true'
+    )) continue;
+
+    const content = Array.from(msg.querySelectorAll('.ds-message-content'))
+      .find(el => inScope(el) && visible(el) && !el.closest(EXCLUDED_MESSAGE_ANCESTOR) && !el.matches(EDITOR_NODE_SEL));
+    const target = content || (visible(msg) && !msg.matches(EDITOR_NODE_SEL) ? msg : null);
+    if (!target || !hasVisibleContent(target)) continue;
+    if (overlapsAny(target, composers) || overlapsAny(target, assistantNodes)) continue;
+    candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+const deepSeekAdapter = {
+  defaultPersona: 'deepseek',
+  editorSelector: DEEPSEEK_EDITOR_SEL,
+  attributes: [
+    'data-theme', 'data-mode', 'data-ds-dark-theme', 'data-role', 'data-message-role', 'data-author',
+    'data-testid', 'data-streaming', 'data-is-streaming', 'role', 'open', 'inert',
+    'disabled', 'aria-disabled', 'aria-busy', 'contenteditable',
+  ],
+  syncRoles: createSiteSyncRoles({
+    findComposers: findDeepSeekComposers,
+    findUsers: findDeepSeekUsers,
+    findAssistants: findDeepSeekAssistantTurns,
+    assistantFirst: true,
+  }),
+  personaSources: root => readPickerPersona(
+    root,
+    '[data-testid="model-switcher"], [data-testid="model-selector"]',
+    `${DEEPSEEK_MSG_SEL}, form`,
+  ),
+  status: (root, visible) => detectSiteStatus(root, visible, {
+    findComposers: findDeepSeekComposers,
+    lastTurn: (r, inScope) => Array.from(r.querySelectorAll(`.ds-message, ${DEEPSEEK_ASSISTANT_MARKER_SEL}`))
+      .filter(el => inScope(el) && !el.closest(DEEPSEEK_EXCLUDED_ASSISTANT_ANCESTOR) && (
+        el.matches(DEEPSEEK_ASSISTANT_MARKER_SEL)
+        || el.getAttribute('aria-busy') === 'true'
+        || el.getAttribute('data-is-streaming') === 'true'
+        || el.getAttribute('data-streaming') === 'true'
+        || Boolean(el.querySelector('.ds-markdown, .ds-think-content, .ds-reasoning, [role="progressbar"], [data-streaming="true"], [data-is-streaming="true"]'))
+      )).at(-1),
+    errorSel: '[data-testid="error-message"], [data-testid="chat-error"], .ds-error-message, .ds-chat-error',
+    stopBtnSel: 'button:not(:disabled), [role="button"]:not([aria-disabled="true"])',
+    stopTestIds: ['stop-button'],
+    isStreaming: (r, inScope, check, turn) => Boolean(turn && (
+      ((turn.getAttribute('aria-busy') === 'true' || turn.getAttribute('data-is-streaming') === 'true'
+        || turn.getAttribute('data-streaming') === 'true') && inScope(turn) && isElementShown(turn))
+      || Array.from(turn.querySelectorAll('.ds-markdown--streaming, [data-streaming="true"], [data-is-streaming="true"], [role="progressbar"]')).some(check)
+    )),
+  }),
+  mode: readThemeMode,
+  conversationKey,
+  effectRoot: root => defaultEffectRoot(root, 'main'),
+};
+
+const ADAPTERS = Object.freeze({
+  chatgpt: chatGptAdapter,
+  gemini: geminiAdapter,
+  claude: claudeAdapter,
+  deepseek: deepSeekAdapter,
+});
+
 export function canAttach(doc = typeof document !== 'undefined' ? document : null) {
   const host = resolveHost(doc);
   if (!host) return false;
@@ -533,6 +888,20 @@ export function canAttach(doc = typeof document !== 'undefined' ? document : nul
     const groups = findGeminiAssistantTurns(root, inScope, isVisible, composers, users);
     return groups.size > 0;
   }
+  if (host === 'claude') {
+    const composers = findClaudeComposers(root, inScope, isVisible);
+    if (composers.length > 0) return true;
+    const users = findClaudeUsers(root, inScope, isVisible, composers);
+    if (users.length > 0) return true;
+    return findClaudeAssistantTurns(root, inScope, isVisible, composers, users).size > 0;
+  }
+  if (host === 'deepseek') {
+    const composers = findDeepSeekComposers(root, inScope, isVisible);
+    if (composers.length > 0) return true;
+    const groups = findDeepSeekAssistantTurns(root, inScope, isVisible, composers);
+    if (groups.size > 0) return true;
+    return findDeepSeekUsers(root, inScope, isVisible, composers, groups).length > 0;
+  }
   return false;
 }
 
@@ -541,6 +910,6 @@ export function attachRuntime(config = {}, host) {
   const site = resolveHost(document);
   if (!site || !canAttach(document)) return undefined;
   const opts = config && typeof config === 'object' ? config : {};
-  const adapter = site === 'chatgpt' ? chatGptAdapter : geminiAdapter;
-  return attachHostRuntime({ ...opts, target: 'generic' }, host, adapter);
+  const adapter = ADAPTERS[site];
+  return adapter ? attachHostRuntime({ ...opts, target: 'generic' }, host, adapter) : undefined;
 }

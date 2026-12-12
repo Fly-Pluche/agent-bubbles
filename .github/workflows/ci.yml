@@ -22,4 +22,12 @@ jobs:
           echo "CHROME_BINARY=$browser" >> "$GITHUB_ENV"
       - run: npm run check
       - run: npm test
+      - run: npm run package:extension
+      - name: Upload extension zip artifact
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-bubbles-extension
+          path: dist/agent-bubbles-extension.zip
+          if-no-files-found: error
       - run: npm pack --dry-run

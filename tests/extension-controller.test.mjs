@@ -10,6 +10,7 @@ import {
   probeTabState,
   removeThemeFromTab,
 } from '../extension/controller.mjs';
+import { getCopy } from '../extension/i18n.mjs';
 import {
   MAX_IMPORT_BYTES,
   RecipeImportError,
@@ -126,7 +127,12 @@ function createMockChrome({
 }
 
 test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
-  assert.deepEqual(SUPPORTED_ORIGINS, ['https://chatgpt.com', 'https://gemini.google.com']);
+  assert.deepEqual(SUPPORTED_ORIGINS, [
+    'https://chatgpt.com',
+    'https://gemini.google.com',
+    'https://claude.ai',
+    'https://chat.deepseek.com',
+  ]);
 
   assert.deepEqual(classifyTabUrl('https://chatgpt.com/c/abc?model=gpt-5'), {
     supported: true,
@@ -143,15 +149,47 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     origin: 'https://gemini.google.com',
     hostLabel: 'Gemini',
   });
+  assert.deepEqual(classifyTabUrl('https://claude.ai/chat/123'), {
+    supported: true,
+    origin: 'https://claude.ai',
+    hostLabel: 'Claude',
+  });
+  assert.deepEqual(classifyTabUrl('https://claude.ai:443/new'), {
+    supported: true,
+    origin: 'https://claude.ai',
+    hostLabel: 'Claude',
+  });
+  assert.deepEqual(classifyTabUrl('https://chat.deepseek.com/a/chat/s/demo'), {
+    supported: true,
+    origin: 'https://chat.deepseek.com',
+    hostLabel: 'DeepSeek',
+  });
+  assert.deepEqual(classifyTabUrl('https://chat.deepseek.com:443/'), {
+    supported: true,
+    origin: 'https://chat.deepseek.com',
+    hostLabel: 'DeepSeek',
+  });
 
   for (const rejected of [
     'http://chatgpt.com/',
     'http://gemini.google.com/',
+    'http://claude.ai/',
+    'http://chat.deepseek.com/',
     'https://sub.chatgpt.com/',
     'https://chatgpt.com.evil.com/',
     'https://chatgpt.com:8443/',
     'https://gemini.google.com:8443/app',
-    'https://claude.ai/new',
+    'https://docs.claude.ai/',
+    'https://claude.ai.evil.com/',
+    'https://claude.ai:8443/chat/1',
+    'https://user:pass@claude.ai/new',
+    'https://deepseek.com/',
+    'https://platform.deepseek.com/',
+    'https://api.deepseek.com/',
+    'https://chat.deepseek.com.evil.com/',
+    'https://chat.deepseek.com:8443/',
+    'https://user:pass@chat.deepseek.com/',
+    'https://perplexity.ai/',
     'chrome://extensions/',
     'edge://extensions/',
     'about:blank',
@@ -162,6 +200,13 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     undefined,
   ]) {
     assert.equal(classifyTabUrl(rejected).supported, false, 'Should reject: ' + String(rejected));
+  }
+
+  for (const lang of ['zh', 'en']) {
+    const copy = getCopy(lang);
+    for (const host of ['chatgpt.com', 'gemini.google.com', 'claude.ai', 'chat.deepseek.com']) {
+      assert.ok(copy.statusUnsupported.includes(host), `Expected ${host} in ${lang} statusUnsupported`);
+    }
   }
 });
 
@@ -224,6 +269,32 @@ test('apply, reapply, reload detection and remove avoid duplicate CSS/observers 
   assert.equal(removedAgain.ok, true);
   assert.equal(removedAgain.status, 'already-clean');
   assert.equal(removedAgain.hadRuntime, false);
+
+  // Apply, reload detection, and clean removal on Claude and DeepSeek tabs.
+  for (const [id, url, label] of [
+    [51, 'https://claude.ai/chat/demo', 'Claude'],
+    [52, 'https://chat.deepseek.com/a/chat/s/demo', 'DeepSeek'],
+  ]) {
+    const siteTab = { id, url, status: 'complete' };
+    const ready = await probeTabState(mock.chromeApi, siteTab, await loadState(mock.chromeApi));
+    assert.equal(ready.status, 'ready');
+    assert.equal(ready.tabInfo.hostLabel, label);
+
+    const siteApplied = await applyThemeToTab(mock.chromeApi, siteTab, recipeA, { themeId: 'imessage' });
+    assert.equal(siteApplied.ok, true);
+    assert.equal(siteApplied.status, 'active');
+    assert.equal(mock.cssCount(id), 1);
+
+    mock.simulateReload(id);
+    const siteReloaded = await probeTabState(mock.chromeApi, siteTab, await loadState(mock.chromeApi));
+    assert.equal(siteReloaded.status, 'reloaded');
+
+    await applyThemeToTab(mock.chromeApi, siteTab, recipeB, { themeId: 'cyber-neon' });
+    const siteRemoved = await removeThemeFromTab(mock.chromeApi, siteTab);
+    assert.equal(siteRemoved.ok, true);
+    assert.equal(siteRemoved.status, 'removed');
+    assert.equal(mock.cssCount(id), 0);
+  }
 });
 
 test('controller handles unsupported tabs, empty/no-chat pages and scripting/storage failures cleanly', async () => {

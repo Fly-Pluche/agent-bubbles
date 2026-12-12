@@ -1,0 +1,78 @@
+<!doctype html>
+<html data-mode="dark" lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Claude Fixture</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #1f1e1d; color: #eceae4; }
+    nav { width: 220px; padding: 12px; }
+    header { height: 48px; padding: 8px 16px; display: flex; align-items: center; }
+    main { max-width: 760px; margin: 0 auto; padding: 16px; }
+    [data-testid="user-message"] { padding: 10px 14px; border-radius: 16px; }
+    .font-claude-response, .font-claude-message { padding: 8px 0; }
+    fieldset { margin: 16px 0 0; padding: 12px; border: 1px solid #444; border-radius: 18px; }
+    .ProseMirror { min-height: 36px; outline: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  </style>
+</head>
+<body>
+  <nav aria-label="Chat history">
+    <a href="/chat/old">Previous chat</a>
+    <div data-testid="user-message" id="claude-nav-user"><p>Sidebar preview user</p></div>
+    <div data-is-streaming="false" id="claude-nav-turn"><div class="font-claude-response" id="claude-nav-md"><p>Sidebar preview reply</p></div></div>
+  </nav>
+  <header>
+    <button type="button" data-testid="model-selector-dropdown" aria-label="Model selector, Claude Sonnet 4">Claude Sonnet 4</button>
+  </header>
+  <main id="claude-main">
+    <div id="claude-thread">
+      <div data-test-render-count="1" class="turn-user">
+        <div data-testid="user-message" id="claude-user-1">
+          <p>Explain Rust lifetimes simply.</p>
+        </div>
+      </div>
+      <div data-test-render-count="2" data-is-streaming="false" id="claude-turn-1">
+        <div data-testid="thinking-block" id="claude-thinking">
+          <details open id="claude-thinking-details">
+            <summary>Thought process</summary>
+            <div class="font-claude-message" id="claude-thinking-md"><p>Internal reasoning that must never become a bubble.</p></div>
+          </details>
+        </div>
+        <div class="font-claude-response" id="claude-assistant-1">
+          <p>Lifetimes describe how long references remain valid so the compiler prevents dangling pointers.</p>
+          <div class="font-claude-message" id="claude-nested-md"><p>Nested response block inside reply.</p></div>
+          <pre id="claude-code-widget"><code>fn longest&lt;'a&gt;(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str { x }</code></pre>
+        </div>
+        <div data-testid="artifact-card" id="claude-artifact">
+          <div class="font-claude-response" id="claude-artifact-md"><p>Artifact preview block.</p></div>
+        </div>
+        <div data-testid="action-bar" id="claude-feedback">
+          <button type="button" data-testid="copy-button">Copy</button>
+          <button type="button" data-testid="thumbs-up-button">Good</button>
+        </div>
+      </div>
+      <div data-is-streaming="false" hidden id="claude-hidden-turn">
+        <div class="font-claude-response" id="claude-hidden-md"><p>Hidden turn content.</p></div>
+      </div>
+    </div>
+
+    <div role="alert" class="sr-only" id="claude-sr-alert">Hidden accessibility alert</div>
+
+    <fieldset id="claude-composer" data-testid="chat-input-container">
+      <div class="ProseMirror" contenteditable="true" role="textbox" aria-label="Reply to Claude" id="claude-editor"><p></p></div>
+      <div class="composer-actions">
+        <button type="button" data-testid="send-button" aria-label="Send message">Send</button>
+      </div>
+    </fieldset>
+  </main>
+
+  <div role="dialog" aria-modal="true" id="claude-dialog" hidden>
+    <div data-testid="assistant-message" id="claude-dialog-msg">
+      <div class="font-claude-response" id="claude-dialog-md"><p>Dialog preview message.</p></div>
+    </div>
+    <fieldset id="claude-dialog-composer">
+      <div class="ProseMirror" contenteditable="true" id="claude-dialog-editor"></div>
+    </fieldset>
+  </div>
+</body>
+</html>

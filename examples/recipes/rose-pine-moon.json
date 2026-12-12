@@ -1,0 +1,89 @@
+{
+  "$schema": "../../schemas/recipe.schema.json",
+  "schemaVersion": 2,
+  "meta": {
+    "id": "rose-pine-moon",
+    "name": "Rosé Pine Moon",
+    "nameZh": "玫瑰松·暮月",
+    "description": "Muted iris, rose, and warm gold atmospheric twilight inspired by Rosé Pine Moon and Dawn, with soft starlight and golden caret sparkles.",
+    "descriptionZh": "灵感源自 Rosé Pine 暮月与晨曦，低饱和鸢尾紫、玫瑰粉与柔金暮光交织，辅以静谧星光与暖金星火。",
+    "author": "Agent Bubbles",
+    "authorUrl": "https://github.com/Fly-Pluche",
+    "license": "MIT",
+    "version": "1.0.0",
+    "published": "2026-12-12",
+    "tags": ["cozy", "nature", "typing"],
+    "previewMode": "dark",
+    "previewPersona": "claude",
+    "sourcePreset": "sakura-breeze"
+  },
+  "basePreset": "sakura-breeze",
+  "mode": "auto",
+  "persona": "auto",
+  "status": "auto",
+  "surface": {
+    "shape": "rounded",
+    "border": "hairline",
+    "palette": "sakura",
+    "colorSource": "follow-model",
+    "accent": "#c4a7e7",
+    "opacity": 0.9,
+    "blur": 14,
+    "borderOpacity": 0.78,
+    "user": {
+      "opacity": 0.92
+    },
+    "assistant": {
+      "opacity": 0.88
+    },
+    "composer": {
+      "opacity": 0.92,
+      "blur": 16,
+      "radius": 20,
+      "minHeight": 56,
+      "focusGlow": 0.38
+    }
+  },
+  "backdrop": {
+    "ambient": "aurora-glow",
+    "effect": "starlight",
+    "intensity": 0.26,
+    "wallpaper": "",
+    "dim": 0.25,
+    "blur": 0,
+    "respectHostNative": true,
+    "forceEffect": true
+  },
+  "typingFx": {
+    "effect": "sparkles",
+    "anchor": "caret",
+    "palette": "custom",
+    "accent": "#f6c177",
+    "intensity": 0.76
+  },
+  "ornaments": {
+    "tail": "none",
+    "innerFx": "none",
+    "cornerCharm": "none",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "enabled": true,
+    "bindMode": "per-model",
+    "singlePersona": "claude",
+    "assetPack": "builtin-chibi",
+    "modelBindings": [],
+    "customAvatars": {},
+    "assistantPlacement": "inline",
+    "composerPlacement": "top-right",
+    "scale": 1.05,
+    "nameplate": "minimal",
+    "motion": "reactive"
+  },
+  "policy": {
+    "scope": "bubbles+composer",
+    "assistantRestraint": "balanced",
+    "dedupeTurnMascot": true,
+    "quietOnDialog": true
+  }
+}

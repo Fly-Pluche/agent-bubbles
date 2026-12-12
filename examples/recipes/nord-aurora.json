@@ -1,0 +1,91 @@
+{
+  "$schema": "../../schemas/recipe.schema.json",
+  "schemaVersion": 2,
+  "meta": {
+    "id": "nord-aurora",
+    "name": "Nord Aurora",
+    "nameZh": "北欧极光",
+    "description": "Arctic frost polar slate surfaces and aurora teal-blue highlights inspired by Nord, paired with gentle snowfall and frost-melt keystrokes.",
+    "descriptionZh": "源自 Nord 极地石板灰与冰霜青蓝，搭配极光微光、细雪轻落与霜融键入动效。",
+    "author": "Agent Bubbles",
+    "authorUrl": "https://github.com/Fly-Pluche",
+    "license": "MIT",
+    "version": "1.0.0",
+    "published": "2026-12-12",
+    "tags": ["nature", "glass", "minimal"],
+    "previewMode": "dark",
+    "previewPersona": "deepseek",
+    "sourcePreset": "winter-snow"
+  },
+  "basePreset": "winter-snow",
+  "mode": "auto",
+  "persona": "auto",
+  "status": "auto",
+  "surface": {
+    "shape": "rounded",
+    "border": "hairline",
+    "palette": "frost",
+    "colorSource": "follow-model",
+    "accent": "#88c0d0",
+    "opacity": 0.92,
+    "blur": 14,
+    "borderOpacity": 0.82,
+    "user": {
+      "opacity": 0.9,
+      "blur": 12
+    },
+    "assistant": {
+      "opacity": 0.94,
+      "blur": 14
+    },
+    "composer": {
+      "opacity": 0.94,
+      "blur": 16,
+      "radius": 18,
+      "minHeight": 56,
+      "focusGlow": 0.4
+    }
+  },
+  "backdrop": {
+    "ambient": "aurora-glow",
+    "effect": "snowfall",
+    "intensity": 0.22,
+    "wallpaper": "",
+    "dim": 0.25,
+    "blur": 0,
+    "respectHostNative": true,
+    "forceEffect": true
+  },
+  "typingFx": {
+    "effect": "frost-melt",
+    "anchor": "caret",
+    "palette": "custom",
+    "accent": "#88c0d0",
+    "intensity": 0.8
+  },
+  "ornaments": {
+    "tail": "none",
+    "innerFx": "corner-frost",
+    "cornerCharm": "none",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "enabled": true,
+    "bindMode": "per-model",
+    "singlePersona": "deepseek",
+    "assetPack": "builtin-chibi",
+    "modelBindings": [],
+    "customAvatars": {},
+    "assistantPlacement": "inline",
+    "composerPlacement": "top-right",
+    "scale": 1.05,
+    "nameplate": "minimal",
+    "motion": "reactive"
+  },
+  "policy": {
+    "scope": "bubbles+composer",
+    "assistantRestraint": "balanced",
+    "dedupeTurnMascot": true,
+    "quietOnDialog": true
+  }
+}

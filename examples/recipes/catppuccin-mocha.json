@@ -1,0 +1,89 @@
+{
+  "$schema": "../../schemas/recipe.schema.json",
+  "schemaVersion": 2,
+  "meta": {
+    "id": "catppuccin-mocha",
+    "name": "Catppuccin Mocha",
+    "nameZh": "卡布奇诺摩卡",
+    "description": "Soothing pastel mauve and sapphire accents over velvety Mocha espresso surfaces with quiet starlight and caret sparkles.",
+    "descriptionZh": "柔和淡紫与蓝宝石点缀铺陈于天鹅绒摩卡底色之上，搭配微光星屑与光标星火。",
+    "author": "Agent Bubbles",
+    "authorUrl": "https://github.com/Fly-Pluche",
+    "license": "MIT",
+    "version": "1.0.0",
+    "published": "2026-12-12",
+    "tags": ["cozy", "glass", "typing"],
+    "previewMode": "dark",
+    "previewPersona": "claude",
+    "sourcePreset": "qq-chibi"
+  },
+  "basePreset": "qq-chibi",
+  "mode": "auto",
+  "persona": "auto",
+  "status": "auto",
+  "surface": {
+    "shape": "rounded",
+    "border": "hairline",
+    "palette": "pastel-velvet",
+    "colorSource": "follow-model",
+    "accent": "#cba6f7",
+    "opacity": 0.92,
+    "blur": 14,
+    "borderOpacity": 0.82,
+    "user": {
+      "opacity": 0.94
+    },
+    "assistant": {
+      "opacity": 0.9
+    },
+    "composer": {
+      "opacity": 0.94,
+      "blur": 16,
+      "radius": 22,
+      "minHeight": 58,
+      "focusGlow": 0.42
+    }
+  },
+  "backdrop": {
+    "ambient": "aurora-glow",
+    "effect": "starlight",
+    "intensity": 0.24,
+    "wallpaper": "",
+    "dim": 0.25,
+    "blur": 0,
+    "respectHostNative": true,
+    "forceEffect": true
+  },
+  "typingFx": {
+    "effect": "sparkles",
+    "anchor": "caret",
+    "palette": "custom",
+    "accent": "#cba6f7",
+    "intensity": 0.78
+  },
+  "ornaments": {
+    "tail": "none",
+    "innerFx": "none",
+    "cornerCharm": "none",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "enabled": true,
+    "bindMode": "per-model",
+    "singlePersona": "claude",
+    "assetPack": "builtin-chibi",
+    "modelBindings": [],
+    "customAvatars": {},
+    "assistantPlacement": "inline",
+    "composerPlacement": "top-right",
+    "scale": 1.05,
+    "nameplate": "pill",
+    "motion": "reactive"
+  },
+  "policy": {
+    "scope": "bubbles+composer",
+    "assistantRestraint": "balanced",
+    "dedupeTurnMascot": true,
+    "quietOnDialog": true
+  }
+}

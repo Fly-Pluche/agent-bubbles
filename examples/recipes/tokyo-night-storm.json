@@ -1,0 +1,89 @@
+{
+  "$schema": "../../schemas/recipe.schema.json",
+  "schemaVersion": 2,
+  "meta": {
+    "id": "tokyo-night-storm",
+    "name": "Tokyo Night Storm",
+    "nameZh": "东京之夜·风暴",
+    "description": "Deep Tokyo Night indigo surfaces with crisp cyan-blue glow rims, subtle night rain streaks over an aurora wash, and caret neon pulse.",
+    "descriptionZh": "深邃东京夜蓝质感搭配青蓝细边微光，柔和夜雨斜落于极光底幕之上，伴随光标霓虹脉动。",
+    "author": "Agent Bubbles",
+    "authorUrl": "https://github.com/Fly-Pluche",
+    "license": "MIT",
+    "version": "1.0.0",
+    "published": "2026-12-12",
+    "tags": ["neon", "glass", "typing"],
+    "previewMode": "dark",
+    "previewPersona": "gemini",
+    "sourcePreset": "cyber-neon"
+  },
+  "basePreset": "cyber-neon",
+  "mode": "auto",
+  "persona": "auto",
+  "status": "auto",
+  "surface": {
+    "shape": "rounded",
+    "border": "glow-thin",
+    "palette": "cyber",
+    "colorSource": "follow-model",
+    "accent": "#7aa2f7",
+    "opacity": 0.9,
+    "blur": 14,
+    "borderOpacity": 0.8,
+    "user": {
+      "opacity": 0.92
+    },
+    "assistant": {
+      "opacity": 0.88
+    },
+    "composer": {
+      "opacity": 0.92,
+      "blur": 16,
+      "radius": 18,
+      "minHeight": 56,
+      "focusGlow": 0.48
+    }
+  },
+  "backdrop": {
+    "ambient": "aurora-glow",
+    "effect": "tokyo-rain",
+    "intensity": 0.32,
+    "wallpaper": "",
+    "dim": 0.25,
+    "blur": 0,
+    "respectHostNative": true,
+    "forceEffect": true
+  },
+  "typingFx": {
+    "effect": "neon-pulse",
+    "anchor": "caret",
+    "palette": "custom",
+    "accent": "#7dcfff",
+    "intensity": 0.84
+  },
+  "ornaments": {
+    "tail": "none",
+    "innerFx": "hud-reticle",
+    "cornerCharm": "none",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "enabled": true,
+    "bindMode": "per-model",
+    "singlePersona": "gemini",
+    "assetPack": "builtin-chibi",
+    "modelBindings": [],
+    "customAvatars": {},
+    "assistantPlacement": "inline",
+    "composerPlacement": "top-right",
+    "scale": 1.05,
+    "nameplate": "pill",
+    "motion": "reactive"
+  },
+  "policy": {
+    "scope": "bubbles+composer",
+    "assistantRestraint": "balanced",
+    "dedupeTurnMascot": true,
+    "quietOnDialog": true
+  }
+}

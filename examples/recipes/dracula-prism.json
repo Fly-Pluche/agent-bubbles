@@ -1,0 +1,89 @@
+{
+  "$schema": "../../schemas/recipe.schema.json",
+  "schemaVersion": 2,
+  "meta": {
+    "id": "dracula-prism",
+    "name": "Dracula Prism",
+    "nameZh": "德古拉棱镜",
+    "description": "Iconic Dracula orchid, purple, and cyan crisp glass surfaces with specular prism refraction, twilight aurora glow, and prism keystrokes.",
+    "descriptionZh": "经典 Dracula 紫罗兰、兰花粉与青色通透玻璃，兼具棱镜高光折射、极光微晕与棱镜键入动效。",
+    "author": "Agent Bubbles",
+    "authorUrl": "https://github.com/Fly-Pluche",
+    "license": "MIT",
+    "version": "1.0.0",
+    "published": "2026-12-12",
+    "tags": ["glass", "neon", "typing"],
+    "previewMode": "dark",
+    "previewPersona": "chatgpt",
+    "sourcePreset": "cyber-neon"
+  },
+  "basePreset": "cyber-neon",
+  "mode": "auto",
+  "persona": "auto",
+  "status": "auto",
+  "surface": {
+    "shape": "rounded",
+    "border": "glow-thin",
+    "palette": "liquid-glass",
+    "colorSource": "follow-model",
+    "accent": "#bd93f9",
+    "opacity": 0.86,
+    "blur": 18,
+    "borderOpacity": 0.86,
+    "user": {
+      "opacity": 0.88
+    },
+    "assistant": {
+      "opacity": 0.84
+    },
+    "composer": {
+      "opacity": 0.88,
+      "blur": 20,
+      "radius": 24,
+      "minHeight": 58,
+      "focusGlow": 0.46
+    }
+  },
+  "backdrop": {
+    "ambient": "aurora-glow",
+    "effect": "starlight",
+    "intensity": 0.28,
+    "wallpaper": "",
+    "dim": 0.25,
+    "blur": 0,
+    "respectHostNative": true,
+    "forceEffect": true
+  },
+  "typingFx": {
+    "effect": "prism",
+    "anchor": "caret",
+    "palette": "custom",
+    "accent": "#bd93f9",
+    "intensity": 0.86
+  },
+  "ornaments": {
+    "tail": "none",
+    "innerFx": "none",
+    "cornerCharm": "none",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "enabled": true,
+    "bindMode": "per-model",
+    "singlePersona": "chatgpt",
+    "assetPack": "builtin-chibi",
+    "modelBindings": [],
+    "customAvatars": {},
+    "assistantPlacement": "inline",
+    "composerPlacement": "top-right",
+    "scale": 1.05,
+    "nameplate": "pill",
+    "motion": "reactive"
+  },
+  "policy": {
+    "scope": "bubbles+composer",
+    "assistantRestraint": "balanced",
+    "dedupeTurnMascot": true,
+    "quietOnDialog": true
+  }
+}

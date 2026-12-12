@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en" data-demo-mode="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Agent Bubbles · &lt;agent-bubbles-chat&gt; Web Component Demo</title>
+  <link rel="icon" href="data:,">
+  <!-- 1. Load Agent Bubbles core theme stylesheet once -->
+  <link rel="stylesheet" href="../../src/modules/theme.css">
+  <style>
+    :root {
+      color-scheme: dark light;
+      --page-bg: #11131e;
+      --card-bg: #181b2a;
+      --canvas-bg: #141726;
+      --ink: #eef2ff;
+      --muted: #a1abc7;
+      --line: rgb(148 163 184 / 22%);
+      --chip-bg: rgb(255 255 255 / 6%);
+      --accent: #cba6f7;
+    }
+    html[data-demo-mode="light"] {
+      --page-bg: #f4f6fb;
+      --card-bg: #ffffff;
+      --canvas-bg: #edf1f9;
+      --ink: #181c2b;
+      --muted: #556079;
+      --line: rgb(24 28 43 / 14%);
+      --chip-bg: rgb(24 28 43 / 5%);
+      --accent: #6c47d9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--page-bg);
+      color: var(--ink);
+      padding: clamp(16px, 3vw, 32px);
+    }
+    .shell {
+      max-width: 880px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.28rem;
+      letter-spacing: -0.02em;
+    }
+    header h1 code {
+      font-size: 0.92em;
+      padding: 2px 7px;
+      border-radius: 7px;
+      background: var(--chip-bg);
+      border: 1px solid var(--line);
+    }
+    header p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--chip-bg);
+      color: var(--muted);
+    }
+    .pill[data-ok="true"] {
+      color: #34d399;
+      border-color: rgb(52 211 153 / 36%);
+    }
+    html[data-demo-mode="light"] .pill[data-ok="true"] {
+      color: #047857;
+      border-color: rgb(4 120 87 / 32%);
+    }
+    .notice {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid rgb(251 191 36 / 38%);
+      background: rgb(251 191 36 / 10%);
+      font-size: 0.85rem;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+      align-items: center;
+    }
+    .toolbar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .toolbar select,
+    .toolbar button {
+      font: inherit;
+      font-size: 0.84rem;
+      color: var(--ink);
+      background: var(--chip-bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+    .toolbar button[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+    .chat-frame {
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+      overflow: hidden;
+    }
+    agent-bubbles-chat#chat {
+      background: var(--canvas-bg);
+      padding: clamp(18px, 3.5vw, 32px);
+      display: grid;
+      gap: 18px;
+      min-height: 450px;
+    }
+    .transcript {
+      display: grid;
+      gap: 16px;
+      align-content: start;
+    }
+    .transcript p { margin: 0; }
+    .transcript p + p { margin-top: 8px; }
+    .composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+      padding: 10px 12px 10px 16px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+    }
+    #message {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-width: 0;
+      min-height: 24px;
+      max-height: 120px;
+      overflow-y: auto;
+      outline: none;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: inherit;
+    }
+    #message:empty::before {
+      content: attr(data-placeholder);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .composer button[type="submit"] {
+      position: relative;
+      z-index: 2;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 0;
+      background: var(--accent);
+      color: #11131e;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    html[data-demo-mode="light"] .composer button[type="submit"] {
+      color: #ffffff;
+    }
+    .live-markup {
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+      padding: 12px 14px;
+      display: grid;
+      gap: 8px;
+    }
+    .live-markup-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .live-markup pre,
+    details.snippet pre {
+      margin: 0;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--canvas-bg);
+      overflow-x: auto;
+      font: 0.8rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--ink);
+    }
+    details.snippet {
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+      padding: 10px 14px;
+      font-size: 0.85rem;
+    }
+    details.snippet summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    details.snippet pre {
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <h1>Agent Bubbles · <code>&lt;agent-bubbles-chat&gt;</code></h1>
+        <p>Zero-dependency Custom Element wrapping standard chat HTML with reactive attributes, developer-classic themes, and built-in WCAG contrast auditing.</p>
+      </div>
+      <div class="badges">
+        <span id="contrast-badge" class="pill" aria-live="polite">Auditing contrast…</span>
+        <span id="event-badge" class="pill" aria-live="polite">Waiting for mount…</span>
+      </div>
+    </header>
+
+    <div id="server-hint" class="notice" hidden>
+      ES modules require HTTP(S). Serve the repository root locally (for example,
+      <code>python3 -m http.server 4173</code>) and open
+      <code>http://localhost:4173/examples/web-component-demo/</code>.
+    </div>
+
+    <section class="toolbar" aria-label="Web Component attributes">
+      <label>
+        Theme
+        <select id="theme-select">
+          <optgroup label="Developer Classics">
+            <option value="catppuccin-mocha">Catppuccin Mocha</option>
+            <option value="tokyo-night-storm">Tokyo Night Storm</option>
+            <option value="rose-pine-moon">Rosé Pine Moon</option>
+            <option value="nord-aurora">Nord Aurora</option>
+            <option value="gruvbox-warm">Gruvbox Warm</option>
+            <option value="dracula-prism">Dracula Prism</option>
+          </optgroup>
+          <optgroup label="Flagship Scenes">
+            <option value="tokyo-rain" selected>Tokyo Rain</option>
+            <option value="starship">Starship</option>
+            <option value="whale-fall">Whale Fall</option>
+            <option value="kyoto-autumn">Kyoto Autumn</option>
+            <option value="firefly-forest">Firefly Forest</option>
+            <option value="liquid-glass">Liquid Glass</option>
+          </optgroup>
+          <optgroup label="Base Presets">
+            <option value="imessage">iMessage Modern</option>
+            <option value="winter-snow">Winter Snow</option>
+            <option value="sakura-breeze">Sakura Breeze</option>
+            <option value="cyber-neon">Cyber Neon</option>
+            <option value="paper-journal">Paper Journal</option>
+            <option value="pixel-retro">Pixel Retro</option>
+            <option value="qq-chibi">QQ Chibi</option>
+          </optgroup>
+        </select>
+      </label>
+
+      <label>
+        Typing FX
+        <select id="fx-select">
+          <option value="neon-pulse" selected>Neon Pulse</option>
+          <option value="sparkles">Sparkles</option>
+          <option value="frost-melt">Frost Melt</option>
+          <option value="prism">Prism</option>
+          <option value="sakura-burst">Sakura Burst</option>
+          <option value="bubble-rise">Bubble Rise</option>
+          <option value="maple-fall">Maple Fall</option>
+          <option value="pixel-pop">Pixel Pop</option>
+          <option value="none">None</option>
+        </select>
+      </label>
+
+      <label>
+        Model
+        <select id="model-select">
+          <option value="claude">Claude</option>
+          <option value="gemini" selected>Gemini</option>
+          <option value="chatgpt">ChatGPT</option>
+          <option value="deepseek">DeepSeek</option>
+        </select>
+      </label>
+
+      <label>
+        Mascot
+        <select id="mascot-select">
+          <option value="builtin-svg" selected>Vector SVG</option>
+          <option value="builtin-chibi">Chibi Pack</option>
+          <option value="off">Off</option>
+        </select>
+      </label>
+
+      <button type="button" id="mode-toggle" aria-pressed="true">☾ Dark</button>
+      <button type="button" id="zen-toggle" aria-pressed="false">Zen</button>
+    </section>
+
+    <!-- 2. Declarative <agent-bubbles-chat> wrapping plain chat DOM -->
+    <section class="chat-frame" aria-label="Live Web Component preview">
+      <agent-bubbles-chat
+        id="chat"
+        theme="tokyo-rain"
+        mode="dark"
+        typing-fx="neon-pulse"
+        mascot="builtin-svg"
+        zen="false"
+      >
+        <div class="transcript" id="transcript">
+          <div data-ab-role="user">Can I theme my AI chat with pure HTML attributes and zero framework glue?</div>
+          <article data-ab-role="assistant" data-ab-turn-persona="gemini" data-ab-badge-host="true">
+            <p>Yes! Wrap your bubbles and composer in <code>&lt;agent-bubbles-chat&gt;</code>, link <code>theme.css</code>, and switch themes, modes, typing FX, or Zen mode declaratively.</p>
+          </article>
+          <div data-ab-role="user">Try the new Catppuccin Mocha, Tokyo Night Storm, Nord Aurora, or Dracula Prism themes above!</div>
+          <article data-ab-role="assistant" data-ab-badge-host="true" data-ab-live-turn="true">
+            <p>Type in the composer below to trigger live particles, or press <strong>Enter</strong> to watch the companion react with <code>setStatus('thinking')</code> → <code>'done'</code>.</p>
+          </article>
+        </div>
+
+        <form class="composer" id="composer" data-ab-role="composer">
+          <div
+            id="message"
+            role="textbox"
+            aria-multiline="true"
+            aria-label="Message input"
+            contenteditable="plaintext-only"
+            data-placeholder="Type here for live typing FX… (Enter to send)"
+            spellcheck="false"
+          ></div>
+          <button type="submit" aria-label="Send message">↑</button>
+        </form>
+      </agent-bubbles-chat>
+    </section>
+
+    <section class="live-markup" aria-label="Live element markup">
+      <div class="live-markup-head">
+        <span>Live declarative HTML tag</span>
+        <span id="palette-meta">palette: tokyo-rain</span>
+      </div>
+      <pre><code id="live-tag">&lt;agent-bubbles-chat theme="tokyo-rain" mode="dark" typing-fx="neon-pulse" mascot="builtin-svg" zen="false"&gt;</code></pre>
+    </section>
+
+    <details class="snippet">
+      <summary>Copy &lt;10-line HTML quick start</summary>
+      <pre><code>&lt;link rel="stylesheet" href="./node_modules/agent-bubbles/src/modules/theme.css"&gt;
+&lt;script type="module" src="./node_modules/agent-bubbles/src/web-component.mjs"&gt;&lt;/script&gt;
+
+&lt;agent-bubbles-chat theme="catppuccin-mocha" mode="dark" typing-fx="sparkles" mascot="builtin-svg"&gt;
+  &lt;div data-ab-role="user"&gt;Hello from HTML!&lt;/div&gt;
+  &lt;article data-ab-role="assistant"&gt;Styled with zero framework glue.&lt;/article&gt;
+  &lt;form data-ab-role="composer"&gt;&lt;textarea placeholder="Type here..."&gt;&lt;/textarea&gt;&lt;/form&gt;
+&lt;/agent-bubbles-chat&gt;</code></pre>
+    </details>
+  </main>
+
+  <script>
+    if (location.protocol === 'file:') {
+      document.getElementById('server-hint').hidden = false;
+    }
+  </script>
+
+  <!-- 3. Load and auto-register <agent-bubbles-chat> -->
+  <script type="module">
+    import '../../src/web-component.mjs';
+
+    const $ = id => document.getElementById(id);
+    const chat = $('chat');
+
+    function syncReadouts(detail) {
+      const recipe = detail?.recipe || chat.getRecipe();
+      const audit = chat.auditContrast();
+      const contrastBadge = $('contrast-badge');
+      contrastBadge.dataset.ok = String(audit.ok);
+      contrastBadge.dataset.grade = audit.grade;
+      contrastBadge.textContent = `WCAG ${audit.grade} · ${audit.minRatio.toFixed(2)}:1`;
+
+      const eventBadge = $('event-badge');
+      eventBadge.dataset.ok = 'true';
+      eventBadge.textContent = `ab-change · ${detail?.reason || 'ready'}`;
+
+      if ($('theme-select').querySelector(`option[value="${CSS.escape(chat.theme)}"]`)) {
+        $('theme-select').value = chat.theme;
+      }
+      $('fx-select').value = recipe.typingFx.effect;
+      if ($('model-select').querySelector(`option[value="${CSS.escape(recipe.persona)}"]`)) {
+        $('model-select').value = recipe.persona;
+      }
+      $('mascot-select').value = recipe.mascot.enabled ? recipe.mascot.assetPack : 'off';
+      $('palette-meta').textContent = `palette: ${recipe.surface.palette} · backdrop: ${recipe.backdrop.effect}`;
+
+      const attrs = ['theme', 'mode', 'typing-fx', 'mascot', 'model', 'zen']
+        .filter(name => chat.hasAttribute(name))
+        .map(name => `${name}="${chat.getAttribute(name)}"`)
+        .join(' ');
+      $('live-tag').textContent = `<agent-bubbles-chat ${attrs}>`;
+
+      const activeMode = chat.getAttribute('mode') === 'light' ? 'light' : 'dark';
+      document.documentElement.dataset.demoMode = activeMode;
+      const modeBtn = $('mode-toggle');
+      modeBtn.setAttribute('aria-pressed', String(activeMode === 'dark'));
+      modeBtn.textContent = activeMode === 'dark' ? '☾ Dark' : '☼ Light';
+
+      const zenOn = chat.isZen();
+      $('zen-toggle').setAttribute('aria-pressed', String(zenOn));
+    }
+
+    chat.addEventListener('ab-change', event => syncReadouts(event.detail));
+
+    $('theme-select').addEventListener('change', event => {
+      chat.setAttribute('theme', event.target.value);
+    });
+    $('fx-select').addEventListener('change', event => {
+      chat.setAttribute('typing-fx', event.target.value);
+    });
+    $('model-select').addEventListener('change', event => {
+      chat.setModel(event.target.value);
+    });
+    $('mascot-select').addEventListener('change', event => {
+      chat.setAttribute('mascot', event.target.value);
+    });
+    $('mode-toggle').addEventListener('click', () => {
+      const next = chat.getAttribute('mode') === 'dark' ? 'light' : 'dark';
+      chat.setAttribute('mode', next);
+    });
+    $('zen-toggle').addEventListener('click', () => {
+      chat.setAttribute('zen', String(!chat.isZen()));
+    });
+
+    let replyTimer;
+    function sendMessage() {
+      const input = $('message');
+      const text = input.textContent.trim();
+      if (!text) return;
+      input.textContent = '';
+
+      const userBubble = document.createElement('div');
+      userBubble.setAttribute('data-ab-role', 'user');
+      userBubble.textContent = text;
+      $('transcript').append(userBubble);
+
+      for (const prev of $('transcript').querySelectorAll('[data-ab-live-turn="true"]')) {
+        prev.removeAttribute('data-ab-live-turn');
+      }
+      const reply = document.createElement('article');
+      reply.setAttribute('data-ab-role', 'assistant');
+      reply.setAttribute('data-ab-badge-host', 'true');
+      reply.setAttribute('data-ab-live-turn', 'true');
+      const body = document.createElement('p');
+      body.textContent = 'Thinking…';
+      reply.append(body);
+      $('transcript').append(reply);
+
+      chat.setStatus('thinking');
+      clearTimeout(replyTimer);
+      replyTimer = setTimeout(() => {
+        const recipe = chat.getRecipe();
+        body.textContent = `Echoing "${text}" in ${chat.theme} (${recipe.surface.palette} surface, ${recipe.typingFx.effect} FX).`;
+        chat.setStatus('done');
+      }, 360);
+    }
+
+    $('composer').addEventListener('submit', event => {
+      event.preventDefault();
+      sendMessage();
+    });
+    $('message').addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        sendMessage();
+      }
+    });
+
+    syncReadouts({ reason: 'mount', recipe: chat.getRecipe() });
+    window.__AGENT_BUBBLES_WC_DEMO__ = chat;
+  </script>
+</body>
+</html>

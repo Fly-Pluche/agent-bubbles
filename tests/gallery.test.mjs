@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
 import { matchModel } from '../src/modules/mascot/matcher.mjs';
 
+const repoRoot = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const gallery = new URL('../examples/recipes/', import.meta.url);
 const recipes = readdirSync(gallery).filter(name => name.endsWith('.json'));
 const load = name => JSON.parse(readFileSync(new URL(name, gallery), 'utf8'));
@@ -11,8 +14,15 @@ const load = name => JSON.parse(readFileSync(new URL(name, gallery), 'utf8'));
 for (const file of recipes) {
   test(`Studio can import and round-trip ${file}`, () => {
     const original = load(file);
+    if (original.$schema !== undefined) {
+      assert.equal(typeof original.$schema, 'string');
+      const resolvedSchema = resolve(fileURLToPath(gallery), original.$schema);
+      assert.ok(resolvedSchema.startsWith(repoRoot + sep), `${file} $schema must stay within the repository`);
+      assert.ok(existsSync(resolvedSchema), `${file} $schema target does not exist: ${original.$schema}`);
+    }
+    const { $schema: _schema, meta: _meta, ...runtimeFields } = original;
     const normalized = normalizeRecipe(original, { strict: true });
-    assert.partialDeepStrictEqual(normalized, original);
+    assert.partialDeepStrictEqual(normalized, runtimeFields);
     assert.deepEqual(normalizeRecipe(JSON.parse(JSON.stringify(normalized)), { strict: true }), normalized);
   });
 }

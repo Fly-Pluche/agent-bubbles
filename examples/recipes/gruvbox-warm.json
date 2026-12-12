@@ -1,0 +1,89 @@
+{
+  "$schema": "../../schemas/recipe.schema.json",
+  "schemaVersion": 2,
+  "meta": {
+    "id": "gruvbox-warm",
+    "name": "Gruvbox Warm",
+    "nameZh": "复古暖棕 Gruvbox",
+    "description": "Retro warm amber and terracotta accents on tactile cream paper and dark espresso surfaces inspired by Gruvbox, over a subtle dot-grid backdrop.",
+    "descriptionZh": "致敬经典 Gruvbox 复古琥珀与赤陶纸韵，深色如浓缩咖啡、浅色如暖米纸页，搭配细腻点阵底幕。",
+    "author": "Agent Bubbles",
+    "authorUrl": "https://github.com/Fly-Pluche",
+    "license": "MIT",
+    "version": "1.0.0",
+    "published": "2026-12-12",
+    "tags": ["cozy", "minimal", "typing"],
+    "previewMode": "dark",
+    "previewPersona": "claude",
+    "sourcePreset": "paper-journal"
+  },
+  "basePreset": "paper-journal",
+  "mode": "auto",
+  "persona": "auto",
+  "status": "auto",
+  "surface": {
+    "shape": "paper",
+    "border": "hairline",
+    "palette": "kyoto-autumn",
+    "colorSource": "follow-model",
+    "accent": "#fabd2f",
+    "opacity": 0.96,
+    "blur": 4,
+    "borderOpacity": 0.85,
+    "user": {
+      "opacity": 0.96
+    },
+    "assistant": {
+      "opacity": 0.96
+    },
+    "composer": {
+      "opacity": 0.98,
+      "blur": 6,
+      "radius": 12,
+      "minHeight": 56,
+      "focusGlow": 0.36
+    }
+  },
+  "backdrop": {
+    "ambient": "dot-grid",
+    "effect": "none",
+    "intensity": 0.3,
+    "wallpaper": "",
+    "dim": 0.25,
+    "blur": 0,
+    "respectHostNative": true,
+    "forceEffect": false
+  },
+  "typingFx": {
+    "effect": "sparkles",
+    "anchor": "caret",
+    "palette": "custom",
+    "accent": "#fabd2f",
+    "intensity": 0.72
+  },
+  "ornaments": {
+    "tail": "none",
+    "innerFx": "paper-stitch",
+    "cornerCharm": "none",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "enabled": true,
+    "bindMode": "per-model",
+    "singlePersona": "claude",
+    "assetPack": "builtin-chibi",
+    "modelBindings": [],
+    "customAvatars": {},
+    "assistantPlacement": "inline",
+    "composerPlacement": "top-right",
+    "scale": 1.05,
+    "nameplate": "stamp",
+    "motion": "reactive"
+  },
+  "policy": {
+    "scope": "bubbles+composer",
+    "assistantRestraint": "balanced",
+    "dedupeTurnMascot": true,
+    "quietOnDialog": true
+  }
+}

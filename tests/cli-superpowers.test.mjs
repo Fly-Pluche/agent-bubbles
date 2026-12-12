@@ -28,7 +28,17 @@ const repoRoot = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const examplesDir = join(repoRoot, 'examples', 'recipes');
 const execFileAsync = promisify(execFile);
 
-const ALL_NATIVE_FORMATS = ['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind'];
+const ALL_NATIVE_FORMATS = [
+  'codex',
+  'opencode',
+  'vscode',
+  'zed',
+  'css-vars',
+  'tailwind',
+  'base16',
+  'ghostty',
+  'alacritty',
+];
 
 function runCli(args, { cwd = repoRoot } = {}) {
   return spawnSync(process.execPath, [cliPath, ...args], { cwd, encoding: 'utf8' });
@@ -41,10 +51,10 @@ function makeTempDir(t, prefix = 'ab-wave5-cli-') {
 }
 
 // ---------------------------------------------------------------------------
-// 1. `agent-bubbles export-native` across all 6 ecosystem formats
+// 1. `agent-bubbles export-native` across all 9 ecosystem formats
 // ---------------------------------------------------------------------------
 
-test('export-native supports all 6 formats via --format and --target with --preset, --recipe, --mode, --json and --out', t => {
+test('export-native supports all 9 formats via --format and --target with --preset, --recipe, --mode, --json and --out', t => {
   assert.deepEqual([...exportNativeTheme.formats], ALL_NATIVE_FORMATS);
   const dir = makeTempDir(t);
   const mochaFile = join(examplesDir, 'catppuccin-mocha.json');
@@ -69,7 +79,7 @@ test('export-native supports all 6 formats via --format and --target with --pres
       assert.deepEqual(payload.colors, expected.colors);
 
       // Verify metadata preservation for named recipe files on non-legacy formats
-      if (['vscode', 'zed', 'css-vars', 'tailwind'].includes(format)) {
+      if (['vscode', 'zed', 'css-vars', 'tailwind', 'base16', 'ghostty', 'alacritty'].includes(format)) {
         assert.match(payload.filename, /^agent-bubbles-catppuccin-mocha-(?:dark|light)\./);
       }
 
@@ -113,6 +123,35 @@ test('export-native supports all 6 formats via --format and --target with --pres
   assert.match(tailwindOut.stdout, /@theme\s*\{/);
   assert.match(tailwindOut.stdout, /--color-chat-user:/);
 
+  const base16Out = runCli([
+    'export-native', '--format', 'base16', '--mode', 'dark', '--recipe', mochaFile,
+  ]);
+  assert.equal(base16Out.status, 0, base16Out.stderr);
+  assert.match(base16Out.stdout, /^system: "base16"$/m);
+  assert.match(base16Out.stdout, /^variant: "dark"$/m);
+  assert.match(base16Out.stdout, /^  base00: "#[0-9a-f]{6}"$/m);
+  assert.match(base16Out.stdout, /^  base0F: "#[0-9a-f]{6}"$/m);
+
+  const ghosttyOut = runCli([
+    'export-native', '--format', 'ghostty', '--mode', 'dark', '--recipe', mochaFile,
+  ]);
+  assert.equal(ghosttyOut.status, 0, ghosttyOut.stderr);
+  assert.match(ghosttyOut.stdout, /^background = #[0-9a-f]{6}$/m);
+  assert.match(ghosttyOut.stdout, /^foreground = #[0-9a-f]{6}$/m);
+  assert.match(ghosttyOut.stdout, /^cursor-color = #[0-9a-f]{6}$/m);
+  assert.match(ghosttyOut.stdout, /^palette = 0=#[0-9a-f]{6}$/m);
+  assert.match(ghosttyOut.stdout, /^palette = 15=#[0-9a-f]{6}$/m);
+
+  const alacrittyOut = runCli([
+    'export-native', '--format', 'alacritty', '--mode', 'light', '--recipe', mochaFile,
+  ]);
+  assert.equal(alacrittyOut.status, 0, alacrittyOut.stderr);
+  assert.match(alacrittyOut.stdout, /^\[colors\.primary\]$/m);
+  assert.match(alacrittyOut.stdout, /^\[colors\.cursor\]$/m);
+  assert.match(alacrittyOut.stdout, /^\[colors\.selection\]$/m);
+  assert.match(alacrittyOut.stdout, /^\[colors\.normal\]$/m);
+  assert.match(alacrittyOut.stdout, /^\[colors\.bright\]$/m);
+
   // Combined --out + --json writes file and reports out path in JSON payload
   const comboOut = join(dir, 'combo', 'tokens.css');
   const comboRes = runCli([
@@ -133,6 +172,24 @@ test('export-native refuses .app bundles, symlinks, directories, conflicting fla
   assert.equal(directRes.status, 1);
   assert.match(directRes.stderr, /application bundle/i);
   assert.equal(existsSync(directApp), false);
+
+  // 1b. Direct .app bundle refusal & symlink refusal for terminal formats (base16, ghostty, alacritty)
+  for (const [fmt, ext] of [['base16', '.base16.yaml'], ['ghostty', '.ghostty'], ['alacritty', '.alacritty.toml']]) {
+    const appTarget = join(dir, 'TerminalHost.app', 'Contents', 'Resources', `theme${ext}`);
+    const appRes = runCli(['export-native', '--format', fmt, '--preset', 'cyber-neon', '--out', appTarget]);
+    assert.equal(appRes.status, 1, `${fmt} must refuse .app target`);
+    assert.match(appRes.stderr, /application bundle/i);
+    assert.equal(existsSync(appTarget), false);
+
+    const keepFile = join(dir, `keep-${fmt}${ext}`);
+    const linkFile = join(dir, `link-${fmt}${ext}`);
+    writeFileSync(keepFile, '# untouched\n');
+    symlinkSync(keepFile, linkFile);
+    const linkRes = runCli(['export-native', '--format', fmt, '--preset', 'cyber-neon', '--out', linkFile]);
+    assert.equal(linkRes.status, 1, `${fmt} must refuse symlink target`);
+    assert.match(linkRes.stderr, /symbolic link/i);
+    assert.equal(readFileSync(keepFile, 'utf8'), '# untouched\n');
+  }
 
   // 2. Symlinked parent directory pointing into .app bundle
   const hiddenApp = join(dir, 'Hidden.app', 'Contents');
@@ -171,7 +228,7 @@ test('export-native refuses .app bundles, symlinks, directories, conflicting fla
   const badFmt = runCli(['export-native', '--format', 'sublime', '--preset', 'imessage']);
   assert.equal(badFmt.status, 1);
   assert.match(badFmt.stderr, /unsupported native theme target/i);
-  assert.match(badFmt.stderr, /vscode.*zed.*css-vars.*tailwind/i);
+  assert.match(badFmt.stderr, /vscode.*zed.*css-vars.*tailwind.*base16.*ghostty.*alacritty/i);
 
   const conflict = runCli(['export-native', '--target', 'codex', '--format', 'vscode', '--preset', 'imessage']);
   assert.equal(conflict.status, 1);
@@ -415,7 +472,7 @@ test('doctor --fix-hint CLI outputs human hints and structured JSON cleanly whil
 // 3. `agent-bubbles info [--json]` & `--help`
 // ---------------------------------------------------------------------------
 
-test('agent-bubbles info prints concise environment, targets, dynamic theme catalog, and 6 native export formats', () => {
+test('agent-bubbles info prints concise environment, targets, dynamic theme catalog, and 9 native export formats', () => {
   const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
   const expectedPresets = Object.keys(BUILTIN_PRESETS).length;
   const expectedRecipes = readdirSync(examplesDir).filter(f => f.endsWith('.json')).sort();
@@ -458,6 +515,18 @@ test('agent-bubbles info prints concise environment, targets, dynamic theme cata
   assert.equal(info.catalog.total, expectedTotal);
 
   assert.deepEqual(info.nativeExportFormats.map(f => f.id), ALL_NATIVE_FORMATS);
+  for (const fmt of info.nativeExportFormats) {
+    assert.ok(typeof fmt.ecosystem === 'string' && fmt.ecosystem.length > 0, `${fmt.id} ecosystem`);
+    assert.ok(typeof fmt.extension === 'string' && fmt.extension.startsWith('.'), `${fmt.id} extension`);
+    assert.ok(typeof fmt.installPath === 'string' && fmt.installPath.length > 0, `${fmt.id} installPath`);
+  }
+  const byId = Object.fromEntries(info.nativeExportFormats.map(f => [f.id, f]));
+  assert.equal(byId.base16.extension, '.base16.yaml');
+  assert.match(byId.base16.installPath, /base16/);
+  assert.equal(byId.ghostty.extension, '.ghostty');
+  assert.match(byId.ghostty.installPath, /ghostty\/themes/);
+  assert.equal(byId.alacritty.extension, '.alacritty.toml');
+  assert.match(byId.alacritty.installPath, /alacritty\/themes/);
   assert.deepEqual(info.personas.builtin, ['gemini', 'claude', 'chatgpt', 'deepseek']);
   assert.deepEqual(info.personas.additional, ['qwen', 'grok', 'kimi']);
 
@@ -478,9 +547,12 @@ test('agent-bubbles info prints concise environment, targets, dynamic theme cata
     humanRes.stdout,
     new RegExp(`Theme catalog:\\s+${expectedTotal} themes \\(${expectedPresets} built-in presets \\+ ${expectedRecipes.length} example recipes\\)`),
   );
-  assert.match(humanRes.stdout, /Native export:\s+6 formats \(codex, opencode, vscode, zed, css-vars, tailwind\)/);
+  assert.match(
+    humanRes.stdout,
+    /Native export:\s+9 formats \(codex, opencode, vscode, zed, css-vars, tailwind, base16, ghostty, alacritty\)/,
+  );
 
-  // Help mentions all 6 export-native formats, doctor --fix-hint, diff, info, and bench
+  // Help mentions all 9 export-native formats, themes --preview, doctor --fix-hint, diff, info, and bench
   const helpRes = runCli(['--help']);
   assert.equal(helpRes.status, 0);
   assert.match(helpRes.stdout, /\binfo\b/);
@@ -488,7 +560,8 @@ test('agent-bubbles info prints concise environment, targets, dynamic theme cata
   assert.match(helpRes.stdout, /--exit-code/);
   assert.match(helpRes.stdout, /\bbench\b/);
   assert.match(helpRes.stdout, /--fix-hint/);
-  assert.match(helpRes.stdout, /codex\|opencode\|vscode\|zed\|css-vars\|tailwind/);
+  assert.match(helpRes.stdout, /--preview/);
+  assert.match(helpRes.stdout, /codex\|opencode\|vscode\|zed\|css-vars\|tailwind\|base16\|ghostty\|alacritty/);
 });
 
 // ---------------------------------------------------------------------------

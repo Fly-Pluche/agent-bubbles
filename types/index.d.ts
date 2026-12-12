@@ -104,7 +104,16 @@ export type HostTarget = 'generic' | DesktopTarget;
 export type HostPlatform = 'darwin' | 'linux' | 'win32' | (string & {});
 export type SnowfallIntensity = 'off' | 'gentle' | 'blizzard';
 export type AvatarSlotName = 'default' | 'idle' | 'thinking' | 'done' | 'error';
-export type NativeThemeTarget = 'codex' | 'opencode' | 'vscode' | 'zed' | 'css-vars' | 'tailwind';
+export type NativeThemeTarget =
+  | 'codex'
+  | 'opencode'
+  | 'vscode'
+  | 'zed'
+  | 'css-vars'
+  | 'tailwind'
+  | 'base16'
+  | 'ghostty'
+  | 'alacritty';
 export type NativeThemeFormat = NativeThemeTarget;
 
 // ---------------------------------------------------------------------------
@@ -1578,11 +1587,11 @@ export interface NativeThemePalette {
 export interface ExportNativeThemeOptions {
   /** Export target format. Takes precedence over `format` if both are supplied. Defaults to `'codex'`. */
   target?: NativeThemeTarget;
-  /** Alias for `target` (`'codex' | 'opencode' | 'vscode' | 'zed' | 'css-vars' | 'tailwind'`). */
+  /** Alias for `target` (`'codex' | 'opencode' | 'vscode' | 'zed' | 'css-vars' | 'tailwind' | 'base16' | 'ghostty' | 'alacritty'`). */
   format?: NativeThemeTarget;
   /** Appearance mode (`'light' | 'dark'`). Defaults to the recipe's mode (`'auto'` resolves to `'dark'`). */
   mode?: ResolvedColorMode;
-  /** Optional display name used in Zed theme titles and CSS header comments. */
+  /** Optional display name used in Zed, Base16, Ghostty, Alacritty, and CSS header comments/titles. */
   name?: string;
   /** Optional URL-safe slug used in filenames and `[data-theme="<slug>"]` CSS variable selectors. */
   slug?: string;

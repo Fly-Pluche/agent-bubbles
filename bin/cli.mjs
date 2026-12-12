@@ -36,7 +36,7 @@ const bundleFlags = ['lean', 'bundle-all-modules'];
 const commands = {
   list: [],
   info: ['json'],
-  themes: ['json'],
+  themes: ['preview', 'mode', 'no-color', 'json'],
   doctor: ['target', 'port', 'port-file', 'user-dir', 'app-path', 'fix-hint', 'json'],
   setup: [...themeFlags, ...bundleFlags, 'target', 'user-dir', 'backup', 'app-path', 'dry-run', 'json'],
   backup: ['user-dir', 'out', 'json'],
@@ -69,7 +69,8 @@ const commands = {
 function help() {
   console.log('agent-bubbles <command> [options]\n\n' + Object.keys(commands).join(' | ') +
     '\n\n  info [--json]                        Show version, environment, targets, theme catalog and export formats.' +
-    '\n  themes [--json]                      Browse built-in presets and example recipes with WCAG grades.' +
+    '\n  themes [--preview <id>] [--mode dark|light] [--no-color] [--json]' +
+    '\n    Browse built-in presets and example recipes with WCAG grades, or preview any theme in truecolor ANSI.' +
     '\n  doctor [--target <host>] [--fix-hint] [--json]  Check Node, installed apps, saved themes and connections.' +
     '\n    --fix-hint adds OS-specific, copy-pasteable next commands without modifying any files.' +
     '\n  setup [--target <host>] [--backup]   Auto-detect installed clients, back up and apply a theme.' +
@@ -102,8 +103,9 @@ function help() {
     '\n    Import a VS Code/Cursor, Zed, Base16/Base24, or CSS/Tailwind theme into a schema-linked, WCAG-compliant recipe.' +
     '\n  export-css [--preset <id>] [--recipe <file>] [--mode dark|light] [--out <file>] [--lean] [--mascot <mode>]' +
     '\n    Export standalone compiled CSS to stdout or safely to --out (add --mascot builtin-svg --lean for pure SVG).' +
-    '\n  export-native [--format|--target ' + exportNativeTheme.formats.join('|') + '] [--mode dark|light] [--preset <id>] [--recipe <file>] [--out <file>] [--json]' +
-    '\n    Export static colors and design tokens for all 6 ecosystem formats (default: codex; auto mode resolves to dark).' +
+    '\n  export-native [--format|--target ' + exportNativeTheme.formats.join('|') + '] [--mode dark|light] [--preset <id>] [--recipe <file>] [--name <title>] [--slug <slug>] [--out <file>] [--json]' +
+    '\n    Export static colors and design tokens for all ' + exportNativeTheme.formats.length + ' ecosystem formats (default: codex; auto mode resolves to dark).' +
+    '\n    Install paths: ~/.config/opencode/themes/, ~/.config/zed/themes/, ~/.config/tinted-theming/tinty/custom-schemes/base16/, ~/.config/ghostty/themes/, ~/.config/alacritty/themes/.' +
     '\n  bench [--iterations <n>] [--json]    Run the zero-dependency performance & bundle benchmark suite (source checkout).' +
     '\n\nRecipe options\n' + themeFlags.map(f => '--' + f).join(' ') +
     '\n\nBuild supports --out <dir>, --target ' + TARGETS.join('|') + ' and --lean.' +
@@ -131,7 +133,7 @@ function wallpaperSource(value) {
 
 const positionalCommands = new Set(['validate', 'audit', 'diff', 'init-theme', 'import-theme', 'import-bundle']);
 const booleanFlags = new Set([
-  'clean', 'clean-on-stop', 'json', 'markdown', 'exit-code', 'no-inject', 'dry-run', 'auto-relaunch', 'defer-codex-theme',
+  'clean', 'clean-on-stop', 'json', 'markdown', 'exit-code', 'no-inject', 'no-color', 'dry-run', 'auto-relaunch', 'defer-codex-theme',
   'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'backup', 'no-backup', 'include-inline-assets',
   'strict', 'fix', 'fix-hint', 'force', 'all',
   ...bundleFlags,
@@ -1063,9 +1065,464 @@ function formatThemesCatalog(data) {
     header,
     ...data.recipes.map(formatRow),
     '',
-    'Tip: Export standalone CSS with `agent-bubbles export-css --preset <id>` or preview with `agent-bubbles preview`.',
+    'Tip: Preview any theme in your terminal with `agent-bubbles themes --preview <id>`, export CSS with `agent-bubbles export-css --preset <id>`, or launch Studio with `agent-bubbles preview`.',
   ];
   return lines.join('\n');
+}
+
+const ANSI_RESET = '\x1b[0m';
+const ANSI_BOLD = '\x1b[1m';
+const ANSI_DIM = '\x1b[2m';
+const PREVIEW_CARD_WIDTH = 66;
+const PREVIEW_CANVAS_WIDTH = 62;
+const POPULAR_THEME_SUGGESTIONS = Object.freeze([
+  'catppuccin-mocha',
+  'tokyo-rain',
+  'starship',
+  'imessage',
+  'cyber-neon',
+  'sakura-breeze',
+]);
+const PERSONA_DISPLAY_LABELS = Object.freeze({
+  gemini: 'Gemini',
+  claude: 'Claude',
+  chatgpt: 'ChatGPT',
+  deepseek: 'DeepSeek',
+  qwen: 'Qwen',
+  grok: 'Grok',
+  kimi: 'Kimi',
+});
+
+function isTerminalColorEnabled(options, env = process.env) {
+  if (options?.noColor) return false;
+  if (env?.NO_COLOR !== undefined && env.NO_COLOR !== '') return false;
+  return true;
+}
+
+function sanitizeCliText(value, maxLen = 64) {
+  return String(value ?? '').replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, maxLen);
+}
+
+function fitText(text, maxLen) {
+  const str = String(text ?? '');
+  if (str.length <= maxLen) return str;
+  if (maxLen <= 1) return str.slice(0, maxLen);
+  return str.slice(0, maxLen - 1) + '…';
+}
+
+function hexToRgbTuple(hex) {
+  const parsed = parseHexColor(hex);
+  if (!parsed) return [128, 128, 128];
+  return [parsed.r, parsed.g, parsed.b];
+}
+
+function paintAnsi(text, { fg, bg, bold = false, dim = false } = {}, useColor = true) {
+  if (!useColor) return text;
+  let seq = '';
+  if (bold) seq += ANSI_BOLD;
+  if (dim) seq += ANSI_DIM;
+  if (fg) {
+    const [r, g, b] = hexToRgbTuple(fg);
+    seq += `\x1b[38;2;${r};${g};${b}m`;
+  }
+  if (bg) {
+    const [r, g, b] = hexToRgbTuple(bg);
+    seq += `\x1b[48;2;${r};${g};${b}m`;
+  }
+  return seq ? `${seq}${text}${ANSI_RESET}` : text;
+}
+
+function levenshteinDistance(a, b) {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  let curr = new Array(n + 1);
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    [prev, curr] = [curr, prev];
+  }
+  return prev[n];
+}
+
+function listAllThemeCandidates() {
+  const seen = new Set();
+  for (const id of Object.keys(BUILTIN_PRESETS)) seen.add(id);
+  for (const page of THEME_PAGES) {
+    if (page.id) seen.add(page.id);
+    if (page.slug) seen.add(page.slug);
+  }
+  if (existsSync(DEFAULT_RECIPES_DIR)) {
+    for (const entry of readdirSync(DEFAULT_RECIPES_DIR, { withFileTypes: true })) {
+      if (!entry.isDirectory() && entry.name.endsWith('.json')) {
+        seen.add(entry.name.replace(/\.json$/, ''));
+      }
+    }
+  }
+  return [...seen].sort();
+}
+
+function suggestThemeIds(rawQuery, limit = 6) {
+  const candidates = listAllThemeCandidates();
+  const query = sanitizeCliText(rawQuery, 64).toLowerCase();
+  if (!query) return POPULAR_THEME_SUGGESTIONS.filter(id => candidates.includes(id)).slice(0, limit);
+
+  const queryParts = query.split(/[^a-z0-9]+/).filter(Boolean);
+  const scored = candidates.map(id => {
+    const lower = id.toLowerCase();
+    let score = levenshteinDistance(query, lower);
+    if (lower.startsWith(query)) score -= 8;
+    else if (lower.includes(query) || query.includes(lower)) score -= 5;
+    if (queryParts.length) {
+      const matches = queryParts.filter(part => lower.includes(part)).length;
+      score -= matches * 3;
+    }
+    return { id, score, dist: levenshteinDistance(query, lower) };
+  }).sort((a, b) => a.score - b.score || a.dist - b.dist || a.id.localeCompare(b.id));
+
+  const close = scored
+    .filter(item => item.score < Math.max(4, Math.ceil(query.length * 0.6)))
+    .slice(0, limit)
+    .map(item => item.id);
+  if (close.length >= 3) return close;
+
+  const fallback = POPULAR_THEME_SUGGESTIONS.filter(id => candidates.includes(id) && !close.includes(id));
+  return [...close, ...fallback].slice(0, limit);
+}
+
+function resolvePreviewTheme(rawId) {
+  const displayInput = sanitizeCliText(rawId, 64);
+  const input = typeof rawId === 'string' ? rawId.trim() : '';
+  const isBareSlug = Boolean(input) && SLUG_ID_RE.test(input) && !FORBIDDEN_IDS.has(input);
+  if (!isBareSlug) {
+    return {
+      ok: false,
+      code: 'UNKNOWN_THEME',
+      query: displayInput,
+      suggestions: suggestThemeIds(displayInput),
+      message: displayInput
+        ? `Unknown theme "${displayInput}".`
+        : 'Missing theme ID for --preview.',
+    };
+  }
+
+  const manifest = getThemePackManifest();
+  const skinNames = new Map((manifest.skins ?? []).map(skin => [skin.id, skin.name]));
+  const page = THEME_PAGES.find(entry => entry.slug === input || entry.id === input) ?? null;
+
+  if (Object.hasOwn(BUILTIN_PRESETS, input) || (page?.preset && Object.hasOwn(BUILTIN_PRESETS, page.id))) {
+    const id = Object.hasOwn(BUILTIN_PRESETS, input) ? input : page.id;
+    const rawRecipe = { basePreset: id };
+    const recipe = normalizeRecipe(rawRecipe, { strict: true });
+    const title = page?.title ?? skinNames.get(id) ?? titleFromSlug(id);
+    const defaultMode = recipe.mode === 'light' || recipe.mode === 'dark'
+      ? recipe.mode
+      : (page?.previewMode === 'light' || page?.previewMode === 'dark' ? page.previewMode : 'dark');
+    return {
+      ok: true,
+      id,
+      slug: page?.slug ?? id,
+      title,
+      kind: 'preset',
+      file: null,
+      rawRecipe,
+      recipe,
+      defaultMode,
+      previewPersona: page?.previewPersona ?? (recipe.persona !== 'auto' ? recipe.persona : recipe.mascot.singlePersona),
+    };
+  }
+
+  const loadRecipeByFile = (filePath, relFile, matchedPage) => {
+    const loaded = readRecipeJsonFile(filePath);
+    if (!loaded.ok || !loaded.data || typeof loaded.data !== 'object' || Array.isArray(loaded.data)) {
+      return null;
+    }
+    const rawRecipe = loaded.data;
+    const recipe = normalizeRecipe(rawRecipe);
+    const stem = relFile.replace(/^examples\/recipes\//, '').replace(/\.json$/, '');
+    const id = typeof rawRecipe.meta?.id === 'string' && rawRecipe.meta.id.trim()
+      ? rawRecipe.meta.id.trim()
+      : (matchedPage?.id ?? stem);
+    const title = typeof rawRecipe.meta?.name === 'string' && rawRecipe.meta.name.trim()
+      ? rawRecipe.meta.name.trim()
+      : (matchedPage?.title ?? titleFromSlug(id));
+    const defaultMode = recipe.mode === 'light' || recipe.mode === 'dark'
+      ? recipe.mode
+      : (rawRecipe.meta?.previewMode === 'light' || rawRecipe.meta?.previewMode === 'dark'
+        ? rawRecipe.meta.previewMode
+        : (matchedPage?.previewMode === 'light' || matchedPage?.previewMode === 'dark' ? matchedPage.previewMode : 'dark'));
+    const previewPersona = rawRecipe.meta?.previewPersona
+      ?? matchedPage?.previewPersona
+      ?? (recipe.persona !== 'auto' ? recipe.persona : recipe.mascot.singlePersona);
+    return {
+      ok: true,
+      id,
+      slug: matchedPage?.slug ?? id,
+      title,
+      kind: 'recipe',
+      file: relFile,
+      rawRecipe,
+      recipe,
+      defaultMode,
+      previewPersona,
+    };
+  };
+
+  if (page) {
+    const relFile = `examples/recipes/${page.id}.json`;
+    const resolved = loadRecipeByFile(join(DEFAULT_RECIPES_DIR, `${page.id}.json`), relFile, page);
+    if (resolved) return resolved;
+  }
+
+  const directFile = join(DEFAULT_RECIPES_DIR, `${input}.json`);
+  if (existsSync(directFile)) {
+    const resolved = loadRecipeByFile(directFile, `examples/recipes/${input}.json`, page);
+    if (resolved) return resolved;
+  }
+
+  if (existsSync(DEFAULT_RECIPES_DIR)) {
+    const files = readdirSync(DEFAULT_RECIPES_DIR, { withFileTypes: true })
+      .filter(entry => !entry.isDirectory() && entry.name.endsWith('.json'))
+      .map(entry => entry.name)
+      .sort();
+    for (const file of files) {
+      const loaded = readRecipeJsonFile(join(DEFAULT_RECIPES_DIR, file));
+      if (loaded.ok && loaded.data?.meta?.id === input) {
+        const resolved = loadRecipeByFile(join(DEFAULT_RECIPES_DIR, file), `examples/recipes/${file}`, page);
+        if (resolved) return resolved;
+      }
+    }
+  }
+
+  return {
+    ok: false,
+    code: 'UNKNOWN_THEME',
+    query: displayInput,
+    suggestions: suggestThemeIds(displayInput),
+    message: `Unknown theme "${displayInput}".`,
+  };
+}
+
+function parseCssVarHexTokens(cssText) {
+  const tokens = {};
+  for (const match of String(cssText).matchAll(/^\s*(--ab-[a-z-]+):\s*(#[0-9a-f]{6});$/gim)) {
+    tokens[match[1].toLowerCase()] = match[2].toLowerCase();
+  }
+  return tokens;
+}
+
+function buildThemePreviewData(resolved, requestedMode) {
+  const mode = requestedMode ?? resolved.defaultMode;
+  const recipeInput = resolved.rawRecipe?.meta
+    ? { ...resolved.recipe, meta: resolved.rawRecipe.meta }
+    : { ...resolved.recipe, meta: { id: resolved.id, name: resolved.title } };
+  const exported = exportNativeTheme(recipeInput, {
+    target: 'css-vars',
+    mode,
+    name: resolved.title,
+    slug: resolved.slug,
+  });
+  const cssTokens = parseCssVarHexTokens(exported.text);
+  const colors = {
+    ...exported.colors,
+    canvas: cssTokens['--ab-canvas'] ?? exported.colors.paper,
+    surface: cssTokens['--ab-surface'] ?? exported.colors.paper,
+    elevated: cssTokens['--ab-surface-elevated'] ?? exported.colors.paper,
+    border: cssTokens['--ab-border'] ?? exported.colors.muted,
+    userBg: cssTokens['--ab-user-bg'] ?? exported.colors.accent,
+    userInk: cssTokens['--ab-user-ink'] ?? exported.colors.ink,
+    assistantBg: cssTokens['--ab-assistant-bg'] ?? exported.colors.paper,
+    assistantInk: cssTokens['--ab-assistant-ink'] ?? exported.colors.ink,
+    composerBg: cssTokens['--ab-composer-bg'] ?? exported.colors.paper,
+    composerInk: cssTokens['--ab-composer-ink'] ?? exported.colors.ink,
+    accentSafe: cssTokens['--ab-accent'] ?? exported.colors.accent,
+    accentInk: cssTokens['--ab-accent-ink'] ?? exported.colors.ink,
+  };
+
+  const darkAudit = auditRecipeContrast(resolved.recipe, { mode: 'dark' });
+  const lightAudit = auditRecipeContrast(resolved.recipe, { mode: 'light' });
+  const bothAudit = auditRecipeContrast(resolved.recipe, { mode: 'both' });
+
+  const contrast = {
+    ok: bothAudit.ok,
+    grade: bothAudit.grade,
+    minRatio: Number(bothAudit.minRatio.toFixed(2)),
+    activeMode: mode,
+    dark: {
+      ok: darkAudit.ok,
+      grade: darkAudit.grade,
+      minRatio: Number(darkAudit.minRatio.toFixed(2)),
+    },
+    light: {
+      ok: lightAudit.ok,
+      grade: lightAudit.grade,
+      minRatio: Number(lightAudit.minRatio.toFixed(2)),
+    },
+  };
+
+  return {
+    id: resolved.id,
+    slug: resolved.slug,
+    title: resolved.title,
+    kind: resolved.kind,
+    file: resolved.file,
+    previewPersona: resolved.previewPersona,
+    mode,
+    recipe: resolved.recipe,
+    colors,
+    contrast,
+  };
+}
+
+function formatThemePreviewCard(data, { color = true } = {}) {
+  const { id, slug, title, kind, file, mode, recipe, colors, contrast, previewPersona } = data;
+  const W = PREVIEW_CARD_WIDTH;
+  const CW = PREVIEW_CANVAS_WIDTH;
+  const borderStyle = { fg: colors.border };
+  const vBar = paintAnsi('│', borderStyle, color);
+  const topBorder = paintAnsi('╭' + '─'.repeat(W) + '╮', borderStyle, color);
+  const midBorder = paintAnsi('├' + '─'.repeat(W) + '┤', borderStyle, color);
+  const botBorder = paintAnsi('╰' + '─'.repeat(W) + '╯', borderStyle, color);
+
+  const boxRow = (content, visibleLen) => {
+    const pad = Math.max(0, W - visibleLen);
+    return `${vBar}${content}${' '.repeat(pad)}${vBar}`;
+  };
+
+  const personaKey = String(previewPersona || 'claude').toLowerCase();
+  const personaLabel = PERSONA_DISPLAY_LABELS[personaKey] ?? titleFromSlug(personaKey);
+  const activeContrast = mode === 'light' ? contrast.light : contrast.dark;
+
+  // Header row: title + (id) on left, mode pill on right
+  const idTag = slug && slug !== id ? `(${id} · ${slug})` : `(${id})`;
+  const modePillRaw = color ? ` ${mode.toUpperCase()} ` : `[${mode.toUpperCase()}]`;
+  const maxTitleBlock = W - 4 - modePillRaw.length - 2;
+  const rawTitleMeta = fitText(`${title}  ${idTag}`, maxTitleBlock);
+  const titlePart = rawTitleMeta.startsWith(title)
+    ? paintAnsi(title, { fg: colors.accentSafe, bold: true }, color) +
+      paintAnsi(rawTitleMeta.slice(title.length), { fg: colors.muted }, color)
+    : paintAnsi(rawTitleMeta, { fg: colors.accentSafe, bold: true }, color);
+  const modePill = paintAnsi(modePillRaw, { bg: colors.accentSafe, fg: colors.accentInk, bold: true }, color);
+  const headerGap = Math.max(1, W - 4 - rawTitleMeta.length - modePillRaw.length);
+  const headerLine = boxRow(`  ${titlePart}${' '.repeat(headerGap)}${modePill}  `, 2 + rawTitleMeta.length + headerGap + modePillRaw.length + 2);
+
+  // Metadata rows
+  const meta1Raw = fitText(
+    `Palette: ${recipe.surface.palette}  ·  Shape: ${recipe.surface.shape}  ·  Border: ${recipe.surface.border}`,
+    W - 4,
+  );
+  const meta2Raw = fitText(
+    `Backdrop: ${recipe.backdrop.ambient} / ${recipe.backdrop.effect}  ·  Typing FX: ${recipe.typingFx.effect}`,
+    W - 4,
+  );
+  const darkLabel = `${contrast.dark.grade} (${contrast.dark.minRatio.toFixed(2)}:1)`;
+  const lightLabel = `${contrast.light.grade} (${contrast.light.minRatio.toFixed(2)}:1)`;
+  const wcagPrefix = 'WCAG 2.1: Dark ';
+  const wcagSep = ' · Light ';
+  const wcagVisible = `${wcagPrefix}${darkLabel}${wcagSep}${lightLabel}`;
+  const darkColor = contrast.dark.ok ? colors.added : colors.removed;
+  const lightColor = contrast.light.ok ? colors.added : colors.removed;
+  const wcagRendered =
+    paintAnsi(wcagPrefix, { fg: colors.muted }, color) +
+    paintAnsi(darkLabel, { fg: darkColor, bold: true }, color) +
+    paintAnsi(wcagSep, { fg: colors.muted }, color) +
+    paintAnsi(lightLabel, { fg: lightColor, bold: true }, color);
+
+  // Swatch bar (6 columns × 10 chars = 60 chars, 2-char left padding)
+  const swatches = [
+    { label: 'canvas', hex: colors.canvas },
+    { label: 'surface', hex: colors.surface },
+    { label: 'user', hex: colors.userBg },
+    { label: 'accent', hex: colors.accentSafe },
+    { label: 'added', hex: colors.added },
+    { label: 'removed', hex: colors.removed },
+  ];
+  const swatchTitleRaw = `Swatches (${mode})`;
+  const swatchBars = swatches.map(s => (
+    color
+      ? paintAnsi('████████', { fg: s.hex, bg: s.hex }, true) + '  '
+      : '[▓▓▓▓▓▓]  '
+  )).join('');
+  const swatchHexes = swatches.map(s => paintAnsi(s.hex.padEnd(10), { fg: colors.ink }, color)).join('');
+  const swatchLabels = swatches.map(s => paintAnsi(s.label.padEnd(10), { fg: colors.muted }, color)).join('');
+
+  // Chat Preview section (mini canvas)
+  const previewTitleRaw = `Chat Preview (${mode} · ${personaLabel})`;
+  const shortTitle = fitText(title, 20);
+  const userText = fitText(` User: Preview ${shortTitle} bubbles! `, CW - 10);
+  const assistantTag = ` Assistant · ${personaLabel} `;
+  const assistantBody = fitText(` WCAG ${activeContrast.grade} (${activeContrast.minRatio.toFixed(2)}:1) verified. `, CW - 4 - assistantTag.length - 1);
+  const composerText = fitText(` > Type a message...  [${recipe.typingFx.effect}] `, CW - 4);
+
+  const canvasLines = [];
+  if (color) {
+    const bgFill = n => paintAnsi(' '.repeat(Math.max(0, n)), { bg: colors.canvas }, true);
+    const canvasBox = content => boxRow(`  ${content}  `, CW + 4);
+    canvasLines.push(canvasBox(bgFill(CW)));
+
+    const userPadLeft = Math.max(2, CW - 2 - userText.length);
+    const userBubble = paintAnsi(userText, { bg: colors.userBg, fg: colors.userInk }, true);
+    canvasLines.push(canvasBox(bgFill(userPadLeft) + userBubble + bgFill(CW - userPadLeft - userText.length)));
+
+    canvasLines.push(canvasBox(bgFill(CW)));
+
+    const badge = paintAnsi(assistantTag, { bg: colors.accentSafe, fg: colors.accentInk, bold: true }, true);
+    const reply = paintAnsi(assistantBody, { bg: colors.assistantBg, fg: colors.assistantInk }, true);
+    const assistantUsed = 2 + assistantTag.length + 1 + assistantBody.length;
+    canvasLines.push(canvasBox(bgFill(2) + badge + bgFill(1) + reply + bgFill(CW - assistantUsed)));
+
+    canvasLines.push(canvasBox(bgFill(CW)));
+
+    const compInner = composerText.padEnd(CW - 4, ' ');
+    const compBar = paintAnsi(compInner, { bg: colors.composerBg, fg: colors.composerInk }, true);
+    canvasLines.push(canvasBox(bgFill(2) + compBar + bgFill(2)));
+
+    canvasLines.push(canvasBox(bgFill(CW)));
+  } else {
+    const innerW = CW - 2;
+    const plainCanvasRow = text => {
+      const fitted = fitText(text, innerW).padEnd(innerW, ' ');
+      return boxRow(`  │${fitted}│  `, CW + 4);
+    };
+    canvasLines.push(boxRow(`  ┌${'─'.repeat(innerW)}┐  `, CW + 4));
+    const userPlain = fitText(`[User] Preview ${shortTitle} bubbles!`, innerW - 2);
+    const userLine = ' '.repeat(Math.max(1, innerW - 1 - userPlain.length)) + userPlain + ' ';
+    canvasLines.push(plainCanvasRow(userLine));
+    canvasLines.push(plainCanvasRow(''));
+    const assistantPlain = ` [Assistant · ${personaLabel}] WCAG ${activeContrast.grade} (${activeContrast.minRatio.toFixed(2)}:1) verified.`;
+    canvasLines.push(plainCanvasRow(assistantPlain));
+    canvasLines.push(plainCanvasRow(''));
+    const composerPlain = ` > Type a message...  [${recipe.typingFx.effect}]`;
+    canvasLines.push(plainCanvasRow(composerPlain));
+    canvasLines.push(boxRow(`  └${'─'.repeat(innerW)}┘  `, CW + 4));
+  }
+
+  const exportSource = kind === 'preset' ? `--preset ${id}` : `--recipe ${file ?? `examples/recipes/${id}.json`}`;
+  const footerHint = `  Export: agent-bubbles export-native --target ghostty --mode ${mode} ${exportSource}`;
+
+  return [
+    topBorder,
+    headerLine,
+    midBorder,
+    boxRow(`  ${paintAnsi(meta1Raw, { fg: colors.ink }, color)}`, 2 + meta1Raw.length),
+    boxRow(`  ${paintAnsi(meta2Raw, { fg: colors.ink }, color)}`, 2 + meta2Raw.length),
+    boxRow(`  ${wcagRendered}`, 2 + wcagVisible.length),
+    midBorder,
+    boxRow(`  ${paintAnsi(swatchTitleRaw, { fg: colors.muted, bold: true }, color)}`, 2 + swatchTitleRaw.length),
+    boxRow(`  ${swatchBars}`, 2 + swatches.length * 10),
+    boxRow(`  ${swatchHexes}`, 2 + swatches.length * 10),
+    boxRow(`  ${swatchLabels}`, 2 + swatches.length * 10),
+    midBorder,
+    boxRow(`  ${paintAnsi(previewTitleRaw, { fg: colors.muted, bold: true }, color)}`, 2 + previewTitleRaw.length),
+    ...canvasLines,
+    botBorder,
+    paintAnsi(footerHint, { fg: colors.muted }, color),
+  ].join('\n');
 }
 
 function resolveSchemaRef(targetPath) {
@@ -1100,12 +1557,51 @@ const DEFAULT_WEB_SITES = Object.freeze([
 ]);
 
 const NATIVE_FORMAT_METADATA = Object.freeze({
-  codex: Object.freeze({ ecosystem: 'Codex Desktop', extension: '.theme.txt' }),
-  opencode: Object.freeze({ ecosystem: 'OpenCode TUI (V2)', extension: '.json' }),
-  vscode: Object.freeze({ ecosystem: 'VS Code / Cursor / Windsurf', extension: '.vscode.json' }),
-  zed: Object.freeze({ ecosystem: 'Zed Editor (v0.2.0)', extension: '.zed.json' }),
-  'css-vars': Object.freeze({ ecosystem: 'CSS Custom Properties', extension: '.tokens.css' }),
-  tailwind: Object.freeze({ ecosystem: 'Tailwind CSS v4 @theme', extension: '.tailwind.css' }),
+  codex: Object.freeze({
+    ecosystem: 'Codex Desktop',
+    extension: '.theme.txt',
+    installPath: 'Codex Settings → Appearance → Import',
+  }),
+  opencode: Object.freeze({
+    ecosystem: 'OpenCode TUI (V2)',
+    extension: '.json',
+    installPath: '~/.config/opencode/themes/',
+  }),
+  vscode: Object.freeze({
+    ecosystem: 'VS Code / Cursor / Windsurf',
+    extension: '.vscode.json',
+    installPath: 'User settings.json (workbench.colorCustomizations)',
+  }),
+  zed: Object.freeze({
+    ecosystem: 'Zed Editor (v0.2.0)',
+    extension: '.zed.json',
+    installPath: '~/.config/zed/themes/',
+  }),
+  'css-vars': Object.freeze({
+    ecosystem: 'CSS Custom Properties',
+    extension: '.tokens.css',
+    installPath: 'Import in your stylesheet (:root or [data-theme])',
+  }),
+  tailwind: Object.freeze({
+    ecosystem: 'Tailwind CSS v4 @theme',
+    extension: '.tailwind.css',
+    installPath: 'Paste into app.css after @import "tailwindcss";',
+  }),
+  base16: Object.freeze({
+    ecosystem: 'Base16 / Tinted Theming (Neovim, Helix, Vim, tmux)',
+    extension: '.base16.yaml',
+    installPath: '~/.config/tinted-theming/tinty/custom-schemes/base16/',
+  }),
+  ghostty: Object.freeze({
+    ecosystem: 'Ghostty Terminal',
+    extension: '.ghostty',
+    installPath: '~/.config/ghostty/themes/',
+  }),
+  alacritty: Object.freeze({
+    ecosystem: 'Alacritty Terminal (v0.13+)',
+    extension: '.alacritty.toml',
+    installPath: '~/.config/alacritty/themes/',
+  }),
 });
 
 async function loadSupportedWebSites() {
@@ -1159,6 +1655,7 @@ async function collectInfo() {
     id,
     ecosystem: NATIVE_FORMAT_METADATA[id]?.ecosystem ?? id,
     extension: NATIVE_FORMAT_METADATA[id]?.extension ?? '',
+    installPath: NATIVE_FORMAT_METADATA[id]?.installPath ?? '',
   }));
 
   return {
@@ -1237,6 +1734,57 @@ async function main([command, ...args]) {
       break;
     }
     case 'themes': {
+      if (options.preview !== undefined) {
+        if (options.mode !== undefined && !['dark', 'light'].includes(options.mode)) {
+          const msg = `Invalid --mode "${sanitizeCliText(options.mode, 32)}". Expected dark or light.`;
+          if (options.json) {
+            console.log(JSON.stringify({ ok: false, error: msg }, null, 2));
+          } else {
+            console.error('agent-bubbles: ' + msg);
+          }
+          process.exitCode = 1;
+          break;
+        }
+        const resolved = resolvePreviewTheme(options.preview);
+        if (!resolved.ok) {
+          if (options.json) {
+            console.log(JSON.stringify({
+              ok: false,
+              code: resolved.code,
+              error: resolved.message,
+              suggestions: resolved.suggestions,
+            }, null, 2));
+          } else {
+            console.error('agent-bubbles: ' + resolved.message);
+            if (resolved.suggestions.length) {
+              console.error('Did you mean: ' + resolved.suggestions.join(', '));
+            }
+            console.error('Run `agent-bubbles themes` to list all available presets and example recipes.');
+          }
+          process.exitCode = 1;
+          break;
+        }
+        const previewData = buildThemePreviewData(resolved, options.mode);
+        if (options.json) {
+          console.log(JSON.stringify({
+            id: previewData.id,
+            slug: previewData.slug,
+            title: previewData.title,
+            kind: previewData.kind,
+            mode: previewData.mode,
+            recipe: previewData.recipe,
+            colors: previewData.colors,
+            contrast: previewData.contrast,
+          }, null, 2));
+        } else {
+          const useColor = isTerminalColorEnabled(options);
+          console.log(formatThemePreviewCard(previewData, { color: useColor }));
+        }
+        break;
+      }
+      if (options.mode !== undefined) {
+        throw new Error('--mode requires --preview <id>.');
+      }
       const data = collectThemesCatalog();
       console.log(options.json ? JSON.stringify(data, null, 2) : formatThemesCatalog(data));
       break;

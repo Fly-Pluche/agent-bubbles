@@ -21,7 +21,7 @@
 
 ### 2. 桌面引导、便携迁移包、自启动诊断与备份 CLI
 
-- **环境与目录总览**：`node bin/cli.mjs info [--json]` 打印包版本、Node/OS 环境、全部桌面与 12 个网页宿主目标、30 套主题目录统计及 6 种原生配色导出格式。
+- **环境与目录总览**：`node bin/cli.mjs info [--json]` 打印包版本、Node/OS 环境、全部桌面与 12 个网页宿主目标、30 套主题目录统计及 **9 种原生配色导出格式**。
 - **状态诊断与修复建议**：`node bin/cli.mjs doctor [--target <host>] [--fix-hint] [--json]` 检查 Node 版本、本地客户端安装路径检测结果、已保存配方与 CDP 连接状态；加 `--fix-hint` 会按当前操作系统输出可直接复制执行的下一步修复命令（纯只读，不修改任何文件）。
 - **只读自启动健康巡检**：`node bin/cli.mjs autostart-status [--target <host>] [--user-dir <dir>] [--json]` 跨平台只读检查 macOS LaunchAgent、Linux systemd 用户单元或 Windows 启动脚本的安装状态、运行状态、关联宿主目标及已保存配方合法性，不改动任何系统配置。
 - **快速安装引导**：`node bin/cli.mjs setup --backup` 自动检测本机已安装客户端，先创建 SHA-256 备份快照，再写入或连接主题；支持 `--target`、`--preset`、`--recipe`、`--app-path`、`--dry-run` 与 `--json`。
@@ -33,14 +33,14 @@
   - `node bin/cli.mjs launch --target <host>`：启动前即校验 `--app-path` 与 `--wait`（500–120000 ms），区分 Antigravity 与 Antigravity Insiders 进程，并在子进程启动失败（如 `ENOENT` / `EACCES`）时立即报错，不再盲等超时。
   - `node bin/cli.mjs watch --target codex,dsh`：精准区分**「CDP 端口可达但尚无匹配的聊天窗口（`reachable-no-window`）」**与**「端口不可达（`unreachable`）」**——前者明确输出已跳过的非聊天目标数量且绝不盲目触发冷启动重启；后者按退避间隔重试并按需支持 Antigravity `--auto-relaunch` 与 `--defer-codex-theme`。
 
-### 3. 主题作者、外部主题导入、配方对比、6 格式导出与基准测试 CLI
+### 3. 主题终端真彩预览、外部导入、配方对比、9 格式导出与基准测试 CLI
 
-除桌面连接外，CLI 还内置面向主题作者、设计系统与 CI 的零依赖工具集：
+除桌面连接外，CLI 还内置面向主题作者、终端用户、设计系统与 CI 的零依赖工具集：
 
 | 命令 | 作用与常用参数 |
 | --- | --- |
-| `node bin/cli.mjs info [--json]` | 输出版本、运行环境、桌面与 12 网页宿主、30 套主题目录及 6 种原生配色导出格式元数据。 |
-| `node bin/cli.mjs themes [--json]` | 列出全部 7 套内置预设与 23 套示例配方（共 30 套），实时展示色板、背景、打字特效与 WCAG 对比度评级。 |
+| `node bin/cli.mjs info [--json]` | 输出版本、运行环境、桌面与 12 网页宿主、30 套主题目录及 **9 种原生配色导出格式**元数据。 |
+| `node bin/cli.mjs themes [--preview <id>] [--mode dark\|light] [--no-color] [--json]` | 列出全部 7 套内置预设与 23 套示例配方（共 30 套）及实时 WCAG 评级；传入 `--preview <id>`（如 `catppuccin-mocha` 或 `tokyo-rain`）直接在终端渲染 **24 位真彩 ANSI 色板卡片与模拟聊天气泡预览**，自动遵守 `NO_COLOR` 环境变量与 `--no-color` 降级为纯文本。 |
 | `node bin/cli.mjs import-theme <file> [--format auto\|vscode\|zed\|base16\|css-vars] [--theme-index <n>] [--name <title>] [--out <file>] [--force] [--json]` | 将 VS Code/Cursor JSONC、Zed v0.2.0、Base16/Base24 YAML/JSON 或 CSS `:root` / Tailwind v4 `@theme` 一键转换为带 `$schema` 关联、自动提升至 WCAG AA+ 对比度的 `ThemeRecipe v2` 配方。 |
 | `node bin/cli.mjs diff <a.json\|preset\|theme> <b.json\|preset\|theme> [--markdown] [--json] [--exit-code]` | 逐层结构化对比任意两份配方文件、内置预设或目录主题；支持 `--markdown` 摘要、`--json` 结构输出，以及供 CI / Git Hook 使用的 `--exit-code`（存在差异时退出码 `1`）。 |
 | `node bin/cli.mjs validate <file> [--strict] [--json]` | 按 `ThemeRecipe v2` 规则与 JSON Schema 校验单个配方文件，同时附带 WCAG 对比度检查。 |
@@ -48,7 +48,7 @@
 | `node bin/cli.mjs audit <file> [--mode dark\|light\|both] [--min-ratio 4.5] [--fix] [--out <file>] [--json]` | 运行 WCAG 2.1 对比度审计；加 `--fix` 会自动计算满足目标对比度的强调色/不透明度修复方案（不修改原文件；配合 `--out` 原子写入新文件）。 |
 | `node bin/cli.mjs init-theme <id> [--from <preset>] [--name <title>] [--author <name>] [--out <path>] [--force] [--json]` | 生成带相对 `$schema` 关联、合法 `meta` 元数据的新社区主题 JSON 脚手架，开箱即通过 `validate --strict` 与 `audit`。 |
 | `node bin/cli.mjs export-css [--preset <id>] [--recipe <file>] [--mode dark\|light] [--target <host>] [--mascot builtin-svg] [--lean] [--out <file>]` | 输出独立编译 CSS 到标准输出或安全写入 `--out`（阻止符号链接与应用包内部写入）。加上 `--mascot builtin-svg --lean` 可确保产物完全不含 WebP 资源与 WebP 专用 CSS 块。 |
-| `node bin/cli.mjs export-native [--format\|--target codex\|opencode\|vscode\|zed\|css-vars\|tailwind] [--mode dark\|light] [--preset <id>] [--recipe <file>] [--out <file>] [--json]` | 将配方导出为 **6 种生态静态配色与设计令牌**（VS Code/Cursor/Windsurf、Zed v0.2.0、Tailwind CSS v4 `@theme`、CSS Variables、Codex Desktop、OpenCode V2），全格式通过 WCAG AA 对比度校验（详见[原生配色指南](native-themes.md)）。 |
+| `node bin/cli.mjs export-native [--format\|--target codex\|opencode\|vscode\|zed\|css-vars\|tailwind\|base16\|ghostty\|alacritty] [--mode dark\|light] [--preset <id>] [--recipe <file>] [--out <file>] [--json]` | 将配方导出为 **9 种编辑器、终端与前端生态静态配色**（VS Code/Cursor/Windsurf、Zed v0.2.0、Tailwind CSS v4 `@theme`、CSS Variables、Ghostty、Alacritty v0.13+、Base16 YAML、Codex Desktop、OpenCode V2），全格式通过 WCAG AA 对比度校验（详见[原生配色指南](native-themes.md)）。 |
 | `node bin/cli.mjs export-bundle / import-bundle` | 导出或验证并导入带 SHA-256 校验与自动备份的跨机多宿主桌面配置包（支持 `--dry-run` 差异预览、`--target <csv>` 与 `--json`）。 |
 | `node bin/cli.mjs autostart-status [--target <host>] [--user-dir <dir>] [--json]` | 跨平台只读检查桌面登录自启动服务与已保存配方的健康状态。 |
 | `node bin/cli.mjs bench [--iterations <n>] [--json]` | 运行零依赖性能与产物体积基准套件（源码目录内；等价于 `npm run bench` / `node scripts/benchmark.mjs`，详见[基准报告](benchmarks.md)）。 |
@@ -83,7 +83,7 @@ For a closed app, select **Launch & apply** on macOS for any of the three apps, 
 
 ### 2. Onboarding, Portable Bundles, Autostart Health & Backup CLI
 
-- **Environment & catalog overview**: `node bin/cli.mjs info [--json]` reports package version, Node/OS environment, all desktop and 12 web chat targets, the 30-theme catalog, and all 6 native export formats.
+- **Environment & catalog overview**: `node bin/cli.mjs info [--json]` reports package version, Node/OS environment, all desktop and 12 web chat targets, the 30-theme catalog, and all **9 native export formats**.
 - **Diagnostics & fix hints**: `node bin/cli.mjs doctor [--target <host>] [--fix-hint] [--json]` checks Node.js, installed desktop app paths, saved recipes, and CDP endpoints. Passing `--fix-hint` appends OS-specific, copy-pasteable next commands without modifying any files.
 - **Read-only autostart health check**: `node bin/cli.mjs autostart-status [--target <host>] [--user-dir <dir>] [--json]` inspects macOS LaunchAgent, Linux systemd user unit, or Windows startup script status, target alignment, and saved recipe health completely read-only.
 - **Guided onboarding**: `node bin/cli.mjs setup --backup` auto-detects installed desktop clients, creates a SHA-256 verified backup snapshot, and applies or launches your theme (supports `--target`, `--preset`, `--recipe`, `--app-path`, `--dry-run`, and `--json`).
@@ -95,14 +95,14 @@ For a closed app, select **Launch & apply** on macOS for any of the three apps, 
   - `node bin/cli.mjs launch --target <host>`: validates `--app-path` and `--wait` (`500..120000` ms) upfront, distinguishes Antigravity vs. Antigravity Insiders processes, and surfaces spawn errors (`ENOENT`/`EACCES`) immediately instead of polling until timeout.
   - `node bin/cli.mjs watch --target codex,dsh`: distinguishes **`reachable-no-window`** (CDP reachable on port, 0 matching chat targets—emits skipped-target diagnostics and skips blind cold-start relaunches) from **`unreachable`** (endpoint down, exponential backoff + optional Antigravity `--auto-relaunch` / `--defer-codex-theme`).
 
-### 3. Theme Authoring, External Theme Importer, Diff, 6-Format Export & Benchmark CLI
+### 3. Truecolor Terminal Preview, External Importer, Diff, 9-Format Export & Benchmark CLI
 
-Alongside desktop commands, the CLI ships zero-dependency tools for theme authors, design systems, and CI pipelines:
+Alongside desktop commands, the CLI ships zero-dependency tools for theme authors, terminal users, design systems, and CI pipelines:
 
 | Command | Purpose & Flags |
 | --- | --- |
-| `node bin/cli.mjs info [--json]` | Prints version, Node/OS info, desktop + 12 web chat targets, 30-theme catalog metadata, and all 6 native export formats. |
-| `node bin/cli.mjs themes [--json]` | Lists all 7 built-in presets and 23 example recipes (30 themes) with palette, ambient/backdrop, typing FX, and live WCAG contrast grades. |
+| `node bin/cli.mjs info [--json]` | Prints version, Node/OS info, desktop + 12 web chat targets, 30-theme catalog metadata, and all **9 native export formats**. |
+| `node bin/cli.mjs themes [--preview <id>] [--mode dark\|light] [--no-color] [--json]` | Lists all 7 built-in presets and 23 example recipes (30 themes) with live WCAG contrast grades; pass `--preview <id>` (e.g., `catppuccin-mocha` or `tokyo-rain`) to render a **24-bit truecolor ANSI swatch card and simulated chat-bubble preview** right in your terminal (honors `NO_COLOR` and `--no-color`). |
 | `node bin/cli.mjs import-theme <file> [--format auto\|vscode\|zed\|base16\|css-vars] [--theme-index <n>] [--name <title>] [--out <file>] [--force] [--json]` | Converts a VS Code/Cursor JSONC, Zed v0.2.0, Base16/Base24 YAML/JSON, or CSS `:root` / Tailwind v4 `@theme` file into a schema-linked, automatically WCAG AA+ upgraded `ThemeRecipe v2`. |
 | `node bin/cli.mjs diff <a.json\|preset\|theme> <b.json\|preset\|theme> [--markdown] [--json] [--exit-code]` | Compares any two recipe files, built-in presets, or catalog themes layer-by-layer; supports Markdown, structured JSON, and `--exit-code` (exits `1` when different) for CI gates. |
 | `node bin/cli.mjs validate <file> [--strict] [--json]` | Validates a recipe JSON against `ThemeRecipe v2` constraints and runs a WCAG contrast check. |
@@ -110,7 +110,7 @@ Alongside desktop commands, the CLI ships zero-dependency tools for theme author
 | `node bin/cli.mjs audit <file> [--mode dark\|light\|both] [--min-ratio 4.5] [--fix] [--out <file>] [--json]` | Runs a WCAG 2.1 contrast audit; `--fix` computes accessible accent/opacity adjustments without mutating the input file (write safely with `--out`). |
 | `node bin/cli.mjs init-theme <id> [--from <preset>] [--name <title>] [--author <name>] [--out <path>] [--force] [--json]` | Scaffolds a `$schema`-linked community recipe JSON ready to pass `validate --strict` and `audit`. |
 | `node bin/cli.mjs export-css [--preset <id>] [--recipe <file>] [--mode dark\|light] [--target <host>] [--mascot builtin-svg] [--lean] [--out <file>]` | Emits standalone compiled CSS to stdout or safely to `--out` (refusing symlinks and app-bundle paths). Pass `--mascot builtin-svg --lean` for pure-SVG zero-WebP output. |
-| `node bin/cli.mjs export-native [--format\|--target codex\|opencode\|vscode\|zed\|css-vars\|tailwind] [--mode dark\|light] [--preset <id>] [--recipe <file>] [--out <file>] [--json]` | Exports WCAG-checked static colors and design tokens across all **6 ecosystem formats** (VS Code/Cursor/Windsurf, Zed v0.2.0, Tailwind CSS v4 `@theme`, CSS Variables, Codex Desktop, OpenCode V2; see [native theme guide](native-themes.md)). |
+| `node bin/cli.mjs export-native [--format\|--target codex\|opencode\|vscode\|zed\|css-vars\|tailwind\|base16\|ghostty\|alacritty] [--mode dark\|light] [--preset <id>] [--recipe <file>] [--out <file>] [--json]` | Exports WCAG-checked static colors and design tokens across all **9 developer & terminal formats** (VS Code/Cursor/Windsurf, Zed v0.2.0, Tailwind CSS v4 `@theme`, CSS Variables, Ghostty, Alacritty v0.13+, Base16 YAML, Codex Desktop, OpenCode V2; see [native theme guide](native-themes.md)). |
 | `node bin/cli.mjs export-bundle / import-bundle` | Exports or verifies and imports SHA-256 portable multi-host desktop configuration bundles with `--dry-run` diffs and automatic backups. |
 | `node bin/cli.mjs autostart-status [--target <host>] [--user-dir <dir>] [--json]` | Performs a read-only cross-platform autostart service and saved-recipe health inspection. |
 | `node bin/cli.mjs bench [--iterations <n>] [--json]` | Runs the zero-dependency performance & bundle benchmark suite from a source checkout (equivalent to `npm run bench` / `node scripts/benchmark.mjs`; see [benchmarks](benchmarks.md)). |

@@ -1,14 +1,14 @@
 # Developer SDK Guide
 
-Embed **Agent Bubbles** directly into any web chat application, React/Vue/Svelte/Astro/Tailwind v4 app, self-hosted LLM UI, Node.js build pipeline, or desktop host integration using **zero-dependency ES modules** (`Node.js >= 22.13.0`, standard browser ESM), full **TypeScript declarations** ([`types/index.d.ts`](../types/index.d.ts)), and **JSON Schema Draft 2020-12** ([`schemas/recipe.schema.json`](../schemas/recipe.schema.json)).
+Embed **Agent Bubbles** directly into any web chat application, Next.js 15 / React 19 / Vercel AI SDK / Vue 3 / Svelte 5 / SolidJS / Astro / Tailwind v4 app, self-hosted LLM UI, Node.js build pipeline, or desktop host integration using **zero-dependency ES modules** (`Node.js >= 22.13.0`, standard browser ESM), full **TypeScript declarations** ([`types/index.d.ts`](../types/index.d.ts)), and **JSON Schema Draft 2020-12** ([`schemas/recipe.schema.json`](../schemas/recipe.schema.json)).
 
-- [1. Quickstart & Framework Starters (React 19, Vue 3, Svelte 5, Astro, Tailwind v4, Open WebUI)](#1-quickstart--framework-starters-react-19-vue-3-svelte-5-astro-tailwind-v4-open-webui)
+- [1. Quickstart & Framework Starters (13-Entry Official Catalog)](#1-quickstart--framework-starters-13-entry-official-catalog)
 - [2. `<agent-bubbles-chat>` Web Component (<10 Lines of HTML)](#2-agent-bubbles-chat-web-component-10-lines-of-html)
 - [3. CSS Isolation, Markup & Custom Properties](#3-css-isolation-markup--custom-properties)
 - [4. Engine Runtime API (`createBubbleEngine`)](#4-engine-runtime-api-createbubbleengine)
 - [5. Recipes, Schema Validation, Contrast Auditing, Diff & Universal Theme Importer](#5-recipes-schema-validation-contrast-auditing-diff--universal-theme-importer)
 - [6. Build-Time Compilation, Pure-SVG Builds & Host Integration (Node.js)](#6-build-time-compilation-pure-svg-builds--host-integration-nodejs)
-- [7. Portable Share Links & 6-Format Native Theme Export](#7-portable-share-links--6-format-native-theme-export)
+- [7. Portable Share Links & 9-Format Native Theme Export](#7-portable-share-links--9-format-native-theme-export)
 - [8. Custom Personas, Model Routing & Standalone Effects](#8-custom-personas-model-routing--standalone-effects)
 - [9. Signals, Slots & Custom Host Adapters](#9-signals-slots--custom-host-adapters)
 - [10. TypeScript & JSON Schema IDE Workflow](#10-typescript--json-schema-ide-workflow)
@@ -16,17 +16,22 @@ Embed **Agent Bubbles** directly into any web chat application, React/Vue/Svelte
 
 ---
 
-## 1. Quickstart & Framework Starters (React 19, Vue 3, Svelte 5, Astro, Tailwind v4, Open WebUI)
+## 1. Quickstart & Framework Starters (13-Entry Official Catalog)
 
-> **Important (Browser vs. Node imports)**: The root entrypoint `'agent-bubbles'` ([`src/index.mjs`](../src/index.mjs)) re-exports Node-side compilers and desktop adapters (`node:fs`, `node:os`). In **browser apps**, import the dedicated **browser-safe subpaths** (`agent-bubbles/engine`, `agent-bubbles/web-component`, `agent-bubbles/recipe`, `agent-bubbles/validate`, `agent-bubbles/contrast`, `agent-bubbles/diff`, `agent-bubbles/import-theme`, `agent-bubbles/share`, `agent-bubbles/native-theme`, `agent-bubbles/presets`, `agent-bubbles/theme.css`, etc.). See the [complete exports table](#11-complete-package-exports-reference) and the runnable [web embed demo](../examples/web-embed/index.html).
+> **Important (Browser vs. Node imports)**: The root entrypoint `'agent-bubbles'` ([`src/index.mjs`](../src/index.mjs)) re-exports Node-side compilers and desktop adapters (`node:fs`, `node:os`). In **browser apps**, import the dedicated **browser-safe subpaths** (`agent-bubbles/engine`, `agent-bubbles/web-component`, `agent-bubbles/recipe`, `agent-bubbles/validate`, `agent-bubbles/contrast`, `agent-bubbles/diff`, `agent-bubbles/import-theme`, `agent-bubbles/share`, `agent-bubbles/native-theme`, `agent-bubbles/presets`, `agent-bubbles/theme.css`, etc.). See the [complete exports table](#11-complete-package-exports-reference) and the [13-entry Official Examples & Starter Kits catalog](../examples/README.md).
 
 ### Ready-to-Use Ecosystem Starters
 
+Browse the full [13-entry catalog](../examples/README.md) (including vanilla [Web Embed](../examples/web-embed/README.md), [`<agent-bubbles-chat>` Web Component demo](../examples/web-component-demo/README.md), [23 portable JSON recipes](../examples/recipes/), and [Node host integration](../examples/codex-theme-host-integration.mjs)):
+
 | Stack | Starter Directory | Highlights |
 | --- | --- | --- |
-| **React 19 / Next.js / Vite** | [`examples/react-starter/`](../examples/react-starter/README.md) | SSR-safe `createUseAgentBubbles` / `useAgentBubbles` hook, `'use client'` `<AgentBubblesChat>` component, React 19 native Custom Element usage, Tailwind v4 tokens, and zero-CDN demo (`index.html`). |
+| **React 18/19 + Vite** | [`examples/react-starter/`](../examples/react-starter/README.md) | SSR-safe `createUseAgentBubbles` / `useAgentBubbles` hook, `'use client'` `<AgentBubblesChat>` component, React 19 native Custom Element usage, live recipe diffing, and zero-CDN demo (`index.html`). |
+| **Next.js 15 App Router + TS** | [`examples/nextjs-app-router/`](../examples/nextjs-app-router/README.md) | Strictly typed `'use client'` `AgentBubblesProvider.tsx` (`useAgentBubblesContext`) + Server Component `page.tsx`, hydration-safe mount/unmount, Tailwind CSS v4 integration, and live WCAG `onContrast` callback. |
+| **Vercel AI SDK (`useChat`)** | [`examples/vercel-ai-sdk-starter/`](../examples/vercel-ai-sdk-starter/README.md) | Browser-safe `aiSdkBridge.mjs` (`mapAiSdkStatus`, `normalizeAiSdkStatus`, `inferModelPersona`, `attachAiSdkChat`) wiring `submitted` → `streaming` → `ready` / `error` to reactive mascots, plus `ChatDemo.jsx` and a zero-CDN streaming simulator (`index.html`). |
 | **Vue 3 / Nuxt 3–4** | [`examples/vue-starter/`](../examples/vue-starter/README.md) | SSR-safe Composition API `useAgentBubbles` composable (`onMounted` / `onBeforeUnmount`), `<AgentBubblesChat.vue>` SFC wrapper with reactive props and `defineExpose`, plus Nuxt `isCustomElement` config. |
 | **Svelte 5 / SvelteKit** | [`examples/svelte-starter/`](../examples/svelte-starter/README.md) | Browser-safe `use:agentBubbles` Svelte action (`agentBubblesAction.mjs`) with `{ update, destroy }` lifecycle, `onChange` / `onContrast` callbacks, plus runes-powered `<AgentBubblesChat.svelte>` wrapper. |
+| **SolidJS / SolidStart** | [`examples/solid-starter/`](../examples/solid-starter/README.md) | Fine-grained `createAgentBubbles` primitive, `createAgentBubblesDirective` (`use:agentBubbles`), `<AgentBubblesChat.jsx>` wrapper using `splitProps`, `onContrast` WCAG auditing, and leak-free `onCleanup` teardown. |
 | **Astro 4 / 5 Islands** | [`examples/astro-starter/`](../examples/astro-starter/README.md) | Zero-framework `<AgentBubblesChat.astro>` wrapper around `<agent-bubbles-chat>` with typed `Props`, View Transitions compatibility, zero-CLS host styles, and no `client:load` JS framework overhead. |
 | **Tailwind CSS v4 `@theme`** | [`examples/tailwind-v4-starter/`](../examples/tailwind-v4-starter/README.md) | Pure-Node token generator (`generate-tokens.mjs`) emitting WCAG-verified `@theme` + `:root` semantic utilities (`bg-chat-user`, `text-chat-ink`, `rounded-chat`, `backdrop-blur-chat`) plus interactive zero-CDN demo. |
 | **Open WebUI / LibreChat / LobeChat** | [`examples/open-webui-theme/`](../examples/open-webui-theme/README.md) | Pure-Node CSS theme generator (`generate.mjs`) outputting WCAG-checked `--ab-*` tokens, platform bridges, and pure-SVG scoped core CSS for all **30 catalog themes** or custom recipe JSONs. |
@@ -386,7 +391,7 @@ const { css, js } = getCodexThemeIntegrationPayload({
 
 ---
 
-## 7. Portable Share Links & 6-Format Native Theme Export
+## 7. Portable Share Links & 9-Format Native Theme Export
 
 ### Stateless URL Share Codec (`agent-bubbles/share`)
 
@@ -419,15 +424,15 @@ Security invariants enforced by `decodeShareRecipe()`:
 - Rejects any shared payload containing `wallpaper` or avatar images (`checkAssets`), and validates the decoded recipe with `normalizeRecipe(payload.r, { strict: true })`.
 - Studio itself formats canonical share URLs from `hash` using `shareLinkFor(hash, { currentUrl, online, shareBase })` in [`playground/share-link.mjs`](../playground/share-link.mjs).
 
-### 6-Format Native Theme & Token Export (`agent-bubbles/native-theme`)
+### 9-Format Native Theme & Token Export (`agent-bubbles/native-theme`)
 
-Export WCAG 2.1 AA-verified (`>= 4.5:1`) color palettes and design tokens (text-only—never reads or embeds image assets) across all **6 ecosystem formats** (`exportNativeTheme.formats`: `['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind']`; see [`docs/native-themes.md`](native-themes.md)):
+Export WCAG 2.1 AA-verified (`>= 4.5:1`) color palettes and design tokens (text-only—never reads or embeds image assets) across all **9 developer & terminal ecosystem formats** (`exportNativeTheme.formats`: `['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind', 'base16', 'ghostty', 'alacritty']`; see [`docs/native-themes.md`](native-themes.md)):
 
 ```js
 import { exportNativeTheme } from 'agent-bubbles/native-theme';
 
 console.log(exportNativeTheme.formats);
-// => ['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind']
+// => ['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind', 'base16', 'ghostty', 'alacritty']
 
 const vscode = exportNativeTheme({ basePreset: 'cyber-neon', mode: 'dark' }, { target: 'vscode' });
 // vscode => { text: "{ \"workbench.colorCustomizations\": ... }", filename: "*.vscode.json", mime: "application/json; charset=utf-8", colors: {...} }
@@ -435,6 +440,9 @@ const vscode = exportNativeTheme({ basePreset: 'cyber-neon', mode: 'dark' }, { t
 const zed = exportNativeTheme({ basePreset: 'winter-snow', mode: 'dark' }, { target: 'zed' });
 const tailwind = exportNativeTheme({ basePreset: 'qq-chibi', mode: 'dark' }, { target: 'tailwind' });
 const cssVars = exportNativeTheme({ basePreset: 'kyoto-autumn', mode: 'light' }, { target: 'css-vars' });
+const ghostty = exportNativeTheme({ basePreset: 'cyber-neon', mode: 'dark' }, { target: 'ghostty' });
+const alacritty = exportNativeTheme({ basePreset: 'winter-snow', mode: 'dark' }, { target: 'alacritty' });
+const base16 = exportNativeTheme({ basePreset: 'sakura-breeze', mode: 'dark' }, { target: 'base16' }); // round-trips cleanly with importExternalTheme()
 const codex = exportNativeTheme({ basePreset: 'winter-snow', mode: 'dark' }, { target: 'codex' });
 const opencode = exportNativeTheme({ basePreset: 'kyoto-autumn' }, { target: 'opencode', mode: 'light' });
 ```
@@ -570,7 +578,7 @@ Verified against [`package.json`](../package.json) `exports`:
 | `agent-bubbles/presets` | Browser & Node | [`src/presets/index.mjs`](../src/presets/index.mjs) | `BUILTIN_PRESETS` |
 | `agent-bubbles/registry` | Browser & Node | [`src/core/registry.mjs`](../src/core/registry.mjs) | `REGISTRY`, `freezeCatalog` |
 | `agent-bubbles/share` | Browser & Node | [`src/core/share.mjs`](../src/core/share.mjs) | `encodeShareRecipe`, `decodeShareRecipe`, `SHARE_VERSION`, `MAX_SHARE_TOKEN_CHARS`, `MAX_DECOMPRESSED_BYTES`, `MAX_JSON_DEPTH` |
-| `agent-bubbles/native-theme` | Browser & Node | [`src/core/native-theme.mjs`](../src/core/native-theme.mjs) | `exportNativeTheme` (`.formats`: `codex`, `opencode`, `vscode`, `zed`, `css-vars`, `tailwind`) |
+| `agent-bubbles/native-theme` | Browser & Node | [`src/core/native-theme.mjs`](../src/core/native-theme.mjs) | `exportNativeTheme` (`.formats`: `codex`, `opencode`, `vscode`, `zed`, `css-vars`, `tailwind`, `base16`, `ghostty`, `alacritty`) |
 | `agent-bubbles/detect` | Browser & Node | [`src/core/detect.mjs`](../src/core/detect.mjs) | `resolvePersona`, `normalizeStatus` |
 | `agent-bubbles/signals` | Browser & Node | [`src/core/signals.mjs`](../src/core/signals.mjs) | `createSignalHub` |
 | `agent-bubbles/slots` | Browser & Node | [`src/core/slots.mjs`](../src/core/slots.mjs) | `createSlotManager`, `isManagedNode`, `hasHostMutation` |

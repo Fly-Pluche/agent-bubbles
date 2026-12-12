@@ -1,4 +1,6 @@
 import { createBubbleEngine } from '../src/core/engine.mjs';
+import { auditRecipeContrast } from '../src/core/contrast.mjs';
+import { REGISTRY } from '../src/core/registry.mjs';
 import { encodeShareRecipe } from '../src/core/share.mjs';
 import { browserBuiltinAvatars } from '../src/modules/mascot/builtin-assets.mjs';
 import { BUILTIN_MODEL_BINDINGS, matchModel } from '../src/modules/mascot/matcher.mjs';
@@ -31,6 +33,20 @@ const copy = {
     demo: 'Make this chat my own', resume: 'Exit Zen to play the demo.',
     draft: 'Finish your draft before playing the demo.', reduced: 'Your system is set to reduce motion.',
     pinned: 'This recipe uses a single companion.',
+    fx: 'Typing FX', fxDefault: 'Theme FX', fxNone: 'No typing FX',
+    quickUse: 'Quick Use', quickUseTitle: 'Get 1-click CLI, Web Component & Extension snippets',
+    snippetTitle: 'Use this theme', snippetTabs: 'Integration methods',
+    tabCli: 'CLI', tabWc: 'Web Component', tabExt: 'Browser Extension',
+    snippetCliDesc: 'Apply this theme from your terminal in one command:',
+    snippetWcDesc: 'Drop into any web app after import "agent-bubbles/web-component":',
+    snippetExtDesc: 'Paste this live #r= recipe string into the Chrome or Firefox extension popup:',
+    copySnippet: 'Copy', copiedSnippet: 'Copied',
+    snippetCopiedStatus: 'Snippet copied to clipboard.',
+    snippetManualStatus: 'Copy the selected snippet manually.',
+    snippetHashPending: 'Generating live share recipe…',
+    snippetDesktop: 'Full desktop setup →',
+    navHint: 'Prev / Next', navHintTitle: 'Press [ / ] or J / K to browse all 30 themes',
+    wcagDark: 'dark mode', wcagLight: 'light mode',
   },
   zh: {
     themes: '主题库', compare: '三端同屏', market: '主题市场', card: '生成展示卡', commands: '命令面板',
@@ -51,12 +67,30 @@ const copy = {
     demo: '看看打字时，光标旁的变化。', resume: '请先退出专注模式再播放演示。',
     draft: '请先发出或清空草稿再播放演示。', reduced: '系统已启用减少动态效果。',
     pinned: '这套配方固定使用一个人偶。',
+    fx: '打字特效', fxDefault: '默认特效', fxNone: '关闭特效',
+    quickUse: '快速使用', quickUseTitle: '一键复制 CLI、Web 组件与浏览器扩展代码片段',
+    snippetTitle: '使用这套主题', snippetTabs: '接入方式',
+    tabCli: '命令行 CLI', tabWc: 'Web 组件', tabExt: '浏览器扩展',
+    snippetCliDesc: '在终端运行一行命令即可应用当前主题：',
+    snippetWcDesc: '引入 import "agent-bubbles/web-component" 后直接嵌入页面：',
+    snippetExtDesc: '将下方实时 #r= 配方字符串粘贴到 Chrome / Firefox 扩展弹窗中导入：',
+    copySnippet: '复制', copiedSnippet: '已复制',
+    snippetCopiedStatus: '已复制到剪贴板。',
+    snippetManualStatus: '请手动复制下方选中的代码片段。',
+    snippetHashPending: '正在生成实时分享配方…',
+    snippetDesktop: '桌面端完整安装指南 →',
+    navHint: '切换主题', navHintTitle: '按 [ / ] 或 J / K 键快速切换全部 30 套主题',
+    wcagDark: '深色模式', wcagLight: '浅色模式',
   },
 };
 
 const $ = id => document.getElementById('try-' + id);
 const html = document.documentElement;
-const input = $('input'), model = $('model'), status = $('status'), scene = $('scene');
+const input = $('input'), model = $('model'), status = $('status'), scene = $('scene'), fxSelect = $('fx');
+const FX_ORDER = [
+  'aurora-ribbon', 'matrix-glyph', 'ink-ripple', 'sparkles', 'neon-pulse', 'prism',
+  'sakura-burst', 'frost-melt', 'pixel-pop', 'bubble-rise', 'maple-fall', 'none',
+].filter(id => REGISTRY.typingFx.includes(id));
 const portraits = browserBuiltinAvatars();
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const languageKey = 'agent-bubbles.studio.lang';
@@ -69,10 +103,15 @@ try {
 } catch { /* Local storage is optional. */ }
 let page = THEME_PAGES.find(p => p.slug === html.dataset.themeSlug);
 let mode = page.previewMode;
-let engine, recipe, recipeHash, replyTimer, noteTimer, demoTimer, demoStatus;
+let engine, baseRecipe, baseRecipeHash, recipe, recipeHash, replyTimer, noteTimer, demoTimer, demoStatus;
+let fxOverride = 'default';
+let fxEncodeTicket = 0;
+let pendingHashPromise = null;
 let generation = 0;
 let splitActive = false;
 let splitPos = 50;
+let activeSnippetTab = 'cli';
+let snippetCopyTimer = null;
 let commandPalette;
 const t = key => copy[lang][key] ?? I18N[lang].options[key] ?? key;
 const nameOf = item => lang === 'zh' ? item.titleZh : item.title;
@@ -175,6 +214,11 @@ function showCast() {
     button.onclick = () => { status.value = option.value; status.onchange(); };
     return button;
   }));
+  renderDetails();
+}
+
+function renderDetails() {
+  if (!recipe) return;
   const { backdrop, typingFx, ornaments, surface } = recipe;
   const pairs = [['backdrop', backdrop.effect === 'none' ? backdrop.ambient : backdrop.effect],
     ['typing', typingFx.effect], ['shape', surface.composer.shape || surface.shape]];
@@ -183,6 +227,145 @@ function showCast() {
   $('details').replaceChildren(...pairs.flatMap(([key, value]) => [
     node('dt', t(key)), node('dd', value.split(',').map(t).join(' · ')),
   ]));
+}
+
+function populateFxOptions() {
+  if (!fxSelect) return;
+  const themeFx = baseRecipe?.typingFx?.effect;
+  const defaultLabel = themeFx
+    ? `✦ ${t('fxDefault')} · ${themeFx === 'none' ? t('none') : t(themeFx)}`
+    : `✦ ${t('fxDefault')}`;
+  const options = [new Option(defaultLabel, 'default')];
+  for (const id of FX_ORDER) {
+    options.push(new Option(id === 'none' ? t('fxNone') : t(id), id));
+  }
+  fxSelect.replaceChildren(...options);
+  fxSelect.value = fxOverride;
+  fxSelect.dataset.fxCustom = String(fxOverride !== 'default');
+}
+
+function shareLinkUrl() {
+  const base = themeUrl(page, shareBase);
+  if (fxOverride !== 'default' && recipeHash) {
+    return base + '?fx=' + encodeURIComponent(fxOverride) + recipeHash;
+  }
+  return base;
+}
+
+function syncLinks() {
+  if (recipeHash) {
+    $('remix').href = '../../?abPreview=' + mode + '.' + model.value + '&abSource=' + page.slug + recipeHash;
+    $('remix').querySelector('span').textContent = t('remix');
+  } else {
+    $('remix').href = '../../';
+    $('remix').querySelector('span').textContent = t('open');
+  }
+  $('share').dataset.shareUrl = shareLinkUrl();
+}
+
+function updateWcagBadge() {
+  const badge = $('wcag');
+  if (!badge) return;
+  if (!recipe) {
+    badge.hidden = true;
+    return;
+  }
+  const audit = auditRecipeContrast(recipe, { mode });
+  const ratioText = audit.minRatio.toFixed(1) + ':1';
+  const grade = audit.grade;
+  badge.hidden = false;
+  badge.dataset.grade = grade;
+  badge.dataset.ok = String(audit.ok);
+  badge.dataset.ratio = audit.minRatio.toFixed(2);
+  badge.textContent = `${grade} · ${ratioText}`;
+  const modeLabel = t(mode === 'dark' ? 'wcagDark' : 'wcagLight');
+  const summary = lang === 'zh'
+    ? `WCAG 2.1 ${grade} 对比度校验（${modeLabel} · 最低 ${ratioText}）`
+    : `WCAG 2.1 ${grade} verified (${modeLabel} · min ${ratioText} contrast)`;
+  badge.title = summary;
+  badge.setAttribute('aria-label', summary);
+}
+
+function buildSnippets() {
+  const cliParts = ['npx agent-bubbles apply', page.slug];
+  if (mode === 'light') cliParts.push('--mode light');
+  if (fxOverride !== 'default') cliParts.push('--typing-fx ' + fxOverride);
+  const activeFx = recipe?.typingFx?.effect || 'none';
+  return {
+    cli: cliParts.join(' '),
+    wc: `<agent-bubbles-chat preset="${page.slug}" mode="${mode}" typing-fx="${activeFx}"></agent-bubbles-chat>`,
+    ext: recipeHash || '',
+  };
+}
+
+function syncSnippetDialog() {
+  const snippets = buildSnippets();
+  const modeLabel = lang === 'zh' ? (mode === 'dark' ? '深色' : '浅色') : (mode === 'dark' ? 'Dark' : 'Light');
+  const metaParts = [nameOf(page), modeLabel];
+  if (fxOverride !== 'default') metaParts.push(fxOverride === 'none' ? t('fxNone') : t(fxOverride));
+  $('snippet-meta').textContent = metaParts.join(' · ');
+  $('code-cli').textContent = snippets.cli;
+  $('code-wc').textContent = snippets.wc;
+  $('code-ext').textContent = snippets.ext || t('snippetHashPending');
+  const extBtn = document.querySelector('[data-snippet-copy="ext"]');
+  if (extBtn) extBtn.disabled = !snippets.ext;
+}
+
+function setSnippetTab(tabId, { focus = false } = {}) {
+  if (!['cli', 'wc', 'ext'].includes(tabId)) return;
+  activeSnippetTab = tabId;
+  for (const tab of $('snippet-tabs').querySelectorAll('[role="tab"]')) {
+    const selected = tab.dataset.snippetTab === tabId;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    if (selected && focus) tab.focus();
+  }
+  for (const panel of $('snippet-dialog').querySelectorAll('[role="tabpanel"]')) {
+    panel.hidden = panel.dataset.snippetPanel !== tabId;
+  }
+}
+
+function applyTypingFxOverride(nextValue) {
+  const normalized = nextValue === 'default' || FX_ORDER.includes(nextValue) ? nextValue : 'default';
+  fxOverride = normalized;
+  if (fxSelect) {
+    fxSelect.value = fxOverride;
+    fxSelect.dataset.fxCustom = String(fxOverride !== 'default');
+  }
+  if (!baseRecipe) return;
+  stopDemo();
+  const ticket = ++fxEncodeTicket;
+  const ticketGen = generation;
+  if (fxOverride === 'default') {
+    recipe = baseRecipe;
+    recipeHash = baseRecipeHash;
+    pendingHashPromise = null;
+  } else {
+    recipe = {
+      ...baseRecipe,
+      typingFx: {
+        ...baseRecipe.typingFx,
+        effect: fxOverride,
+        intensity: fxOverride === 'none'
+          ? baseRecipe.typingFx.intensity
+          : Math.max(baseRecipe.typingFx.intensity || 0, 0.8),
+      },
+    };
+  }
+  engine?.applyRecipe({ recipe });
+  renderDetails();
+  refresh();
+  if (fxOverride !== 'default') {
+    const task = encodeShareRecipe(recipe).then(result => result.hash, () => null);
+    pendingHashPromise = task;
+    task.then(hash => {
+      if (ticket !== fxEncodeTicket || ticketGen !== generation) return;
+      recipeHash = hash;
+      pendingHashPromise = null;
+      syncLinks();
+      syncSnippetDialog();
+    });
+  }
 }
 
 function refresh() {
@@ -201,7 +384,9 @@ function refresh() {
     }
   }
   for (const button of $('states').children) choice(button, status.value === button.dataset.state);
-  if (recipeHash) $('remix').href = '../../?abPreview=' + mode + '.' + model.value + '&abSource=' + page.slug + recipeHash;
+  updateWcagBadge();
+  syncLinks();
+  syncSnippetDialog();
   if (splitActive) syncBeforeLayer();
 }
 
@@ -336,10 +521,15 @@ function translate() {
   $('lang').textContent = lang === 'en' ? '中文' : 'EN';
   $('lang').lang = lang === 'en' ? 'zh' : 'en';
   for (const element of document.querySelectorAll('[data-text]')) element.textContent = t(element.dataset.text);
-  for (const key of ['themes', 'status', 'model', 'share', 'scene', 'send', 'card', 'market', 'compare', 'split', 'cmdk']) {
+  for (const key of ['themes', 'status', 'model', 'share', 'scene', 'send', 'card', 'market', 'compare', 'split', 'cmdk', 'fx']) {
     const target = $(key);
     if (target) target.setAttribute('aria-label', t(key === 'cmdk' ? 'commands' : key));
   }
+  $('quick-use').setAttribute('aria-label', t('quickUse'));
+  $('quick-use').title = t('quickUseTitle');
+  $('snippet-tabs').setAttribute('aria-label', t('snippetTabs'));
+  $('nav-hint').title = t('navHintTitle');
+  $('themes').title = t('navHintTitle');
   $('dismiss').setAttribute('aria-label', t('close'));
   $('transcript').setAttribute('aria-label', t('scene'));
   $('card').title = t('card');
@@ -353,6 +543,7 @@ function translate() {
   const current = scene.value || 'showcase';
   scene.replaceChildren(...SCENES.map(s => new Option(lang === 'zh' ? s.labelZh : s.label, s.id)));
   scene.value = current;
+  populateFxOptions();
   showLibrary();
   if (recipe) {
     showCast();
@@ -373,20 +564,25 @@ async function selectTheme(item, navigate) {
     page = item;
     html.dataset.themeSlug = item.slug;
     mode = page.previewMode;
+    fxOverride = 'default';
+    fxEncodeTicket++;
+    pendingHashPromise = null;
+    baseRecipe = next;
+    baseRecipeHash = hash;
     recipe = next;
     recipeHash = hash;
     markCurrent();
     $('title').textContent = nameOf(page);
     document.title = nameOf(page) + ' · Agent Bubbles';
-    $('remix').querySelector('span').textContent = t(hash ? 'remix' : 'open');
-    if (!hash) { $('remix').href = '../../'; notice('noRemix'); }
+    if (!hash) notice('noRemix');
+    populateFxOptions();
     if (engine) engine.applyRecipe({ recipe });
     else engine = createBubbleEngine($('chat'), { recipe });
     showCast();
     model.value = item.previewPersona;
     displayScene();
     engine.mount();
-    $('card').disabled = $('install').disabled = false;
+    $('card').disabled = $('install').disabled = $('quick-use').disabled = false;
   } catch {
     if (ticket !== generation) return;
     notice('failed');
@@ -479,12 +675,112 @@ status.onchange = () => {
   refresh();
 };
 scene.onchange = displayScene;
+fxSelect.onchange = () => applyTypingFxOverride(fxSelect.value);
 
 $('share').onclick = async () => {
-  const url = themeUrl(page, shareBase);
+  if (pendingHashPromise) {
+    try { await pendingHashPromise; } catch { /* Best effort. */ }
+  }
+  const url = shareLinkUrl();
   try { await navigator.clipboard.writeText(url); notice('copied'); }
   catch { notice('manual', url); }
 };
+
+const snippetDialog = $('snippet-dialog');
+function resetSnippetFeedback() {
+  clearTimeout(snippetCopyTimer);
+  snippetCopyTimer = null;
+  $('snippet-status').textContent = '';
+  $('snippet-fallback').hidden = true;
+  for (const btn of snippetDialog.querySelectorAll('[data-snippet-copy]')) {
+    btn.removeAttribute('data-copied');
+    btn.textContent = t('copySnippet');
+  }
+}
+$('quick-use').onclick = () => {
+  stopDemo();
+  resetSnippetFeedback();
+  syncSnippetDialog();
+  setSnippetTab(activeSnippetTab);
+  snippetDialog.showModal();
+};
+snippetDialog.addEventListener('click', event => {
+  if (event.target === snippetDialog) snippetDialog.close();
+});
+snippetDialog.onclose = () => resetSnippetFeedback();
+$('snippet-tabs').addEventListener('click', event => {
+  const tab = event.target.closest('[data-snippet-tab]');
+  if (!tab) return;
+  resetSnippetFeedback();
+  setSnippetTab(tab.dataset.snippetTab);
+});
+$('snippet-tabs').addEventListener('keydown', event => {
+  const tabs = [...$('snippet-tabs').querySelectorAll('[role="tab"]')];
+  const idx = tabs.indexOf(document.activeElement);
+  if (idx < 0) return;
+  let next = null;
+  if (event.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+  else if (event.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = tabs.length - 1;
+  if (next === null) return;
+  event.preventDefault();
+  resetSnippetFeedback();
+  setSnippetTab(tabs[next].dataset.snippetTab, { focus: true });
+});
+snippetDialog.addEventListener('click', async event => {
+  const btn = event.target.closest('[data-snippet-copy]');
+  if (!btn || btn.disabled) return;
+  const kind = btn.dataset.snippetCopy;
+  if (kind === 'ext' && pendingHashPromise) {
+    try { await pendingHashPromise; } catch { /* Best effort. */ }
+  }
+  const value = buildSnippets()[kind];
+  if (!value) return;
+  resetSnippetFeedback();
+  try {
+    await navigator.clipboard.writeText(value);
+    btn.dataset.copied = 'true';
+    btn.textContent = '✓ ' + t('copiedSnippet');
+    $('snippet-status').textContent = t('snippetCopiedStatus');
+    snippetCopyTimer = setTimeout(() => {
+      btn.removeAttribute('data-copied');
+      btn.textContent = t('copySnippet');
+    }, 1800);
+  } catch {
+    const field = $('snippet-fallback');
+    field.value = value;
+    field.hidden = false;
+    field.select();
+    $('snippet-status').textContent = t('snippetManualStatus');
+  }
+});
+$('snippet-desktop').onclick = () => {
+  snippetDialog.close();
+  $('install').click();
+};
+
+function isEditableTarget(target) {
+  if (!target || target.nodeType !== 1) return false;
+  if (target.isContentEditable) return true;
+  if (target.closest('[contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]')) return true;
+  return Boolean(target.closest('input, textarea, select'));
+}
+function stepTheme(delta) {
+  const idx = THEME_PAGES.findIndex(item => item.slug === page.slug);
+  if (idx < 0) return;
+  const next = THEME_PAGES[(idx + delta + THEME_PAGES.length) % THEME_PAGES.length];
+  if (next && next !== page) selectTheme(next, true);
+}
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  const delta = (event.key === ']' || event.key === 'j') ? 1 : (event.key === '[' || event.key === 'k') ? -1 : 0;
+  if (!delta) return;
+  if (document.querySelector('dialog[open]')) return;
+  if (isEditableTarget(event.target) || isEditableTarget(document.activeElement)) return;
+  event.preventDefault();
+  stepTheme(delta);
+});
 
 // A public preview never has a Studio write token, even when served on localhost.
 $('install').onclick = async () => {
@@ -674,6 +970,17 @@ function buildTryPaletteItems() {
       run: () => $('mode').click(),
     },
     {
+      id: 'try-action-quick-use',
+      group: 'actions',
+      icon: 'code',
+      title: zh ? '快速使用代码片段 (CLI / Web 组件 / 扩展)' : 'Quick Use Snippets (CLI / Web Component / Extension)',
+      subtitle: zh ? '一键复制终端命令、Web Component 标签或扩展实时 #r= 配方' : 'Copy 1-click CLI command, Web Component tag, or Extension #r= recipe',
+      keywords: ['quick', 'use', 'snippet', 'cli', 'npx', 'web component', 'extension', 'code', '快速', '代码', '片段', '终端', '扩展', '组件'],
+      disabled: $('quick-use').disabled,
+      keepFocusAfter: true,
+      run: () => $('quick-use').click(),
+    },
+    {
       id: 'try-action-card',
       group: 'actions',
       icon: 'card',
@@ -790,6 +1097,10 @@ commandPalette = mountCommandPalette({
 translate();
 await selectTheme(page, false);
 const initParams = new URL(location.href).searchParams;
+const initFx = initParams.get('fx');
+if (initFx && FX_ORDER.includes(initFx)) {
+  applyTypingFxOverride(initFx);
+}
 if (initParams.get('split') === '1') {
   setSplitActive(true);
 }

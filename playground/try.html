@@ -39,11 +39,18 @@
     <aside class="library" aria-labelledby="try-library-title">
       <h2 id="try-library-title"><span data-text="themes">Themes</span><small id="try-count"></small></h2>
       <nav id="try-themes" aria-label="Themes"></nav>
+      <div class="library-hint" id="try-nav-hint">
+        <span class="keycap-group" aria-hidden="true"><kbd>[</kbd><kbd>]</kbd><kbd>J</kbd><kbd>K</kbd></span>
+        <span data-text="navHint">Prev / Next</span>
+      </div>
       <a class="contribute" href="https://github.com/Fly-Pluche/agent-bubbles/blob/main/CONTRIBUTING.md" data-text="contribute">Contribute a theme ↗</a>
     </aside>
     <section class="workbench" aria-labelledby="try-title">
       <div class="title-bar">
-        <h1 id="try-title"></h1>
+        <div class="title-heading">
+          <h1 id="try-title"></h1>
+          <span id="try-wcag" class="wcag-pill" hidden></span>
+        </div>
         <select id="try-scene" aria-label="Conversation"></select>
         <button id="try-mode" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
@@ -54,6 +61,10 @@
           <span data-text="split">Before / After</span>
         </button>
         <button type="button" id="try-zen" aria-pressed="false" data-text="zen">Zen</button>
+        <button type="button" id="try-quick-use" aria-haspopup="dialog" aria-controls="try-snippet-dialog" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 9-3 3 3 3m8-6 3 3-3 3m-5 2 2-10"/></svg>
+          <span data-text="quickUse">Quick Use</span>
+        </button>
         <button type="button" id="try-card" aria-haspopup="dialog" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 4-4 3 3 5-6 5 5"/></svg>
           <span data-text="card">Create card</span>
@@ -86,6 +97,7 @@
                   <option value="done" data-text="done"></option>
                   <option value="error" data-text="error"></option>
                 </select>
+                <select id="try-fx" aria-label="Typing FX"></select>
                 <button id="try-play" type="button"><span aria-hidden="true">▶</span> <span data-text="play">Play demo</span></button>
               </div>
             </form>
@@ -154,6 +166,48 @@
       <form method="dialog"><button type="submit" data-text="close">Close</button></form>
     </header>
     <div class="compare-grid"></div>
+  </dialog>
+  <dialog id="try-snippet-dialog" aria-labelledby="try-snippet-title">
+    <header class="snippet-head">
+      <div class="snippet-title-wrap">
+        <h2 id="try-snippet-title" data-text="snippetTitle">Use this theme</h2>
+        <span id="try-snippet-meta" class="snippet-meta"></span>
+      </div>
+      <form method="dialog"><button type="submit" id="try-snippet-close" data-text="close">Close</button></form>
+    </header>
+    <div class="snippet-tabs" role="tablist" aria-label="Integration methods" id="try-snippet-tabs">
+      <button type="button" role="tab" id="try-tab-cli" data-snippet-tab="cli" aria-selected="true" aria-controls="try-panel-cli" data-text="tabCli">CLI</button>
+      <button type="button" role="tab" id="try-tab-wc" data-snippet-tab="wc" aria-selected="false" aria-controls="try-panel-wc" tabindex="-1" data-text="tabWc">Web Component</button>
+      <button type="button" role="tab" id="try-tab-ext" data-snippet-tab="ext" aria-selected="false" aria-controls="try-panel-ext" tabindex="-1" data-text="tabExt">Browser Extension</button>
+    </div>
+    <div class="snippet-panels">
+      <section id="try-panel-cli" class="snippet-panel" role="tabpanel" aria-labelledby="try-tab-cli" data-snippet-panel="cli">
+        <p class="snippet-desc" id="try-desc-cli" data-text="snippetCliDesc"></p>
+        <div class="snippet-code-wrap">
+          <pre class="snippet-code"><code id="try-code-cli"></code></pre>
+          <button type="button" class="snippet-copy" data-snippet-copy="cli" data-text="copySnippet">Copy</button>
+        </div>
+      </section>
+      <section id="try-panel-wc" class="snippet-panel" role="tabpanel" aria-labelledby="try-tab-wc" data-snippet-panel="wc" hidden>
+        <p class="snippet-desc" id="try-desc-wc" data-text="snippetWcDesc"></p>
+        <div class="snippet-code-wrap">
+          <pre class="snippet-code"><code id="try-code-wc"></code></pre>
+          <button type="button" class="snippet-copy" data-snippet-copy="wc" data-text="copySnippet">Copy</button>
+        </div>
+      </section>
+      <section id="try-panel-ext" class="snippet-panel" role="tabpanel" aria-labelledby="try-tab-ext" data-snippet-panel="ext" hidden>
+        <p class="snippet-desc" id="try-desc-ext" data-text="snippetExtDesc"></p>
+        <div class="snippet-code-wrap">
+          <pre class="snippet-code snippet-code-wrapline"><code id="try-code-ext"></code></pre>
+          <button type="button" class="snippet-copy" data-snippet-copy="ext" data-text="copySnippet">Copy</button>
+        </div>
+      </section>
+    </div>
+    <footer class="snippet-foot">
+      <p id="try-snippet-status" role="status" aria-live="polite"></p>
+      <input id="try-snippet-fallback" type="text" readonly hidden aria-labelledby="try-snippet-status" dir="ltr">
+      <button type="button" id="try-snippet-desktop" data-text="snippetDesktop">Desktop setup guide →</button>
+    </footer>
   </dialog>
   <noscript><a href="../../">Enable JavaScript to preview and edit themes. 请启用 JavaScript 试玩主题。</a></noscript>
 </body></html>

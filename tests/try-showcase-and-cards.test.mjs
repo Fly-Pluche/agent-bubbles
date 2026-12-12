@@ -5,6 +5,9 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { buildStudio } from '../scripts/build-studio.mjs';
+import { auditRecipeContrast } from '../src/core/contrast.mjs';
+import { BUILTIN_PRESETS, normalizeRecipe } from '../src/core/recipe.mjs';
+import { decodeShareRecipe } from '../src/core/share.mjs';
 import { THEME_PAGES } from '../playground/theme-pages.mjs';
 import { CARD_FORMATS, resolveCardFormat } from '../playground/card-painter.mjs';
 import { openTestPage, browserRequired } from './chromium.mjs';
@@ -14,6 +17,7 @@ const MIME = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
@@ -82,6 +86,11 @@ test('card aspect presets, browser-safe playground modules, and built Try pages 
   assert.ok(tokyoHtml.includes('id="try-split"'));
   assert.ok(tokyoHtml.includes('id="try-split-handle"'));
   assert.ok(tokyoHtml.includes('id="try-cmdk"'));
+  assert.ok(tokyoHtml.includes('id="try-fx"'));
+  assert.ok(tokyoHtml.includes('id="try-wcag"'));
+  assert.ok(tokyoHtml.includes('id="try-quick-use"'));
+  assert.ok(tokyoHtml.includes('id="try-snippet-dialog"'));
+  assert.ok(tokyoHtml.includes('id="try-nav-hint"'));
 });
 
 test('Before/After Split Curtain and ⌘K Command Palette work end-to-end on /themes/tokyo-rain/', browserRequired, async t => {
@@ -432,4 +441,316 @@ test('Multi-aspect Share Cards render crisp 16:9, 4:3, and 1:1 PNGs with live sw
   assert.match(await page.evaluate("$card('copy-image').textContent"), /复制图片/);
 
   assert.deepEqual([...httpErrors, ...page.errors], []);
+});
+
+test('Live Typing FX switcher, WCAG 2.1 contrast badge, Quick-Use snippets, and keyboard navigation work end-to-end', browserRequired, async t => {
+  const out = await tempDir(t);
+  await buildStudio({ out, shareBase: '' });
+  const { url, httpErrors } = await serveBuiltSite(t, out, '/agent-bubbles/');
+
+  const tokyoRaw = JSON.parse(await readFile(resolve('examples/recipes/tokyo-rain.json'), 'utf8'));
+  const tokyoDarkAudit = auditRecipeContrast(tokyoRaw, { mode: 'dark' });
+  const tokyoLightAudit = auditRecipeContrast(tokyoRaw, { mode: 'light' });
+  const cyberNeonDarkAudit = auditRecipeContrast(normalizeRecipe({ basePreset: 'cyber-neon' }), { mode: 'dark' });
+  const cyberNeonLightAudit = auditRecipeContrast(normalizeRecipe({ basePreset: 'cyber-neon' }), { mode: 'light' });
+
+  const page = await openTestPage(t, url + 'themes/tokyo-rain/', { monitor: true });
+  await page.waitFor('document.body.dataset.ready === "true" && document.querySelector("#try-quick-use:enabled") !== null && document.querySelector("#try-remix")?.hash.startsWith("#r=v1.")');
+
+  // Ensure EN for deterministic checks
+  await page.evaluate(`if (document.documentElement.lang !== 'en') document.getElementById('try-lang').click();`);
+
+  // 1. Live WCAG 2.1 contrast badge matches auditRecipeContrast and updates on Dark <-> Light and theme switch
+  const wcagInitial = await page.evaluate(`(() => {
+    const b = document.getElementById('try-wcag');
+    return { hidden: b.hidden, text: b.textContent, grade: b.dataset.grade, label: b.getAttribute('aria-label') };
+  })()`);
+  assert.equal(wcagInitial.hidden, false);
+  assert.equal(wcagInitial.text, `${tokyoDarkAudit.grade} · ${tokyoDarkAudit.minRatio.toFixed(1)}:1`);
+  assert.equal(wcagInitial.grade, tokyoDarkAudit.grade);
+  assert.match(wcagInitial.label, /WCAG 2\.1.*dark mode/i);
+
+  await page.evaluate(`document.getElementById('try-mode').click()`);
+  const wcagLight = await page.evaluate(`(() => {
+    const b = document.getElementById('try-wcag');
+    return { text: b.textContent, grade: b.dataset.grade, label: b.getAttribute('aria-label') };
+  })()`);
+  assert.equal(wcagLight.text, `${tokyoLightAudit.grade} · ${tokyoLightAudit.minRatio.toFixed(1)}:1`);
+  assert.equal(wcagLight.grade, tokyoLightAudit.grade);
+  assert.match(wcagLight.label, /WCAG 2\.1.*light mode/i);
+
+  // Switch back to dark mode on tokyo-rain
+  await page.evaluate(`document.getElementById('try-mode').click()`);
+
+  // 2. Live Typing FX switcher updates active engine attribute, details panel, Remix #r= hash, and Share URL
+  const baseRemixHash = await page.evaluate(`new URL(document.getElementById('try-remix').href).hash`);
+  const baseTypingAttr = await page.evaluate(`document.getElementById('try-form').querySelector('[data-ab-typing]')?.dataset.abTyping`);
+  assert.equal(baseTypingAttr, 'neon-pulse');
+
+  await page.evaluate(`(() => {
+    const fx = document.getElementById('try-fx');
+    fx.value = 'aurora-ribbon';
+    fx.dispatchEvent(new Event('change'));
+  })()`);
+  await page.waitFor(`new URL(document.getElementById('try-remix').href).hash !== ${JSON.stringify(baseRemixHash)}`);
+
+  const auroraState = await page.evaluate(`(() => ({
+    typingAttr: document.getElementById('try-form').querySelector('[data-ab-typing]')?.dataset.abTyping,
+    fxCustom: document.getElementById('try-fx').dataset.fxCustom,
+    detailsText: document.getElementById('try-details').textContent,
+    remixHash: new URL(document.getElementById('try-remix').href).hash,
+    shareUrl: document.getElementById('try-share').dataset.shareUrl,
+  }))()`);
+  assert.equal(auroraState.typingAttr, 'aurora-ribbon');
+  assert.equal(auroraState.fxCustom, 'true');
+  assert.match(auroraState.detailsText, /Aurora ribbon/i);
+  assert.ok(auroraState.remixHash.startsWith('#r=v1.'));
+  assert.notEqual(auroraState.remixHash, baseRemixHash);
+  assert.equal((await decodeShareRecipe(auroraState.remixHash)).recipe.typingFx.effect, 'aurora-ribbon');
+  assert.ok(auroraState.shareUrl.includes('?fx=aurora-ribbon' + auroraState.remixHash));
+
+  // Switch to matrix-glyph and ink-ripple and none
+  for (const fxId of ['matrix-glyph', 'ink-ripple']) {
+    await page.evaluate(`(() => {
+      const fx = document.getElementById('try-fx');
+      fx.value = ${JSON.stringify(fxId)};
+      fx.dispatchEvent(new Event('change'));
+    })()`);
+    assert.equal(
+      await page.evaluate(`document.getElementById('try-form').querySelector('[data-ab-typing]')?.dataset.abTyping`),
+      fxId,
+    );
+  }
+  await page.evaluate(`(() => {
+    const fx = document.getElementById('try-fx');
+    fx.value = 'none';
+    fx.dispatchEvent(new Event('change'));
+  })()`);
+  assert.equal(await page.evaluate(`document.getElementById('try-form').querySelector('[data-ab-typing]')`), null);
+
+  // Restore theme default -> restores neon-pulse & exact original hash
+  await page.evaluate(`(() => {
+    const fx = document.getElementById('try-fx');
+    fx.value = 'default';
+    fx.dispatchEvent(new Event('change'));
+  })()`);
+  assert.equal(await page.evaluate(`document.getElementById('try-form').querySelector('[data-ab-typing]')?.dataset.abTyping`), 'neon-pulse');
+  assert.equal(await page.evaluate(`new URL(document.getElementById('try-remix').href).hash`), baseRemixHash);
+  assert.equal(await page.evaluate(`document.getElementById('try-share').dataset.shareUrl`), url + 'themes/tokyo-rain/');
+
+  // 3. Quick-Use snippet dialog switches CLI / Web Component / Extension tabs with exact slug, mode, and copy handling
+  const snippetDark = await page.evaluate(`(async () => {
+    const copied = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async value => { copied.push(value); } },
+    });
+    document.getElementById('try-quick-use').click();
+    const dlg = document.getElementById('try-snippet-dialog');
+    const cliCode = document.getElementById('try-code-cli').textContent;
+    dlg.querySelector('[data-snippet-copy="cli"]').click();
+    await new Promise(r => setTimeout(r, 20));
+    const cliCopiedStatus = document.getElementById('try-snippet-status').textContent;
+
+    document.getElementById('try-tab-wc').click();
+    const wcVisible = !document.getElementById('try-panel-wc').hidden && document.getElementById('try-panel-cli').hidden;
+    const wcCode = document.getElementById('try-code-wc').textContent;
+    dlg.querySelector('[data-snippet-copy="wc"]').click();
+    await new Promise(r => setTimeout(r, 20));
+
+    document.getElementById('try-tab-ext').click();
+    const extVisible = !document.getElementById('try-panel-ext').hidden && document.getElementById('try-panel-wc').hidden;
+    const extCode = document.getElementById('try-code-ext').textContent;
+    dlg.querySelector('[data-snippet-copy="ext"]').click();
+    await new Promise(r => setTimeout(r, 20));
+
+    // Close dialog cleanly
+    dlg.close();
+    return {
+      openBeforeClose: true,
+      closedAfter: !dlg.open,
+      cliCode, cliCopiedStatus, wcVisible, wcCode, extVisible, extCode, copied,
+    };
+  })()`);
+  assert.equal(snippetDark.closedAfter, true);
+  assert.equal(snippetDark.cliCode, 'npx agent-bubbles apply tokyo-rain');
+  assert.match(snippetDark.cliCopiedStatus, /copied/i);
+  assert.equal(snippetDark.wcVisible, true);
+  assert.equal(snippetDark.wcCode, '<agent-bubbles-chat preset="tokyo-rain" mode="dark" typing-fx="neon-pulse"></agent-bubbles-chat>');
+  assert.equal(snippetDark.extVisible, true);
+  assert.equal(snippetDark.extCode, baseRemixHash);
+  assert.deepEqual(snippetDark.copied, [snippetDark.cliCode, snippetDark.wcCode, baseRemixHash]);
+
+  // Verify light mode + custom FX reflected inside Quick-Use snippets
+  await page.evaluate(`(() => {
+    document.getElementById('try-mode').click();
+    const fx = document.getElementById('try-fx');
+    fx.value = 'ink-ripple';
+    fx.dispatchEvent(new Event('change'));
+  })()`);
+  await page.waitFor(`new URL(document.getElementById('try-remix').href).hash !== ${JSON.stringify(baseRemixHash)}`);
+  const snippetLightCustom = await page.evaluate(`(() => {
+    document.getElementById('try-quick-use').click();
+    const result = {
+      cli: document.getElementById('try-code-cli').textContent,
+      wc: document.getElementById('try-code-wc').textContent,
+      ext: document.getElementById('try-code-ext').textContent,
+      remixHash: new URL(document.getElementById('try-remix').href).hash,
+    };
+    document.getElementById('try-snippet-dialog').close();
+    return result;
+  })()`);
+  assert.equal(snippetLightCustom.cli, 'npx agent-bubbles apply tokyo-rain --mode light --typing-fx ink-ripple');
+  assert.equal(snippetLightCustom.wc, '<agent-bubbles-chat preset="tokyo-rain" mode="light" typing-fx="ink-ripple"></agent-bubbles-chat>');
+  assert.equal(snippetLightCustom.ext, snippetLightCustom.remixHash);
+  assert.equal((await decodeShareRecipe(snippetLightCustom.ext)).recipe.typingFx.effect, 'ink-ripple');
+
+  // 4. Switching theme resets Typing FX override and updates AAA WCAG badge on cyber-neon
+  await page.evaluate(`document.querySelector('[data-try-theme="cyber-neon"]').click()`);
+  await page.waitFor(`document.documentElement.dataset.themeSlug === 'cyber-neon'`);
+  const cyberState = await page.evaluate(`(() => {
+    const b = document.getElementById('try-wcag');
+    const fx = document.getElementById('try-fx');
+    return {
+      fxValue: fx.value,
+      fxCustom: fx.dataset.fxCustom,
+      typingAttr: document.getElementById('try-form').querySelector('[data-ab-typing]')?.dataset.abTyping,
+      wcagDarkText: b.textContent,
+      wcagDarkGrade: b.dataset.grade,
+    };
+  })()`);
+  assert.equal(cyberState.fxValue, 'default');
+  assert.equal(cyberState.fxCustom, 'false');
+  assert.equal(cyberState.typingAttr, BUILTIN_PRESETS['cyber-neon'].typingFx.effect);
+  assert.equal(cyberState.wcagDarkText, `${cyberNeonDarkAudit.grade} · ${cyberNeonDarkAudit.minRatio.toFixed(1)}:1`);
+  assert.equal(cyberState.wcagDarkGrade, 'AAA');
+
+  await page.evaluate(`document.getElementById('try-mode').click()`);
+  assert.equal(
+    await page.evaluate(`document.getElementById('try-wcag').textContent`),
+    `${cyberNeonLightAudit.grade} · ${cyberNeonLightAudit.minRatio.toFixed(1)}:1`,
+  );
+
+  // Switch to ZH and check localized WCAG aria-label & Quick-Use labels
+  await page.evaluate(`document.getElementById('try-lang').click()`);
+  const zhCheck = await page.evaluate(`(() => ({
+    wcagLabel: document.getElementById('try-wcag').getAttribute('aria-label'),
+    quickUseLabel: document.getElementById('try-quick-use').textContent.trim(),
+    tabCli: document.getElementById('try-tab-cli').textContent.trim(),
+    tabWc: document.getElementById('try-tab-wc').textContent.trim(),
+    tabExt: document.getElementById('try-tab-ext').textContent.trim(),
+  }))()`);
+  assert.match(zhCheck.wcagLabel, /WCAG 2\.1.*浅色模式/);
+  assert.equal(zhCheck.quickUseLabel, '快速使用');
+  assert.equal(zhCheck.tabCli, '命令行 CLI');
+  assert.equal(zhCheck.tabWc, 'Web 组件');
+  assert.equal(zhCheck.tabExt, '浏览器扩展');
+
+  // 5. Gallery keyboard navigation ([ / ] and j / k) wraps cleanly and NEVER intercepts typing in #try-input or open dialogs
+  await page.evaluate(`document.querySelector('[data-try-theme="starship"]').click()`);
+  await page.waitFor(`document.documentElement.dataset.themeSlug === 'starship'`);
+  assert.equal(THEME_PAGES[0].slug, 'starship');
+  const lastSlug = THEME_PAGES.at(-1).slug;
+  const secondSlug = THEME_PAGES[1].slug;
+
+  // Blur any focused control, then press '[' to wrap from first theme to last theme
+  await page.evaluate(`(() => {
+    document.activeElement?.blur?.();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '[', bubbles: true, cancelable: true }));
+  })()`);
+  await page.waitFor(`document.documentElement.dataset.themeSlug === ${JSON.stringify(lastSlug)}`);
+
+  // Press ']' to wrap from last theme back to first theme
+  await page.evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ']', bubbles: true, cancelable: true }))`);
+  await page.waitFor(`document.documentElement.dataset.themeSlug === 'starship'`);
+
+  // Press 'j' -> next theme (whale-fall), then 'k' -> previous theme (starship)
+  await page.evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true }))`);
+  await page.waitFor(`document.documentElement.dataset.themeSlug === ${JSON.stringify(secondSlug)}`);
+  await page.evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true }))`);
+  await page.waitFor(`document.documentElement.dataset.themeSlug === 'starship'`);
+
+  // Focus #try-input: pressing j, k, [, ] must NOT change the theme!
+  const ignoredInInput = await page.evaluate(`(async () => {
+    const input = document.getElementById('try-input');
+    input.focus();
+    for (const key of ['j', 'k', ']', '[']) {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    }
+    await new Promise(r => setTimeout(r, 80));
+    return document.documentElement.dataset.themeSlug;
+  })()`);
+  assert.equal(ignoredInInput, 'starship');
+
+  // Open Quick-Use dialog: pressing j or ] must NOT change theme while modal is open!
+  const ignoredInDialog = await page.evaluate(`(async () => {
+    document.activeElement?.blur?.();
+    document.getElementById('try-quick-use').click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: ']', bubbles: true, cancelable: true }));
+    await new Promise(r => setTimeout(r, 80));
+    const slug = document.documentElement.dataset.themeSlug;
+    document.getElementById('try-snippet-dialog').close();
+    return slug;
+  })()`);
+  assert.equal(ignoredInDialog, 'starship');
+
+  assert.deepEqual([...httpErrors, ...page.errors], []);
+});
+
+test('Upgraded Try page and Quick-Use dialog have zero horizontal overflow in EN and ZH across mobile, tablet, and desktop', browserRequired, async t => {
+  const out = await tempDir(t);
+  await buildStudio({ out, shareBase: '' });
+  const { url, httpErrors } = await serveBuiltSite(t, out, '/agent-bubbles/');
+
+  const host = await openTestPage(t, url + 'themes/tokyo-rain/', { monitor: true });
+  await host.waitFor('document.body.dataset.ready === "true"');
+
+  const matrix = await host.evaluate(`(async () => {
+    const results = [];
+    const targetPath = ${JSON.stringify(new URL(url + 'themes/tokyo-rain/').pathname)};
+    for (const width of [320, 390, 768, 1280, 1440]) {
+      for (const targetLang of ['en', 'zh']) {
+        const frame = document.createElement('iframe');
+        frame.style.cssText = 'position:fixed;left:0;top:0;height:800px;border:0;width:' + width + 'px';
+        frame.src = targetPath;
+        document.body.append(frame);
+        await new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+        const doc = frame.contentDocument;
+        for (let i = 0; i < 160 && doc.body?.dataset.ready !== 'true'; i++) {
+          await new Promise(r => setTimeout(r, 25));
+        }
+        if (doc.documentElement.lang !== targetLang) doc.getElementById('try-lang').click();
+        const overflowBase = doc.documentElement.scrollWidth - doc.documentElement.clientWidth;
+
+        // Open Quick-Use dialog and check fit across all 3 tabs (including long #r= hash on Extension tab)
+        doc.getElementById('try-quick-use').click();
+        doc.getElementById('try-tab-ext').click();
+        const dlgRect = doc.getElementById('try-snippet-dialog').getBoundingClientRect();
+        const overflowDialog = doc.documentElement.scrollWidth - doc.documentElement.clientWidth;
+        const wcagVisible = !doc.getElementById('try-wcag').hidden;
+        doc.getElementById('try-snippet-dialog').close();
+
+        results.push({
+          width,
+          lang: targetLang,
+          overflowBase,
+          overflowDialog,
+          wcagVisible,
+          dialogFits: dlgRect.width <= width && dlgRect.left >= -1 && dlgRect.right <= width + 1,
+        });
+        frame.remove();
+      }
+    }
+    return results;
+  })()`);
+
+  for (const row of matrix) {
+    assert.equal(row.wcagVisible, true, `WCAG badge hidden at ${row.width}px ${row.lang}`);
+    assert.ok(row.overflowBase <= 1, `Base overflow at ${row.width}px ${row.lang}: +${row.overflowBase}px`);
+    assert.ok(row.overflowDialog <= 1, `Snippet dialog overflow at ${row.width}px ${row.lang}: +${row.overflowDialog}px`);
+    assert.equal(row.dialogFits, true, `Snippet dialog exceeded viewport at ${row.width}px ${row.lang}`);
+  }
+  assert.deepEqual([...httpErrors, ...host.errors], []);
 });

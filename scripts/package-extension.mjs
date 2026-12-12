@@ -3,9 +3,13 @@ import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFi
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
-import { buildExtension } from './build-extension.mjs';
+import { buildExtension, normalizeTarget } from './build-extension.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+export const DEFAULT_ZIP_OUT = Object.freeze({
+  chromium: 'dist/agent-bubbles-extension.zip',
+  firefox: 'dist/agent-bubbles-extension-firefox.zip',
+});
 const CONTROL_CHARS = /[\x00-\x1f\x7f]/;
 const PROTECTED_REPO_DIRS = new Set([
   'src', 'playground', 'assets', 'examples', 'scripts', 'bin', 'docs', 'tests', 'extension', '.git', '.github',
@@ -227,8 +231,9 @@ async function collectExtensionFiles(dir) {
   return files;
 }
 
-export async function packageExtension({ out = 'dist/agent-bubbles-extension.zip', extensionDir } = {}) {
-  const outPath = await resolveZipOutputPath(out);
+export async function packageExtension({ target = 'chromium', out, extensionDir } = {}) {
+  const resolvedTarget = normalizeTarget(target);
+  const outPath = await resolveZipOutputPath(out ?? DEFAULT_ZIP_OUT[resolvedTarget]);
   const outDir = dirname(outPath);
   await mkdir(outDir, { recursive: true });
 
@@ -242,7 +247,7 @@ export async function packageExtension({ out = 'dist/agent-bubbles-extension.zip
     } else {
       work = await mkdtemp(join(outDir, '.extension-zip-stage-'));
       sourceDir = join(work, 'ext');
-      const built = await buildExtension({ out: sourceDir });
+      const built = await buildExtension({ target: resolvedTarget, out: sourceDir });
       files = built.files;
     }
 
@@ -262,20 +267,37 @@ export async function packageExtension({ out = 'dist/agent-bubbles-extension.zip
     }
 
     const sha256 = createHash('sha256').update(zipBuffer).digest('hex');
-    return { out: outPath, files, bytes: zipBuffer.length, sha256 };
+    return { out: outPath, target: resolvedTarget, files, bytes: zipBuffer.length, sha256 };
   } finally {
     if (work) await rm(work, { recursive: true, force: true }).catch(() => {});
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const args = process.argv.slice(2);
+function parsePackageCliArgs(args) {
+  const usage = 'Usage: node scripts/package-extension.mjs [--target chromium|firefox] [--out <file.zip>]';
   let out;
-  if (args.length === 2 && args[0] === '--out') {
-    out = args[1];
-  } else if (args.length !== 0) {
-    throw new Error('Usage: node scripts/package-extension.mjs [--out <file.zip>]');
+  let target;
+  for (let i = 0; i < args.length; i++) {
+    const flag = args[i];
+    if (flag === '--out') {
+      if (out !== undefined || i + 1 >= args.length || args[i + 1] === '--out' || args[i + 1] === '--target') {
+        throw new Error(usage);
+      }
+      out = args[++i];
+    } else if (flag === '--target') {
+      if (target !== undefined || i + 1 >= args.length || args[i + 1] === '--out' || args[i + 1] === '--target') {
+        throw new Error(usage);
+      }
+      target = args[++i];
+    } else {
+      throw new Error(usage);
+    }
   }
-  const result = await packageExtension({ ...(out !== undefined && { out }) });
-  console.log(`Packaged MV3 Extension: ${result.files.length} files (${result.bytes} bytes) -> ${result.out}`);
+  return { ...(target !== undefined && { target }), ...(out !== undefined && { out }) };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const options = parsePackageCliArgs(process.argv.slice(2));
+  const result = await packageExtension(options);
+  console.log(`Packaged MV3 Extension (${result.target}): ${result.files.length} files (${result.bytes} bytes) -> ${result.out}`);
 }

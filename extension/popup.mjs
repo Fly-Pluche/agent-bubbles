@@ -1,10 +1,13 @@
 import { THEMES } from './catalog.mjs';
 import {
   applyThemeToTab,
+  buildStudioThemeUrl,
   getActiveTab,
+  getSiteTheme,
   loadState,
   probeTabState,
   removeThemeFromTab,
+  resolveExtensionApi,
   saveState,
 } from './controller.mjs';
 import { detectLang, getCopy } from './i18n.mjs';
@@ -63,6 +66,7 @@ const dom = {
   heroMascot: document.getElementById('hero-mascot'),
   heroPinBtn: document.getElementById('hero-pin-btn'),
   selectedLabel: document.getElementById('selected-label'),
+  siteThemeHint: document.getElementById('site-theme-hint'),
   selectedName: document.getElementById('selected-name'),
   previewUser: document.getElementById('preview-user'),
   previewAssistant: document.getElementById('preview-assistant'),
@@ -89,6 +93,8 @@ const dom = {
   themeGrid: document.getElementById('theme-grid'),
   importFeedback: document.getElementById('import-feedback'),
   importBtn: document.getElementById('import-btn'),
+  studioLink: document.getElementById('studio-link'),
+  studioLinkLabel: document.getElementById('studio-link-label'),
   importFile: document.getElementById('import-file'),
   refreshNote: document.getElementById('refresh-note'),
 };
@@ -98,11 +104,13 @@ const ui = {
   selectedId: THEMES[0]?.id ?? '',
   customEntry: null,
   pinnedThemes: [],
+  siteThemes: {},
   modeOverride: 'auto',
   activeFilter: 'all',
   searchQuery: '',
   tab: null,
-  tabState: { status: 'checking', active: false, tabInfo: { supported: false, hostLabel: null } },
+  tabState: { status: 'checking', active: false, tabInfo: { supported: false, origin: null, hostLabel: null } },
+  userChangedSelection: false,
   busy: null,
   importNotice: null,
 };
@@ -265,6 +273,27 @@ function themeDisplayName(theme) {
   return ui.lang === 'zh' ? theme.titleZh : theme.title;
 }
 
+function currentSiteThemeHint() {
+  const tabInfo = ui.tabState.tabInfo;
+  if (!tabInfo?.supported || !tabInfo.origin || !tabInfo.hostLabel) return null;
+  const rememberedId = getSiteTheme(ui.siteThemes, tabInfo.origin, CATALOG_BY_ID);
+  if (!rememberedId || rememberedId !== ui.selectedId) return null;
+  return { origin: tabInfo.origin, hostLabel: tabInfo.hostLabel, themeId: rememberedId };
+}
+
+function renderStudioLink() {
+  const copy = getCopy(ui.lang);
+  const item = currentSelection();
+  const href = buildStudioThemeUrl(item);
+  const ariaLabel = item.isCustom
+    ? copy.customizeCustomInStudioAria
+    : copy.customizeInStudioAria(themeDisplayName(item));
+  dom.studioLink.href = href;
+  dom.studioLink.setAttribute('aria-label', ariaLabel);
+  dom.studioLink.title = ariaLabel;
+  dom.studioLinkLabel.textContent = copy.customizeInStudio;
+}
+
 function statusMeta() {
   const copy = getCopy(ui.lang);
   const host = ui.tabState.tabInfo?.hostLabel ?? 'Chat';
@@ -352,6 +381,17 @@ function renderHero() {
   dom.applyBtn.style.setProperty('--btn-ink', contrastInk(sw2));
 
   dom.selectedLabel.textContent = copy.selectedLabel;
+  const siteHint = currentSiteThemeHint();
+  if (siteHint) {
+    const hintText = copy.siteThemeHint(siteHint.hostLabel);
+    dom.siteThemeHint.textContent = hintText;
+    dom.siteThemeHint.title = hintText;
+    dom.siteThemeHint.hidden = false;
+  } else {
+    dom.siteThemeHint.textContent = '';
+    dom.siteThemeHint.removeAttribute('title');
+    dom.siteThemeHint.hidden = true;
+  }
   dom.selectedName.textContent = themeDisplayName(item);
   dom.previewUser.textContent = copy.previewUser;
   dom.previewAssistant.textContent = copy.previewAssistant;
@@ -557,6 +597,7 @@ function renderChrome() {
   }
   dom.importBtn.textContent = copy.importRecipe;
   dom.refreshNote.textContent = copy.refreshNote;
+  renderStudioLink();
 }
 
 function renderAll() {
@@ -574,13 +615,15 @@ function renderAll() {
 
 async function selectTheme(id) {
   if (id !== CUSTOM_THEME_ID && !CATALOG_BY_ID.has(id)) return;
+  ui.userChangedSelection = true;
   ui.selectedId = id;
   ui.importNotice = null;
   renderHero();
+  renderStudioLink();
   renderCustomSlot();
   renderCatalog();
   renderImportFeedback();
-  await saveState(globalThis.chrome, { selectedThemeId: id });
+  await saveState(resolveExtensionApi(), { selectedThemeId: id }, { validThemeIds: CATALOG_BY_ID });
 }
 
 async function togglePin(id, restoreFocusSelector = null) {
@@ -597,7 +640,7 @@ async function togglePin(id, restoreFocusSelector = null) {
       || dom.themeGrid.querySelector('.theme-item, .empty-reset-btn');
     target?.focus();
   }
-  await saveState(globalThis.chrome, { pinnedThemes: ui.pinnedThemes });
+  await saveState(resolveExtensionApi(), { pinnedThemes: ui.pinnedThemes }, { validThemeIds: CATALOG_BY_ID });
 }
 
 function setFilter(nextFilter) {
@@ -619,18 +662,23 @@ function resetFiltersAndSearch({ focusSearch = false } = {}) {
 
 async function runApply() {
   if (ui.busy) return;
+  const api = resolveExtensionApi();
   const selection = currentSelection();
   ui.busy = 'apply';
   ui.importNotice = null;
   renderActions();
   renderImportFeedback();
   try {
-    const tab = await getActiveTab(globalThis.chrome) ?? ui.tab;
+    const tab = await getActiveTab(api) ?? ui.tab;
     ui.tab = tab;
-    const result = await applyThemeToTab(globalThis.chrome, tab, selection.recipe, {
+    const result = await applyThemeToTab(api, tab, selection.recipe, {
       themeId: selection.id,
       modeOverride: ui.modeOverride,
+      validThemeIds: CATALOG_BY_ID,
     });
+    if (result.ok && result.siteThemes) {
+      ui.siteThemes = result.siteThemes;
+    }
     ui.tabState = {
       status: result.status,
       active: result.ok && result.status === 'active',
@@ -640,6 +688,7 @@ async function runApply() {
   } finally {
     ui.busy = null;
     renderStatus();
+    renderHero();
     renderActions();
   }
 }
@@ -648,7 +697,7 @@ async function setModeOverride(nextMode) {
   if (!MODE_IDS.includes(nextMode) || nextMode === ui.modeOverride) return;
   ui.modeOverride = nextMode;
   renderModeSwitch();
-  await saveState(globalThis.chrome, { modeOverride: nextMode });
+  await saveState(resolveExtensionApi(), { modeOverride: nextMode }, { validThemeIds: CATALOG_BY_ID });
   if (ui.tabState.active && ui.tabState.tabInfo?.supported && !ui.busy) {
     await runApply();
   }
@@ -677,7 +726,7 @@ dom.langSwitch.addEventListener('click', async event => {
   ui.lang = next;
   ui.importNotice = null;
   renderAll();
-  await saveState(globalThis.chrome, { lang: next });
+  await saveState(resolveExtensionApi(), { lang: next }, { validThemeIds: CATALOG_BY_ID });
 });
 
 dom.heroPinBtn.addEventListener('click', () => {
@@ -830,16 +879,17 @@ dom.customCard.addEventListener('click', () => {
 
 dom.customClear.addEventListener('click', async () => {
   const copy = getCopy(ui.lang);
+  ui.userChangedSelection = true;
   ui.customEntry = null;
   if (ui.selectedId === CUSTOM_THEME_ID) {
     ui.selectedId = THEMES[0]?.id ?? '';
   }
   ui.importNotice = { tone: 'ok', text: copy.importCleared };
   renderAll();
-  await saveState(globalThis.chrome, {
+  await saveState(resolveExtensionApi(), {
     customRecipe: null,
     selectedThemeId: ui.selectedId,
-  });
+  }, { validThemeIds: CATALOG_BY_ID });
 });
 
 dom.applyBtn.addEventListener('click', () => {
@@ -848,14 +898,15 @@ dom.applyBtn.addEventListener('click', () => {
 
 dom.removeBtn.addEventListener('click', async () => {
   if (ui.busy) return;
+  const api = resolveExtensionApi();
   ui.busy = 'remove';
   ui.importNotice = null;
   renderActions();
   renderImportFeedback();
   try {
-    const tab = await getActiveTab(globalThis.chrome) ?? ui.tab;
+    const tab = await getActiveTab(api) ?? ui.tab;
     ui.tab = tab;
-    const result = await removeThemeFromTab(globalThis.chrome, tab);
+    const result = await removeThemeFromTab(api, tab);
     ui.tabState = {
       status: result.status,
       active: false,
@@ -865,6 +916,7 @@ dom.removeBtn.addEventListener('click', async () => {
   } finally {
     ui.busy = null;
     renderStatus();
+    renderHero();
     renderActions();
   }
 });
@@ -881,14 +933,15 @@ dom.importFile.addEventListener('change', async () => {
   try {
     const recipe = await readImportedRecipeFile(file);
     const name = sanitizeImportLabel(file.name);
+    ui.userChangedSelection = true;
     ui.customEntry = { name, recipe };
     ui.selectedId = CUSTOM_THEME_ID;
     ui.importNotice = { tone: 'ok', text: copy.importSuccess(name) };
     renderAll();
-    await saveState(globalThis.chrome, {
+    await saveState(resolveExtensionApi(), {
       customRecipe: ui.customEntry,
       selectedThemeId: CUSTOM_THEME_ID,
-    });
+    }, { validThemeIds: CATALOG_BY_ID });
   } catch (error) {
     let message = copy.importErrors['read-failed'];
     if (error instanceof RecipeImportError) {
@@ -901,7 +954,8 @@ dom.importFile.addEventListener('change', async () => {
 });
 
 async function init() {
-  const saved = await loadState(globalThis.chrome);
+  const api = resolveExtensionApi();
+  const saved = await loadState(api, { validThemeIds: CATALOG_BY_ID });
   if (saved.lang) ui.lang = saved.lang;
   if (Array.isArray(saved.pinnedThemes)) {
     ui.pinnedThemes = saved.pinnedThemes.filter(id => CATALOG_BY_ID.has(id));
@@ -909,6 +963,7 @@ async function init() {
   if (MODE_IDS.includes(saved.modeOverride)) {
     ui.modeOverride = saved.modeOverride;
   }
+  ui.siteThemes = saved.siteThemes || {};
   if (saved.customRecipe?.recipe) {
     // Re-validate persisted custom recipe in case storage was edited externally.
     try {
@@ -925,8 +980,18 @@ async function init() {
   }
   renderAll();
 
-  ui.tab = await getActiveTab(globalThis.chrome);
-  ui.tabState = await probeTabState(globalThis.chrome, ui.tab, saved);
+  ui.tab = await getActiveTab(api);
+  ui.tabState = await probeTabState(api, ui.tab, saved);
+  const rememberedSiteTheme = getSiteTheme(ui.siteThemes, ui.tabState.tabInfo?.origin, CATALOG_BY_ID);
+  if (rememberedSiteTheme && !ui.userChangedSelection) {
+    ui.selectedId = rememberedSiteTheme;
+    renderHero();
+    renderStudioLink();
+    renderCustomSlot();
+    renderCatalog();
+  } else {
+    renderHero();
+  }
   renderStatus();
   renderActions();
 }

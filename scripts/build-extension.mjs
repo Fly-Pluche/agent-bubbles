@@ -17,6 +17,18 @@ import { swatchColors } from '../playground/swatches.mjs';
 import { renderIconPng } from '../extension/icons.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+export const EXTENSION_TARGETS = Object.freeze(['chromium', 'firefox']);
+export const DEFAULT_EXTENSION_OUT = Object.freeze({
+  chromium: 'dist-extension',
+  firefox: 'dist-extension-firefox',
+});
+export const FIREFOX_GECKO_SETTINGS = Object.freeze({
+  id: 'agent-bubbles@fly-pluche.github.io',
+  strict_min_version: '121.0',
+  data_collection_permissions: Object.freeze({
+    required: Object.freeze(['none']),
+  }),
+});
 const ICON_SIZES = [16, 32, 48, 128];
 const POPUP_FILES = ['popup.html', 'popup.css', 'popup.mjs', 'controller.mjs', 'recipe-import.mjs', 'i18n.mjs'];
 const WEBP_PERSONAS = ['gemini', 'claude', 'chatgpt', 'deepseek'];
@@ -219,11 +231,37 @@ async function buildCatalogModule() {
     'export const THEMES = Object.freeze(' + serialized + ');\n';
 }
 
-export async function buildExtension({ out = 'dist-extension' } = {}) {
-  out = await outputPath(out);
+export function normalizeTarget(target = 'chromium') {
+  if (typeof target !== 'string' || !EXTENSION_TARGETS.includes(target)) {
+    throw new Error(`Unsupported extension target: ${String(target)} (expected chromium or firefox)`);
+  }
+  return target;
+}
+
+export function buildManifestForTarget(baseManifest, { version, target = 'chromium' } = {}) {
+  const resolvedTarget = normalizeTarget(target);
+  const manifest = structuredClone(baseManifest);
+  if (version) manifest.version = version;
+  if (resolvedTarget === 'firefox') {
+    manifest.browser_specific_settings = {
+      gecko: {
+        id: FIREFOX_GECKO_SETTINGS.id,
+        strict_min_version: FIREFOX_GECKO_SETTINGS.strict_min_version,
+        data_collection_permissions: {
+          required: [...FIREFOX_GECKO_SETTINGS.data_collection_permissions.required],
+        },
+      },
+    };
+  }
+  return manifest;
+}
+
+export async function buildExtension({ target = 'chromium', out } = {}) {
+  const resolvedTarget = normalizeTarget(target);
+  out = await outputPath(out ?? DEFAULT_EXTENSION_OUT[resolvedTarget]);
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
-  const manifest = JSON.parse(await readFile(join(root, 'extension/manifest.json'), 'utf8'));
-  manifest.version = pkg.version;
+  const baseManifest = JSON.parse(await readFile(join(root, 'extension/manifest.json'), 'utf8'));
+  const manifest = buildManifestForTarget(baseManifest, { version: pkg.version, target: resolvedTarget });
 
   await mkdir(dirname(out), { recursive: true });
   const work = await mkdtemp(join(dirname(out), '.extension-build-'));
@@ -246,7 +284,9 @@ export async function buildExtension({ out = 'dist-extension' } = {}) {
       await cp(join(root, 'assets/chibi', `${persona}-idle.webp`), join(stage, 'assets/avatars', `${persona}-idle.webp`));
     }
     for (const persona of SVG_PERSONAS) {
-      const svg = renderChibiSvg(persona, 'idle', { size: 96, idSuffix: 'ext' });
+      // Normalize renderChibiSvg's process-local counter so repeated builds are byte-for-byte deterministic.
+      const svg = renderChibiSvg(persona, 'idle', { size: 96, idSuffix: 'ext' })
+        .replaceAll(/ab-hair-([a-z0-9-]+)-\d+-ext\b/g, 'ab-hair-$1-ext');
       await writeFile(join(stage, 'assets/avatars', `${persona}-idle.svg`), svg + '\n');
     }
     for (const [id, module] of Object.entries(FLAGSHIP_SCENES)) {
@@ -290,17 +330,37 @@ export async function buildExtension({ out = 'dist-extension' } = {}) {
 
     await rm(out, { recursive: true, force: true });
     await rename(stage, out);
-    return { out, files };
+    return { out, target: resolvedTarget, files };
   } finally {
     await rm(work, { recursive: true, force: true });
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const args = process.argv.slice(2);
-  if (args.length && (args.length !== 2 || args[0] !== '--out')) {
-    throw new Error('Usage: node scripts/build-extension.mjs [--out <dir>]');
+function parseBuildCliArgs(args) {
+  const usage = 'Usage: node scripts/build-extension.mjs [--target chromium|firefox] [--out <dir>]';
+  let out;
+  let target;
+  for (let i = 0; i < args.length; i++) {
+    const flag = args[i];
+    if (flag === '--out') {
+      if (out !== undefined || i + 1 >= args.length || args[i + 1] === '--out' || args[i + 1] === '--target') {
+        throw new Error(usage);
+      }
+      out = args[++i];
+    } else if (flag === '--target') {
+      if (target !== undefined || i + 1 >= args.length || args[i + 1] === '--out' || args[i + 1] === '--target') {
+        throw new Error(usage);
+      }
+      target = args[++i];
+    } else {
+      throw new Error(usage);
+    }
   }
-  const { out, files } = await buildExtension({ out: args[1] });
-  console.log(`Built MV3 Extension: ${files.length} files in ${out}`);
+  return { ...(target !== undefined && { target }), ...(out !== undefined && { out }) };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const options = parseBuildCliArgs(process.argv.slice(2));
+  const { out, target, files } = await buildExtension(options);
+  console.log(`Built MV3 Extension (${target}): ${files.length} files in ${out}`);
 }

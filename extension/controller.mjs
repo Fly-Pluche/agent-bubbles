@@ -22,8 +22,68 @@ export const VALID_MODES = Object.freeze(['auto', 'dark', 'light']);
 export const RUNTIME_CSS_FILE = 'runtime/theme.css';
 export const RUNTIME_JS_FILE = 'runtime/runtime.js';
 export const STORAGE_KEY = 'agentBubblesExtensionState';
+export const STUDIO_BASE_URL = 'https://fly-pluche.github.io/agent-bubbles/';
+export const MAX_SITE_THEMES = SUPPORTED_ORIGINS.length;
 const MAX_TRACKED_TABS = 20;
 const MAX_PINNED_THEMES = 40;
+const DANGEROUS_KEYS = Object.freeze(new Set(['__proto__', 'constructor', 'prototype']));
+const SAFE_THEME_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export function resolveExtensionApi(api) {
+  if (api !== undefined) return api;
+  return globalThis.browser ?? globalThis.chrome ?? null;
+}
+
+function normalizeValidThemeIds(validThemeIds) {
+  if (!validThemeIds) return null;
+  if (validThemeIds instanceof Set || validThemeIds instanceof Map) return validThemeIds;
+  if (Array.isArray(validThemeIds)) return new Set(validThemeIds);
+  return null;
+}
+
+export function sanitizeSiteThemes(siteThemes, validThemeIds = null) {
+  if (!siteThemes || typeof siteThemes !== 'object' || Array.isArray(siteThemes)) return {};
+  const allowedIds = normalizeValidThemeIds(validThemeIds);
+  const out = {};
+  let count = 0;
+  for (const origin of SUPPORTED_ORIGINS) {
+    if (!Object.hasOwn(siteThemes, origin)) continue;
+    const rawId = siteThemes[origin];
+    if (typeof rawId !== 'string') continue;
+    const trimmed = rawId.trim();
+    if (!trimmed || trimmed.length > 80 || DANGEROUS_KEYS.has(trimmed) || !SAFE_THEME_ID_RE.test(trimmed)) {
+      continue;
+    }
+    if (allowedIds && !allowedIds.has(trimmed)) continue;
+    out[origin] = trimmed;
+    count++;
+    if (count >= MAX_SITE_THEMES) break;
+  }
+  return out;
+}
+
+export function getSiteTheme(siteThemes, origin, validThemeIds = null) {
+  if (typeof origin !== 'string' || !SUPPORTED_ORIGINS.includes(origin)) return null;
+  const sanitized = sanitizeSiteThemes(siteThemes, validThemeIds);
+  return Object.hasOwn(sanitized, origin) ? sanitized[origin] : null;
+}
+
+export function buildStudioThemeUrl(theme) {
+  if (theme && typeof theme === 'object' && !theme.isCustom) {
+    const rawSlug = typeof theme.slug === 'string' && theme.slug.trim()
+      ? theme.slug.trim()
+      : (typeof theme.id === 'string' ? theme.id.trim() : '');
+    if (rawSlug && rawSlug.length <= 80 && !DANGEROUS_KEYS.has(rawSlug) && SAFE_THEME_ID_RE.test(rawSlug)) {
+      return `${STUDIO_BASE_URL}themes/${rawSlug}/`;
+    }
+  } else if (typeof theme === 'string') {
+    const trimmed = theme.trim();
+    if (trimmed && trimmed.length <= 80 && !DANGEROUS_KEYS.has(trimmed) && SAFE_THEME_ID_RE.test(trimmed)) {
+      return `${STUDIO_BASE_URL}themes/${trimmed}/`;
+    }
+  }
+  return STUDIO_BASE_URL;
+}
 
 export function sanitizePinnedThemes(list) {
   if (!Array.isArray(list)) return [];
@@ -119,7 +179,7 @@ function unmountPageRuntime() {
   return { hadRuntime, active: Boolean(window.__AGENT_BUBBLES__) };
 }
 
-export async function getActiveTab(chromeApi) {
+export async function getActiveTab(chromeApi = resolveExtensionApi()) {
   if (!chromeApi?.tabs?.query) return null;
   try {
     const tabs = await chromeApi.tabs.query({ active: true, currentWindow: true });
@@ -129,7 +189,8 @@ export async function getActiveTab(chromeApi) {
   }
 }
 
-export async function loadState(chromeApi) {
+export async function loadState(chromeApi = resolveExtensionApi(), options = {}) {
+  const validThemeIds = options?.validThemeIds ?? null;
   const defaults = {
     lang: null,
     selectedThemeId: null,
@@ -137,6 +198,7 @@ export async function loadState(chromeApi) {
     appliedTabs: {},
     pinnedThemes: [],
     modeOverride: 'auto',
+    siteThemes: {},
   };
   if (!chromeApi?.storage?.local?.get) return defaults;
   try {
@@ -154,6 +216,7 @@ export async function loadState(chromeApi) {
         : {},
       pinnedThemes: sanitizePinnedThemes(saved.pinnedThemes),
       modeOverride: sanitizeModeOverride(saved.modeOverride),
+      siteThemes: sanitizeSiteThemes(saved.siteThemes, validThemeIds),
     };
   } catch {
     return defaults;
@@ -168,14 +231,16 @@ function pruneAppliedTabs(appliedTabs) {
   return Object.fromEntries(entries);
 }
 
-export async function saveState(chromeApi, patch = {}) {
-  const current = await loadState(chromeApi);
+export async function saveState(chromeApi = resolveExtensionApi(), patch = {}, options = {}) {
+  const validThemeIds = options?.validThemeIds ?? null;
+  const current = await loadState(chromeApi, { validThemeIds });
   const next = {
     ...current,
     ...patch,
     appliedTabs: pruneAppliedTabs(patch.appliedTabs ?? current.appliedTabs),
     pinnedThemes: sanitizePinnedThemes(patch.pinnedThemes ?? current.pinnedThemes),
     modeOverride: sanitizeModeOverride(patch.modeOverride ?? current.modeOverride),
+    siteThemes: sanitizeSiteThemes(patch.siteThemes ?? current.siteThemes, validThemeIds),
   };
   if (chromeApi?.storage?.local?.set) {
     try {
@@ -199,7 +264,7 @@ async function safeRemoveCss(chromeApi, tabId) {
   }
 }
 
-export async function probeTabState(chromeApi, tab, state = null) {
+export async function probeTabState(chromeApi = resolveExtensionApi(), tab, state = null) {
   const tabInfo = classifyTabUrl(tab?.url);
   if (!tab || typeof tab.id !== 'number' || !tabInfo.supported) {
     return { ok: true, status: 'unsupported', active: false, hasMount: false, tabInfo };
@@ -256,7 +321,7 @@ export async function probeTabState(chromeApi, tab, state = null) {
   }
 }
 
-export async function applyThemeToTab(chromeApi, tab, recipe, meta = {}) {
+export async function applyThemeToTab(chromeApi = resolveExtensionApi(), tab, recipe, meta = {}) {
   const tabInfo = classifyTabUrl(tab?.url);
   if (!tab || typeof tab.id !== 'number' || !tabInfo.supported) {
     return { ok: false, status: 'unsupported', tabInfo };
@@ -316,7 +381,8 @@ export async function applyThemeToTab(chromeApi, tab, recipe, meta = {}) {
       return { ok: false, status: 'no-chat', tabInfo };
     }
 
-    const current = await loadState(chromeApi);
+    const validThemeIds = meta?.validThemeIds ?? null;
+    const current = await loadState(chromeApi, { validThemeIds });
     const nextTabs = {
       ...current.appliedTabs,
       [String(tab.id)]: {
@@ -325,8 +391,19 @@ export async function applyThemeToTab(chromeApi, tab, recipe, meta = {}) {
         updatedAt: Date.now(),
       },
     };
-    await saveState(chromeApi, { appliedTabs: nextTabs });
-    return { ok: true, status: 'active', tabInfo };
+    const nextSiteThemes = { ...current.siteThemes };
+    if (typeof meta.themeId === 'string') {
+      const candidate = sanitizeSiteThemes({ [tabInfo.origin]: meta.themeId }, validThemeIds);
+      if (Object.hasOwn(candidate, tabInfo.origin)) {
+        nextSiteThemes[tabInfo.origin] = candidate[tabInfo.origin];
+      }
+    }
+    const saved = await saveState(
+      chromeApi,
+      { appliedTabs: nextTabs, siteThemes: nextSiteThemes },
+      { validThemeIds }
+    );
+    return { ok: true, status: 'active', tabInfo, siteThemes: saved.siteThemes };
   } catch (error) {
     if (cssInserted) {
       await safeRemoveCss(chromeApi, tab.id);
@@ -335,7 +412,7 @@ export async function applyThemeToTab(chromeApi, tab, recipe, meta = {}) {
   }
 }
 
-export async function removeThemeFromTab(chromeApi, tab) {
+export async function removeThemeFromTab(chromeApi = resolveExtensionApi(), tab) {
   const tabInfo = classifyTabUrl(tab?.url);
   if (!tab || typeof tab.id !== 'number' || !tabInfo.supported) {
     return { ok: false, status: 'unsupported', tabInfo };

@@ -1,16 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  MAX_SITE_THEMES,
   RUNTIME_CSS_FILE,
   RUNTIME_JS_FILE,
+  STUDIO_BASE_URL,
   SUPPORTED_ORIGINS,
   VALID_MODES,
   applyModeOverride,
   applyThemeToTab,
+  buildStudioThemeUrl,
   classifyTabUrl,
+  getSiteTheme,
   loadState,
   probeTabState,
   removeThemeFromTab,
+  resolveExtensionApi,
+  sanitizeSiteThemes,
   saveState,
 } from '../extension/controller.mjs';
 import { getCopy } from '../extension/i18n.mjs';
@@ -592,4 +598,108 @@ test('controller persists pinnedThemes and modeOverride safely and applies Quick
   const autoApplied = await applyThemeToTab(mock.chromeApi, tab, base, { themeId: 'imessage', modeOverride: 'auto' });
   assert.equal(autoApplied.ok, true);
   assert.equal(mock.worldFor(77).__AGENT_BUBBLES__.getRecipe().mode, 'auto');
+});
+
+test('controller sanitizes per-site theme preferences, builds safe Studio URLs, and resolves browser/chrome APIs', async () => {
+  assert.equal(MAX_SITE_THEMES, SUPPORTED_ORIGINS.length);
+
+  // resolveExtensionApi respects explicit DI arguments and falls back to globalThis.browser ?? globalThis.chrome.
+  const prevBrowser = globalThis.browser;
+  const prevChrome = globalThis.chrome;
+  try {
+    const fakeBrowser = { id: 'firefox-browser' };
+    const fakeChrome = { id: 'chromium-chrome' };
+    const injected = { id: 'explicit-di' };
+
+    globalThis.browser = fakeBrowser;
+    globalThis.chrome = fakeChrome;
+    assert.equal(resolveExtensionApi(injected), injected);
+    assert.equal(resolveExtensionApi(null), null);
+    assert.equal(resolveExtensionApi(), fakeBrowser);
+
+    delete globalThis.browser;
+    assert.equal(resolveExtensionApi(), fakeChrome);
+
+    delete globalThis.chrome;
+    assert.equal(resolveExtensionApi(), null);
+  } finally {
+    if (prevBrowser === undefined) delete globalThis.browser;
+    else globalThis.browser = prevBrowser;
+    if (prevChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = prevChrome;
+  }
+
+  // sanitizeSiteThemes rejects unknown origins, prototype pollution, oversized maps, and unknown theme IDs.
+  const validIds = new Set(['imessage', 'starship', 'kyoto-autumn', 'cyber-neon']);
+  const pollutedInput = JSON.parse(
+    '{"__proto__":{"polluted":true},"constructor":"imessage","prototype":"imessage",' +
+    '"https://chatgpt.com":"imessage","https://claude.ai":"kyoto-autumn",' +
+    '"https://grok.com":"unknown-theme","https://chat.qwen.ai":"__custom__",' +
+    '"https://evil.example":"imessage","http://chatgpt.com":"imessage","https://claude.ai:8443":"imessage"}'
+  );
+  const cleaned = sanitizeSiteThemes(pollutedInput, validIds);
+  assert.deepEqual(cleaned, {
+    'https://chatgpt.com': 'imessage',
+    'https://claude.ai': 'kyoto-autumn',
+  });
+  assert.equal(({}).polluted, undefined);
+  assert.equal(Object.hasOwn(cleaned, '__proto__'), false);
+
+  // Inherited prototype properties must never be copied.
+  const inherited = Object.create({ 'https://claude.ai': 'kyoto-autumn' });
+  assert.deepEqual(sanitizeSiteThemes(inherited, validIds), {});
+
+  // Oversized maps are bounded strictly to SUPPORTED_ORIGINS (<= MAX_SITE_THEMES).
+  const oversized = {};
+  for (let i = 0; i < 200; i++) oversized[`https://site-${i}.example`] = 'imessage';
+  oversized['https://grok.com'] = 'starship';
+  oversized['https://chat.qwen.ai'] = 'a'.repeat(81);
+  const bounded = sanitizeSiteThemes(oversized, validIds);
+  assert.deepEqual(bounded, { 'https://grok.com': 'starship' });
+  assert.ok(Object.keys(bounded).length <= MAX_SITE_THEMES);
+
+  // getSiteTheme returns null for unsupported origins or unknown theme IDs.
+  assert.equal(getSiteTheme(cleaned, 'https://claude.ai', validIds), 'kyoto-autumn');
+  assert.equal(getSiteTheme(cleaned, 'https://grok.com', validIds), null);
+  assert.equal(getSiteTheme(cleaned, 'https://evil.example', validIds), null);
+
+  // buildStudioThemeUrl handles slug aliases, standard IDs, custom recipes, and untrusted values safely.
+  assert.equal(buildStudioThemeUrl({ id: 'starship', slug: 'starship' }), `${STUDIO_BASE_URL}themes/starship/`);
+  assert.equal(
+    buildStudioThemeUrl({ id: 'obsidian-starlight-cyber', slug: 'starlight' }),
+    `${STUDIO_BASE_URL}themes/starlight/`
+  );
+  assert.equal(buildStudioThemeUrl({ id: '__custom__', isCustom: true }), STUDIO_BASE_URL);
+  assert.equal(buildStudioThemeUrl('../escape'), STUDIO_BASE_URL);
+  assert.equal(buildStudioThemeUrl('javascript:alert(1)'), STUDIO_BASE_URL);
+  assert.equal(buildStudioThemeUrl(null), STUDIO_BASE_URL);
+
+  // Per-site memory persists across ChatGPT, Claude, Grok, and Qwen without overwriting on failure or remove.
+  const mock = createMockChrome();
+  const recipe = normalizeRecipe({ basePreset: 'imessage' }, { strict: true });
+  const tabs = [
+    [{ id: 101, url: 'https://chatgpt.com/c/1', status: 'complete' }, 'imessage'],
+    [{ id: 102, url: 'https://claude.ai/chat/2', status: 'complete' }, 'kyoto-autumn'],
+    [{ id: 103, url: 'https://grok.com/chat/3', status: 'complete' }, 'starship'],
+    [{ id: 104, url: 'https://chat.qwen.ai/c/4', status: 'complete' }, 'cyber-neon'],
+  ];
+  for (const [tab, themeId] of tabs) {
+    const res = await applyThemeToTab(mock.chromeApi, tab, recipe, { themeId, validThemeIds: validIds });
+    assert.equal(res.ok, true);
+    assert.equal(res.siteThemes[new URL(tab.url).origin], themeId);
+  }
+
+  // Applying a custom recipe does not clobber the remembered catalog theme for that host.
+  await applyThemeToTab(mock.chromeApi, tabs[1][0], recipe, { themeId: '__custom__', validThemeIds: validIds });
+  // Removing a theme from the tab preserves the remembered site preference for next popup open.
+  const removed = await removeThemeFromTab(mock.chromeApi, tabs[1][0]);
+  assert.equal(removed.ok, true);
+
+  const saved = await loadState(mock.chromeApi, { validThemeIds: validIds });
+  assert.deepEqual(saved.siteThemes, {
+    'https://chatgpt.com': 'imessage',
+    'https://claude.ai': 'kyoto-autumn',
+    'https://grok.com': 'starship',
+    'https://chat.qwen.ai': 'cyber-neon',
+  });
 });

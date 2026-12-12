@@ -7,6 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="../playground/theme.css">
   <link rel="stylesheet" href="../playground/market.css">
+  <link rel="stylesheet" href="../playground/market-compare.css">
   <link rel="stylesheet" href="../playground/command-palette.css">
   <script type="module" src="../playground/market.mjs"></script>
 </head>
@@ -133,6 +134,55 @@
       </div>
     </div>
   </dialog>
+  <aside id="market-compare-bar" role="region" aria-label="Theme comparison dock" hidden>
+    <div class="ab-cmp-dock-main">
+      <div class="ab-cmp-dock-left">
+        <span id="market-compare-count" class="ab-cmp-dock-count"></span>
+        <div id="market-compare-pills" class="ab-cmp-pills"></div>
+      </div>
+      <div class="ab-cmp-dock-actions">
+        <button id="market-compare-open" type="button" class="primary" disabled>Compare Themes</button>
+        <button id="market-compare-copy" type="button" disabled>Copy Compare Link</button>
+        <button id="market-compare-clear" type="button">Clear</button>
+      </div>
+    </div>
+    <div class="ab-cmp-dock-foot">
+      <span id="market-compare-hint"></span>
+      <span id="market-compare-dock-status" role="status" aria-live="polite"></span>
+    </div>
+  </aside>
+  <dialog id="market-compare-dialog" role="dialog" aria-modal="true" aria-labelledby="market-compare-title">
+    <div class="ab-cmp-header">
+      <div class="ab-cmp-header-copy">
+        <h2 id="market-compare-title">Theme Compare Arena</h2>
+        <p id="market-compare-subtitle"></p>
+      </div>
+      <div class="ab-cmp-toolbar">
+        <div id="market-compare-mode-group" class="ab-cmp-mode-group" role="group" aria-label="Synchronized comparison appearance">
+          <button id="market-compare-mode-dark" class="ab-cmp-mode-btn" type="button" data-compare-mode="dark" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.8A9 9 0 0 1 9.2 3.5a9 9 0 1 0 11.3 11.3Z"/></svg>
+            <span>Dark</span>
+          </button>
+          <button id="market-compare-mode-light" class="ab-cmp-mode-btn" type="button" data-compare-mode="light" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+            <span>Light</span>
+          </button>
+        </div>
+        <button id="market-compare-dialog-copy" type="button">Copy Compare Link</button>
+        <button id="market-compare-close" type="button">Close</button>
+      </div>
+    </div>
+    <div class="ab-cmp-feedback">
+      <p id="market-compare-status" role="status" aria-live="polite"></p>
+      <div id="market-compare-copy-bar" hidden>
+        <input id="market-compare-copy-url" class="share-field" type="text" readonly aria-label="Shareable compare link">
+        <button id="market-compare-copy-close" type="button">Close</button>
+      </div>
+    </div>
+    <div class="ab-cmp-body">
+      <div id="market-compare-columns"></div>
+    </div>
+  </dialog>
   <template id="market-item">
     <article>
       <a class="preview">
@@ -149,6 +199,7 @@
           <a class="creator"></a>
         </div>
         <button type="button" class="bookmark" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-5-7 5Z"/></svg></button>
+        <button type="button" class="compare-toggle" data-compare-toggle="" aria-pressed="false" aria-label="Compare"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg><span class="compare-toggle-label">Compare</span></button>
         <button class="remix" type="button"></button>
       </div>
       <div class="origin"></div>

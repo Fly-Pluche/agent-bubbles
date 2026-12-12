@@ -6,6 +6,7 @@ import {
 import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
 import { swatchColors } from './swatches.mjs';
 import { mountCommandPalette } from './command-palette.mjs';
+import { mountMarketCompare } from './market-compare.mjs';
 
 const CLASSIC_COUNT = THEME_PAGES.filter(page => page.classic).length;
 
@@ -277,6 +278,11 @@ function card(page) {
   const bookmark = row.querySelector('.bookmark');
   mark(bookmark, page);
   bookmark.onclick = () => toggle(bookmark, page);
+  const compareBtn = row.querySelector('[data-compare-toggle]');
+  if (compareBtn) {
+    compareArena?.syncCardToggle(compareBtn, page);
+    compareBtn.onclick = () => compareArena?.toggleSlug(page.slug);
+  }
   const edit = row.querySelector('.remix');
   edit.dataset.remix = page.slug;
   edit.textContent = t('remix');
@@ -315,6 +321,7 @@ function syncRoute(reset = true) {
   hideCopyBar();
   showContext();
   render();
+  compareArena?.applyUrlSearch(location.search);
 }
 function navigate(url) { history.pushState(null, '', url); syncRoute(true); }
 
@@ -471,6 +478,7 @@ function translate() {
   showContext();
   if ($('share-dialog').open) renderShareDialog();
   render();
+  compareArena?.setLang(lang);
   commandPalette?.setLang(lang);
 }
 $('language').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; write('lang', lang); translate(); };
@@ -500,7 +508,11 @@ $('share-author').onclick = async () => {
   $('notice').textContent = t('manualCopy');
   $('copy-url').focus(); $('copy-url').select();
 };
-$('copy-close').onclick = () => { hideCopyBar(); $('share-author').focus(); };
+$('copy-close').onclick = () => {
+  hideCopyBar();
+  if (!$('share-author').hidden) $('share-author').focus();
+  else if (!$('compare-bar').hidden) $('compare-copy').focus();
+};
 $('share-url').onclick = $('copy-url').onclick = event => event.currentTarget.select();
 $('search').oninput = render;
 $('sort').onchange = $('mode').onchange = render;
@@ -641,6 +653,29 @@ function buildMarketPaletteItems() {
   return [...actions, ...themes];
 }
 
+const compareArena = mountMarketCompare({
+  dock: $('compare-bar'),
+  dialog: $('compare-dialog'),
+  catalog: THEME_PAGES,
+  samples,
+  loadRecipe: load,
+  getLang: () => lang,
+  getPageMode: () => mode,
+  getShareOptions: shareOptions,
+  copyText,
+  onDockNotice(message, fallbackUrl) {
+    $('notice').textContent = message || '';
+    if (fallbackUrl) {
+      $('copy-url').value = fallbackUrl;
+      $('copy-bar').hidden = false;
+      $('copy-url').focus();
+      $('copy-url').select();
+    } else {
+      hideCopyBar();
+    }
+  },
+});
+
 const commandPalette = mountCommandPalette({
   trigger: $('cmdk'),
   getLang: () => lang,
@@ -648,3 +683,4 @@ const commandPalette = mountCommandPalette({
 });
 
 translate();
+compareArena.applyUrlSearch(location.search);

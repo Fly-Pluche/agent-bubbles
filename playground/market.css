@@ -23,8 +23,8 @@ button, select, .primary {
 }
 button:hover { background-color: var(--tint) }
 button:disabled { opacity: .7; cursor: wait }
-select, .remix, #market-saved, #market-share, .context-actions :is(a, button), #market-copy-close { border: 1px solid var(--border); background-color: var(--panel) }
-select:hover, .remix:hover, #market-share:hover, .context-actions :is(a, button):hover, #market-copy-close:hover { border-color: var(--accent) }
+select, .remix, .compare-toggle, #market-saved, #market-share, .context-actions :is(a, button), #market-copy-close { border: 1px solid var(--border); background-color: var(--panel) }
+select:hover, .remix:hover, .compare-toggle:hover, #market-share:hover, .context-actions :is(a, button):hover, #market-copy-close:hover { border-color: var(--accent) }
 a { text-decoration: none; color: inherit }
 a:hover { text-decoration: underline; text-underline-offset: 3px }
 .primary { color: var(--on-accent); background: var(--accent) }
@@ -188,6 +188,20 @@ h2 { font-size: 17px; line-height: 1.25; font-weight: 680; letter-spacing: -.025
 .origin:empty { display: none }
 .origin a:hover, .creator:hover, .bookmark, .remix { color: var(--accent) }
 .bookmark { padding-inline: 9px }
+.compare-toggle {
+  min-height: 36px; padding: 5px 9px; font-size: 13px; gap: 5px;
+  color: var(--muted); white-space: nowrap; flex: none;
+}
+.compare-toggle svg { width: 14px; height: 14px; fill: none !important }
+.compare-toggle:hover { color: var(--accent) }
+.compare-toggle[aria-pressed="true"] {
+  color: var(--on-accent); background-color: var(--accent); border-color: var(--accent);
+}
+.compare-toggle[aria-pressed="true"]:hover {
+  color: var(--on-accent); background-color: var(--accent); filter: brightness(1.08);
+}
+.compare-toggle[data-compare-full="true"] { opacity: .54; cursor: not-allowed }
+.remix { min-height: 36px; padding: 5px 10px; font-size: 13px; white-space: nowrap; flex: none }
 #market-empty { padding-block: 74px; text-align: center }
 #market-empty h2 { font-size: 23px }
 #market-empty p { margin: 9px auto 16px }
@@ -243,6 +257,9 @@ dialog p { font-size: 14px }
   .mast .primary > span:first-child { display: none }
   #market-submit { font-size: 12px }
   .mast .brand { font-size: 16px }
+  .summary { flex-wrap: wrap; gap: 6px }
+  .credit { flex: 1 1 130px }
+  .compare-toggle, .remix { min-height: 34px; padding: 4px 8px; font-size: 12px }
 }
 @media (max-width: 359px) {
   .brand i { display: none }

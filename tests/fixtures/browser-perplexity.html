@@ -1,0 +1,93 @@
+<!doctype html>
+<html data-color-scheme="dark" lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Perplexity Fixture</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #191a1a; color: #e8e8e6; }
+    aside { width: 220px; padding: 12px; }
+    header { height: 48px; padding: 8px 16px; display: flex; align-items: center; }
+    main { max-width: 780px; margin: 0 auto; padding: 16px; }
+    [data-testid="user-query"] { padding: 8px 12px; border-radius: 14px; }
+    [data-testid="query-text"] { margin: 0; font-size: 20px; }
+    .prose { padding: 8px 0; }
+    [data-testid="follow-up-composer"] { margin-top: 16px; padding: 12px; border: 1px solid #353839; border-radius: 18px; }
+    #ask-input { width: 100%; min-height: 36px; resize: none; background: transparent; color: inherit; border: 0; outline: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  </style>
+</head>
+<body>
+  <aside aria-label="Library">
+    <a href="/search/older-thread">Previous thread</a>
+    <div data-testid="user-query" id="pplx-nav-query"><span data-testid="query-text">Sidebar preview query</span></div>
+    <div data-testid="answer-section" id="pplx-nav-answer">
+      <div class="prose" id="pplx-nav-prose"><p>Sidebar preview answer</p></div>
+    </div>
+  </aside>
+
+  <header>
+    <button type="button" data-testid="model-switcher" aria-label="Sonar Pro">Sonar Pro</button>
+  </header>
+
+  <main id="pplx-main">
+    <div id="pplx-thread">
+      <article data-testid="thread-turn-1">
+        <div data-testid="user-query" id="pplx-query-turn-1">
+          <h1 data-testid="query-text" id="pplx-user-1">How does HTTP/3 improve tail latency?</h1>
+        </div>
+        <div data-testid="answer-section" id="pplx-answer-1">
+          <div data-testid="sources-list" id="pplx-sources">
+            <a href="https://datatracker.ietf.org/doc/html/rfc9114">RFC 9114 · HTTP/3</a>
+            <div class="prose" id="pplx-sources-prose"><p>Source summary card that must not become a bubble.</p></div>
+          </div>
+          <div data-testid="pro-search-steps" id="pplx-steps">
+            <details open>
+              <summary>Searching sources</summary>
+              <div class="prose" id="pplx-steps-prose"><p>Internal Pro Search step notes that must not be tagged.</p></div>
+            </details>
+          </div>
+          <div data-testid="answer-prose" class="prose" id="pplx-assistant-1">
+            <p>HTTP/3 runs over QUIC on UDP so packet loss on one stream no longer stalls every other stream on the connection.</p>
+            <div class="prose" id="pplx-nested-prose"><p>Nested prose block inside the same answer.</p></div>
+            <div data-testid="code-block" id="pplx-code-widget">
+              <pre><code>curl --http3 https://example.org/</code></pre>
+            </div>
+          </div>
+          <div data-testid="answer-footer" id="pplx-feedback">
+            <button type="button" data-testid="copy-button">Copy</button>
+            <button type="button" data-testid="share-button">Share</button>
+            <button type="button" data-testid="rewrite-button">Rewrite</button>
+          </div>
+          <div data-testid="related-questions" id="pplx-related">
+            <div class="prose" id="pplx-related-prose"><p>Related: How does 0-RTT handshake work in QUIC?</p></div>
+          </div>
+        </div>
+      </article>
+
+      <div data-testid="answer-section" hidden id="pplx-hidden-answer">
+        <div class="prose" id="pplx-hidden-prose"><p>Hidden answer content.</p></div>
+      </div>
+    </div>
+
+    <div role="alert" class="sr-only" id="pplx-sr-alert">Hidden accessibility alert</div>
+
+    <div data-testid="follow-up-composer" id="pplx-composer">
+      <div class="composer-editor-wrap">
+        <textarea id="ask-input" data-testid="follow-up-input" rows="2" aria-label="Ask follow-up"></textarea>
+      </div>
+      <div class="composer-actions">
+        <button type="button" data-testid="submit-button" aria-label="Submit">Submit</button>
+      </div>
+    </div>
+  </main>
+
+  <div role="dialog" aria-modal="true" id="pplx-dialog" hidden>
+    <div data-testid="answer-section" id="pplx-dialog-answer">
+      <div class="prose" id="pplx-dialog-prose"><p>Dialog preview answer.</p></div>
+    </div>
+    <div data-testid="follow-up-composer" id="pplx-dialog-composer">
+      <textarea data-testid="follow-up-input" id="pplx-dialog-editor"></textarea>
+    </div>
+  </div>
+</body>
+</html>

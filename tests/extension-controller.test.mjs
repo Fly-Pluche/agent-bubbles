@@ -4,11 +4,14 @@ import {
   RUNTIME_CSS_FILE,
   RUNTIME_JS_FILE,
   SUPPORTED_ORIGINS,
+  VALID_MODES,
+  applyModeOverride,
   applyThemeToTab,
   classifyTabUrl,
   loadState,
   probeTabState,
   removeThemeFromTab,
+  saveState,
 } from '../extension/controller.mjs';
 import { getCopy } from '../extension/i18n.mjs';
 import {
@@ -132,6 +135,7 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     'https://gemini.google.com',
     'https://claude.ai',
     'https://chat.deepseek.com',
+    'https://www.perplexity.ai',
   ]);
 
   assert.deepEqual(classifyTabUrl('https://chatgpt.com/c/abc?model=gpt-5'), {
@@ -169,12 +173,23 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     origin: 'https://chat.deepseek.com',
     hostLabel: 'DeepSeek',
   });
+  assert.deepEqual(classifyTabUrl('https://www.perplexity.ai/search/demo-123'), {
+    supported: true,
+    origin: 'https://www.perplexity.ai',
+    hostLabel: 'Perplexity',
+  });
+  assert.deepEqual(classifyTabUrl('https://www.perplexity.ai:443/'), {
+    supported: true,
+    origin: 'https://www.perplexity.ai',
+    hostLabel: 'Perplexity',
+  });
 
   for (const rejected of [
     'http://chatgpt.com/',
     'http://gemini.google.com/',
     'http://claude.ai/',
     'http://chat.deepseek.com/',
+    'http://www.perplexity.ai/',
     'https://sub.chatgpt.com/',
     'https://chatgpt.com.evil.com/',
     'https://chatgpt.com:8443/',
@@ -190,6 +205,12 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     'https://chat.deepseek.com:8443/',
     'https://user:pass@chat.deepseek.com/',
     'https://perplexity.ai/',
+    'https://labs.perplexity.ai/',
+    'https://docs.perplexity.ai/',
+    'https://sub.www.perplexity.ai/',
+    'https://www.perplexity.ai:8443/search/1',
+    'https://www.perplexity.ai.evil.com/',
+    'https://user:pass@www.perplexity.ai/',
     'chrome://extensions/',
     'edge://extensions/',
     'about:blank',
@@ -204,7 +225,7 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
 
   for (const lang of ['zh', 'en']) {
     const copy = getCopy(lang);
-    for (const host of ['chatgpt.com', 'gemini.google.com', 'claude.ai', 'chat.deepseek.com']) {
+    for (const host of ['chatgpt.com', 'gemini.google.com', 'claude.ai', 'chat.deepseek.com', 'www.perplexity.ai']) {
       assert.ok(copy.statusUnsupported.includes(host), `Expected ${host} in ${lang} statusUnsupported`);
     }
   }
@@ -270,10 +291,11 @@ test('apply, reapply, reload detection and remove avoid duplicate CSS/observers 
   assert.equal(removedAgain.status, 'already-clean');
   assert.equal(removedAgain.hadRuntime, false);
 
-  // Apply, reload detection, and clean removal on Claude and DeepSeek tabs.
+  // Apply, reload detection, and clean removal on Claude, DeepSeek, and Perplexity tabs.
   for (const [id, url, label] of [
     [51, 'https://claude.ai/chat/demo', 'Claude'],
     [52, 'https://chat.deepseek.com/a/chat/s/demo', 'DeepSeek'],
+    [53, 'https://www.perplexity.ai/search/demo', 'Perplexity'],
   ]) {
     const siteTab = { id, url, status: 'complete' };
     const ready = await probeTabState(mock.chromeApi, siteTab, await loadState(mock.chromeApi));
@@ -479,4 +501,51 @@ test('readImportedRecipeFile enforces MAX_IMPORT_BYTES before calling file.text(
   };
   const parsed = await readImportedRecipeFile(validFile);
   assert.equal(parsed.basePreset, 'imessage');
+});
+
+test('controller persists pinnedThemes and modeOverride safely and applies Quick Mode overrides without mutating recipes', async () => {
+  assert.deepEqual(VALID_MODES, ['auto', 'dark', 'light']);
+  const mock = createMockChrome();
+
+  const initial = await loadState(mock.chromeApi);
+  assert.deepEqual(initial.pinnedThemes, []);
+  assert.equal(initial.modeOverride, 'auto');
+
+  // Persist deduplicated/sanitized pins and mode override.
+  await saveState(mock.chromeApi, {
+    pinnedThemes: ['starship', 'whale-fall', 'starship', '', '  ', '__proto__', 'constructor', 42],
+    modeOverride: 'dark',
+  });
+  const loaded = await loadState(mock.chromeApi);
+  assert.deepEqual(loaded.pinnedThemes, ['starship', 'whale-fall']);
+  assert.equal(loaded.modeOverride, 'dark');
+
+  // Invalid modeOverride sanitizes back to 'auto'.
+  await saveState(mock.chromeApi, { modeOverride: 'neon-invalid' });
+  assert.equal((await loadState(mock.chromeApi)).modeOverride, 'auto');
+
+  // applyModeOverride returns a shallow override without mutating the source recipe.
+  const base = normalizeRecipe({ basePreset: 'imessage', mode: 'auto' }, { strict: true });
+  assert.equal(applyModeOverride(base, 'auto'), base);
+  const darkRecipe = applyModeOverride(base, 'dark');
+  assert.equal(darkRecipe.mode, 'dark');
+  assert.equal(base.mode, 'auto');
+  const lightRecipe = applyModeOverride(base, 'light');
+  assert.equal(lightRecipe.mode, 'light');
+  assert.equal(base.mode, 'auto');
+
+  // applyThemeToTab forwards modeOverride into the mounted page recipe.
+  const tab = { id: 77, url: 'https://www.perplexity.ai/search/mode-test', status: 'complete' };
+  const darkApplied = await applyThemeToTab(mock.chromeApi, tab, base, { themeId: 'imessage', modeOverride: 'dark' });
+  assert.equal(darkApplied.ok, true);
+  assert.equal(mock.worldFor(77).__AGENT_BUBBLES__.getRecipe().mode, 'dark');
+  assert.equal(base.mode, 'auto');
+
+  const lightApplied = await applyThemeToTab(mock.chromeApi, tab, base, { themeId: 'imessage', modeOverride: 'light' });
+  assert.equal(lightApplied.ok, true);
+  assert.equal(mock.worldFor(77).__AGENT_BUBBLES__.getRecipe().mode, 'light');
+
+  const autoApplied = await applyThemeToTab(mock.chromeApi, tab, base, { themeId: 'imessage', modeOverride: 'auto' });
+  assert.equal(autoApplied.ok, true);
+  assert.equal(mock.worldFor(77).__AGENT_BUBBLES__.getRecipe().mode, 'auto');
 });

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync, execSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -12,6 +13,7 @@ import { compileThemeCss } from '../src/core/compile.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
 import { THEME_PAGES } from '../playground/theme-pages.mjs';
 import { swatchColors } from '../playground/swatches.mjs';
+import { openTestPage, browserRequired } from './chromium.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -158,7 +160,11 @@ test('built popup has no remote code, eval or inline scripts and generates all 2
   assert.doesNotMatch(popupHtml, /\son[a-z]+\s*=/i);
   assert.doesNotMatch(popupHtml, /\sstyle\s*=/i);
   assert.doesNotMatch(popupHtml, /https?:\/\//i);
-  for (const id of ['apply-btn', 'remove-btn', 'import-btn', 'import-file', 'theme-grid', 'hero-card', 'hero-scene', 'hero-mascot']) {
+  for (const id of [
+    'apply-btn', 'remove-btn', 'import-btn', 'import-file', 'theme-grid',
+    'hero-card', 'hero-scene', 'hero-mascot', 'hero-pin-btn',
+    'theme-search', 'search-clear', 'filter-bar', 'pinned-count', 'mode-switch',
+  ]) {
     assert.ok(popupHtml.includes(`id="${id}"`), 'Missing expected popup element id: ' + id);
   }
 
@@ -308,4 +314,178 @@ test('packageExtension builds a deterministic verified zip without wiping siblin
   assert.equal(existsSync(join(root, 'evil.zip')), false);
   assert.throws(() => createZipBuffer([{ name: '../escape.txt', data: Buffer.from('x') }]), /Invalid zip entry name/);
   assert.throws(() => createZipBuffer([{ name: 'bad\0name.txt', data: Buffer.from('x') }]), /Invalid zip entry name/);
+});
+
+test('built extension popup renders cleanly in Chromium with search, category filters, pins, Quick Mode override and keyboard nav', {
+  ...browserRequired,
+  timeout: 60_000,
+}, async t => {
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'ab-ext-popup-')));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const out = join(tmp, 'dist-extension');
+  await buildExtension({ out });
+
+  const mimeTypes = {
+    '.html': 'text/html; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.mjs': 'text/javascript; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.json': 'application/json',
+  };
+  const server = createServer((req, res) => {
+    const pathname = new URL(req.url, 'http://127.0.0.1').pathname;
+    if (pathname === '/favicon.ico') {
+      res.writeHead(204).end();
+      return;
+    }
+    const filePath = resolve(out, pathname.replace(/^\/+/, ''));
+    if (!filePath.startsWith(out + '/') || !existsSync(filePath)) {
+      res.writeHead(404).end('Not found');
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': mimeTypes[extname(filePath)] || 'application/octet-stream',
+      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'",
+    });
+    res.end(readFileSync(filePath));
+  });
+  await new Promise(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
+  t.after(() => new Promise(resolveClose => server.close(resolveClose)));
+  const { port } = server.address();
+
+  const { evaluate, waitFor, errors } = await openTestPage(t, `http://127.0.0.1:${port}/popup/popup.html`, { monitor: true });
+  await waitFor('document.querySelectorAll(".theme-item").length === 20');
+
+  const result = await evaluate(`(async () => {
+    const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+    const tick = () => new Promise(r => setTimeout(r, 20));
+
+    // Layout & no horizontal overflow.
+    check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'Popup has horizontal scroll overflow');
+    const filterBar = document.getElementById('filter-bar');
+    check(filterBar.scrollWidth <= filterBar.clientWidth + 1, 'Filter bar overflows horizontally');
+
+    // Mock chrome storage + tabs + scripting for interactive persistence & mode-override verification.
+    const store = {};
+    const appliedRecipes = [];
+    const activeTab = { id: 99, url: 'https://www.perplexity.ai/search/demo', status: 'complete' };
+    window.chrome = {
+      tabs: {
+        async query() { return [activeTab]; },
+      },
+      storage: {
+        local: {
+          async get(key) { return key in store ? { [key]: structuredClone(store[key]) } : {}; },
+          async set(obj) { Object.assign(store, structuredClone(obj)); },
+        },
+      },
+      scripting: {
+        async insertCSS() {},
+        async removeCSS() {},
+        async executeScript({ func, args = [] }) {
+          if (!func) return [{ result: undefined }];
+          if (func.name === 'probePageRuntime') return [{ result: { active: false, hasMount: true, activePreset: null } }];
+          if (func.name === 'mountPageRecipe') {
+            appliedRecipes.push(structuredClone(args[0]));
+            return [{ result: { ok: true, missingMount: false, active: true } }];
+          }
+          if (func.name === 'unmountPageRuntime') return [{ result: { hadRuntime: true, active: false } }];
+          return [{ result: undefined }];
+        },
+      },
+    };
+
+    // Live search by EN title, ZH title, mood, and ID; '/' focuses and 'Esc' clears.
+    const search = document.getElementById('theme-search');
+    document.body.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }));
+    check(document.activeElement === search, 'Pressing / should focus search input');
+
+    search.value = '京都';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    check(document.querySelectorAll('.theme-item').length === 1, 'ZH title search should match 1 theme');
+    check(document.querySelector('.theme-item').dataset.themeId === 'kyoto-autumn', 'ZH search should match kyoto-autumn');
+    check(document.getElementById('theme-count').textContent === '1 / 20', 'Count should show 1 / 20');
+    check(document.getElementById('search-clear').hidden === false, 'Search clear button should be visible');
+
+    search.value = 'whale-fall';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    check(document.querySelectorAll('.theme-item').length === 1, 'ID search should match whale-fall');
+
+    search.value = 'neon';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    check(document.querySelectorAll('.theme-item').length >= 4, 'Mood search for neon should match neon themes');
+
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    check(search.value === '' && document.querySelectorAll('.theme-item').length === 20, 'Esc should clear search and restore all 20 themes');
+
+    // Category filter pills.
+    const clickFilter = id => document.querySelector('.filter-pill[data-filter="' + id + '"]').click();
+    clickFilter('pinned');
+    check(document.querySelectorAll('.theme-item').length === 0 && Boolean(document.querySelector('.empty-reset-btn')), 'Empty pinned filter should render empty state');
+    document.querySelector('.empty-reset-btn').click();
+    check(document.querySelectorAll('.theme-item').length === 20, 'Empty reset button should restore All');
+
+    clickFilter('dark');
+    const darkCount = document.querySelectorAll('.theme-item').length;
+    clickFilter('light');
+    const lightCount = document.querySelectorAll('.theme-item').length;
+    check(darkCount === 14 && lightCount === 6 && darkCount + lightCount === 20, 'Dark (14) + Light (6) should partition all 20 themes');
+
+    clickFilter('atmospheric');
+    const atmoCount = document.querySelectorAll('.theme-item').length;
+    check(atmoCount >= 14, 'Atmospheric filter should return scenic themes');
+
+    clickFilter('minimal');
+    const minimalCount = document.querySelectorAll('.theme-item').length;
+    check(minimalCount >= 3 && minimalCount < 10, 'Minimal filter should return calm minimal themes');
+
+    clickFilter('all');
+
+    // Pinning floats themes to the top and persists in chrome.storage.local.
+    document.querySelector('.theme-pin[data-pin-id="kyoto-autumn"]').click();
+    await tick();
+    document.querySelector('.theme-pin[data-pin-id="retro-arcade-pop"]').click();
+    await tick();
+    const orderedIds = [...document.querySelectorAll('.theme-item')].map(el => el.dataset.themeId);
+    check(orderedIds[0] === 'kyoto-autumn' && orderedIds[1] === 'retro-arcade-pop', 'Pinned themes should float to top, got ' + orderedIds.slice(0, 3).join(','));
+    check(document.getElementById('pinned-count').textContent === '2', 'Pinned badge should show 2');
+    check(JSON.stringify(store.agentBubblesExtensionState.pinnedThemes) === JSON.stringify(['kyoto-autumn', 'retro-arcade-pop']), 'Pinned themes should persist in chrome.storage.local');
+
+    clickFilter('pinned');
+    check(document.querySelectorAll('.theme-item').length === 2, 'Pinned tab should list exactly 2 themes');
+    clickFilter('all');
+
+    // Keyboard navigation from search into grid + ArrowRight + 'p' pin toggle.
+    search.focus();
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    check(document.activeElement?.classList.contains('theme-item'), 'ArrowDown from search should focus first theme item');
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    check(document.activeElement?.dataset.themeId === 'retro-arcade-pop', 'ArrowRight should move selection to second visible card');
+
+    // Quick Mode override: persists and passes overridden mode on Apply, plus live-reapplies while active.
+    document.querySelector('.mode-btn[data-mode="light"]').click();
+    await tick();
+    check(store.agentBubblesExtensionState.modeOverride === 'light', 'modeOverride should persist as light');
+
+    // Enable apply button as if on supported Perplexity tab and apply.
+    const applyBtn = document.getElementById('apply-btn');
+    applyBtn.disabled = false;
+    applyBtn.click();
+    await tick();
+    check(appliedRecipes.length === 1 && appliedRecipes[0].mode === 'light', 'Apply should forward modeOverride=light');
+
+    // Switching Quick Mode while active should immediately live-reapply with dark mode.
+    document.querySelector('.mode-btn[data-mode="dark"]').click();
+    await tick();
+    check(appliedRecipes.length === 2 && appliedRecipes[1].mode === 'dark', 'Toggling Quick Mode while active should live-reapply mode=dark');
+
+    return { ok: true, darkCount, lightCount, atmoCount, minimalCount };
+  })()`);
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(errors, []);
 });

@@ -12,6 +12,7 @@ const chatGptFixtureUrl = new URL('./fixtures/browser-chatgpt.html', import.meta
 const geminiFixtureUrl = new URL('./fixtures/browser-gemini.html', import.meta.url).href;
 const claudeFixtureUrl = new URL('./fixtures/browser-claude.html', import.meta.url).href;
 const deepSeekFixtureUrl = new URL('./fixtures/browser-deepseek.html', import.meta.url).href;
+const perplexityFixtureUrl = new URL('./fixtures/browser-perplexity.html', import.meta.url).href;
 
 const testRecipe = {
   basePreset: 'qq-chibi',
@@ -99,12 +100,14 @@ test('inline-bundle emits strict classic browser extension fragment without addi
   assert.ok(browserBundle.includes('https://gemini.google.com'));
   assert.ok(browserBundle.includes('https://claude.ai'));
   assert.ok(browserBundle.includes('https://chat.deepseek.com'));
+  assert.ok(browserBundle.includes('https://www.perplexity.ai'));
   assert.ok(browserBundle.includes('canAttach'));
 
   const defaultGeneric = bundleRuntime({ target: 'generic', bundleAllModules: true });
   assert.equal(defaultGeneric.includes('https://chatgpt.com'), false);
   assert.equal(defaultGeneric.includes('https://claude.ai'), false);
   assert.equal(defaultGeneric.includes('https://chat.deepseek.com'), false);
+  assert.equal(defaultGeneric.includes('https://www.perplexity.ai'), false);
   assert.match(defaultGeneric, /\nconst attachRuntime = abModule\d+\.attachRuntime;$/);
 
   assert.doesNotThrow(() => new Function(`
@@ -160,17 +163,24 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
     'http://gemini.google.com/',
     'http://claude.ai/',
     'http://chat.deepseek.com/',
+    'http://www.perplexity.ai/',
     'https://chatgpt.com:8443/',
     'https://gemini.google.com:8443/',
     'https://claude.ai:8443/',
     'https://chat.deepseek.com:8443/',
+    'https://www.perplexity.ai:8443/',
     'https://sub.chatgpt.com/',
     'https://docs.claude.ai/',
     'https://deepseek.com/',
     'https://platform.deepseek.com/',
+    'https://perplexity.ai/',
+    'https://labs.perplexity.ai/',
+    'https://docs.perplexity.ai/',
+    'https://sub.www.perplexity.ai/',
     'https://chatgpt.com.evil.com/',
     'https://claude.ai.evil.com/',
     'https://chat.deepseek.com.evil.com/',
+    'https://www.perplexity.ai.evil.com/',
     'https://evil-chatgpt.com/',
     'https://chat.openai.com/',
     'https://aistudio.google.com/',
@@ -178,6 +188,7 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
     'https://user:pass@chatgpt.com/',
     'https://user:pass@claude.ai/',
     'https://user:pass@chat.deepseek.com/',
+    'https://user:pass@www.perplexity.ai/',
     'https://example.com/',
     'file:///tmp/chatgpt.html',
     'about:blank',
@@ -219,6 +230,7 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
       geminiOriginOnChatGptDom: checkWith('https://gemini.google.com/app'),
       claudeOriginOnChatGptDom: checkWith('https://claude.ai/chat/123'),
       deepSeekOriginOnChatGptDom: checkWith('https://chat.deepseek.com/a/chat/s/123'),
+      perplexityOriginOnChatGptDom: checkWith('https://www.perplexity.ai/search/123'),
       rejected: Object.fromEntries(origins.map(o => [o, checkWith(o)])),
     };
   })(${JSON.stringify(rejectedOrigins)}, ${JSON.stringify(browserBundle)})`);
@@ -228,6 +240,7 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
   assert.equal(matrix.geminiOriginOnChatGptDom, false);
   assert.equal(matrix.claudeOriginOnChatGptDom, false);
   assert.equal(matrix.deepSeekOriginOnChatGptDom, false);
+  assert.equal(matrix.perplexityOriginOnChatGptDom, false);
   for (const origin of rejectedOrigins) {
     assert.equal(matrix.rejected[origin], false, 'Expected origin rejection for ' + origin);
   }
@@ -280,6 +293,11 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
       deepSeekLoginPage: testDom('https://chat.deepseek.com/sign_in', '<main><form><input type="email"><input type="password"><button>Sign in</button></form></main>'),
       deepSeekStrayMessageNotice: testDom('https://chat.deepseek.com/sign_in', '<main><div class="ds-message">Please sign in to continue</div></main>'),
       deepSeekBareTextarea: testDom('https://chat.deepseek.com/settings', '<main><textarea class="ds-scroll-area" style="height:40px"></textarea></main>'),
+      perplexityLoginPage: testDom('https://www.perplexity.ai/login', '<main><form><input type="email"><input type="password"><button>Sign in</button></form></main>'),
+      perplexityAuthFormWithAskInput: testDom('https://www.perplexity.ai/login', '<main><form><input type="password"><textarea id="ask-input" style="height:40px"></textarea></form></main>'),
+      perplexityAboutProse: testDom('https://www.perplexity.ai/about', '<main><div class="prose"><h1>About Perplexity</h1><p>Marketing copy</p></div></main>'),
+      perplexityBareAskInput: testDom('https://www.perplexity.ai/settings', '<main><textarea id="ask-input" style="height:40px"></textarea></main>'),
+      perplexitySidebarOnly: testDom('https://www.perplexity.ai/search/1', '<aside><div data-testid="answer-section"><div class="prose"><p>Sidebar snippet</p></div></div></aside>'),
     };
   })(${JSON.stringify(browserBundle)})`);
 
@@ -887,5 +905,203 @@ test('DeepSeek locates its composer by structure when there is no form or stable
     return [...state, editor.value, card.hasAttribute('data-ab-role')];
   })()`);
   assert.deepEqual(result, [true, 'composer', false, 'Unsent draft', false]);
+  assert.deepEqual(errors, []);
+});
+
+test('Perplexity adapter tags wrappers safely, reacts to SPA mutations, preserves typing, cleans up and reapplies', {
+  ...browserRequired,
+  timeout: 60_000,
+}, async t => {
+  const { evaluate, errors } = await openTestPage(t, perplexityFixtureUrl);
+  const mountHelper = buildExtensionMountHelper('https://www.perplexity.ai', '/search/http3-tail-latency');
+
+  const result = await evaluate(`(async () => {
+    const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+    const wait = async (pred, msg) => {
+      for (let i = 0; i < 80; i++) {
+        if (pred()) return;
+        await new Promise(r => setTimeout(r, 25));
+      }
+      throw new Error(msg);
+    };
+
+    const subMount = ${mountHelper}(
+      'https://www.perplexity.ai/search/http3-tail-latency',
+      true,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on www.perplexity.ai must be refused');
+
+    const crossHost = ${mountHelper}(
+      'https://chatgpt.com/c/1',
+      false,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(crossHost.mounted === false, 'ChatGPT origin on Perplexity DOM must be refused');
+
+    const bareHost = ${mountHelper}(
+      'https://perplexity.ai/search/http3-tail-latency',
+      false,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(bareHost.mounted === false, 'Bare perplexity.ai without www must be refused');
+
+    const mount = ${mountHelper}(
+      'https://www.perplexity.ai/search/http3-tail-latency',
+      false,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(mount.mounted === true && Boolean(window.__AGENT_BUBBLES__), 'Expected Perplexity mount to succeed');
+
+    const root = document.documentElement;
+    const composer = document.getElementById('pplx-composer');
+    const editor = document.getElementById('ask-input');
+    const userBubble = document.getElementById('pplx-user-1');
+    const assistantProse = document.getElementById('pplx-assistant-1');
+
+    check(composer.dataset.abRole === 'composer', 'Expected Perplexity composer wrapper to be tagged');
+    check(!editor.dataset.abRole, 'Perplexity #ask-input must never be tagged directly');
+    check(!editor.querySelector('[data-ab-managed]'), 'Perplexity editor must never receive managed children');
+    check(userBubble.dataset.abRole === 'user', 'Expected Perplexity user query to be tagged');
+    check(assistantProse.dataset.abRole === 'assistant' && assistantProse.dataset.abLiveTurn === 'true', 'Expected Perplexity answer prose to be tagged and live');
+    check(document.querySelectorAll('[data-ab-role="user"]').length === 1, 'Expected 1 Perplexity user role');
+    check(document.querySelectorAll('[data-ab-role="assistant"]').length === 1, 'Expected 1 Perplexity assistant role');
+    check(document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Expected 1 Perplexity composer role');
+
+    for (const id of [
+      'pplx-nav-query', 'pplx-nav-answer', 'pplx-nav-prose',
+      'pplx-sources', 'pplx-sources-prose', 'pplx-steps', 'pplx-steps-prose',
+      'pplx-nested-prose', 'pplx-code-widget', 'pplx-feedback',
+      'pplx-related', 'pplx-related-prose',
+      'pplx-hidden-answer', 'pplx-hidden-prose',
+      'pplx-dialog-answer', 'pplx-dialog-prose', 'pplx-dialog-composer',
+    ]) {
+      check(!document.getElementById(id).dataset.abRole, 'Excluded Perplexity node must not be tagged: ' + id);
+    }
+
+    check(root.dataset.abPersona === 'gemini', 'Expected default gemini persona fallback for Sonar, got ' + root.dataset.abPersona);
+    check(root.dataset.abMode === 'dark', 'Expected dark mode from data-color-scheme, got ' + root.dataset.abMode);
+    check(root.dataset.abStatus === 'idle', 'Expected initial idle status, got ' + root.dataset.abStatus);
+    const mascotImg = composer.querySelector(':scope > [data-ab-slot="mascot"] img');
+    check(mascotImg && mascotImg.src.startsWith('data:image/'), 'Expected builtin avatar in Perplexity composer mascot');
+
+    editor.value = 'What about QUIC connection migration?';
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, data: '?' }));
+    check(editor.value === 'What about QUIC connection migration?', 'Perplexity editor disrupted during typing');
+    check(Boolean(composer.querySelector(':scope > [data-ab-slot="typing-fx"] i')), 'Expected Perplexity typing FX particles');
+
+    // Inline query edit untags user query without spawning a second composer.
+    const editBox = document.createElement('textarea');
+    editBox.style.width = '200px';
+    editBox.style.height = '40px';
+    document.getElementById('pplx-query-turn-1').append(editBox);
+    await wait(() => !userBubble.dataset.abRole && document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Perplexity inline edit should untag query without adding composer');
+    editBox.remove();
+    await wait(() => userBubble.dataset.abRole === 'user', 'Exiting Perplexity inline edit should re-tag query');
+
+    // SPA mutation: follow-up turn with Claude model label and streaming state.
+    const thread = document.getElementById('pplx-thread');
+    const turn2 = document.createElement('article');
+    turn2.dataset.testid = 'thread-turn-2';
+    turn2.innerHTML = '<div data-testid="user-query" id="pplx-query-turn-2"><span data-testid="query-text" id="pplx-user-2">How does QUIC connection migration work?</span></div>'
+      + '<div data-testid="answer-section" data-model="claude-3-7-sonnet" data-is-streaming="true" id="pplx-answer-2">'
+      + '<div data-testid="answer-prose" class="prose" id="pplx-assistant-2"><p>QUIC identifies connections by a Connection ID independent of IP and port, so clients survive Wi-Fi to cellular switches smoothly.</p></div>'
+      + '</div>';
+    thread.append(turn2);
+    await wait(() => document.getElementById('pplx-user-2')?.dataset.abRole === 'user'
+      && document.getElementById('pplx-assistant-2')?.dataset.abRole === 'assistant'
+      && document.getElementById('pplx-assistant-2')?.dataset.abLiveTurn === 'true'
+      && document.getElementById('pplx-assistant-2')?.dataset.abTurnPersona === 'claude'
+      && !assistantProse.dataset.abLiveTurn
+      && root.dataset.abStatus === 'thinking', 'Perplexity SPA streaming turn did not tag, route persona, or set thinking');
+
+    document.getElementById('pplx-answer-2').setAttribute('data-is-streaming', 'false');
+    await wait(() => root.dataset.abStatus === 'done', 'Clearing Perplexity data-is-streaming did not set done');
+
+    // Stop button triggers thinking -> done.
+    const stopBtn = document.createElement('button');
+    stopBtn.type = 'button';
+    stopBtn.dataset.testid = 'stop-generating-button';
+    stopBtn.setAttribute('aria-label', 'Stop generating');
+    stopBtn.textContent = 'Stop';
+    document.querySelector('#pplx-composer .composer-actions').append(stopBtn);
+    await wait(() => root.dataset.abStatus === 'thinking', 'Perplexity stop button did not set thinking');
+    stopBtn.remove();
+    await wait(() => root.dataset.abStatus === 'done', 'Removing Perplexity stop button did not set done');
+
+    // Error banner triggers error -> idle recovery.
+    const errBanner = document.createElement('div');
+    errBanner.dataset.testid = 'answer-error';
+    errBanner.textContent = 'Rate limit exceeded';
+    document.getElementById('pplx-main').append(errBanner);
+    await wait(() => root.dataset.abStatus === 'error', 'Perplexity error banner did not set error');
+    errBanner.remove();
+    await wait(() => root.dataset.abStatus === 'idle', 'Removing Perplexity error banner did not recover');
+
+    // Open dialog quiets composer and excludes dialog nodes.
+    const dlg = document.getElementById('pplx-dialog');
+    dlg.hidden = false;
+    await wait(() => composer.dataset.abComposerQuiet === 'true' && !composer.querySelector(':scope > [data-ab-slot="mascot"]'), 'Open Perplexity dialog did not quiet composer');
+    check(!document.getElementById('pplx-dialog-prose').dataset.abRole && !document.getElementById('pplx-dialog-composer').dataset.abRole, 'Open Perplexity dialog nodes must not be tagged');
+    dlg.hidden = true;
+    await wait(() => Boolean(composer.querySelector(':scope > [data-ab-slot="mascot"]')), 'Closing Perplexity dialog did not restore mascot');
+
+    // Theme mode toggle: dark -> light, and explicit mode override.
+    root.setAttribute('data-color-scheme', 'light');
+    await wait(() => root.dataset.abMode === 'light', 'Did not follow Perplexity light color-scheme toggle');
+
+    const forcedDark = mount.mountWith({ ...${JSON.stringify(testRecipe)}, basePreset: 'cyber-neon', mode: 'dark' });
+    check(forcedDark === true && root.dataset.abSkin === 'cyber-neon' && root.dataset.abMode === 'dark', 'Perplexity explicit dark mode override failed');
+    check(composer.querySelectorAll(':scope > [data-ab-slot="mascot"]').length === 1, 'Perplexity reapply duplicated mascot');
+
+    // Destroy cleanup & reapply after destroy.
+    window.__AGENT_BUBBLES__.destroy();
+    check(window.__AGENT_BUBBLES__ === undefined, 'Perplexity destroy() did not delete handle');
+    check(document.querySelectorAll('[data-ab-managed="true"], [data-ab-role], [data-ab-skin]').length === 0, 'Perplexity destroy() left artifacts');
+    check(editor.value === 'What about QUIC connection migration?', 'Perplexity destroy() altered editor value');
+
+    check(mount.mountWith(${JSON.stringify(testRecipe)}) === true, 'Perplexity reapply after destroy failed');
+    window.__AGENT_BUBBLES__.destroy();
+    return { ok: true };
+  })()`);
+
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(errors, []);
+});
+
+test('Perplexity locates Lexical contenteditable composer safely without touching editor DOM', browserRequired, async t => {
+  const { evaluate, errors } = await openTestPage(t, perplexityFixtureUrl);
+  const result = await evaluate(`(() => {
+    document.body.innerHTML = '<main><div id="lexical-card">' +
+      '<div id="ask-input" data-lexical-editor="true" contenteditable="true" style="min-height:36px">Draft lexical query</div>' +
+      '<div><button type="button" aria-label="Submit">Ask</button></div></div></main>';
+    const mount = ${buildExtensionMountHelper('https://www.perplexity.ai')}(
+      'https://www.perplexity.ai/', false, ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)}, ${JSON.stringify(testRecipe)}, {}
+    );
+    const card = document.getElementById('lexical-card');
+    const editor = document.getElementById('ask-input');
+    const state = [
+      mount.mounted,
+      card.dataset.abRole,
+      editor.hasAttribute('data-ab-role'),
+      Boolean(editor.querySelector('[data-ab-managed]')),
+    ];
+    window.__AGENT_BUBBLES__.destroy();
+    return [...state, editor.textContent, card.hasAttribute('data-ab-role')];
+  })()`);
+  assert.deepEqual(result, [true, 'composer', false, false, 'Draft lexical query', false]);
   assert.deepEqual(errors, []);
 });

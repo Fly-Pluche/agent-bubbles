@@ -17,6 +17,8 @@ import {
 } from './recipe-import.mjs';
 
 const CUSTOM_THEME_ID = '__custom__';
+const FILTER_IDS = Object.freeze(['all', 'pinned', 'dark', 'light', 'atmospheric', 'minimal']);
+const MODE_IDS = Object.freeze(['auto', 'dark', 'light']);
 const CATALOG_BY_ID = new Map(THEMES.map(theme => [theme.id, theme]));
 const AVATAR_BY_PERSONA = new Map();
 for (const theme of THEMES) {
@@ -24,6 +26,29 @@ for (const theme of THEMES) {
     AVATAR_BY_PERSONA.set(theme.previewPersona, theme.avatar);
   }
 }
+
+const SEARCH_INDEX = new Map(THEMES.map(theme => {
+  const enTags = (theme.tags || []).map(tag => getCopy('en').tags[tag] || tag);
+  const zhTags = (theme.tags || []).map(tag => getCopy('zh').tags[tag] || tag);
+  const modeTerms = theme.previewMode === 'light'
+    ? ['light', '浅色', 'bright', 'day']
+    : ['dark', '深色', 'night'];
+  const tokens = [
+    theme.id,
+    theme.slug,
+    theme.title,
+    theme.titleZh,
+    theme.previewPersona,
+    theme.recipe?.basePreset,
+    theme.recipe?.backdrop?.effect,
+    theme.recipe?.typingFx?.effect,
+    ...(theme.tags || []),
+    ...enTags,
+    ...zhTags,
+    ...modeTerms,
+  ].filter(Boolean).join(' ').toLowerCase();
+  return [theme.id, tokens];
+}));
 
 const dom = {
   appTitle: document.getElementById('app-title'),
@@ -36,6 +61,7 @@ const dom = {
   heroScene: document.getElementById('hero-scene'),
   heroCompanion: document.getElementById('hero-companion'),
   heroMascot: document.getElementById('hero-mascot'),
+  heroPinBtn: document.getElementById('hero-pin-btn'),
   selectedLabel: document.getElementById('selected-label'),
   selectedName: document.getElementById('selected-name'),
   previewUser: document.getElementById('preview-user'),
@@ -43,6 +69,9 @@ const dom = {
   heroTags: document.getElementById('hero-tags'),
   applyBtn: document.getElementById('apply-btn'),
   removeBtn: document.getElementById('remove-btn'),
+  modeLabel: document.getElementById('mode-label'),
+  modeSwitch: document.getElementById('mode-switch'),
+  modeButtons: [...document.querySelectorAll('.mode-btn')],
   customSlot: document.getElementById('custom-slot'),
   customCard: document.getElementById('custom-card'),
   customChip: document.getElementById('custom-chip'),
@@ -51,6 +80,12 @@ const dom = {
   customClear: document.getElementById('custom-clear'),
   themeListTitle: document.getElementById('theme-list-title'),
   themeCount: document.getElementById('theme-count'),
+  searchInput: document.getElementById('theme-search'),
+  searchKbd: document.getElementById('search-kbd'),
+  searchClear: document.getElementById('search-clear'),
+  filterBar: document.getElementById('filter-bar'),
+  filterButtons: [...document.querySelectorAll('.filter-pill')],
+  pinnedCount: document.getElementById('pinned-count'),
   themeGrid: document.getElementById('theme-grid'),
   importFeedback: document.getElementById('import-feedback'),
   importBtn: document.getElementById('import-btn'),
@@ -62,6 +97,10 @@ const ui = {
   lang: detectLang(globalThis.navigator?.language),
   selectedId: THEMES[0]?.id ?? '',
   customEntry: null,
+  pinnedThemes: [],
+  modeOverride: 'auto',
+  activeFilter: 'all',
+  searchQuery: '',
   tab: null,
   tabState: { status: 'checking', active: false, tabInfo: { supported: false, hostLabel: null } },
   busy: null,
@@ -102,6 +141,56 @@ function contrastInk(bgHex) {
 
 function mutedInk(bgHex) {
   return contrastInk(bgHex) === '#111622' ? 'rgba(17, 22, 34, 0.76)' : 'rgba(247, 249, 255, 0.82)';
+}
+
+function isPinned(id) {
+  return ui.pinnedThemes.includes(id);
+}
+
+function isAtmosphericTheme(theme) {
+  return Boolean(theme.scene) || Boolean(theme.recipe?.backdrop?.effect && theme.recipe.backdrop.effect !== 'none');
+}
+
+function isMinimalTheme(theme) {
+  return Boolean(theme.tags?.includes('minimal'))
+    || (theme.recipe?.backdrop?.effect === 'none' && theme.recipe?.typingFx?.effect === 'none');
+}
+
+function matchesFilter(theme, filterId, pinnedSet) {
+  switch (filterId) {
+    case 'pinned':
+      return pinnedSet.has(theme.id);
+    case 'dark':
+      return theme.previewMode === 'dark';
+    case 'light':
+      return theme.previewMode === 'light';
+    case 'atmospheric':
+      return isAtmosphericTheme(theme);
+    case 'minimal':
+      return isMinimalTheme(theme);
+    default:
+      return true;
+  }
+}
+
+function matchesSearch(theme, terms) {
+  if (!terms.length) return true;
+  const haystack = SEARCH_INDEX.get(theme.id) || '';
+  return terms.every(term => haystack.includes(term));
+}
+
+function getVisibleThemes() {
+  const pinnedSet = new Set(ui.pinnedThemes);
+  const terms = ui.searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matched = THEMES.filter(theme => matchesFilter(theme, ui.activeFilter, pinnedSet) && matchesSearch(theme, terms));
+  if (ui.activeFilter === 'pinned' || !pinnedSet.size) return matched;
+  const pinnedFirst = [];
+  const rest = [];
+  for (const theme of matched) {
+    if (pinnedSet.has(theme.id)) pinnedFirst.push(theme);
+    else rest.push(theme);
+  }
+  return [...pinnedFirst, ...rest];
 }
 
 function resolveCustomVisuals(recipe) {
@@ -246,6 +335,18 @@ function renderHero() {
     dom.heroCompanion.hidden = true;
   }
 
+  if (item.isCustom) {
+    dom.heroPinBtn.hidden = true;
+  } else {
+    const pinned = isPinned(item.id);
+    const label = themeDisplayName(item);
+    dom.heroPinBtn.hidden = false;
+    dom.heroPinBtn.setAttribute('aria-pressed', String(pinned));
+    dom.heroPinBtn.setAttribute('aria-label', pinned ? copy.unpinTheme(label) : copy.pinTheme(label));
+    dom.heroPinBtn.title = pinned ? copy.unpinTheme(label) : copy.pinTheme(label);
+    dom.heroPinBtn.textContent = pinned ? '★' : '☆';
+  }
+
   // Style primary Apply button with the selected theme's real accent while guaranteeing readable ink.
   dom.applyBtn.style.setProperty('--btn-bg', sw2);
   dom.applyBtn.style.setProperty('--btn-ink', contrastInk(sw2));
@@ -283,6 +384,49 @@ function renderActions() {
   dom.removeBtn.textContent = ui.busy === 'remove' ? copy.removing : copy.remove;
 }
 
+function renderModeSwitch() {
+  const copy = getCopy(ui.lang);
+  dom.modeLabel.textContent = copy.modeLabel;
+  dom.modeSwitch.setAttribute('aria-label', copy.modeGroupAria);
+  for (const btn of dom.modeButtons) {
+    const mode = btn.dataset.mode;
+    const checked = mode === ui.modeOverride;
+    btn.textContent = copy.modes[mode] || mode;
+    btn.setAttribute('aria-checked', String(checked));
+    btn.tabIndex = checked ? 0 : -1;
+  }
+}
+
+function renderSearchControls() {
+  const copy = getCopy(ui.lang);
+  dom.searchInput.placeholder = copy.searchPlaceholder;
+  dom.searchInput.setAttribute('aria-label', copy.searchAria);
+  dom.searchClear.setAttribute('aria-label', copy.searchClearAria);
+  const hasQuery = ui.searchQuery.length > 0;
+  dom.searchClear.hidden = !hasQuery;
+  dom.searchKbd.hidden = hasQuery;
+}
+
+function renderFilters() {
+  const copy = getCopy(ui.lang);
+  dom.filterBar.setAttribute('aria-label', copy.filterBarAria);
+  const pinnedTotal = ui.pinnedThemes.filter(id => CATALOG_BY_ID.has(id)).length;
+  for (const btn of dom.filterButtons) {
+    const id = btn.dataset.filter;
+    const checked = id === ui.activeFilter;
+    btn.setAttribute('aria-checked', String(checked));
+    btn.tabIndex = checked ? 0 : -1;
+    if (id === 'pinned') {
+      const labelSpan = btn.querySelector('.filter-label');
+      if (labelSpan) labelSpan.textContent = copy.filters.pinned;
+      dom.pinnedCount.textContent = String(pinnedTotal);
+      dom.pinnedCount.hidden = pinnedTotal === 0;
+    } else {
+      btn.textContent = copy.filters[id] || id;
+    }
+  }
+}
+
 function renderCustomSlot() {
   const copy = getCopy(ui.lang);
   if (!ui.customEntry?.recipe) {
@@ -303,24 +447,57 @@ function renderCustomSlot() {
 
 function renderCatalog() {
   const copy = getCopy(ui.lang);
+  const visible = getVisibleThemes();
+  const isFiltered = ui.activeFilter !== 'all' || ui.searchQuery.trim().length > 0;
+
   dom.themeListTitle.textContent = copy.themeListTitle;
-  dom.themeCount.textContent = String(THEMES.length);
+  dom.themeCount.textContent = isFiltered
+    ? copy.themeCountFiltered(visible.length, THEMES.length)
+    : String(THEMES.length);
   dom.themeGrid.setAttribute('aria-label', copy.themeListAria);
 
-  const selectedInCatalog = CATALOG_BY_ID.has(ui.selectedId);
+  if (!visible.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    const text = document.createElement('p');
+    text.className = 'empty-text';
+    text.textContent = ui.activeFilter === 'pinned' && !ui.searchQuery.trim()
+      ? copy.emptyPinned
+      : copy.emptySearch;
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'empty-reset-btn';
+    resetBtn.textContent = ui.activeFilter === 'pinned' && !ui.searchQuery.trim()
+      ? copy.showAllThemes
+      : copy.resetFilters;
+    empty.append(text, resetBtn);
+    dom.themeGrid.replaceChildren(empty);
+    return;
+  }
+
+  const selectedVisible = visible.some(theme => theme.id === ui.selectedId);
   const fragment = document.createDocumentFragment();
-  THEMES.forEach((theme, index) => {
+  visible.forEach((theme, index) => {
     const selected = ui.selectedId === theme.id;
+    const pinned = isPinned(theme.id);
+    const displayName = themeDisplayName(theme);
+
+    const card = document.createElement('div');
+    card.className = 'theme-card';
+    card.dataset.themeId = theme.id;
+    card.dataset.selected = String(selected);
+    card.dataset.pinned = String(pinned);
+    card.style.setProperty('--item-sw-0', theme.swatches[0]);
+    card.style.setProperty('--item-sw-1', theme.swatches[1]);
+    card.style.setProperty('--item-sw-2', theme.swatches[2]);
+
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'theme-item';
     btn.role = 'radio';
     btn.dataset.themeId = theme.id;
     btn.setAttribute('aria-checked', String(selected));
-    btn.tabIndex = selected || (!selectedInCatalog && index === 0) ? 0 : -1;
-    btn.style.setProperty('--item-sw-0', theme.swatches[0]);
-    btn.style.setProperty('--item-sw-1', theme.swatches[1]);
-    btn.style.setProperty('--item-sw-2', theme.swatches[2]);
+    btn.tabIndex = selected || (!selectedVisible && index === 0) ? 0 : -1;
 
     const chip = document.createElement('span');
     chip.className = 'theme-chip';
@@ -334,7 +511,7 @@ function renderCatalog() {
 
     const label = document.createElement('span');
     label.className = 'theme-label';
-    label.textContent = themeDisplayName(theme);
+    label.textContent = displayName;
 
     const check = document.createElement('span');
     check.className = 'theme-check';
@@ -342,7 +519,18 @@ function renderCatalog() {
     check.textContent = '✓';
 
     btn.append(chip, label, check);
-    fragment.append(btn);
+
+    const pinBtn = document.createElement('button');
+    pinBtn.type = 'button';
+    pinBtn.className = 'theme-pin';
+    pinBtn.dataset.pinId = theme.id;
+    pinBtn.setAttribute('aria-pressed', String(pinned));
+    pinBtn.setAttribute('aria-label', pinned ? copy.unpinTheme(displayName) : copy.pinTheme(displayName));
+    pinBtn.title = pinned ? copy.unpinTheme(displayName) : copy.pinTheme(displayName);
+    pinBtn.textContent = pinned ? '★' : '☆';
+
+    card.append(btn, pinBtn);
+    fragment.append(card);
   });
   dom.themeGrid.replaceChildren(fragment);
 }
@@ -376,7 +564,10 @@ function renderAll() {
   renderStatus();
   renderHero();
   renderActions();
+  renderModeSwitch();
   renderCustomSlot();
+  renderSearchControls();
+  renderFilters();
   renderCatalog();
   renderImportFeedback();
 }
@@ -392,6 +583,92 @@ async function selectTheme(id) {
   await saveState(globalThis.chrome, { selectedThemeId: id });
 }
 
+async function togglePin(id, restoreFocusSelector = null) {
+  if (!CATALOG_BY_ID.has(id)) return;
+  const exists = ui.pinnedThemes.includes(id);
+  ui.pinnedThemes = exists
+    ? ui.pinnedThemes.filter(item => item !== id)
+    : [...ui.pinnedThemes, id];
+  renderHero();
+  renderFilters();
+  renderCatalog();
+  if (restoreFocusSelector) {
+    const target = dom.themeGrid.querySelector(restoreFocusSelector)
+      || dom.themeGrid.querySelector('.theme-item, .empty-reset-btn');
+    target?.focus();
+  }
+  await saveState(globalThis.chrome, { pinnedThemes: ui.pinnedThemes });
+}
+
+function setFilter(nextFilter) {
+  if (!FILTER_IDS.includes(nextFilter) || nextFilter === ui.activeFilter) return;
+  ui.activeFilter = nextFilter;
+  renderFilters();
+  renderCatalog();
+}
+
+function resetFiltersAndSearch({ focusSearch = false } = {}) {
+  ui.searchQuery = '';
+  ui.activeFilter = 'all';
+  dom.searchInput.value = '';
+  renderSearchControls();
+  renderFilters();
+  renderCatalog();
+  if (focusSearch) dom.searchInput.focus();
+}
+
+async function runApply() {
+  if (ui.busy) return;
+  const selection = currentSelection();
+  ui.busy = 'apply';
+  ui.importNotice = null;
+  renderActions();
+  renderImportFeedback();
+  try {
+    const tab = await getActiveTab(globalThis.chrome) ?? ui.tab;
+    ui.tab = tab;
+    const result = await applyThemeToTab(globalThis.chrome, tab, selection.recipe, {
+      themeId: selection.id,
+      modeOverride: ui.modeOverride,
+    });
+    ui.tabState = {
+      status: result.status,
+      active: result.ok && result.status === 'active',
+      tabInfo: result.tabInfo,
+      error: result.error,
+    };
+  } finally {
+    ui.busy = null;
+    renderStatus();
+    renderActions();
+  }
+}
+
+async function setModeOverride(nextMode) {
+  if (!MODE_IDS.includes(nextMode) || nextMode === ui.modeOverride) return;
+  ui.modeOverride = nextMode;
+  renderModeSwitch();
+  await saveState(globalThis.chrome, { modeOverride: nextMode });
+  if (ui.tabState.active && ui.tabState.tabInfo?.supported && !ui.busy) {
+    await runApply();
+  }
+}
+
+function handleHorizontalRadioKeydown(event, buttons, onSelect) {
+  const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
+  if (!keys.includes(event.key)) return;
+  const current = buttons.indexOf(document.activeElement);
+  if (current < 0) return;
+  event.preventDefault();
+  let next = current;
+  if (event.key === 'ArrowRight') next = (current + 1) % buttons.length;
+  else if (event.key === 'ArrowLeft') next = (current - 1 + buttons.length) % buttons.length;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = buttons.length - 1;
+  onSelect(buttons[next]);
+  buttons[next].focus();
+}
+
 dom.langSwitch.addEventListener('click', async event => {
   const btn = event.target.closest('.lang-btn');
   if (!btn) return;
@@ -403,18 +680,136 @@ dom.langSwitch.addEventListener('click', async event => {
   await saveState(globalThis.chrome, { lang: next });
 });
 
+dom.heroPinBtn.addEventListener('click', () => {
+  if (ui.selectedId !== CUSTOM_THEME_ID && CATALOG_BY_ID.has(ui.selectedId)) {
+    togglePin(ui.selectedId);
+  }
+});
+
+dom.modeSwitch.addEventListener('click', event => {
+  const btn = event.target.closest('.mode-btn');
+  if (!btn) return;
+  setModeOverride(btn.dataset.mode);
+});
+
+dom.modeSwitch.addEventListener('keydown', event => {
+  handleHorizontalRadioKeydown(event, dom.modeButtons, btn => setModeOverride(btn.dataset.mode));
+});
+
+dom.searchInput.addEventListener('input', () => {
+  ui.searchQuery = dom.searchInput.value;
+  renderSearchControls();
+  renderCatalog();
+});
+
+dom.searchInput.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    if (ui.searchQuery.length > 0) {
+      event.preventDefault();
+      ui.searchQuery = '';
+      dom.searchInput.value = '';
+      renderSearchControls();
+      renderCatalog();
+    } else if (ui.activeFilter !== 'all') {
+      event.preventDefault();
+      setFilter('all');
+    } else {
+      dom.searchInput.blur();
+    }
+    return;
+  }
+  if (event.key === 'ArrowDown') {
+    const first = dom.themeGrid.querySelector('.theme-item');
+    if (first) {
+      event.preventDefault();
+      first.focus();
+    }
+    return;
+  }
+  if (event.key === 'Enter') {
+    const first = dom.themeGrid.querySelector('.theme-item');
+    if (first) {
+      event.preventDefault();
+      const targetId = first.dataset.themeId;
+      selectTheme(targetId);
+      dom.themeGrid.querySelector(`.theme-item[data-theme-id="${CSS.escape(targetId)}"]`)?.focus();
+    }
+  }
+});
+
+dom.searchClear.addEventListener('click', () => {
+  ui.searchQuery = '';
+  dom.searchInput.value = '';
+  renderSearchControls();
+  renderCatalog();
+  dom.searchInput.focus();
+});
+
+dom.filterBar.addEventListener('click', event => {
+  const pill = event.target.closest('.filter-pill');
+  if (!pill) return;
+  setFilter(pill.dataset.filter);
+});
+
+dom.filterBar.addEventListener('keydown', event => {
+  handleHorizontalRadioKeydown(event, dom.filterButtons, btn => setFilter(btn.dataset.filter));
+});
+
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+  const target = event.target;
+  const inTextField = target instanceof HTMLElement && (
+    target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable
+  );
+  if (event.key === '/' && !inTextField) {
+    event.preventDefault();
+    dom.searchInput.focus();
+    dom.searchInput.select();
+    return;
+  }
+  if (event.key === 'Escape' && !inTextField && ui.searchQuery.length > 0) {
+    event.preventDefault();
+    ui.searchQuery = '';
+    dom.searchInput.value = '';
+    renderSearchControls();
+    renderCatalog();
+  }
+});
+
 dom.themeGrid.addEventListener('click', event => {
+  const resetBtn = event.target.closest('.empty-reset-btn');
+  if (resetBtn) {
+    resetFiltersAndSearch();
+    return;
+  }
+  const pinBtn = event.target.closest('.theme-pin');
+  if (pinBtn) {
+    const id = pinBtn.dataset.pinId;
+    const restoreSelector = event.detail === 0 ? `.theme-pin[data-pin-id="${CSS.escape(id)}"]` : null;
+    togglePin(id, restoreSelector);
+    return;
+  }
   const item = event.target.closest('.theme-item');
   if (!item) return;
   selectTheme(item.dataset.themeId);
 });
 
 dom.themeGrid.addEventListener('keydown', event => {
+  const activeItem = document.activeElement?.closest?.('.theme-item');
+  if (!activeItem || !dom.themeGrid.contains(activeItem)) return;
+
+  if ((event.key === 'p' || event.key === 'P') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    const id = activeItem.dataset.themeId;
+    togglePin(id, `.theme-item[data-theme-id="${CSS.escape(id)}"]`);
+    return;
+  }
+
   const keys = ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'];
   if (!keys.includes(event.key)) return;
   const items = [...dom.themeGrid.querySelectorAll('.theme-item')];
   if (!items.length) return;
-  const current = items.indexOf(document.activeElement);
+  const current = items.indexOf(activeItem);
   if (current < 0) return;
   event.preventDefault();
   let next = current;
@@ -426,7 +821,7 @@ dom.themeGrid.addEventListener('keydown', event => {
   else if (event.key === 'End') next = items.length - 1;
   const targetId = items[next].dataset.themeId;
   selectTheme(targetId);
-  dom.themeGrid.querySelector(`[data-theme-id="${CSS.escape(targetId)}"]`)?.focus();
+  dom.themeGrid.querySelector(`.theme-item[data-theme-id="${CSS.escape(targetId)}"]`)?.focus();
 });
 
 dom.customCard.addEventListener('click', () => {
@@ -447,30 +842,8 @@ dom.customClear.addEventListener('click', async () => {
   });
 });
 
-dom.applyBtn.addEventListener('click', async () => {
-  if (ui.busy) return;
-  const selection = currentSelection();
-  ui.busy = 'apply';
-  ui.importNotice = null;
-  renderActions();
-  renderImportFeedback();
-  try {
-    const tab = await getActiveTab(globalThis.chrome) ?? ui.tab;
-    ui.tab = tab;
-    const result = await applyThemeToTab(globalThis.chrome, tab, selection.recipe, {
-      themeId: selection.id,
-    });
-    ui.tabState = {
-      status: result.status,
-      active: result.ok && result.status === 'active',
-      tabInfo: result.tabInfo,
-      error: result.error,
-    };
-  } finally {
-    ui.busy = null;
-    renderStatus();
-    renderActions();
-  }
+dom.applyBtn.addEventListener('click', () => {
+  runApply();
 });
 
 dom.removeBtn.addEventListener('click', async () => {
@@ -530,6 +903,12 @@ dom.importFile.addEventListener('change', async () => {
 async function init() {
   const saved = await loadState(globalThis.chrome);
   if (saved.lang) ui.lang = saved.lang;
+  if (Array.isArray(saved.pinnedThemes)) {
+    ui.pinnedThemes = saved.pinnedThemes.filter(id => CATALOG_BY_ID.has(id));
+  }
+  if (MODE_IDS.includes(saved.modeOverride)) {
+    ui.modeOverride = saved.modeOverride;
+  }
   if (saved.customRecipe?.recipe) {
     // Re-validate persisted custom recipe in case storage was edited externally.
     try {

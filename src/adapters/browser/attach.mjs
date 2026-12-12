@@ -6,6 +6,7 @@ const ALLOWED_ORIGINS = Object.freeze({
   'https://gemini.google.com': 'gemini',
   'https://claude.ai': 'claude',
   'https://chat.deepseek.com': 'deepseek',
+  'https://www.perplexity.ai': 'perplexity',
 });
 
 const STOP_LABEL_RE = /^(?:stop|stop response|stop generating|stop generation|stop streaming|停止|停止回答|停止生成)$/i;
@@ -91,6 +92,61 @@ const DEEPSEEK_COMPOSER_WRAPPERS = [
 ];
 const DEEPSEEK_MSG_SEL = `.ds-message, .ds-markdown, ${DEEPSEEK_USER_MARKER_SEL}, ${DEEPSEEK_ASSISTANT_MARKER_SEL}`;
 const DEEPSEEK_NON_USER_DESCENDANT_SEL = '.ds-markdown, .ds-think-content, .ds-reasoning, details, [role="progressbar"], [data-role="reasoning"], [data-role="thinking"], [data-testid*="think"], [data-testid*="thought"], [data-testid*="reasoning"]';
+
+const PERPLEXITY_USER_SEL = [
+  '[data-testid="user-query"]',
+  '[data-testid="thread-query"]',
+  '[data-testid="query-title"]',
+  '[data-message-role="user"]',
+  '.pplx-query',
+].join(', ');
+const PERPLEXITY_ANSWER_ROOT_SEL = [
+  '[data-testid="answer-section"]',
+  '[data-testid="assistant-message"]',
+  '[data-testid="thread-answer"]',
+  '[data-message-role="assistant"]',
+  '.pplx-answer',
+].join(', ');
+const PERPLEXITY_PROSE_SEL = [
+  '[data-testid="answer-prose"]',
+  '.prose',
+  '.markdown-content',
+  '.markdown',
+  '[data-markdown-root]',
+].join(', ');
+const PERPLEXITY_EXCLUDED_USER_ANCESTOR = [
+  EXCLUDED_MESSAGE_ANCESTOR, 'form',
+  '[data-testid*="source"]', '[data-testid*="citation"]', '.pplx-sources',
+  '[data-testid*="related"]', '.pplx-related',
+].join(', ');
+const PERPLEXITY_EXCLUDED_ASSISTANT_ANCESTOR = [
+  EXCLUDED_MESSAGE_ANCESTOR, 'form', PERPLEXITY_USER_SEL,
+  '[data-testid*="source"]', '[data-testid*="citation"]', '.pplx-sources',
+  '[data-testid*="related"]', '.pplx-related',
+  '[data-testid*="thought"]', '[data-testid*="thinking"]', '[data-testid*="reasoning"]',
+  '[data-testid*="search-steps"]', '[data-testid*="pro-search"]',
+  '[data-testid*="feedback"]', '[data-testid*="action"]', '[data-testid="answer-footer"]',
+  '[data-testid*="copy"]', '[data-testid*="share"]', '[data-testid*="rewrite"]',
+  '[data-testid*="code-block"]', '.code-block', '[data-testid*="media"]',
+].join(', ');
+const PERPLEXITY_EDITOR_SEL = [
+  '#ask-input',
+  '[data-testid="ask-input"]',
+  '[data-testid="follow-up-input"]',
+  '[data-testid="ask-input-container"] textarea',
+  '[data-testid="follow-up-composer"] textarea',
+  '[data-lexical-editor="true"][contenteditable]:not([contenteditable="false"])',
+].join(', ');
+const PERPLEXITY_COMPOSER_WRAPPERS = [
+  '[data-testid="ask-input-container"]',
+  '[data-testid="follow-up-composer"]',
+  '[data-testid="composer"]',
+  '[data-testid="search-bar"]',
+  '[data-testid="prompt-composer"]',
+  '.pplx-composer',
+  'form',
+];
+const PERPLEXITY_MSG_SEL = `${PERPLEXITY_USER_SEL}, ${PERPLEXITY_ANSWER_ROOT_SEL}`;
 
 function isTopFrame(doc) {
   const view = doc?.defaultView;
@@ -209,6 +265,7 @@ function readThemeMode(root) {
   const body = doc?.body;
   const attr = root.getAttribute('data-theme') || body?.getAttribute('data-theme')
     || root.getAttribute('data-mode') || body?.getAttribute('data-mode')
+    || root.getAttribute('data-color-scheme') || body?.getAttribute('data-color-scheme')
     || root.getAttribute('data-ds-dark-theme') || body?.getAttribute('data-ds-dark-theme');
   if (attr === 'dark' || attr === 'light') return attr;
   if (root.classList.contains('dark') || root.classList.contains('dark-theme')
@@ -860,11 +917,147 @@ const deepSeekAdapter = {
   effectRoot: root => defaultEffectRoot(root, 'main'),
 };
 
+function findPerplexityComposers(root, inScope, visible) {
+  const candidates = [];
+  for (const editor of root.querySelectorAll(PERPLEXITY_EDITOR_SEL)) {
+    if (!inScope(editor) || !visible(editor)) continue;
+    if (!editor.matches('textarea, [contenteditable]:not([contenteditable="false"])')) continue;
+    if (editor.closest(EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(PERPLEXITY_MSG_SEL)) continue;
+    let target = null;
+    for (const sel of PERPLEXITY_COMPOSER_WRAPPERS) {
+      const candidate = editor.closest(sel);
+      if (isSafeWrapper(candidate, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, PERPLEXITY_MSG_SEL)) {
+        target = candidate;
+        break;
+      }
+    }
+    if (!target && editor.matches('#ask-input, [data-testid="ask-input"], [data-testid="follow-up-input"]')) {
+      for (let depth = 0, cur = editor.parentElement; depth < 3 && cur; depth++, cur = cur.parentElement) {
+        if (!isSafeWrapper(cur, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, PERPLEXITY_MSG_SEL)) break;
+        if (cur.querySelector('button, [role="button"]')) {
+          target = cur;
+          break;
+        }
+      }
+    }
+    if (target) candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function findPerplexityUsers(root, inScope, visible, composers) {
+  const candidates = [];
+  for (const msg of root.querySelectorAll(PERPLEXITY_USER_SEL)) {
+    if (!inScope(msg) || msg.closest(PERPLEXITY_EXCLUDED_USER_ANCESTOR) || msg.closest(PERPLEXITY_ANSWER_ROOT_SEL)) continue;
+    if (msg.parentElement?.closest(PERPLEXITY_USER_SEL)) continue;
+    if (containsVisibleEditor(msg, visible)) continue;
+    const inner = Array.from(msg.querySelectorAll('[data-testid="query-text"], .query-text'))
+      .find(el => inScope(el) && visible(el) && !el.closest(PERPLEXITY_EXCLUDED_USER_ANCESTOR) && !el.matches(EDITOR_NODE_SEL));
+    const target = inner || (visible(msg) && !msg.matches(EDITOR_NODE_SEL) ? msg : null);
+    if (!target || !hasVisibleContent(target)) continue;
+    if (overlapsAny(target, composers)) continue;
+    candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function findPerplexityAssistantTurns(root, inScope, visible, composers, users) {
+  const groups = new Map();
+  const labels = new Map();
+  const cleanDisallowSel = [
+    'details', '[data-testid*="source"]', '[data-testid*="citation"]', '.pplx-sources',
+    '[data-testid*="related"]', '.pplx-related', '[data-testid*="thought"]', '[data-testid*="thinking"]',
+    '[data-testid*="reasoning"]', '[data-testid*="search-steps"]', '[data-testid*="pro-search"]',
+    '[data-testid*="action"]', '[data-testid*="feedback"]', '[data-testid="answer-footer"]',
+  ].join(', ');
+
+  for (const turnRoot of root.querySelectorAll(PERPLEXITY_ANSWER_ROOT_SEL)) {
+    if (!inScope(turnRoot) || turnRoot.closest(PERPLEXITY_EXCLUDED_ASSISTANT_ANCESTOR)) continue;
+    if (turnRoot.parentElement?.closest(PERPLEXITY_ANSWER_ROOT_SEL) || containsVisibleEditor(turnRoot, visible)) continue;
+
+    let targets = findTopLevelTargets(turnRoot, PERPLEXITY_PROSE_SEL, inScope, visible, PERPLEXITY_EXCLUDED_ASSISTANT_ANCESTOR);
+    if (!targets.length && visible(turnRoot) && !turnRoot.matches(EDITOR_NODE_SEL)
+      && (turnRoot.matches(PERPLEXITY_PROSE_SEL) || !turnRoot.querySelector(cleanDisallowSel))
+      && hasVisibleContent(turnRoot)) {
+      targets = [turnRoot];
+    }
+    targets = targets.filter(target => !overlapsAny(target, composers) && !overlapsAny(target, users));
+    if (!targets.length) continue;
+
+    const turn = turnRoot.closest('[data-testid^="thread-turn"], article') || turnRoot;
+    if (!groups.has(turn)) groups.set(turn, []);
+    groups.get(turn).push(...targets);
+    const model = turnRoot.getAttribute('data-model');
+    if (model) labels.set(turn, model);
+  }
+  return { groups, labels };
+}
+
+const perplexityAdapter = {
+  defaultPersona: 'gemini',
+  editorSelector: PERPLEXITY_EDITOR_SEL,
+  attributes: [
+    'data-theme', 'data-mode', 'data-color-scheme', 'data-testid', 'data-message-role', 'data-model',
+    'data-streaming', 'data-is-streaming', 'data-lexical-editor', 'role', 'open', 'inert',
+    'disabled', 'aria-disabled', 'aria-busy', 'contenteditable',
+  ],
+  syncRoles({ root, recipe, inScope, isVisible: visible, user, composer, assistantTurn, substantial }) {
+    const check = el => visible(el) && isVisible(el);
+    const quiet = hasOpenDialog(root, inScope, check);
+    const composers = findPerplexityComposers(root, inScope, check);
+    for (const node of composers) composer(node, quiet);
+
+    const users = findPerplexityUsers(root, inScope, check, composers);
+    for (const node of users) user(node);
+
+    const { groups, labels } = findPerplexityAssistantTurns(root, inScope, check, composers, users);
+    const newest = Array.from(groups.keys()).at(-1);
+    for (const [turn, nodes] of groups) {
+      const selected = filterAssistantNodes(dedupeTopLevel(nodes), recipe, substantial);
+      if (selected.length) {
+        assistantTurn(selected, {
+          label: recipe.persona === 'auto' ? labels.get(turn) : undefined,
+          live: turn === newest,
+        });
+      }
+    }
+  },
+  personaSources(root) {
+    const sources = readPickerPersona(
+      root,
+      '[data-testid="model-switcher"], [data-testid="model-selector"], [data-testid="ai-model-button"]',
+      `${PERPLEXITY_MSG_SEL}, form`,
+    );
+    const latest = Array.from(root.querySelectorAll(`${PERPLEXITY_ANSWER_ROOT_SEL}[data-model]`))
+      .filter(el => inDocumentScope(root, el) && !el.closest(PERPLEXITY_EXCLUDED_ASSISTANT_ANCESTOR))
+      .at(-1);
+    if (latest) sources.push(latest.getAttribute('data-model'));
+    return sources;
+  },
+  status: (root, visible) => detectSiteStatus(root, visible, {
+    findComposers: findPerplexityComposers,
+    lastTurn: (r, inScope) => Array.from(r.querySelectorAll(PERPLEXITY_ANSWER_ROOT_SEL))
+      .filter(el => inScope(el) && !el.closest(PERPLEXITY_EXCLUDED_ASSISTANT_ANCESTOR)).at(-1),
+    errorSel: '[data-testid="error-message"], [data-testid="answer-error"], [data-testid="thread-error"], .pplx-error',
+    stopBtnSel: 'button:not(:disabled), [role="button"]:not([aria-disabled="true"])',
+    stopTestIds: ['stop-button', 'stop-generating-button', 'stop-response-button'],
+    isStreaming: (r, inScope, check, turn) => Boolean(turn && (
+      ((turn.getAttribute('aria-busy') === 'true' || turn.getAttribute('data-is-streaming') === 'true'
+        || turn.getAttribute('data-streaming') === 'true') && inScope(turn) && isElementShown(turn))
+      || Array.from(turn.querySelectorAll('[data-streaming="true"], [data-is-streaming="true"], [role="progressbar"], [data-testid="answer-streaming"]')).some(check)
+    )),
+  }),
+  mode: readThemeMode,
+  conversationKey,
+  effectRoot: root => defaultEffectRoot(root, 'main'),
+};
+
 const ADAPTERS = Object.freeze({
   chatgpt: chatGptAdapter,
   gemini: geminiAdapter,
   claude: claudeAdapter,
   deepseek: deepSeekAdapter,
+  perplexity: perplexityAdapter,
 });
 
 export function canAttach(doc = typeof document !== 'undefined' ? document : null) {
@@ -901,6 +1094,13 @@ export function canAttach(doc = typeof document !== 'undefined' ? document : nul
     const groups = findDeepSeekAssistantTurns(root, inScope, isVisible, composers);
     if (groups.size > 0) return true;
     return findDeepSeekUsers(root, inScope, isVisible, composers, groups).length > 0;
+  }
+  if (host === 'perplexity') {
+    const composers = findPerplexityComposers(root, inScope, isVisible);
+    if (composers.length > 0) return true;
+    const users = findPerplexityUsers(root, inScope, isVisible, composers);
+    if (users.length > 0) return true;
+    return findPerplexityAssistantTurns(root, inScope, isVisible, composers, users).groups.size > 0;
   }
   return false;
 }

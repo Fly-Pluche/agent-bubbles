@@ -3,6 +3,7 @@ export const SUPPORTED_ORIGINS = Object.freeze([
   'https://gemini.google.com',
   'https://claude.ai',
   'https://chat.deepseek.com',
+  'https://www.perplexity.ai',
 ]);
 
 export const HOST_LABELS = Object.freeze({
@@ -10,12 +11,44 @@ export const HOST_LABELS = Object.freeze({
   'https://gemini.google.com': 'Gemini',
   'https://claude.ai': 'Claude',
   'https://chat.deepseek.com': 'DeepSeek',
+  'https://www.perplexity.ai': 'Perplexity',
 });
 
+export const VALID_MODES = Object.freeze(['auto', 'dark', 'light']);
 export const RUNTIME_CSS_FILE = 'runtime/theme.css';
 export const RUNTIME_JS_FILE = 'runtime/runtime.js';
 export const STORAGE_KEY = 'agentBubblesExtensionState';
 const MAX_TRACKED_TABS = 20;
+const MAX_PINNED_THEMES = 40;
+
+export function sanitizePinnedThemes(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || trimmed.length > 80 || seen.has(trimmed)) continue;
+    if (trimmed === '__proto__' || trimmed === 'constructor' || trimmed === 'prototype') continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+    if (out.length >= MAX_PINNED_THEMES) break;
+  }
+  return out;
+}
+
+export function sanitizeModeOverride(mode) {
+  return VALID_MODES.includes(mode) ? mode : 'auto';
+}
+
+export function applyModeOverride(recipe, modeOverride = 'auto') {
+  if (!recipe || typeof recipe !== 'object' || Array.isArray(recipe)) return recipe;
+  const mode = sanitizeModeOverride(modeOverride);
+  if (mode === 'dark' || mode === 'light') {
+    return { ...recipe, mode };
+  }
+  return recipe;
+}
 
 export function classifyTabUrl(rawUrl) {
   if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
@@ -98,6 +131,8 @@ export async function loadState(chromeApi) {
     selectedThemeId: null,
     customRecipe: null,
     appliedTabs: {},
+    pinnedThemes: [],
+    modeOverride: 'auto',
   };
   if (!chromeApi?.storage?.local?.get) return defaults;
   try {
@@ -113,6 +148,8 @@ export async function loadState(chromeApi) {
       appliedTabs: saved.appliedTabs && typeof saved.appliedTabs === 'object' && !Array.isArray(saved.appliedTabs)
         ? { ...saved.appliedTabs }
         : {},
+      pinnedThemes: sanitizePinnedThemes(saved.pinnedThemes),
+      modeOverride: sanitizeModeOverride(saved.modeOverride),
     };
   } catch {
     return defaults;
@@ -127,12 +164,14 @@ function pruneAppliedTabs(appliedTabs) {
   return Object.fromEntries(entries);
 }
 
-export async function saveState(chromeApi, patch) {
+export async function saveState(chromeApi, patch = {}) {
   const current = await loadState(chromeApi);
   const next = {
     ...current,
     ...patch,
     appliedTabs: pruneAppliedTabs(patch.appliedTabs ?? current.appliedTabs),
+    pinnedThemes: sanitizePinnedThemes(patch.pinnedThemes ?? current.pinnedThemes),
+    modeOverride: sanitizeModeOverride(patch.modeOverride ?? current.modeOverride),
   };
   if (chromeApi?.storage?.local?.set) {
     try {
@@ -250,11 +289,12 @@ export async function applyThemeToTab(chromeApi, tab, recipe, meta = {}) {
     });
     cssInserted = true;
 
+    const effectiveRecipe = applyModeOverride(recipe, meta.modeOverride);
     const mountResults = await chromeApi.scripting.executeScript({
       target: { tabId: tab.id },
       world: 'ISOLATED',
       func: mountPageRecipe,
-      args: [recipe],
+      args: [effectiveRecipe],
     });
     const outcome = mountResults?.[0]?.result;
 

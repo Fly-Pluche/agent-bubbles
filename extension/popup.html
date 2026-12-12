@@ -36,11 +36,14 @@
             <span class="hero-kicker" id="selected-label">Selected theme</span>
             <h2 class="hero-name" id="selected-name">Deep Space</h2>
           </div>
-          <div class="hero-swatches" id="hero-swatches" aria-hidden="true">
-            <span class="swatch-dot" data-sw="0"></span>
-            <span class="swatch-dot" data-sw="1"></span>
-            <span class="swatch-dot" data-sw="2"></span>
-            <span class="swatch-dot" data-sw="3"></span>
+          <div class="hero-tools">
+            <button type="button" class="hero-pin-btn" id="hero-pin-btn" aria-pressed="false" aria-label="Pin theme">☆</button>
+            <div class="hero-swatches" id="hero-swatches" aria-hidden="true">
+              <span class="swatch-dot" data-sw="0"></span>
+              <span class="swatch-dot" data-sw="1"></span>
+              <span class="swatch-dot" data-sw="2"></span>
+              <span class="swatch-dot" data-sw="3"></span>
+            </div>
           </div>
         </div>
 
@@ -50,7 +53,7 @@
             <div class="mini-bubble mini-assistant" id="preview-assistant">Rendered locally · no remote calls</div>
           </div>
           <div class="hero-companion" id="hero-companion" aria-hidden="true">
-            <img class="hero-mascot" id="hero-mascot" width="48" height="48" alt="">
+            <img class="hero-mascot" id="hero-mascot" width="44" height="44" alt="">
           </div>
         </div>
 
@@ -61,6 +64,15 @@
     <section class="actions">
       <button type="button" class="btn btn-primary" id="apply-btn">Apply to Tab</button>
       <button type="button" class="btn btn-secondary" id="remove-btn">Remove</button>
+    </section>
+
+    <section class="mode-bar">
+      <span class="mode-label" id="mode-label">Mode</span>
+      <div class="mode-switch" id="mode-switch" role="radiogroup" aria-labelledby="mode-label">
+        <button type="button" class="mode-btn" role="radio" data-mode="auto" aria-checked="true" tabindex="0">Auto</button>
+        <button type="button" class="mode-btn" role="radio" data-mode="dark" aria-checked="false" tabindex="-1">Dark</button>
+        <button type="button" class="mode-btn" role="radio" data-mode="light" aria-checked="false" tabindex="-1">Light</button>
+      </div>
     </section>
 
     <section class="custom-slot" id="custom-slot" hidden>
@@ -80,9 +92,39 @@
 
     <section class="catalog-section">
       <div class="section-head">
-        <h2 class="section-title" id="theme-list-title">All 20 Themes</h2>
+        <h2 class="section-title" id="theme-list-title">Themes</h2>
         <span class="section-count" id="theme-count">20</span>
       </div>
+
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"></circle>
+          <path d="M10.6 10.6L14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+        </svg>
+        <input
+          type="text"
+          class="search-input"
+          id="theme-search"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Search themes, mood, or id…"
+          aria-label="Search themes"
+        >
+        <kbd class="search-kbd" id="search-kbd" aria-hidden="true">/</kbd>
+        <button type="button" class="search-clear" id="search-clear" aria-label="Clear search query" hidden>×</button>
+      </div>
+
+      <div class="filter-bar" id="filter-bar" role="radiogroup" aria-label="Filter themes by category">
+        <button type="button" class="filter-pill" role="radio" data-filter="all" aria-checked="true" tabindex="0">All</button>
+        <button type="button" class="filter-pill" role="radio" data-filter="pinned" aria-checked="false" tabindex="-1">
+          <span class="filter-label">Pinned</span><span class="filter-badge" id="pinned-count" hidden>0</span>
+        </button>
+        <button type="button" class="filter-pill" role="radio" data-filter="dark" aria-checked="false" tabindex="-1">Dark</button>
+        <button type="button" class="filter-pill" role="radio" data-filter="light" aria-checked="false" tabindex="-1">Light</button>
+        <button type="button" class="filter-pill" role="radio" data-filter="atmospheric" aria-checked="false" tabindex="-1">Atmospheric</button>
+        <button type="button" class="filter-pill" role="radio" data-filter="minimal" aria-checked="false" tabindex="-1">Minimal</button>
+      </div>
+
       <div class="theme-grid" id="theme-grid" role="radiogroup" aria-labelledby="theme-list-title"></div>
     </section>
 

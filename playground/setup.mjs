@@ -1,9 +1,55 @@
 import { getHost } from '../src/adapters/hosts.mjs';
 import { shellQuote } from '../src/core/cli-flags.mjs';
+import { diffRecipes } from '../src/core/diff.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
 
 const desktops = ['antigravity', 'codex', 'dsh'];
 const platforms = ['darwin', 'win32', 'linux'];
+
+const DIFF_LAYER_LABELS = {
+  core: ['Core', '基础'],
+  surface: ['Surface', '气泡表面'],
+  backdrop: ['Backdrop', '背景氛围'],
+  typingFx: ['Typing FX', '打字特效'],
+  ornaments: ['Ornaments', '装饰挂件'],
+  mascot: ['Mascot', '宠物形象'],
+  models: ['Models', '模型路由'],
+  policy: ['Policy', '策略范围'],
+};
+
+const PLATFORM_NAMES = {
+  darwin: 'macOS',
+  win32: 'Windows',
+  linux: 'Linux',
+};
+
+function formatSnapshotTimestamp(iso) {
+  if (typeof iso !== 'string' || !iso) return '';
+  const parsed = Date.parse(iso);
+  if (Number.isNaN(parsed)) return '';
+  const d = new Date(parsed);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
+}
+
+function formatSnapshotLabel(item, t) {
+  const count = Number.isFinite(item?.fileCount) ? item.fileCount : 0;
+  const filesText = t(
+    `${count} file${count === 1 ? '' : 's'}`,
+    `${count} 个文件`,
+  );
+  const stamp = formatSnapshotTimestamp(item?.createdAt);
+  return [item?.id || 'latest', filesText, stamp].filter(Boolean).join(' · ');
+}
+
+function formatDiffLeafValue(value, t) {
+  if (typeof value === 'string' && value.startsWith('data:image/')) {
+    return t('[image]', '[图片]');
+  }
+  const raw = JSON.stringify(value);
+  if (raw === undefined) return 'undefined';
+  return raw.length > 48 ? raw.slice(0, 45) + '…' : raw;
+}
 
 function validPort(value) {
   return value === '' || (/^\d{1,5}$/.test(value) && +value > 0 && +value <= 65535);
@@ -53,7 +99,11 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
   const installedApps = local && studioInfo?.installedApps && typeof studioInfo.installedApps === 'object'
     ? studioInfo.installedApps
     : null;
+  const savedRecipes = local && studioInfo?.savedRecipes && typeof studioInfo.savedRecipes === 'object'
+    ? studioInfo.savedRecipes
+    : null;
   let backups = local && Array.isArray(studioInfo?.backups) ? [...studioInfo.backups] : [];
+  let selectedBackupId = backups[0]?.id ?? '';
   const zh = lang.startsWith('zh');
   const t = (en, cn) => zh ? cn : en;
   const previous = document.getElementById('ab-setup');
@@ -79,7 +129,17 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
     </div>
     <p id="setup-port-error" role="alert" hidden>${t('Use a port from 1 to 65535, or leave it blank.', '端口请填 1 到 65535，或留空自动查找。')}</p>
     ${local && installedApps ? `<div id="setup-detected-apps" class="setup-apps" aria-live="polite"></div>` : ''}
-    ${local ? `<div class="setup-row">
+    ${local ? `<section id="setup-diff-panel" class="setup-diff" hidden>
+      <div class="setup-diff-head">
+        <span id="setup-diff-badge" class="setup-diff-badge"></span>
+        <span id="setup-diff-summary" class="setup-diff-summary"></span>
+      </div>
+      <details id="setup-diff-details" class="setup-diff-details" hidden>
+        <summary id="setup-diff-toggle">${t('View changes', '查看变更明细')}</summary>
+        <ul id="setup-diff-list" class="setup-diff-list"></ul>
+      </details>
+    </section>
+    <div class="setup-row">
       <button type="button" id="setup-apply" class="setup-primary">${t('Apply temporarily', '临时应用')}</button>
       <button type="button" id="setup-clean">${t('Remove temporary theme', '移除临时主题')}</button>
     </div>
@@ -88,11 +148,26 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
       <button type="button" id="setup-launch" aria-describedby="setup-launch-help">${t('Launch & apply', '启动并临时应用')}</button>
     </section>
     <section id="setup-backup-panel" class="setup-backup">
-      <div class="setup-row">
-        <button type="button" id="setup-backup">${t('Create backup', '立即备份')}</button>
-        <button type="button" id="setup-restore" disabled>${t('Restore latest', '恢复最近备份')}</button>
+      <div class="setup-backup-head">
+        <label for="setup-backup-select">${t('Backup snapshot', '备份快照')}</label>
         <span id="setup-backup-info"></span>
       </div>
+      <select id="setup-backup-select" disabled></select>
+      <div class="setup-row">
+        <button type="button" id="setup-backup">${t('Create backup', '立即备份')}</button>
+        <button type="button" id="setup-restore" disabled>${t('Restore snapshot', '恢复所选备份')}</button>
+      </div>
+    </section>
+    <section id="setup-doctor-panel" class="setup-doctor">
+      <div class="setup-row setup-doctor-bar">
+        <button type="button" id="setup-diagnose">${t('Diagnose', '诊断连接')}</button>
+        <span id="setup-doctor-status">${t('Check app status, CDP port, and OS fix hints.', '检查本机客户端、CDP 端口与修复建议。')}</span>
+      </div>
+      <details id="setup-doctor-details" class="setup-doctor-details" hidden>
+        <summary id="setup-doctor-summary">${t('Diagnostics', '诊断详情')}</summary>
+        <div id="setup-doctor-output" class="setup-doctor-output" aria-live="polite"></div>
+        <p id="setup-doctor-copy-note" role="status" hidden></p>
+      </details>
     </section>
     <p id="setup-receipt" role="status" hidden></p>` : ''}
     <details id="setup-guide" ${local ? '' : 'open'}>
@@ -128,9 +203,146 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
   ports.value = String(port ?? '');
   platform.value = platforms.includes(system) ? system : detectPlatform();
   let busy = false;
+  let diagnosing = false;
+  let diagnoseSeq = 0;
+  let lastDiffTarget = null;
   function canLaunch() {
     return local && platform.value === system && !path.value.trim() && $('method').value === 'launch' &&
       (system === 'darwin' || (system === 'win32' && hosts.value === 'antigravity'));
+  }
+
+  async function copySnippet(code, note, relocate = false) {
+    const text = code.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (text !== code.textContent) return;
+      note.textContent = t('Command copied.', '命令已复制。');
+    } catch {
+      if (text !== code.textContent) return;
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      note.textContent = t('Command selected. Copy it with your keyboard.', '已选中命令，请用键盘复制。');
+    }
+    if (relocate) code.parentElement.after(note);
+    note.hidden = false;
+  }
+
+  function syncBackupSelect() {
+    if (!local) return;
+    const select = $('backup-select');
+    const available = backups.filter(item => item && typeof item.id === 'string' && item.id);
+    if (!available.length) {
+      selectedBackupId = '';
+      select.replaceChildren(new Option(t('No snapshots yet', '暂无可用快照'), ''));
+      select.value = '';
+      return;
+    }
+    if (!available.some(item => item.id === selectedBackupId)) {
+      selectedBackupId = available[0].id;
+    }
+    select.replaceChildren(...available.map(item => new Option(formatSnapshotLabel(item, t), item.id)));
+    select.value = selectedBackupId;
+  }
+
+  function renderSavedDiff() {
+    if (!local) return;
+    const targetId = hosts.value;
+    if (targetId === lastDiffTarget) return;
+    lastDiffTarget = targetId;
+    const panel = $('diff-panel');
+    const details = $('diff-details');
+    const list = $('diff-list');
+    const badge = $('diff-badge');
+    const summary = $('diff-summary');
+    const saved = savedRecipes?.[targetId];
+    if (!saved || typeof saved !== 'object') {
+      panel.hidden = true;
+      details.hidden = true;
+      details.open = false;
+      list.replaceChildren();
+      return;
+    }
+    let diff;
+    try {
+      diff = diffRecipes(saved, snapshot, { strict: false });
+    } catch {
+      panel.hidden = true;
+      details.hidden = true;
+      details.open = false;
+      list.replaceChildren();
+      return;
+    }
+    panel.hidden = false;
+    details.open = false;
+    list.replaceChildren();
+    if (diff.equal) {
+      panel.dataset.state = 'clean';
+      badge.textContent = t('Synced', '无变更');
+      summary.textContent = t('No changes from saved', '与已保存配方一致');
+      details.hidden = true;
+      return;
+    }
+    panel.dataset.state = 'changed';
+    badge.textContent = t('Draft diff', '配方差异');
+    const layerLabels = diff.layersChanged.map(layer => {
+      const entry = DIFF_LAYER_LABELS[layer];
+      return entry ? t(entry[0], entry[1]) : layer;
+    });
+    summary.textContent = t(
+      `${diff.count} ${diff.count === 1 ? 'change' : 'changes'} across ${layerLabels.join(', ')}`,
+      `相对已保存有 ${diff.count} 项变更 · ${layerLabels.join('、')}`,
+    );
+    const maxItems = 24;
+    for (const change of diff.changes.slice(0, maxItems)) {
+      const item = document.createElement('li');
+      item.className = 'setup-diff-item';
+      item.dataset.kind = change.kind;
+      item.dataset.path = change.path;
+      const kind = document.createElement('span');
+      kind.className = 'setup-diff-kind';
+      kind.textContent = change.kind === 'added' ? '+' : change.kind === 'removed' ? '−' : '~';
+      const pathNode = document.createElement('code');
+      pathNode.className = 'setup-diff-path';
+      pathNode.dir = 'ltr';
+      pathNode.textContent = change.path;
+      const values = document.createElement('span');
+      values.className = 'setup-diff-values';
+      values.dir = 'ltr';
+      if (change.kind === 'added') {
+        values.textContent = formatDiffLeafValue(change.after, t);
+      } else if (change.kind === 'removed') {
+        values.textContent = formatDiffLeafValue(change.before, t);
+      } else {
+        values.textContent = `${formatDiffLeafValue(change.before, t)} → ${formatDiffLeafValue(change.after, t)}`;
+      }
+      item.append(kind, pathNode, values);
+      list.append(item);
+    }
+    if (diff.changes.length > maxItems) {
+      const more = document.createElement('li');
+      more.className = 'setup-diff-more';
+      const extra = diff.changes.length - maxItems;
+      more.textContent = t(`+${extra} more changes`, `另有 ${extra} 项变更`);
+      list.append(more);
+    }
+    details.hidden = false;
+  }
+
+  function resetDoctorPanel() {
+    if (!local) return;
+    diagnoseSeq += 1;
+    diagnosing = false;
+    $('doctor-status').textContent = t(
+      'Check app status, CDP port, and OS fix hints.',
+      '检查本机客户端、CDP 端口与修复建议。',
+    );
+    $('doctor-details').hidden = true;
+    $('doctor-details').open = false;
+    $('doctor-output').replaceChildren();
+    $('doctor-copy-note').hidden = true;
   }
 
   if (local && installedApps) {
@@ -164,25 +376,7 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
     copy.textContent = t('Copy', '复制');
     copy.setAttribute('aria-describedby', code.id);
     code.after(copy);
-    copy.onclick = async () => {
-      const note = $('copy-note');
-      const text = code.textContent;
-      try {
-        await navigator.clipboard.writeText(text);
-        if (text !== code.textContent) return;
-        note.textContent = t('Command copied.', '命令已复制。');
-      } catch {
-        if (text !== code.textContent) return;
-        const range = document.createRange();
-        range.selectNodeContents(code);
-        const selection = getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-        note.textContent = t('Command selected. Copy it with your keyboard.', '已选中命令，请用键盘复制。');
-      }
-      code.parentElement.after(note);
-      note.hidden = false;
-    };
+    copy.onclick = () => copySnippet(code, $('copy-note'), true);
   }
 
   function render() {
@@ -194,11 +388,14 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
     $('port-error').hidden = !invalidPort;
     ports.placeholder = local || connect ? t('Auto', '自动查找') : host.defaultPort || t('Auto', '自动查找');
     if (local) {
+      renderSavedDiff();
       $('apply').disabled = $('clean').disabled = busy || invalidPort;
       $('launch-panel').hidden = !canLaunch();
       $('launch').disabled = busy || invalidPort || !canLaunch();
       $('backup').disabled = busy;
+      $('backup-select').disabled = busy || !backups.length;
       $('restore').disabled = busy || !backups.length;
+      $('diagnose').disabled = busy || diagnosing;
       $('backup-info').textContent = backups.length
         ? t(`${backups.length} backup${backups.length === 1 ? '' : 's'} · latest ${backups[0].id}`,
             `已有 ${backups.length} 份备份 · 最新 ${backups[0].id}`)
@@ -227,7 +424,7 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
     if (local) $('receipt').hidden = true;
     render();
   }
-  hosts.onchange = () => { ports.value = path.value = ''; resetReceipt(); };
+  hosts.onchange = () => { ports.value = path.value = ''; resetDoctorPanel(); resetReceipt(); };
   platform.onchange = () => { path.value = ''; render(); };
   $('method').onchange = render;
   path.oninput = render;
@@ -295,6 +492,8 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
       const data = await result.json().catch(() => ({}));
       if (!result.ok || !data.ok) throw new Error(data.error || `HTTP ${result.status}`);
       backups = Array.isArray(data.backups) ? data.backups : [{ id: data.id || 'latest', fileCount: data.count ?? 0 }];
+      selectedBackupId = backups[0]?.id ?? '';
+      syncBackupSelect();
       if (studioInfo && typeof studioInfo === 'object') studioInfo.backups = backups;
       receipt.dataset.state = 'success';
       receipt.textContent = t(
@@ -313,18 +512,23 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
 
   async function runRestore() {
     if (busy || !backups.length) return;
+    const select = $('backup-select');
+    const chosenId = select?.value || selectedBackupId || '';
+    const payload = chosenId ? { id: chosenId } : {};
     const receipt = $('receipt');
     busy = true;
     hosts.disabled = ports.disabled = path.disabled = platform.disabled = $('method').disabled = $('close').disabled = true;
     render();
     receipt.hidden = false;
     receipt.dataset.state = 'busy';
-    receipt.textContent = t('Restoring latest backup…', '正在恢复最近备份…');
+    receipt.textContent = chosenId
+      ? t(`Restoring snapshot ${chosenId}…`, `正在恢复快照 ${chosenId}…`)
+      : t('Restoring latest backup…', '正在恢复最近备份…');
     try {
       const result = await fetch('/api/restore-host', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-ab-studio-token': token },
-        body: '{}',
+        body: JSON.stringify(payload),
         signal: AbortSignal.timeout(45000),
       });
       const data = await result.json().catch(() => ({}));
@@ -344,6 +548,184 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
     }
   }
 
+  async function runDiagnose() {
+    if (!local || busy || diagnosing) return;
+    const targetId = hosts.value;
+    const seq = ++diagnoseSeq;
+    diagnosing = true;
+    const status = $('doctor-status');
+    const details = $('doctor-details');
+    const summary = $('doctor-summary');
+    const output = $('doctor-output');
+    const copyNote = $('doctor-copy-note');
+    copyNote.hidden = true;
+    status.textContent = t(
+      `Checking ${getHost(targetId).name}…`,
+      `正在诊断 ${getHost(targetId).name}…`,
+    );
+    render();
+    try {
+      const response = await fetch('/api/doctor-hints?target=' + encodeURIComponent(targetId), {
+        method: 'GET',
+        signal: AbortSignal.timeout(15000),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (seq !== diagnoseSeq || !dialog.isConnected) return;
+      if (!response.ok || !Array.isArray(data.hosts)) {
+        throw new Error(data.error || `HTTP ${response.status}`);
+      }
+      const hostInfo = data.hosts.find(item => item.id === targetId) || data.hosts[0];
+      if (!hostInfo) throw new Error(t('No host diagnostic data returned.', '未返回宿主诊断数据。'));
+      const hints = Array.isArray(hostInfo.hints) ? hostInfo.hints : [];
+      const osLabel = PLATFORM_NAMES[data.platform] || data.platform || '';
+
+      output.replaceChildren();
+      const pills = document.createElement('div');
+      pills.className = 'setup-doctor-pills';
+
+      function addPill(text, tone, title = '') {
+        const pill = document.createElement('span');
+        pill.className = 'setup-doctor-pill';
+        pill.dataset.tone = tone;
+        pill.textContent = text;
+        if (title) pill.title = title;
+        pills.append(pill);
+      }
+
+      if (osLabel) addPill(osLabel, 'neutral');
+      addPill(
+        hostInfo.installed
+          ? t('App detected', '已检测到应用')
+          : t('App not detected', '未检测到应用'),
+        hostInfo.installed ? 'ok' : 'warn',
+        hostInfo.appPath || '',
+      );
+      addPill(
+        hostInfo.reachable
+          ? t(
+              hostInfo.port ? `CDP :${hostInfo.port}` : 'CDP reachable',
+              hostInfo.port ? `CDP :${hostInfo.port}` : 'CDP 已连通',
+            )
+          : t('CDP unreachable', 'CDP 未连通'),
+        hostInfo.reachable ? 'ok' : 'warn',
+      );
+      if (hostInfo.savedRecipe) {
+        addPill(
+          hostInfo.savedRecipe.valid
+            ? t('Saved recipe valid', '已保存配方有效')
+            : hostInfo.savedRecipe.exists
+              ? t('Saved recipe invalid', '已保存配方无效')
+              : t('No saved recipe', '未保存配方'),
+          hostInfo.savedRecipe.valid ? 'ok' : hostInfo.savedRecipe.exists ? 'error' : 'neutral',
+          hostInfo.savedRecipe.path || '',
+        );
+      }
+      if (data.node && !data.node.ok) {
+        addPill(
+          t(`Node ${data.node.current} (< ${data.node.required})`, `Node ${data.node.current}（需 >= ${data.node.required}）`),
+          'error',
+        );
+      }
+      output.append(pills);
+
+      if (!hints.length) {
+        const okNote = document.createElement('p');
+        okNote.className = 'setup-doctor-ok';
+        okNote.textContent = t('All local checks look healthy.', '本机连接与配置状态正常。');
+        output.append(okNote);
+      } else {
+        const list = document.createElement('div');
+        list.className = 'setup-hint-list';
+        hints.forEach((hint, hintIndex) => {
+          const card = document.createElement('article');
+          card.className = 'setup-hint-card';
+          card.dataset.severity = hint.severity || 'info';
+          card.dataset.category = hint.category || 'general';
+
+          const head = document.createElement('div');
+          head.className = 'setup-hint-head';
+          const sev = document.createElement('span');
+          sev.className = 'setup-hint-sev';
+          sev.textContent = hint.severity === 'error'
+            ? t('Error', '错误')
+            : hint.severity === 'warn'
+              ? t('Fix', '建议')
+              : t('Tip', '提示');
+          const title = document.createElement('strong');
+          title.className = 'setup-hint-title';
+          title.textContent = hint.title || '';
+          head.append(sev, title);
+          card.append(head);
+
+          if (hint.reason) {
+            const reason = document.createElement('p');
+            reason.className = 'setup-hint-reason';
+            reason.textContent = hint.reason;
+            card.append(reason);
+          }
+
+          const commands = Array.isArray(hint.commands) ? hint.commands.filter(Boolean) : [];
+          commands.forEach((cmd, cmdIndex) => {
+            const row = document.createElement('div');
+            row.className = 'setup-snippet setup-hint-cmd';
+            const code = document.createElement('code');
+            code.id = `setup-hint-cmd-${hintIndex}-${cmdIndex}`;
+            code.dir = 'ltr';
+            code.textContent = cmd;
+            const copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'setup-hint-copy';
+            copyBtn.textContent = t('Copy', '复制');
+            copyBtn.setAttribute('aria-describedby', code.id);
+            copyBtn.onclick = () => copySnippet(code, copyNote, false);
+            row.append(code, copyBtn);
+            card.append(row);
+          });
+
+          list.append(card);
+        });
+        output.append(list);
+      }
+
+      const headline = hostInfo.reachable
+        ? t(
+            hostInfo.port ? `CDP ready on :${hostInfo.port}` : 'CDP reachable',
+            hostInfo.port ? `CDP 端口 :${hostInfo.port} 已连通` : 'CDP 已连通',
+          )
+        : hostInfo.installed
+          ? t('CDP unreachable', 'CDP 未连通')
+          : t('App not detected', '未检测到应用');
+      status.textContent = t(
+        `${headline} · ${hints.length} hint${hints.length === 1 ? '' : 's'}`,
+        `${headline} · ${hints.length} 条诊断建议`,
+      );
+      summary.textContent = t(
+        `Diagnostics · ${hostInfo.name}${osLabel ? ' (' + osLabel + ')' : ''}`,
+        `诊断详情 · ${hostInfo.name}${osLabel ? '（' + osLabel + '）' : ''}`,
+      );
+      details.hidden = false;
+      details.open = true;
+    } catch (error) {
+      if (seq !== diagnoseSeq || !dialog.isConnected) return;
+      output.replaceChildren();
+      const warn = document.createElement('p');
+      warn.className = 'setup-doctor-warn';
+      warn.dataset.state = 'warning';
+      warn.setAttribute('role', 'status');
+      warn.textContent = t('Diagnostics failed. ', '诊断失败：') + error.message;
+      output.append(warn);
+      status.textContent = t('Diagnostics unavailable.', '诊断未能完成。');
+      summary.textContent = t('Diagnostics', '诊断详情');
+      details.hidden = false;
+      details.open = true;
+    } finally {
+      if (seq === diagnoseSeq) {
+        diagnosing = false;
+        render();
+      }
+    }
+  }
+
   if (local) {
     dialog.oncancel = event => { if (busy) event.preventDefault(); };
     $('apply').onclick = () => apply(false);
@@ -351,6 +733,12 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
     $('launch').onclick = () => apply(false, true);
     $('backup').onclick = () => runBackup();
     $('restore').onclick = () => runRestore();
+    $('backup-select').onchange = () => {
+      selectedBackupId = $('backup-select').value;
+      render();
+    };
+    $('diagnose').onclick = () => runDiagnose();
+    syncBackupSelect();
   }
   render();
   document.body.append(dialog);

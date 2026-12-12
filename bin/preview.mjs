@@ -12,7 +12,7 @@ import { installToCodexTheme, uninstallFromCodexTheme } from '../src/adapters/an
 import { getHost } from '../src/adapters/hosts.mjs';
 import { createBackup, listBackups, restoreBackup } from '../src/adapters/backup.mjs';
 import { injectIntoHost, parsePort, probeHost } from '../src/adapters/cdp.mjs';
-import { detectInstalledApp } from '../src/adapters/doctor.mjs';
+import { detectInstalledApp, runDoctor } from '../src/adapters/doctor.mjs';
 import { launchHost } from '../src/adapters/launch.mjs';
 import { studioBase, shareMeta, themePage, marketPage } from './studio-pages.mjs';
 import { DEFAULT_SHARE_BASE } from '../playground/share-link.mjs';
@@ -90,8 +90,56 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
+function serializeDoctorReport(report, fallbackPlatform) {
+  const rawHosts = Array.isArray(report?.hosts) ? report.hosts : [];
+  const hosts = rawHosts.map(entry => {
+    const id = entry?.target ?? entry?.id ?? '';
+    const name = entry?.name ?? (DESKTOP_TARGETS.includes(id) ? getHost(id).name : String(id));
+    const rawHints = Array.isArray(entry?.fixHints)
+      ? entry.fixHints
+      : Array.isArray(entry?.hints)
+        ? entry.hints
+        : [];
+    return {
+      id,
+      name,
+      installed: Boolean(entry?.installed),
+      appPath: entry?.appPath ?? null,
+      reachable: Boolean(entry?.cdp?.reachable ?? entry?.reachable),
+      port: entry?.cdp?.port ?? entry?.port ?? null,
+      savedRecipe: entry?.savedRecipe && typeof entry.savedRecipe === 'object'
+        ? {
+            exists: Boolean(entry.savedRecipe.exists),
+            valid: Boolean(entry.savedRecipe.valid),
+            path: entry.savedRecipe.path ?? null,
+            error: entry.savedRecipe.error ?? null,
+          }
+        : null,
+      hints: rawHints.map(hint => ({
+        category: String(hint?.category ?? 'general'),
+        severity: String(hint?.severity ?? 'info'),
+        title: String(hint?.title ?? ''),
+        reason: String(hint?.reason ?? ''),
+        commands: Array.isArray(hint?.commands) ? hint.commands.map(cmd => String(cmd)) : [],
+      })),
+    };
+  });
+  return {
+    ok: Boolean(report?.ok ?? true),
+    platform: report?.platform ?? fallbackPlatform,
+    node: report?.node && typeof report.node === 'object'
+      ? {
+          ok: Boolean(report.node.ok),
+          current: String(report.node.current ?? process.versions.node),
+          required: String(report.node.required ?? '22.13.0'),
+        }
+      : null,
+    hosts,
+  };
+}
+
 export async function preview(port = 4173, { userDir = defaultUserDir(), shareBase = process.env.AGENT_BUBBLES_SHARE_BASE,
-  platform = process.platform, launch = launchHost, detectApp = detectInstalledApp } = {}) {
+  platform = process.platform, launch = launchHost, detectApp = detectInstalledApp, doctor = runDoctor } = {}) {
   const base = studioBase(shareBase) || DEFAULT_SHARE_BASE;
   const studioToken = randomBytes(24).toString('hex');
   const recipePath = join(userDir, 'agent-bubbles.recipe.json');
@@ -147,6 +195,27 @@ export async function preview(port = 4173, { userDir = defaultUserDir(), shareBa
           savedRecipePaths, savedRecipes, codexThemeInstalled: installed, canApplyLive: installed,
           installedApps, backups,
         });
+        return;
+      }
+      if (path === '/api/doctor-hints' && req.method === 'GET') {
+        try {
+          let target;
+          if (url.searchParams.has('target')) {
+            const targets = url.searchParams.getAll('target');
+            if (targets.length !== 1 || !DESKTOP_TARGETS.includes(targets[0])) {
+              throw Object.assign(new Error('Unsupported target host: ' + (targets[0] ?? '')), { statusCode: 400 });
+            }
+            target = targets[0];
+          }
+          const doctorOptions = { target, userDir, platform, fixHints: true };
+          if (doctor === runDoctor && detectApp !== detectInstalledApp) {
+            doctorOptions.detectApp = detectApp;
+          }
+          const report = await doctor(doctorOptions);
+          sendJson(res, 200, serializeDoctorReport(report, platform));
+        } catch (error) {
+          sendJson(res, error.statusCode ?? 400, { ok: false, error: error.message || 'Diagnostics failed.' });
+        }
         return;
       }
       const mutationRoutes = new Set([

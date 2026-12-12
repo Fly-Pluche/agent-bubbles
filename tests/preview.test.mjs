@@ -53,7 +53,7 @@ test('Studio checks the bound Host on every route and protects its token-bearing
     assert.equal(page.headers['content-security-policy'], "frame-ancestors 'none'");
     assert.equal(page.body.match(tokenTag)[1], s.token);
   }
-  for (const path of ['/', '/playground/index.html', infoRoute, '/playground/theme.css', '/assets/chibi/character-pack.json', '/missing']) {
+  for (const path of ['/', '/playground/index.html', infoRoute, '/api/doctor-hints', '/playground/theme.css', '/assets/chibi/character-pack.json', '/missing']) {
     for (const host of ['foreign.invalid', 'localhost:0', '127.0.0.1', `localhost.:${s.port}`]) {
       const res = await s.http(path, { headers: { host } });
       assert.equal(res.status, 403);
@@ -420,7 +420,7 @@ test('studio-info reports injected app detection and backup-host/restore-host ro
 
   for (const badRestore of [
     '{"from":"/tmp/evil"}', '{"userDir":"/tmp/evil"}', '{"dryRun":true}', '[]', 'null',
-    '{"id":"../escape"}', '{"id":".."}', '{"id":"."}', '{"id":"a/b"}', '{"id":""}', '{"id":123}',
+    '{"id":"../escape"}', '{"id":".."}', '{"id":"."}', '{"id":"a/b"}', '{"id":"bad id"}', '{"id":""}', '{"id":null}', '{"id":123}',
   ]) {
     assert.equal((await s.post('/api/restore-host', {}, badRestore)).status, 400);
   }
@@ -446,4 +446,151 @@ test('studio-info reports injected app detection and backup-host/restore-host ro
   assert.equal(restoreLatest.restoredCount, 2);
   assert.equal(await readFile(cssPath, 'utf8'), '/* state v2 */\n');
   assert.equal(await readFile(recipePath, 'utf8'), '{"basePreset":"cyber-neon"}\n');
+});
+
+test('doctor-hints validates targets, enforces Host protection, and returns concise deterministic diagnostics', async t => {
+  const doctorCalls = [];
+  const sampleHosts = {
+    antigravity: {
+      target: 'antigravity',
+      installed: true,
+      appPath: '/Applications/Antigravity.app',
+      savedRecipe: { path: '/tmp/user/agent-bubbles.recipe.json', exists: true, valid: true, error: null },
+      cdp: { target: 'antigravity', port: 9222, reachable: true, windowCount: 1, totalTargets: 2, status: 'ready', error: null },
+      status: 'ready',
+      fixHints: [
+        {
+          category: 'cdp',
+          severity: 'info',
+          title: 'Antigravity CDP is reachable on port 9222',
+          reason: 'Detected 1 chat window(s); you can inject a theme immediately.',
+          commands: ['agent-bubbles inject --target antigravity --port 9222 --recipe /tmp/user/agent-bubbles.recipe.json'],
+        },
+      ],
+    },
+    codex: {
+      target: 'codex',
+      installed: true,
+      appPath: '/Applications/ChatGPT.app',
+      savedRecipe: { path: '/tmp/user/agent-bubbles.codex.recipe.json', exists: true, valid: true, error: null },
+      cdp: { target: 'codex', port: null, reachable: false, windowCount: 0, totalTargets: 0, status: 'unreachable', error: 'Connection refused' },
+      status: 'not-connected',
+      fixHints: [
+        {
+          category: 'cdp',
+          severity: 'warn',
+          title: 'Codex Desktop is running without remote debugging',
+          reason: 'Quit Codex Desktop completely, then relaunch with --remote-debugging-port=9223.',
+          commands: [
+            'osascript -e \'quit app "ChatGPT"\'',
+            'agent-bubbles launch --target codex',
+          ],
+        },
+      ],
+    },
+    dsh: {
+      target: 'dsh',
+      installed: false,
+      appPath: null,
+      savedRecipe: { path: '/tmp/user/agent-bubbles.dsh.recipe.json', exists: false, valid: false, error: null },
+      cdp: { target: 'dsh', port: null, reachable: false, windowCount: 0, totalTargets: 0, status: 'unreachable', error: 'Connection refused' },
+      status: 'not-connected',
+      fixHints: [
+        {
+          category: 'install',
+          severity: 'warn',
+          title: 'DSH Harness Desktop not detected in standard macOS locations',
+          reason: 'Install DSH Harness Desktop or pass its executable with --app-path on macOS.',
+          commands: ['agent-bubbles launch --target dsh --app-path "/Applications/DSH Desktop.app"'],
+        },
+      ],
+    },
+  };
+
+  let failNext = false;
+  const s = await studio(t, {
+    platform: 'darwin',
+    doctor: async options => {
+      doctorCalls.push(options);
+      if (failNext) {
+        failNext = false;
+        throw new Error('Simulated doctor failure');
+      }
+      const ids = options.target ? [options.target] : ['antigravity', 'codex', 'dsh'];
+      return {
+        ok: true,
+        platform: options.platform,
+        node: { ok: true, current: '22.14.0', required: '22.13.0' },
+        fixHints: [],
+        hosts: ids.map(id => sampleHosts[id]),
+      };
+    },
+  });
+
+  // Strict Host header protection & method restriction
+  for (const host of ['foreign.invalid', 'localhost:0', '127.0.0.1']) {
+    assert.equal((await s.http('/api/doctor-hints?target=codex', { headers: { host } })).status, 403);
+  }
+  assert.equal((await s.http('/api/doctor-hints', { setHost: false })).status, 403);
+  assert.equal((await s.post('/api/doctor-hints')).status, 405);
+
+  // Invalid target allowlist rejection
+  for (const query of ['?target=', '?target=generic', '?target=unknown', '?target=../etc', '?target=codex&target=dsh']) {
+    const bad = await s.http('/api/doctor-hints' + query);
+    assert.equal(bad.status, 400);
+    assert.equal(JSON.parse(bad.body).ok, false);
+  }
+  assert.equal(doctorCalls.length, 0);
+
+  // All hosts when target is omitted (and query parameters like userDir are never forwarded)
+  const allRes = await s.http('/api/doctor-hints?userDir=/tmp/evil&platform=win32');
+  assert.equal(allRes.status, 200);
+  assert.equal(allRes.headers['cache-control'], 'no-store');
+  assert.equal(allRes.headers['x-content-type-options'], 'nosniff');
+  assert.deepEqual(doctorCalls.at(-1), {
+    target: undefined,
+    userDir: s.userDir,
+    platform: 'darwin',
+    fixHints: true,
+  });
+  const allData = JSON.parse(allRes.body);
+  assert.equal(allData.ok, true);
+  assert.equal(allData.platform, 'darwin');
+  assert.deepEqual(allData.node, { ok: true, current: '22.14.0', required: '22.13.0' });
+  assert.deepEqual(allData.hosts.map(h => h.id), ['antigravity', 'codex', 'dsh']);
+  assert.deepEqual(Object.keys(allData.hosts[0]).sort(), [
+    'appPath', 'hints', 'id', 'installed', 'name', 'port', 'reachable', 'savedRecipe',
+  ]);
+  assert.equal(allData.hosts[0].reachable, true);
+  assert.equal(allData.hosts[0].port, 9222);
+  assert.equal(allData.hosts[2].installed, false);
+  assert.equal(allData.hosts[2].appPath, null);
+
+  // Single valid target
+  const codexRes = await s.http('/api/doctor-hints?target=codex');
+  assert.equal(codexRes.status, 200);
+  assert.deepEqual(doctorCalls.at(-1), {
+    target: 'codex',
+    userDir: s.userDir,
+    platform: 'darwin',
+    fixHints: true,
+  });
+  const codexData = JSON.parse(codexRes.body);
+  assert.equal(codexData.hosts.length, 1);
+  assert.deepEqual(codexData.hosts[0], {
+    id: 'codex',
+    name: 'Codex Desktop',
+    installed: true,
+    appPath: '/Applications/ChatGPT.app',
+    reachable: false,
+    port: null,
+    savedRecipe: { path: '/tmp/user/agent-bubbles.codex.recipe.json', exists: true, valid: true, error: null },
+    hints: sampleHosts.codex.fixHints,
+  });
+
+  // Error propagation
+  failNext = true;
+  const errRes = await s.http('/api/doctor-hints?target=dsh');
+  assert.equal(errRes.status, 400);
+  assert.match(JSON.parse(errRes.body).error, /Simulated doctor failure/);
 });

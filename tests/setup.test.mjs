@@ -233,8 +233,8 @@ test('local setup renders detected apps and backup/restore without extra fetch o
 
   assert.deepEqual(await page.evaluate('calls'), []);
   assert.deepEqual(
-    await page.evaluate('[!!el("detected-apps"), !!el("backup-panel"), !!el("backup"), !!el("restore")]'),
-    [false, false, false, false],
+    await page.evaluate('[!!el("detected-apps"), !!el("diff-panel"), !!el("backup-panel"), !!el("backup-select"), !!el("backup"), !!el("restore"), !!el("doctor-panel"), !!el("diagnose")]'),
+    [false, false, false, false, false, false, false, false],
   );
 
   await page.evaluate(`document.getElementById('ab-setup').close();
@@ -253,11 +253,14 @@ test('local setup renders detected apps and backup/restore without extra fetch o
     [['antigravity', 'false'], ['dsh', 'true']],
   );
   assert.equal(await page.evaluate('el("restore").disabled'), true);
+  assert.equal(await page.evaluate('el("backup-select").disabled'), true);
   assert.equal(await page.evaluate('el("backup").disabled'), false);
 
   await page.evaluate('el("backup").click()');
   await page.waitFor('el("receipt").dataset.state === "success"');
   assert.equal(await page.evaluate('el("restore").disabled'), false);
+  assert.equal(await page.evaluate('el("backup-select").disabled'), false);
+  assert.equal(await page.evaluate('el("backup-select").value'), 'ab-20261212-001');
   assert.match(await page.evaluate('el("backup-info").textContent'), /ab-20261212-001/);
 
   await page.evaluate('el("restore").click()');
@@ -265,7 +268,7 @@ test('local setup renders detected apps and backup/restore without extra fetch o
   assert.equal(await page.evaluate('el("receipt").dataset.state'), 'success');
   assert.deepEqual(await page.evaluate('calls'), [
     { url: '/api/backup-host', method: 'POST', token: 'sample', body: {} },
-    { url: '/api/restore-host', method: 'POST', token: 'sample', body: {} },
+    { url: '/api/restore-host', method: 'POST', token: 'sample', body: { id: 'ab-20261212-001' } },
   ]);
 
   await page.evaluate('failNext = true; el("restore").click()');
@@ -276,6 +279,215 @@ test('local setup renders detected apps and backup/restore without extra fetch o
     setup({ recipe: { basePreset: 'winter-snow' }, online: false, target: 'antigravity' });`);
   assert.equal(await page.evaluate('el("detected-apps")'), null);
   assert.equal(await page.evaluate('el("restore").disabled'), true);
+  assert.equal(await page.evaluate('el("backup-select").disabled'), true);
   assert.equal(await page.evaluate('calls.length'), 3);
+  assert.deepEqual(page.errors, []);
+});
+
+test('local setup shows per-host saved recipe diff, named backup selector, and inline doctor diagnostics while staying isolated online', browserRequired, async t => {
+  const page = await setupPage(t);
+  await page.evaluate(`const meta = document.createElement('meta');
+    meta.name = 'ab-studio-token'; meta.content = 'sample'; document.head.append(meta);
+    const plat = document.createElement('meta');
+    plat.name = 'ab-platform'; plat.content = 'darwin'; document.head.append(plat);
+    window.calls = [];
+    window.doctorError = false;
+    window.copiedCommands = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async text => { copiedCommands.push(text); } },
+    });
+    window.fetch = async (url, opts = {}) => {
+      const method = opts.method || 'GET';
+      const body = opts.body ? JSON.parse(opts.body) : null;
+      calls.push({ url, method, token: opts.headers?.['x-ab-studio-token'] ?? null, body });
+      if (url.startsWith('/api/doctor-hints')) {
+        if (doctorError) {
+          doctorError = false;
+          return Response.json({ ok: false, error: 'Simulated diagnostics outage' }, { status: 500 });
+        }
+        const target = new URL(url, 'http://127.0.0.1').searchParams.get('target');
+        if (target === 'codex') {
+          return Response.json({
+            ok: true,
+            platform: 'darwin',
+            node: { ok: true, current: '22.14.0', required: '22.13.0' },
+            hosts: [{
+              id: 'codex',
+              name: 'Codex Desktop',
+              installed: true,
+              appPath: '/Applications/ChatGPT.app',
+              reachable: false,
+              port: null,
+              savedRecipe: { exists: true, valid: true, path: '/tmp/agent-bubbles.codex.recipe.json', error: null },
+              hints: [{
+                category: 'cdp',
+                severity: 'warn',
+                title: 'Codex Desktop is running without remote debugging',
+                reason: 'Quit Codex Desktop completely, then relaunch with --remote-debugging-port=9223.',
+                commands: [
+                  'osascript -e \\'quit app "ChatGPT"\\'',
+                  'agent-bubbles launch --target codex',
+                ],
+              }],
+            }],
+          });
+        }
+        return Response.json({
+          ok: true,
+          platform: 'darwin',
+          node: { ok: true, current: '22.14.0', required: '22.13.0' },
+          hosts: [{
+            id: target,
+            name: 'DSH Harness Desktop',
+            installed: false,
+            appPath: null,
+            reachable: false,
+            port: null,
+            savedRecipe: { exists: false, valid: false, path: '/tmp/agent-bubbles.dsh.recipe.json', error: null },
+            hints: [{
+              category: 'install',
+              severity: 'warn',
+              title: 'DSH Harness Desktop not detected in standard macOS locations',
+              reason: 'Pass --app-path to launch a custom installation.',
+              commands: ['agent-bubbles launch --target dsh --app-path "/Applications/DSH Desktop.app"'],
+            }],
+          }],
+        });
+      }
+      if (url === '/api/restore-host') {
+        return Response.json({
+          ok: true,
+          id: body?.id || 'ab-20261212-002',
+          restoredCount: body?.id === 'ab-20261212-001' ? 2 : 3,
+          from: '/tmp/backups/' + (body?.id || 'ab-20261212-002'),
+        });
+      }
+      throw new Error('Unexpected fetch: ' + url);
+    };
+    window.currentRecipe = {
+      basePreset: 'winter-snow',
+      surface: { opacity: 0.9, blur: 12 },
+      typingFx: { effect: 'frost-melt' },
+    };
+    window.proStudioInfo = {
+      installedApps: {
+        antigravity: { installed: true, appPath: '/Applications/Antigravity.app' },
+        codex: { installed: true, appPath: '/Applications/ChatGPT.app' },
+        dsh: { installed: false, appPath: null },
+      },
+      savedRecipes: {
+        antigravity: {
+          basePreset: 'winter-snow',
+          surface: { opacity: 0.9, blur: 12 },
+          typingFx: { effect: 'frost-melt' },
+        },
+        codex: {
+          basePreset: 'winter-snow',
+          surface: { opacity: 0.72, blur: 18 },
+          typingFx: { effect: 'sakura-burst' },
+        },
+      },
+      backups: [
+        { id: 'ab-20261212-002', createdAt: '2026-12-12T12:30:00.000Z', fileCount: 3 },
+        { id: 'ab-20261212-001', createdAt: '2026-12-12T09:15:00.000Z', fileCount: 2 },
+      ],
+    };
+    setup({ recipe: currentRecipe, online: true, target: 'codex', studioInfo: proStudioInfo });`);
+
+  // Online Studio isolation: zero local-only controls and zero fetches
+  assert.deepEqual(await page.evaluate('calls'), []);
+  assert.deepEqual(
+    await page.evaluate('[!!el("diff-panel"), !!el("backup-select"), !!el("doctor-panel"), !!el("diagnose"), !!el("doctor-output")]'),
+    [false, false, false, false, false],
+  );
+
+  // Local Studio: identical saved recipe on antigravity
+  await page.evaluate(`document.getElementById('ab-setup').close();
+    setup({ recipe: currentRecipe, online: false, target: 'antigravity', studioInfo: proStudioInfo });`);
+  assert.deepEqual(await page.evaluate('calls'), [], 'opening local setup must not trigger fetches');
+  assert.deepEqual(
+    await page.evaluate('[el("diff-panel").hidden, el("diff-panel").dataset.state, el("diff-summary").textContent, el("diff-details").hidden]'),
+    [false, 'clean', 'No changes from saved', true],
+  );
+
+  // Switch to codex: 3 leaf changes across Surface, Typing FX
+  await page.evaluate(`change('target', 'codex')`);
+  assert.deepEqual(
+    await page.evaluate('[el("diff-panel").hidden, el("diff-panel").dataset.state, el("diff-summary").textContent, el("diff-details").hidden]'),
+    [false, 'changed', '3 changes across Surface, Typing FX', false],
+  );
+  await page.evaluate(`el('diff-details').open = true`);
+  assert.deepEqual(
+    await page.evaluate(`[...el('diff-list').querySelectorAll('.setup-diff-item')].map(li => [li.dataset.kind, li.dataset.path, li.querySelector('.setup-diff-values').textContent])`),
+    [
+      ['changed', 'surface.blur', '18 → 12'],
+      ['changed', 'surface.opacity', '0.72 → 0.9'],
+      ['changed', 'typingFx.effect', '"sakura-burst" → "frost-melt"'],
+    ],
+  );
+
+  // Named backup snapshot selector: defaults to latest, lets user pick older snapshot
+  assert.deepEqual(
+    await page.evaluate('[el("backup-select").disabled, el("backup-select").value, [...el("backup-select").options].map(o => [o.value, o.textContent])]'),
+    [
+      false,
+      'ab-20261212-002',
+      [
+        ['ab-20261212-002', 'ab-20261212-002 · 3 files · 2026-12-12 12:30 UTC'],
+        ['ab-20261212-001', 'ab-20261212-001 · 2 files · 2026-12-12 09:15 UTC'],
+      ],
+    ],
+  );
+  await page.evaluate(`change('backup-select', 'ab-20261212-001'); el('restore').click();`);
+  await page.waitFor('el("receipt").textContent.includes("ab-20261212-001")');
+  assert.deepEqual(await page.evaluate('calls.at(-1)'), {
+    url: '/api/restore-host',
+    method: 'POST',
+    token: 'sample',
+    body: { id: 'ab-20261212-001' },
+  });
+
+  // Inline Doctor Diagnostics panel: fetches on demand and copies OS remediation hints
+  assert.equal(await page.evaluate('el("doctor-details").hidden'), true);
+  await page.evaluate(`el('diagnose').click()`);
+  await page.waitFor('el("doctor-details").open');
+  assert.deepEqual(await page.evaluate('calls.at(-1)'), {
+    url: '/api/doctor-hints?target=codex',
+    method: 'GET',
+    token: null,
+    body: null,
+  });
+  assert.deepEqual(
+    await page.evaluate(`[...el('doctor-output').querySelectorAll('.setup-doctor-pill')].map(p => [p.textContent, p.dataset.tone])`),
+    [
+      ['macOS', 'neutral'],
+      ['App detected', 'ok'],
+      ['CDP unreachable', 'warn'],
+      ['Saved recipe valid', 'ok'],
+    ],
+  );
+  assert.equal(
+    await page.evaluate('el("doctor-output").querySelector(".setup-hint-title").textContent'),
+    'Codex Desktop is running without remote debugging',
+  );
+  await page.evaluate(`el('doctor-output').querySelector('.setup-hint-copy').click()`);
+  assert.equal(await page.waitFor('copiedCommands[0]'), 'osascript -e \'quit app "ChatGPT"\'');
+  assert.equal(await page.evaluate('el("doctor-copy-note").hidden'), false);
+
+  // Switch to dsh: diff hidden (no saved recipe), doctor output resets cleanly, error handled gracefully
+  await page.evaluate(`change('target', 'dsh')`);
+  assert.equal(await page.evaluate('el("diff-panel").hidden'), true);
+  assert.equal(await page.evaluate('el("doctor-details").hidden'), true);
+  await page.evaluate(`doctorError = true; el('diagnose').click();`);
+  await page.waitFor('el("doctor-details").open');
+  assert.match(await page.evaluate('el("doctor-output").textContent'), /Simulated diagnostics outage/);
+
+  // Chinese locale smoke check for diff, snapshot selector, and diagnostics
+  await page.evaluate(`document.getElementById('ab-setup').close();
+    setup({ recipe: currentRecipe, online: false, target: 'codex', lang: 'zh', studioInfo: proStudioInfo });`);
+  assert.match(await page.evaluate('el("diff-summary").textContent'), /3 项变更/);
+  assert.match(await page.evaluate('el("backup-select").options[0].textContent'), /3 个文件/);
+  assert.equal(await page.evaluate('el("diagnose").textContent'), '诊断连接');
   assert.deepEqual(page.errors, []);
 });

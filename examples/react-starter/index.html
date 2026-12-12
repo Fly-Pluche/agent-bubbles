@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en" data-demo-mode="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Agent Bubbles · React Starter Smoke Demo (Zero CDN)</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../src/modules/theme.css">
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #11131e;
+      --card: #181b2a;
+      --canvas: #141726;
+      --ink: #eef2ff;
+      --muted: #a1abc7;
+      --line: rgb(148 163 184 / 22%);
+      --chip: rgb(255 255 255 / 6%);
+      --accent: #cba6f7;
+    }
+    html[data-demo-mode="light"] {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --canvas: #edf1f9;
+      --ink: #181c2b;
+      --muted: #556079;
+      --line: rgb(24 28 43 / 14%);
+      --chip: rgb(24 28 43 / 5%);
+      --accent: #6c47d9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: clamp(16px, 3vw, 32px);
+    }
+    .shell {
+      max-width: 920px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--chip);
+      color: var(--muted);
+    }
+    .notice {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid rgb(251 191 36 / 38%);
+      background: rgb(251 191 36 / 10%);
+      font-size: 0.85rem;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      align-items: center;
+    }
+    .toolbar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .toolbar select,
+    .toolbar button {
+      font: inherit;
+      font-size: 0.84rem;
+      color: var(--ink);
+      background: var(--chip);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+    .toolbar button[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    .chat-frame {
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      overflow: hidden;
+    }
+    .frame-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .chat-stage {
+      position: relative;
+      isolation: isolate;
+      background: var(--canvas);
+      padding: clamp(18px, 3.2vw, 28px);
+      display: grid;
+      gap: 16px;
+      min-height: 360px;
+    }
+    .transcript {
+      display: grid;
+      gap: 14px;
+      align-content: start;
+    }
+    .transcript p { margin: 0; }
+    .composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 10px 12px 10px 16px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: var(--card);
+    }
+    .composer-input {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-width: 0;
+      min-height: 24px;
+      max-height: 110px;
+      overflow-y: auto;
+      outline: none;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: inherit;
+    }
+    .composer-input:empty::before {
+      content: attr(data-placeholder);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .composer button[type="submit"] {
+      position: relative;
+      z-index: 2;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 0;
+      background: var(--accent);
+      color: #11131e;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    html[data-demo-mode="light"] .composer button[type="submit"] {
+      color: #ffffff;
+    }
+    .diff-panel {
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      padding: 12px 14px;
+      display: grid;
+      gap: 8px;
+    }
+    .diff-panel pre {
+      margin: 0;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--canvas);
+      overflow-x: auto;
+      font: 0.79rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--ink);
+      max-height: 220px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        animation-duration: 0.001ms !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <h1>Agent Bubbles · React Starter Smoke Demo</h1>
+        <p>Zero-CDN local verification of <code>useAgentBubbles</code> (hook lifecycle) + <code>&lt;agent-bubbles-chat&gt;</code> (declarative Custom Element) + live recipe diffing.</p>
+      </div>
+      <span id="lifecycle-badge" class="pill" aria-live="polite">Initializing…</span>
+    </header>
+
+    <div id="server-hint" class="notice" hidden>
+      ES modules require HTTP(S). Serve the repository root locally (for example,
+      <code>python3 -m http.server 4173</code>) and open
+      <code>http://localhost:4173/examples/react-starter/</code>.
+    </div>
+
+    <section class="toolbar" aria-label="Theme and React prop controls">
+      <label>
+        Theme
+        <select id="theme-select">
+          <option value="catppuccin-mocha" selected>Catppuccin Mocha</option>
+          <option value="tokyo-night-storm">Tokyo Night Storm</option>
+          <option value="rose-pine-moon">Rosé Pine Moon</option>
+          <option value="nord-aurora">Nord Aurora</option>
+          <option value="gruvbox-warm">Gruvbox Warm</option>
+          <option value="dracula-prism">Dracula Prism</option>
+          <option value="starship">Starship</option>
+          <option value="tokyo-rain">Tokyo Rain</option>
+          <option value="whale-fall">Whale Fall</option>
+          <option value="kyoto-autumn">Kyoto Autumn</option>
+          <option value="firefly-forest">Firefly Forest</option>
+          <option value="liquid-glass">Liquid Glass</option>
+          <option value="imessage">iMessage Modern</option>
+        </select>
+      </label>
+
+      <label>
+        Model
+        <select id="model-select">
+          <option value="claude" selected>Claude</option>
+          <option value="gemini">Gemini</option>
+          <option value="chatgpt">ChatGPT</option>
+          <option value="deepseek">DeepSeek</option>
+        </select>
+      </label>
+
+      <label>
+        Status
+        <select id="status-select">
+          <option value="idle" selected>idle</option>
+          <option value="thinking">thinking</option>
+          <option value="done">done</option>
+          <option value="error">error</option>
+        </select>
+      </label>
+
+      <button type="button" id="mode-toggle" aria-pressed="true">Dark</button>
+      <button type="button" id="zen-toggle" aria-pressed="false">Zen</button>
+      <button type="button" id="remount-btn">Unmount / Remount</button>
+    </section>
+
+    <div class="grid">
+      <section class="chat-frame" aria-label="useAgentBubbles hook stage">
+        <div class="frame-bar">
+          <span><strong>Pattern A:</strong> <code>useAgentBubbles({ theme, mode, model, status, zen })</code></span>
+          <span id="hook-meta">mounted</span>
+        </div>
+        <div id="hook-stage" class="chat-stage">
+          <div class="transcript" id="transcript">
+            <div data-ab-role="user">Show me how Agent Bubbles integrates cleanly with React 19 and Next.js.</div>
+            <article data-ab-role="assistant" data-ab-badge-host="true" data-ab-live-turn="true">
+              <p>Mount <code>useAgentBubbles</code> (or wrap with <code>&lt;AgentBubblesChat&gt;</code>) to keep all bubbles, typing particles, and mascot status reactive with automatic cleanup on unmount.</p>
+            </article>
+          </div>
+          <form class="composer" id="composer" data-ab-role="composer">
+            <div
+              id="message"
+              class="composer-input"
+              role="textbox"
+              aria-multiline="true"
+              aria-label="Message input"
+              contenteditable="plaintext-only"
+              data-placeholder="Type here to test live caret FX… (Enter to send)"
+              spellcheck="false"
+            ></div>
+            <button type="submit" aria-label="Send message">↑</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="chat-frame" aria-label="Web Component companion stage">
+        <div class="frame-bar">
+          <span><strong>Pattern B:</strong> React 19 native <code>&lt;agent-bubbles-chat&gt;</code> Custom Element</span>
+          <span id="wc-meta">synced</span>
+        </div>
+        <agent-bubbles-chat
+          id="wc-stage"
+          class="chat-stage"
+          theme="catppuccin-mocha"
+          mode="dark"
+          model="claude"
+          status="idle"
+          mascot="builtin-svg"
+        >
+          <div class="transcript">
+            <div data-ab-role="user">Does React 19 render Custom Elements directly?</div>
+            <article data-ab-role="assistant" data-ab-badge-host="true">
+              <p>Yes — React 19 passes attributes and listens to custom events like <code>ab-change</code> out of the box.</p>
+            </article>
+          </div>
+        </agent-bubbles-chat>
+      </section>
+    </div>
+
+    <section class="diff-panel" aria-label="Live recipe diff against baseline">
+      <div class="frame-bar" style="padding: 0 0 6px; border-bottom: 1px solid var(--line);">
+        <span>Live diff vs. initial <code>catppuccin-mocha</code> baseline (<code>src/core/diff.mjs</code>)</span>
+        <span id="diff-summary">No changes</span>
+      </div>
+      <pre><code id="diff-output">No recipe differences (0 changes).</code></pre>
+    </section>
+  </main>
+
+  <script>
+    if (location.protocol === 'file:') {
+      document.getElementById('server-hint').hidden = false;
+    }
+  </script>
+
+  <script type="module">
+    import '../../src/web-component.mjs';
+    import { createUseAgentBubbles } from './useAgentBubbles.mjs';
+    import { diffRecipes, formatRecipeDiffText, summarizeRecipeDiff } from '../../src/core/diff.mjs';
+
+    const $ = id => document.getElementById(id);
+
+    // Minimal zero-CDN React-compatible hook runner so this smoke demo exercises
+    // the exact `createUseAgentBubbles({ useEffect, useRef, useState })` contract
+    // directly in any browser with zero bundler or external CDN scripts.
+    function createMiniHookRunner(hookFn, containerEl) {
+      let slots = [];
+      let cleanups = [];
+      let pendingEffects = [];
+      let mounted = false;
+      let latestProps = {};
+      let latestResult = null;
+
+      function render(nextProps) {
+        latestProps = nextProps;
+        let idx = 0;
+        pendingEffects = [];
+
+        const hooks = {
+          useRef(initial) {
+            const slot = idx++;
+            if (!(slot in slots)) slots[slot] = { current: initial };
+            return slots[slot];
+          },
+          useState(initial) {
+            const slot = idx++;
+            if (!(slot in slots)) {
+              slots[slot] = typeof initial === 'function' ? initial() : initial;
+            }
+            const setState = updater => {
+              const next = typeof updater === 'function' ? updater(slots[slot]) : updater;
+              if (!Object.is(slots[slot], next)) slots[slot] = next;
+            };
+            return [slots[slot], setState];
+          },
+          useEffect(effect, deps) {
+            const slot = idx++;
+            const prev = slots[slot];
+            const changed = !prev || !deps || !prev.deps ||
+              deps.length !== prev.deps.length ||
+              deps.some((v, i) => !Object.is(v, prev.deps[i]));
+            slots[slot] = { deps };
+            if (changed) pendingEffects.push({ slot, effect });
+          },
+        };
+
+        const runHook = createUseAgentBubbles(hooks);
+        latestResult = runHook(latestProps);
+        latestResult.containerRef.current = containerEl;
+        mounted = true;
+
+        for (const { slot, effect } of pendingEffects) {
+          if (typeof cleanups[slot] === 'function') cleanups[slot]();
+          const teardown = effect();
+          cleanups[slot] = typeof teardown === 'function' ? teardown : null;
+        }
+        return latestResult;
+      }
+
+      function unmount() {
+        for (let i = cleanups.length - 1; i >= 0; i -= 1) {
+          if (typeof cleanups[i] === 'function') cleanups[i]();
+        }
+        slots = [];
+        cleanups = [];
+        pendingEffects = [];
+        mounted = false;
+        latestResult = null;
+      }
+
+      return { render, unmount, isMounted: () => mounted, getResult: () => latestResult };
+    }
+
+    const props = {
+      theme: 'catppuccin-mocha',
+      mode: 'dark',
+      model: 'claude',
+      status: 'idle',
+      mascot: 'builtin-svg',
+      zen: false,
+    };
+
+    const runner = createMiniHookRunner(null, $('hook-stage'));
+    runner.render({ ...props });
+    const baselineRecipe = runner.getResult().engineRef.current.getRecipe();
+    const wc = $('wc-stage');
+
+    function syncUI() {
+      document.documentElement.dataset.demoMode = props.mode;
+      const modeBtn = $('mode-toggle');
+      modeBtn.setAttribute('aria-pressed', String(props.mode === 'dark'));
+      modeBtn.textContent = props.mode === 'dark' ? 'Dark' : 'Light';
+      $('zen-toggle').setAttribute('aria-pressed', String(props.zen));
+
+      if (runner.isMounted()) {
+        runner.render({ ...props });
+        const current = runner.getResult().engineRef.current.getRecipe();
+        const summary = summarizeRecipeDiff(baselineRecipe, current);
+        $('diff-summary').textContent = summary.summary;
+        $('diff-output').textContent = formatRecipeDiffText(diffRecipes(baselineRecipe, current), {
+          format: 'plain',
+        });
+        $('hook-meta').textContent = `${props.theme} · ${props.mode} · ${props.status}`;
+        $('lifecycle-badge').textContent = 'Hook mounted · engine active';
+      } else {
+        $('hook-meta').textContent = 'unmounted (clean DOM)';
+        $('lifecycle-badge').textContent = 'Hook unmounted · slots restored';
+      }
+
+      wc.setAttribute('theme', props.theme);
+      wc.setAttribute('mode', props.mode);
+      wc.setAttribute('model', props.model);
+      wc.setAttribute('status', props.status);
+      wc.setAttribute('zen', String(props.zen));
+      $('wc-meta').textContent = `${wc.theme} · ${wc.mode}`;
+    }
+
+    $('theme-select').addEventListener('change', e => {
+      props.theme = e.target.value;
+      syncUI();
+    });
+    $('model-select').addEventListener('change', e => {
+      props.model = e.target.value;
+      syncUI();
+    });
+    $('status-select').addEventListener('change', e => {
+      props.status = e.target.value;
+      syncUI();
+    });
+    $('mode-toggle').addEventListener('click', () => {
+      props.mode = props.mode === 'dark' ? 'light' : 'dark';
+      syncUI();
+    });
+    $('zen-toggle').addEventListener('click', () => {
+      props.zen = !props.zen;
+      syncUI();
+    });
+    $('remount-btn').addEventListener('click', () => {
+      if (runner.isMounted()) {
+        runner.unmount();
+      } else {
+        runner.render({ ...props });
+      }
+      syncUI();
+    });
+
+    function sendMessage() {
+      const input = $('message');
+      const text = input.textContent.trim();
+      if (!text) return;
+      input.textContent = '';
+
+      const userBubble = document.createElement('div');
+      userBubble.setAttribute('data-ab-role', 'user');
+      userBubble.textContent = text;
+      $('transcript').append(userBubble);
+
+      const reply = document.createElement('article');
+      reply.setAttribute('data-ab-role', 'assistant');
+      reply.setAttribute('data-ab-badge-host', 'true');
+      reply.setAttribute('data-ab-live-turn', 'true');
+      const p = document.createElement('p');
+      p.textContent = `Rendered in ${props.theme} (${props.mode}) via useAgentBubbles.`;
+      reply.append(p);
+      $('transcript').append(reply);
+
+      props.status = 'thinking';
+      $('status-select').value = 'thinking';
+      syncUI();
+      setTimeout(() => {
+        props.status = 'done';
+        $('status-select').value = 'done';
+        syncUI();
+      }, 320);
+    }
+
+    $('composer').addEventListener('submit', e => {
+      e.preventDefault();
+      sendMessage();
+    });
+    $('message').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    syncUI();
+    window.__AGENT_BUBBLES_REACT_DEMO__ = { runner, props, wc };
+  </script>
+</body>
+</html>

@@ -9,10 +9,14 @@ import { normalizeShareBase } from './share-link.mjs';
 import { swatchColors } from './swatches.mjs';
 import { SCENES, renderScene } from './try-scenes.mjs';
 import { mountComparison, comparisonFor } from './try-compare.mjs';
+import { mountCommandPalette } from './command-palette.mjs';
 
 const copy = {
   en: {
-    themes: 'Themes', compare: 'Compare', market: 'Theme market', card: 'Create card',
+    themes: 'Themes', compare: 'Compare', market: 'Theme market', card: 'Create card', commands: 'Commands',
+    split: 'Before / After', splitTitle: 'Toggle Before / After split curtain',
+    splitHandle: 'Before and after split position',
+    beforeLabel: 'Plain Native', afterLabel: 'Agent Bubbles',
     classic: 'Original trio', night: 'Night voyage', lightSeries: 'Light and nature',
     model: 'Preview model', status: 'Task status', scene: 'Sample conversation', cast: 'Companions',
     effects: 'Theme details', typing: 'Typing', backdrop: 'Backdrop', detail: 'Ornaments', shape: 'Shape',
@@ -29,7 +33,10 @@ const copy = {
     pinned: 'This recipe uses a single companion.',
   },
   zh: {
-    themes: '主题库', compare: '三端同屏', market: '主题市场', card: '生成展示卡',
+    themes: '主题库', compare: '三端同屏', market: '主题市场', card: '生成展示卡', commands: '命令面板',
+    split: '原版对比', splitTitle: '切换原版与主题对比滑杆',
+    splitHandle: '原版与主题对比滑杆位置',
+    beforeLabel: '原版界面', afterLabel: 'Agent Bubbles 主题',
     classic: '经典三款', night: '深夜航行', lightSeries: '自然与光',
     model: '预览模型', status: '任务状态', scene: '对话示例', cast: '模型人偶',
     effects: '主题细节', typing: '打字', backdrop: '背景', detail: '装饰', shape: '形状',
@@ -64,6 +71,9 @@ let page = THEME_PAGES.find(p => p.slug === html.dataset.themeSlug);
 let mode = page.previewMode;
 let engine, recipe, recipeHash, replyTimer, noteTimer, demoTimer, demoStatus;
 let generation = 0;
+let splitActive = false;
+let splitPos = 50;
+let commandPalette;
 const t = key => copy[lang][key] ?? I18N[lang].options[key] ?? key;
 const nameOf = item => lang === 'zh' ? item.titleZh : item.title;
 const themeUrl = (item, root = site) => new URL('themes/' + item.slug + '/', root).href;
@@ -192,6 +202,121 @@ function refresh() {
   }
   for (const button of $('states').children) choice(button, status.value === button.dataset.state);
   if (recipeHash) $('remix').href = '../../?abPreview=' + mode + '.' + model.value + '&abSource=' + page.slug + recipeHash;
+  if (splitActive) syncBeforeLayer();
+}
+
+function mirrorPlainNodes(source, target) {
+  const fragment = document.createDocumentFragment();
+  for (const child of source.children) {
+    const role = child.dataset?.abRole;
+    if (!role) continue;
+    const clone = child.cloneNode(true);
+    for (const managed of clone.querySelectorAll('[data-ab-managed="true"], [data-ab-badge], [data-ab-ornament], [data-ab-slot]')) {
+      managed.remove();
+    }
+    const elements = [clone, ...clone.querySelectorAll('*')];
+    for (const el of elements) {
+      el.removeAttribute('id');
+      for (const attr of [...el.attributes]) {
+        if (attr.name.startsWith('data-ab-')) el.removeAttribute(attr.name);
+      }
+      if (el.localName === 'button') {
+        el.tabIndex = -1;
+        el.disabled = true;
+      }
+    }
+    clone.dataset.plainRole = role;
+    fragment.append(clone);
+  }
+  target.replaceChildren(fragment);
+}
+
+function syncBeforeComposer() {
+  const plainInput = $('before-input');
+  const text = input.textContent;
+  plainInput.textContent = text || input.dataset.placeholder || '';
+  plainInput.dataset.empty = String(!text);
+  const tools = $('before-tools');
+  const modelLabel = model.selectedOptions[0]?.textContent || model.value || '';
+  const statusLabel = status.selectedOptions[0]?.textContent || status.value || '';
+  const chips = [modelLabel, statusLabel].filter(Boolean).map(label => {
+    const chip = node('span', label);
+    chip.className = 'split-before-chip';
+    return chip;
+  });
+  tools.replaceChildren(...chips);
+  $('before-local').textContent = $('local').textContent;
+  $('before-install').textContent = $('install').textContent;
+}
+
+function syncBeforeScroll() {
+  if (!splitActive) return;
+  $('before-transcript').scrollTop = $('transcript').scrollTop;
+}
+
+function alignBeforePair(liveContainer, plainContainer) {
+  const liveTurns = [...liveContainer.children].filter(el => el.dataset?.abRole);
+  const plainTurns = [...plainContainer.children];
+  const count = Math.min(liveTurns.length, plainTurns.length);
+  for (let i = 0; i < count; i++) {
+    const live = liveTurns[i];
+    const plain = plainTurns[i];
+    const liveStyle = getComputedStyle(live);
+    const liveRect = live.getBoundingClientRect();
+    plain.style.marginTop = liveStyle.marginTop;
+    plain.style.marginBottom = liveStyle.marginBottom;
+    plain.style.paddingLeft = liveStyle.paddingLeft;
+    plain.style.paddingRight = liveStyle.paddingRight;
+    plain.style.paddingBottom = liveStyle.paddingBottom;
+    plain.style.minHeight = liveRect.height > 0 ? Math.round(liveRect.height) + 'px' : '';
+    const liveFirst = [...live.children].find(el => !el.hasAttribute('data-ab-managed'));
+    if (liveFirst && liveRect.height > 0) {
+      const contentOffset = Math.max(0, Math.round(liveFirst.getBoundingClientRect().top - liveRect.top));
+      plain.style.paddingTop = contentOffset + 'px';
+      plain.dataset.plainHasHeader = String(contentOffset >= 28);
+    } else {
+      plain.style.paddingTop = liveStyle.paddingTop;
+      plain.removeAttribute('data-plain-has-header');
+    }
+  }
+}
+
+function alignBeforeLayer() {
+  if (!splitActive) return;
+  alignBeforePair($('scene-body'), $('before-scene'));
+  alignBeforePair($('messages'), $('before-messages'));
+  syncBeforeScroll();
+}
+
+function syncBeforeLayer() {
+  if (!splitActive) return;
+  mirrorPlainNodes($('scene-body'), $('before-scene'));
+  mirrorPlainNodes($('messages'), $('before-messages'));
+  syncBeforeComposer();
+  alignBeforeLayer();
+  requestAnimationFrame(alignBeforeLayer);
+}
+
+function setSplitPosition(nextPercent) {
+  splitPos = Math.max(0, Math.min(100, Math.round(nextPercent)));
+  $('stage').style.setProperty('--split-pos', splitPos + '%');
+  const handle = $('split-handle');
+  handle.setAttribute('aria-valuenow', String(splitPos));
+  handle.setAttribute('aria-valuetext', `${splitPos}% ${t('beforeLabel')} / ${100 - splitPos}% ${t('afterLabel')}`);
+  $('split-before-badge').toggleAttribute('data-hide', splitPos < 14);
+  $('split-after-badge').toggleAttribute('data-hide', splitPos > 86);
+}
+
+function setSplitActive(next) {
+  splitActive = Boolean(next);
+  choice($('split'), splitActive);
+  $('stage').toggleAttribute('data-split', splitActive);
+  $('before-layer').hidden = !splitActive;
+  $('split-ui').hidden = !splitActive;
+  if (splitActive) {
+    setSplitPosition(splitPos);
+    syncBeforeLayer();
+  }
 }
 
 function displayScene() {
@@ -211,13 +336,17 @@ function translate() {
   $('lang').textContent = lang === 'en' ? '中文' : 'EN';
   $('lang').lang = lang === 'en' ? 'zh' : 'en';
   for (const element of document.querySelectorAll('[data-text]')) element.textContent = t(element.dataset.text);
-  for (const key of ['themes', 'status', 'model', 'share', 'scene', 'send', 'card', 'market', 'compare']) {
-    $(key).setAttribute('aria-label', t(key));
+  for (const key of ['themes', 'status', 'model', 'share', 'scene', 'send', 'card', 'market', 'compare', 'split', 'cmdk']) {
+    const target = $(key);
+    if (target) target.setAttribute('aria-label', t(key === 'cmdk' ? 'commands' : key));
   }
   $('dismiss').setAttribute('aria-label', t('close'));
   $('transcript').setAttribute('aria-label', t('scene'));
   $('card').title = t('card');
   $('market').title = t('market');
+  $('split').title = t('splitTitle');
+  $('split-handle').setAttribute('aria-label', t('splitHandle'));
+  setSplitPosition(splitPos);
   input.dataset.placeholder = t(motion.matches ? 'reduced' : 'placeholder');
   $('title').textContent = nameOf(page);
   document.title = nameOf(page) + ' · Agent Bubbles';
@@ -229,6 +358,7 @@ function translate() {
     showCast();
     displayScene();
   }
+  commandPalette?.setLang();
 }
 
 async function selectTheme(item, navigate) {
@@ -273,6 +403,70 @@ $('lang').onclick = () => {
   translate();
 };
 $('mode').onclick = () => { mode = mode === 'dark' ? 'light' : 'dark'; refresh(); };
+$('split').onclick = () => {
+  stopDemo();
+  setSplitActive(!splitActive);
+};
+$('transcript').addEventListener('scroll', syncBeforeScroll, { passive: true });
+if (typeof ResizeObserver === 'function') {
+  new ResizeObserver(() => alignBeforeLayer()).observe($('stage'));
+}
+{
+  const handle = $('split-handle');
+  const updateFromClientX = clientX => {
+    const rect = $('stage').getBoundingClientRect();
+    if (!rect.width) return;
+    setSplitPosition(((clientX - rect.left) / rect.width) * 100);
+  };
+  let dragging = false;
+  let activePointerId = null;
+  const finishDrag = event => {
+    if (!dragging) return;
+    if (event && activePointerId != null && event.pointerId != null && event.pointerId !== activePointerId) return;
+    dragging = false;
+    $('stage').removeAttribute('data-dragging');
+    if (activePointerId != null) {
+      try { handle.releasePointerCapture(activePointerId); } catch { /* Optional capture. */ }
+    }
+    activePointerId = null;
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', finishDrag);
+    window.removeEventListener('pointercancel', finishDrag);
+  };
+  const onPointerMove = event => {
+    if (!dragging) return;
+    if (activePointerId != null && event.pointerId != null && event.pointerId !== activePointerId) return;
+    updateFromClientX(event.clientX);
+  };
+  handle.addEventListener('pointerdown', event => {
+    if (event.button && event.button !== 0) return;
+    event.preventDefault();
+    dragging = true;
+    activePointerId = event.pointerId ?? null;
+    $('stage').setAttribute('data-dragging', 'true');
+    handle.focus({ preventScroll: true });
+    if (activePointerId != null) {
+      try { handle.setPointerCapture(activePointerId); } catch { /* Synthetic events may omit capture. */ }
+    }
+    updateFromClientX(event.clientX);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
+  });
+  handle.addEventListener('keydown', event => {
+    const step = event.shiftKey ? 10 : 5;
+    let next = null;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') next = splitPos - step;
+    else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next = splitPos + step;
+    else if (event.key === 'PageDown') next = splitPos - 15;
+    else if (event.key === 'PageUp') next = splitPos + 15;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = 100;
+    if (next === null) return;
+    event.preventDefault();
+    setSplitPosition(next);
+  });
+}
 $('zen').onclick = () => engine?.toggleZen();
 new MutationObserver(() => {
   choice($('zen'), engine.isZen());
@@ -398,12 +592,14 @@ function finishReply() {
   clearTimeout(replyTimer);
   replyTimer = null;
   if ($('reply')) $('reply').textContent = t('tip');
+  if (splitActive) syncBeforeLayer();
 }
 input.onfocus = () => stopDemo();
 input.oninput = event => {
   stopDemo();
   if (!event.isComposing && input.childNodes.length === 1 && input.firstChild.nodeName === 'BR') input.replaceChildren();
   $('send').disabled = !input.textContent.trim();
+  if (splitActive) syncBeforeComposer();
 };
 input.onkeydown = event => {
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
@@ -447,9 +643,157 @@ $('form').onsubmit = event => {
   }, 1300);
 };
 
+function buildTryPaletteItems() {
+  const zh = lang === 'zh';
+  const nextMode = mode === 'dark' ? 'light' : 'dark';
+  const nextLang = zh ? 'en' : 'zh';
+  const actions = [
+    {
+      id: 'try-action-split',
+      group: 'actions',
+      icon: 'contrast',
+      title: zh
+        ? (splitActive ? '关闭原版对比滑杆' : '开启原版对比滑杆 (Before / After)')
+        : (splitActive ? 'Exit Before / After Split Curtain' : 'Before / After Split Curtain'),
+      subtitle: zh ? '在同一段对话上左右拖动对比原版与主题效果' : 'Drag a live curtain comparing Plain Native vs Agent Bubbles',
+      keywords: ['split', 'before', 'after', 'curtain', 'slider', 'diff', 'compare', '原版', '对比', '滑杆', '卷帘'],
+      badge: splitActive ? (zh ? '已开启' : 'On') : undefined,
+      badgeTone: splitActive ? 'active' : 'muted',
+      run: () => $('split').click(),
+    },
+    {
+      id: 'try-action-mode',
+      group: 'actions',
+      icon: nextMode === 'dark' ? 'moon' : 'sun',
+      title: zh
+        ? (nextMode === 'dark' ? '切换到深色外观' : '切换到浅色外观')
+        : (nextMode === 'dark' ? 'Switch to Dark Mode' : 'Switch to Light Mode'),
+      subtitle: zh ? '切换当前主题试玩页的深色 / 浅色模式' : 'Toggle dark and light appearance for this preview',
+      keywords: ['dark', 'light', 'mode', 'appearance', 'theme', '深色', '浅色', '暗黑', '明暗'],
+      shortcut: nextMode === 'dark' ? 'Dark' : 'Light',
+      run: () => $('mode').click(),
+    },
+    {
+      id: 'try-action-card',
+      group: 'actions',
+      icon: 'card',
+      title: zh ? '生成分享展示卡 (PNG)' : 'Create Share Card (PNG)',
+      subtitle: zh ? '导出 16:9 / 4:3 / 1:1 多比例主题海报并一键复制图片' : 'Export 16:9 / 4:3 / 1:1 theme posters and copy PNG image',
+      keywords: ['card', 'share', 'png', 'poster', 'export', 'image', '卡片', '展示卡', '海报', '图片'],
+      disabled: $('card').disabled,
+      keepFocusAfter: true,
+      run: () => $('card').click(),
+    },
+    {
+      id: 'try-action-compare',
+      group: 'actions',
+      icon: 'desktop',
+      title: zh ? '打开三端同屏对比' : 'Open Side-by-Side 3-App Compare',
+      subtitle: zh ? '同时预览 Antigravity、Codex Desktop 与 DSH Harness' : 'Compare Antigravity, Codex Desktop and DSH Harness live',
+      keywords: ['compare', 'side by side', 'trio', 'desktop', '三端', '同屏', '对比'],
+      keepFocusAfter: true,
+      run: () => $('compare').click(),
+    },
+    {
+      id: 'try-action-zen',
+      group: 'actions',
+      icon: 'zen',
+      title: zh
+        ? (engine?.isZen() ? '退出专注模式' : '开启专注模式 (Zen)')
+        : (engine?.isZen() ? 'Exit Zen Mode' : 'Enable Zen Mode'),
+      subtitle: zh ? '保留气泡样式，暂时隐藏动态粒子与装饰层' : 'Keep bubble styling while hiding motion particles and ornaments',
+      keywords: ['zen', 'focus', 'quiet', 'motion', '专注', '静音', '动效'],
+      badge: engine?.isZen() ? (zh ? '已开启' : 'On') : undefined,
+      badgeTone: engine?.isZen() ? 'active' : 'muted',
+      run: () => $('zen').click(),
+    },
+    {
+      id: 'try-action-remix',
+      group: 'actions',
+      icon: 'wand',
+      title: zh ? '在 Studio 工作台编辑同款' : 'Remix Theme in Studio',
+      subtitle: zh ? '打开客制化工作台，微调配色、材质、人偶与导出' : 'Open Customizer Studio with this theme loaded for editing',
+      keywords: ['remix', 'studio', 'edit', 'customize', '编辑', '同款', '工作台'],
+      keepFocusAfter: true,
+      run: () => { location.assign($('remix').href); },
+    },
+    {
+      id: 'try-action-share',
+      group: 'actions',
+      icon: 'link',
+      title: zh ? '复制主题试玩链接' : 'Copy Theme Link',
+      subtitle: zh ? '复制当前主题的公开试玩页面地址' : 'Copy the shareable permalink for this theme page',
+      keywords: ['copy', 'link', 'url', 'share', '复制', '链接', '分享'],
+      run: () => $('share').click(),
+    },
+    {
+      id: 'try-action-market',
+      group: 'actions',
+      icon: 'market',
+      title: zh ? '打开主题市场' : 'Browse Theme Market',
+      subtitle: zh ? '浏览、搜索和收藏全部社区与内置主题' : 'Explore, filter, and bookmark all themes in Theme Market',
+      keywords: ['market', 'gallery', 'browse', 'catalog', '市场', '目录', '浏览'],
+      keepFocusAfter: true,
+      run: () => { location.assign($('market').href); },
+    },
+    {
+      id: 'try-action-play',
+      group: 'actions',
+      icon: 'sparkle',
+      title: zh ? (demoTimer ? '停止打字特效演示' : '播放打字特效演示') : (demoTimer ? 'Stop Typing Demo' : 'Play Typing FX Demo'),
+      subtitle: zh ? '自动演示当前主题的光标打字特效与模型状态反应' : 'Preview cursor typing effects and companion status reactions',
+      keywords: ['play', 'demo', 'typing', 'fx', '播放', '演示', '打字'],
+      run: () => $('play').click(),
+    },
+    {
+      id: 'try-action-lang',
+      group: 'actions',
+      icon: 'globe',
+      title: zh ? '切换界面语言为 English' : 'Switch Language to 中文',
+      subtitle: zh ? 'Switch theme preview page to English' : '将主题试玩页面切换为简体中文',
+      keywords: ['language', 'lang', 'english', 'chinese', 'zh', 'en', '语言', '中文', '英文'],
+      shortcut: nextLang === 'zh' ? '中文' : 'EN',
+      run: () => $('lang').click(),
+    },
+  ];
+
+  const themes = THEME_PAGES.map(item => {
+    const altTitle = zh ? item.title : item.titleZh;
+    return {
+      id: 'try-theme-' + item.slug,
+      group: 'themes',
+      title: nameOf(item),
+      subtitle: `${altTitle} · ${item.description}`,
+      keywords: [
+        item.title, item.titleZh, item.id, item.slug, item.author, item.previewMode, item.previewPersona,
+        item.description, ...item.tags,
+      ],
+      swatch: swatchColors(item.id, item.sourceSlug || item.id),
+      active: item.slug === page.slug,
+      badge: item.previewMode === 'dark' ? (zh ? '深色' : 'Dark') : (zh ? '浅色' : 'Light'),
+      badgeTone: 'muted',
+      run: () => {
+        if (item !== page || !engine) selectTheme(item, true);
+      },
+    };
+  });
+
+  return [...actions, ...themes];
+}
+
+commandPalette = mountCommandPalette({
+  trigger: $('cmdk'),
+  getLang: () => lang,
+  getItems: buildTryPaletteItems,
+});
+
 translate();
 await selectTheme(page, false);
-if (new URL(location.href).searchParams.get('compare') === '1') {
+const initParams = new URL(location.href).searchParams;
+if (initParams.get('split') === '1') {
+  setSplitActive(true);
+}
+if (initParams.get('compare') === '1') {
   $('compare').click();
 } else if (recipe && recipe.typingFx.effect !== 'none' && !motion.matches) {
   // One short sample makes the effect discoverable without focusing the editor or opening a mobile keyboard.

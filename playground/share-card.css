@@ -4,7 +4,7 @@
   background: light-dark(#fff, #1e1f2d);
   border: 1px solid light-dark(#e6e4f1, #47485b);
   border-radius: 20px;
-  width: min(800px, 96vw);
+  width: min(820px, 96vw);
   max-width: none;
   max-height: 94dvh;
   margin: auto;
@@ -21,27 +21,143 @@
 #share-card h2 { font: 660 1.35em/1.2 system-ui,sans-serif; margin: 0 }
 #share-card p { margin: 10px 0 0; font-size: 13px; color: light-dark(#545264, #c9c8db) }
 #share-card #card-warning { color: light-dark(#794400, #ffd393) }
-#share-card #card-status { color: light-dark(#5042a1, #d8ccff) }
+#share-card #card-status { color: light-dark(#5042a1, #d8ccff); font-weight: 560 }
 #share-card p:empty, #share-card [hidden] { display: none }
-#share-card canvas {
-  display: block; margin: 18px auto; border-radius: 10px;
-  max-width: 100%; width: auto; height: auto; max-height: 54dvh;
-  box-shadow: 0 0 0 1px light-dark(#17132d12, #ffffff19);
-}
-#share-card canvas[aria-busy=true] { opacity: .6 }
+
 #share-card :is(button,select,a,input) {
   box-sizing: border-box; min-height: 40px; border-radius: 9px; padding: 8px 13px;
   border: 1px solid light-dark(#dedcee, #56556a); color: inherit;
   font: 600 13px/1.45 system-ui,sans-serif; cursor: pointer; text-decoration: none;
   background: light-dark(#fff, #272737);
 }
+#share-card .card-aspects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 14px;
+}
+#share-card .card-aspect-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 640;
+  background: light-dark(#f6f6fb, #262738);
+  border: 1px solid light-dark(#e0deef, #44455b);
+  color: light-dark(#3b3954, #d7d6e9);
+  transition: border-color .14s ease, background-color .14s ease, color .14s ease;
+}
+#share-card .card-aspect-btn small {
+  font-size: 11px;
+  font-weight: 520;
+  font-variant-numeric: tabular-nums;
+  opacity: .72;
+}
+#share-card .card-aspect-btn[aria-pressed="true"] {
+  background: light-dark(#eeecff, #35305c);
+  border-color: light-dark(#5748b4, #c4b8ff);
+  color: light-dark(#2a2066, #ffffff);
+}
+#share-card .card-aspect-btn[aria-pressed="true"] small { opacity: .9 }
+
+#share-card canvas {
+  display: block; margin: 14px auto; border-radius: 12px;
+  max-width: 100%; width: auto; height: auto; max-height: 50dvh;
+  box-shadow: 0 0 0 1px light-dark(#17132d12, #ffffff19), 0 12px 32px light-dark(#17132d14, #00000045);
+}
+#share-card canvas[aria-busy=true] { opacity: .6 }
+
+#share-card .card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0 0 14px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: light-dark(#f7f7fc, #242535);
+  border: 1px solid light-dark(#e7e5f2, #3c3d52);
+}
+#share-card .card-swatches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#share-card .card-swatch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 5px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 580;
+  background: light-dark(#ffffff, #1b1c2a);
+  border: 1px solid light-dark(#e3e1ef, #3e4055);
+}
+#share-card .card-swatch-pill i {
+  display: block;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  border: 1px solid light-dark(#00000024, #ffffff38);
+  flex: none;
+}
+#share-card .card-badges {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+#share-card .card-wcag,
+#share-card .card-dims {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 660;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#share-card .card-wcag {
+  background: light-dark(#dcfce7, #163b30);
+  color: light-dark(#14532d, #9cf5d0);
+  border: 1px solid light-dark(#86efac, #2c7a60);
+}
+#share-card .card-wcag[data-grade="low"] {
+  background: light-dark(#fef3c7, #4a3010);
+  color: light-dark(#92400e, #fcd34d);
+  border-color: light-dark(#fcd34d, #8c5a18);
+}
+#share-card .card-dims {
+  background: light-dark(#ecebf6, #2d2e42);
+  color: light-dark(#4c4a64, #cbc9df);
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+}
+
+#share-card #card-copy-image {
+  background: light-dark(#f2f0ff, #302d4c);
+  border-color: light-dark(#cfc8f8, #635ca3);
+  color: light-dark(#3b2f8f, #e5dfff);
+}
 #share-card #card-download { display: inline-flex; justify-content: center; align-items: center; background: light-dark(#4e409e,#cec7ff); color: light-dark(white,#22213d); border-color: transparent }
 #share-card :is([aria-disabled=true],:disabled) { opacity: .5; pointer-events: none }
-#share-card #card-format { margin-right: auto }
+#share-card #card-format { margin-right: auto; min-width: 0; max-width: 100% }
 #share-card #card-url { width: 100%; margin-top: 8px; cursor: text }
 #share-card :is(button,select,a):hover { border-color: currentColor }
 #share-card :focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
-@media (max-width: 570px) {
+@media (max-width: 640px) {
   #share-card #card-format { width: 100% }
-  #share-card .card-tools > :is(a,button) { flex: 1; padding-inline: 6px }
+  #share-card .card-tools > :is(a,button) { flex: 1 1 auto; padding-inline: 8px; text-align: center }
+  #share-card .card-badges { margin-left: 0 }
+}
+@media (max-width: 420px) {
+  #share-card .card-aspect-btn small { display: none }
+  #share-card .card-aspect-btn { padding: 4px 10px }
 }

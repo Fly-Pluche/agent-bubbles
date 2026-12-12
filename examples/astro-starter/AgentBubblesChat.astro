@@ -1,0 +1,113 @@
+---
+/**
+ * Agent Bubbles — Zero-Framework Astro 4/5 Island Wrapper
+ *
+ * Wraps the native `<agent-bubbles-chat>` Custom Element with full TypeScript
+ * prop types and zero React/Vue/Svelte client runtime overhead. Astro bundles
+ * the client `<script>` once per page and upgrades every `<agent-bubbles-chat>`
+ * instance progressively on the client (including across View Transitions).
+ *
+ * Usage:
+ *   Copy into `src/components/AgentBubblesChat.astro` after `npm install agent-bubbles`.
+ */
+
+export type ColorMode = 'auto' | 'dark' | 'light';
+export type AgentStatus = 'auto' | 'idle' | 'thinking' | 'done' | 'error';
+export type PolicyScope = 'bubbles+composer' | 'bubbles-only' | 'composer-only';
+export type TypingFxName =
+  | 'none'
+  | 'sparkles'
+  | 'sakura-burst'
+  | 'frost-melt'
+  | 'pixel-pop'
+  | 'neon-pulse'
+  | 'bubble-rise'
+  | 'maple-fall'
+  | 'prism'
+  | 'aurora-ribbon'
+  | 'matrix-glyph'
+  | 'ink-ripple';
+export type MascotSetting = boolean | 'builtin-svg' | 'builtin-chibi' | 'custom' | 'off';
+
+export interface Props {
+  /** Built-in theme ID (Developer Classic, flagship scene, or base preset). */
+  theme?: string;
+  /** Alias for `theme` (base preset or registered theme ID). */
+  preset?: string;
+  /** Color scheme override (`auto`, `dark`, or `light`). */
+  mode?: ColorMode;
+  /** Caret / composer typing particle effect name. */
+  typingFx?: TypingFxName | (string & {});
+  /** Companion mascot asset pack or boolean toggle. */
+  mascot?: MascotSetting;
+  /** Quiet Zen mode hiding particles, ornaments, and mascot badges. */
+  zen?: boolean;
+  /** Active model name or persona ID (e.g. `claude`, `Gemini 2.5`, `auto`). */
+  model?: string;
+  /** Alias for `model`. */
+  persona?: string;
+  /** Agent activity status (`auto`, `idle`, `thinking`, `done`, `error`). */
+  status?: AgentStatus;
+  /** Styled regions inside the chat element. */
+  scope?: PolicyScope;
+  /** Optional ambient / particle backdrop effect override. */
+  backdrop?: string;
+  /** Optional DOM id applied to `<agent-bubbles-chat>`. */
+  id?: string;
+  /** Additional CSS classes appended to `<agent-bubbles-chat>`. */
+  class?: string;
+}
+
+const {
+  theme,
+  preset,
+  mode = 'auto',
+  typingFx,
+  mascot = 'builtin-svg',
+  zen = false,
+  model,
+  persona,
+  status,
+  scope,
+  backdrop,
+  id,
+  class: className,
+} = Astro.props;
+
+const resolvedTheme = theme ?? (preset ? undefined : 'catppuccin-mocha');
+const resolvedMascot =
+  typeof mascot === 'boolean' ? (mascot ? 'builtin-svg' : 'off') : mascot;
+const resolvedZen = zen ? 'true' : undefined;
+---
+
+<agent-bubbles-chat
+  id={id}
+  class:list={['agent-bubbles-astro', className]}
+  theme={resolvedTheme}
+  preset={preset}
+  mode={mode}
+  typing-fx={typingFx}
+  mascot={resolvedMascot}
+  zen={resolvedZen}
+  model={model}
+  persona={persona}
+  status={status}
+  scope={scope}
+  backdrop={backdrop}
+>
+  <slot />
+</agent-bubbles-chat>
+
+<script>
+  import 'agent-bubbles/theme.css';
+  import 'agent-bubbles/web-component';
+</script>
+
+<style>
+  .agent-bubbles-astro {
+    display: block;
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
+  }
+</style>

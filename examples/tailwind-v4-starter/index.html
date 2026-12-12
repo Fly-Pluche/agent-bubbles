@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en" data-demo-mode="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Agent Bubbles · Tailwind CSS v4 @theme Starter Demo (Zero CDN)</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../src/modules/theme.css">
+  <style>
+    /* Default token fallbacks overwritten live by exportNativeTheme(recipe, { target: 'tailwind' }) */
+    :root {
+      color-scheme: dark light;
+      --color-chat-canvas: #161823;
+      --color-chat-surface: #272936;
+      --color-chat-elevated: #313340;
+      --color-chat-ink: #f1f1f2;
+      --color-chat-muted: #acadb2;
+      --color-chat-user: #3c385a;
+      --color-chat-user-ink: #f1f1f2;
+      --color-chat-assistant: #272936;
+      --color-chat-assistant-ink: #f1f1f2;
+      --color-chat-composer: #313340;
+      --color-chat-composer-ink: #f1f1f2;
+      --color-chat-accent: #cba6f7;
+      --color-chat-accent-ink: #10131b;
+      --color-chat-border: #4d4f5a;
+      --color-chat-selection: #433c63;
+      --color-chat-selection-ink: #f1f1f2;
+      --color-chat-added: #65e6ac;
+      --color-chat-removed: #ff91a0;
+      --color-chat-warning: #ffce82;
+      --color-chat-info: #88caff;
+      --color-chat-skill: #c7afff;
+      --radius-chat: 18px;
+      --radius-chat-composer: 22px;
+      --blur-chat: 14px;
+    }
+
+    /* Tailwind CSS v4 semantic utility classes bound directly to `@theme` variables */
+    .bg-chat-canvas { background-color: var(--color-chat-canvas); }
+    .bg-chat-surface { background-color: var(--color-chat-surface); }
+    .bg-chat-elevated { background-color: var(--color-chat-elevated); }
+    .bg-chat-user { background-color: var(--color-chat-user); }
+    .bg-chat-assistant { background-color: var(--color-chat-assistant); }
+    .bg-chat-composer { background-color: var(--color-chat-composer); }
+    .bg-chat-accent { background-color: var(--color-chat-accent); }
+    .bg-chat-selection { background-color: var(--color-chat-selection); }
+
+    .text-chat-ink { color: var(--color-chat-ink); }
+    .text-chat-muted { color: var(--color-chat-muted); }
+    .text-chat-user-ink { color: var(--color-chat-user-ink); }
+    .text-chat-assistant-ink { color: var(--color-chat-assistant-ink); }
+    .text-chat-composer-ink { color: var(--color-chat-composer-ink); }
+    .text-chat-accent { color: var(--color-chat-accent); }
+    .text-chat-accent-ink { color: var(--color-chat-accent-ink); }
+    .text-chat-selection-ink { color: var(--color-chat-selection-ink); }
+    .text-chat-added { color: var(--color-chat-added); }
+    .text-chat-removed { color: var(--color-chat-removed); }
+    .text-chat-warning { color: var(--color-chat-warning); }
+    .text-chat-info { color: var(--color-chat-info); }
+    .text-chat-skill { color: var(--color-chat-skill); }
+
+    .border-chat-border { border-color: var(--color-chat-border); }
+    .rounded-chat { border-radius: var(--radius-chat); }
+    .rounded-chat-composer { border-radius: var(--radius-chat-composer); }
+    .backdrop-blur-chat { backdrop-filter: blur(var(--blur-chat)); }
+
+    * { box-sizing: border-box; }
+    ::selection {
+      background-color: var(--color-chat-selection);
+      color: var(--color-chat-selection-ink);
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background-color: var(--color-chat-canvas);
+      color: var(--color-chat-ink);
+      padding: clamp(16px, 3vw, 32px);
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+
+    .shell {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.3rem;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 4px 0 0;
+      font-size: 0.88rem;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--color-chat-border);
+      background-color: var(--color-chat-elevated);
+      color: var(--color-chat-ink);
+    }
+
+    .notice {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--color-chat-warning);
+      background-color: var(--color-chat-surface);
+      font-size: 0.85rem;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--color-chat-border);
+      align-items: center;
+    }
+
+    .toolbar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+    }
+
+    .toolbar select,
+    .toolbar button {
+      font: inherit;
+      font-size: 0.84rem;
+      color: var(--color-chat-ink);
+      background-color: var(--color-chat-elevated);
+      border: 1px solid var(--color-chat-border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+
+    .toolbar button[aria-pressed="true"] {
+      background-color: var(--color-chat-accent);
+      color: var(--color-chat-accent-ink);
+      border-color: var(--color-chat-accent);
+      font-weight: 600;
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+
+    .panel {
+      border-radius: 16px;
+      border: 1px solid var(--color-chat-border);
+      overflow: hidden;
+    }
+
+    .panel-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--color-chat-border);
+      font-size: 0.8rem;
+    }
+
+    .chat-stage {
+      position: relative;
+      isolation: isolate;
+      padding: clamp(16px, 2.8vw, 24px);
+      display: grid;
+      gap: 14px;
+      min-height: 360px;
+    }
+
+    .transcript {
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+
+    .transcript p { margin: 0; }
+
+    .composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      margin-top: 8px;
+      padding: 10px 12px 10px 16px;
+      border: 1px solid var(--color-chat-border);
+    }
+
+    .composer-input {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-width: 0;
+      min-height: 24px;
+      max-height: 110px;
+      overflow-y: auto;
+      outline: none;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: inherit;
+    }
+
+    .composer-input:empty::before {
+      content: attr(data-placeholder);
+      color: var(--color-chat-muted);
+      pointer-events: none;
+    }
+
+    .send-btn {
+      position: relative;
+      z-index: 2;
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 0;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Pure Tailwind-style semantic utility showcase */
+    .tw-stack {
+      padding: 18px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .tw-bubble {
+      padding: 11px 15px;
+      border: 1px solid var(--color-chat-border);
+      max-width: 88%;
+      font-size: 0.9rem;
+    }
+
+    .tw-bubble-user {
+      justify-self: end;
+    }
+
+    .tw-bubble-assistant {
+      justify-self: start;
+    }
+
+    .tw-class-tag {
+      display: inline-block;
+      margin-top: 6px;
+      font: 0.72rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+      opacity: 0.88;
+    }
+
+    .tw-status-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font: 0.78rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .tw-status-chip {
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--color-chat-border);
+    }
+
+    .tw-composer-mock {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border: 1px solid var(--color-chat-border);
+      font-size: 0.85rem;
+    }
+
+    .tw-cta {
+      border: 0;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font: 600 0.8rem/1.2 inherit;
+      cursor: pointer;
+    }
+
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px;
+      padding: 14px;
+    }
+
+    .swatch {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      border: 1px solid var(--color-chat-border);
+      font-size: 0.76rem;
+    }
+
+    .swatch-dot {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      border: 1px solid var(--color-chat-border);
+      flex-shrink: 0;
+    }
+
+    .swatch-meta {
+      min-width: 0;
+      display: grid;
+    }
+
+    .swatch-name {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .swatch-hex {
+      font: 0.72rem/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .code-panel {
+      display: grid;
+    }
+
+    .code-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .code-tabs button {
+      font: inherit;
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--color-chat-border);
+      background-color: var(--color-chat-elevated);
+      color: var(--color-chat-ink);
+      cursor: pointer;
+    }
+
+    .code-tabs button[aria-pressed="true"] {
+      background-color: var(--color-chat-accent);
+      color: var(--color-chat-accent-ink);
+      border-color: var(--color-chat-accent);
+      font-weight: 600;
+    }
+
+    .code-panel pre {
+      margin: 0;
+      padding: 14px;
+      overflow-x: auto;
+      font: 0.8rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+      max-height: 300px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        animation-duration: 0.001ms !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <h1>Agent Bubbles · Tailwind CSS v4 <code>@theme</code> Starter</h1>
+        <p class="text-chat-muted">
+          Zero-CDN interactive demo pairing live <code>exportNativeTheme('tailwind')</code> design tokens with <code>createBubbleEngine</code>.
+        </p>
+      </div>
+      <div class="badges">
+        <span id="contrast-badge" class="pill" aria-live="polite">WCAG checking…</span>
+        <span id="engine-badge" class="pill" aria-live="polite">Mounting…</span>
+      </div>
+    </header>
+
+    <div id="server-hint" class="notice" hidden>
+      ES modules require HTTP(S). Serve the repository root locally (for example,
+      <code>python3 -m http.server 4173</code>) and open
+      <code>http://localhost:4173/examples/tailwind-v4-starter/</code>.
+    </div>
+
+    <section class="toolbar bg-chat-surface" aria-label="Theme and Tailwind v4 token controls">
+      <label class="text-chat-muted">
+        Theme
+        <select id="theme-select" aria-label="Select theme">
+          <optgroup label="Developer Classics (10)">
+            <option value="catppuccin-mocha" selected>Catppuccin Mocha</option>
+            <option value="tokyo-night-storm">Tokyo Night Storm</option>
+            <option value="rose-pine-moon">Rosé Pine Moon</option>
+            <option value="nord-aurora">Nord Aurora</option>
+            <option value="gruvbox-warm">Gruvbox Warm</option>
+            <option value="dracula-prism">Dracula Prism</option>
+            <option value="one-dark-pro">One Dark Pro</option>
+            <option value="solarized-dusk">Solarized Dusk</option>
+            <option value="monokai-pro">Monokai Pro</option>
+            <option value="everforest-moss">Everforest Moss</option>
+          </optgroup>
+          <optgroup label="Flagship Scenes (6)">
+            <option value="starship">Starship</option>
+            <option value="whale-fall">Whale Fall</option>
+            <option value="tokyo-rain">Tokyo Rain</option>
+            <option value="kyoto-autumn">Kyoto Autumn</option>
+            <option value="firefly-forest">Firefly Forest</option>
+            <option value="liquid-glass">Liquid Glass</option>
+          </optgroup>
+          <optgroup label="Base Preset">
+            <option value="imessage">iMessage Modern</option>
+          </optgroup>
+        </select>
+      </label>
+
+      <label class="text-chat-muted">
+        Model
+        <select id="model-select" aria-label="Select AI model persona">
+          <option value="auto" selected>Auto (theme)</option>
+          <option value="claude">Claude</option>
+          <option value="gemini">Gemini</option>
+          <option value="chatgpt">ChatGPT</option>
+          <option value="deepseek">DeepSeek</option>
+        </select>
+      </label>
+
+      <label class="text-chat-muted">
+        Status
+        <select id="status-select" aria-label="Select agent status">
+          <option value="idle" selected>idle</option>
+          <option value="thinking">thinking</option>
+          <option value="done">done</option>
+          <option value="error">error</option>
+        </select>
+      </label>
+
+      <button type="button" id="mode-toggle" aria-pressed="true">Dark</button>
+      <button type="button" id="zen-toggle" aria-pressed="false">Zen</button>
+      <button type="button" id="copy-css-btn">Copy @theme CSS</button>
+    </section>
+
+    <div class="split">
+      <section class="panel bg-chat-surface" aria-label="Live createBubbleEngine preview">
+        <div class="panel-bar bg-chat-elevated text-chat-muted">
+          <span><strong>Engine Stage:</strong> <code>createBubbleEngine</code> + live typing FX</span>
+          <span id="engine-meta">catppuccin-mocha · dark</span>
+        </div>
+        <div id="engine-stage" class="chat-stage bg-chat-canvas">
+          <div class="transcript" id="transcript">
+            <div data-ab-role="user">Generate Tailwind v4 @theme tokens for our AI chat UI.</div>
+            <article data-ab-role="assistant" data-ab-badge-host="true" data-ab-live-turn="true">
+              <p>Live tokens synced! Switch any Developer Classic or Flagship theme above to inspect WCAG-verified utilities and CSS variables.</p>
+            </article>
+          </div>
+          <form class="composer bg-chat-composer text-chat-composer-ink rounded-chat-composer" id="composer" data-ab-role="composer">
+            <div
+              id="message"
+              class="composer-input"
+              role="textbox"
+              aria-multiline="true"
+              aria-label="Message input"
+              contenteditable="plaintext-only"
+              data-placeholder="Type here to test live caret FX… (Enter to send)"
+              spellcheck="false"
+            ></div>
+            <button type="submit" class="send-btn bg-chat-accent text-chat-accent-ink" aria-label="Send message">↑</button>
+          </form>
+        </div>
+      </section>
+
+      <section id="tailwind-preview" class="panel bg-chat-surface" aria-label="Tailwind CSS v4 semantic utility preview">
+        <div class="panel-bar bg-chat-elevated text-chat-muted">
+          <span><strong>Tailwind v4 Utilities:</strong> <code>bg-chat-*</code> · <code>rounded-chat</code></span>
+          <span id="token-count-meta">24 tokens</span>
+        </div>
+        <div class="tw-stack bg-chat-canvas">
+          <div class="tw-bubble tw-bubble-user bg-chat-user text-chat-user-ink rounded-chat backdrop-blur-chat">
+            <div>Can Tailwind utilities stay contrast-safe in both dark and light mode?</div>
+            <span class="tw-class-tag">bg-chat-user text-chat-user-ink rounded-chat</span>
+          </div>
+
+          <div class="tw-bubble tw-bubble-assistant bg-chat-assistant text-chat-assistant-ink rounded-chat backdrop-blur-chat">
+            <div>Yes — every token in <code>@theme</code> is derived with ≥ 4.5:1 WCAG 2.1 AA contrast.</div>
+            <span class="tw-class-tag">bg-chat-assistant text-chat-assistant-ink border-chat-border</span>
+          </div>
+
+          <div class="tw-status-row" aria-label="Semantic status token utilities">
+            <span class="tw-status-chip bg-chat-elevated text-chat-added">text-chat-added</span>
+            <span class="tw-status-chip bg-chat-elevated text-chat-info">text-chat-info</span>
+            <span class="tw-status-chip bg-chat-elevated text-chat-warning">text-chat-warning</span>
+            <span class="tw-status-chip bg-chat-elevated text-chat-removed">text-chat-removed</span>
+            <span class="tw-status-chip bg-chat-elevated text-chat-skill">text-chat-skill</span>
+          </div>
+
+          <div class="tw-composer-mock bg-chat-composer text-chat-composer-ink rounded-chat-composer">
+            <span class="text-chat-muted">bg-chat-composer · rounded-chat-composer</span>
+            <button type="button" id="sample-send-btn" class="tw-cta bg-chat-accent text-chat-accent-ink">
+              bg-chat-accent
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel bg-chat-surface" aria-label="Live Tailwind v4 color swatches">
+      <div class="panel-bar bg-chat-elevated text-chat-muted">
+        <span><strong>Semantic Palette Swatches</strong> (derived live from <code>exportNativeTheme('tailwind')</code>)</span>
+        <span id="geometry-meta">radius: 18px · blur: 14px</span>
+      </div>
+      <div id="swatch-grid" class="swatch-grid"></div>
+    </section>
+
+    <section class="panel bg-chat-surface code-panel" aria-label="Generated Tailwind CSS v4 @theme output">
+      <div class="panel-bar bg-chat-elevated text-chat-muted">
+        <div class="code-tabs">
+          <button type="button" id="tab-tailwind" aria-pressed="true">@theme (Tailwind v4)</button>
+          <button type="button" id="tab-css-vars">:root (CSS Vars)</button>
+        </div>
+        <span id="copy-status" aria-live="polite">Ready to import after @import "tailwindcss";</span>
+      </div>
+      <pre class="bg-chat-canvas text-chat-ink"><code id="tailwind-theme-output"></code></pre>
+    </section>
+  </main>
+
+  <script>
+    if (location.protocol === 'file:') {
+      document.getElementById('server-hint').hidden = false;
+    }
+  </script>
+
+  <script type="module">
+    import { createBubbleEngine } from '../../src/core/engine.mjs';
+    import { auditRecipeContrast } from '../../src/core/contrast.mjs';
+    import { exportNativeTheme } from '../../src/core/native-theme.mjs';
+    import { patchRecipe } from '../../src/core/recipe.mjs';
+    import { resolveBuiltinTheme } from '../../src/web-component.mjs';
+
+    const $ = id => document.getElementById(id);
+
+    const THEME_LABELS = {
+      'catppuccin-mocha': 'Catppuccin Mocha',
+      'tokyo-night-storm': 'Tokyo Night Storm',
+      'rose-pine-moon': 'Rosé Pine Moon',
+      'nord-aurora': 'Nord Aurora',
+      'gruvbox-warm': 'Gruvbox Warm',
+      'dracula-prism': 'Dracula Prism',
+      'one-dark-pro': 'One Dark Pro',
+      'solarized-dusk': 'Solarized Dusk',
+      'monokai-pro': 'Monokai Pro',
+      'everforest-moss': 'Everforest Moss',
+      starship: 'Starship',
+      'whale-fall': 'Whale Fall',
+      'tokyo-rain': 'Tokyo Rain',
+      'kyoto-autumn': 'Kyoto Autumn',
+      'firefly-forest': 'Firefly Forest',
+      'liquid-glass': 'Liquid Glass',
+      imessage: 'iMessage Modern',
+    };
+
+    const SWATCH_KEYS = [
+      ['chat-canvas', '--color-chat-canvas'],
+      ['chat-surface', '--color-chat-surface'],
+      ['chat-elevated', '--color-chat-elevated'],
+      ['chat-ink', '--color-chat-ink'],
+      ['chat-user', '--color-chat-user'],
+      ['chat-assistant', '--color-chat-assistant'],
+      ['chat-composer', '--color-chat-composer'],
+      ['chat-accent', '--color-chat-accent'],
+      ['chat-border', '--color-chat-border'],
+      ['chat-added', '--color-chat-added'],
+      ['chat-warning', '--color-chat-warning'],
+      ['chat-removed', '--color-chat-removed'],
+    ];
+
+    const state = {
+      theme: 'catppuccin-mocha',
+      mode: 'dark',
+      model: 'auto',
+      status: 'idle',
+      zen: false,
+      codeTab: 'tailwind',
+    };
+
+    function buildRecipe() {
+      const base = resolveBuiltinTheme(state.theme) || resolveBuiltinTheme('imessage');
+      return patchRecipe(base, {
+        mode: state.mode,
+        persona: state.model,
+        status: state.status,
+        mascot: { enabled: true, assetPack: 'builtin-svg' },
+      });
+    }
+
+    function parseThemeDeclarations(cssText) {
+      const vars = new Map();
+      const re = /(--[a-z0-9-]+)\s*:\s*([^;]+);/gi;
+      let match;
+      while ((match = re.exec(cssText))) {
+        vars.set(match[1], match[2].trim());
+      }
+      return vars;
+    }
+
+    function renderSwatches(vars) {
+      const grid = $('swatch-grid');
+      grid.replaceChildren();
+      for (const [label, cssVar] of SWATCH_KEYS) {
+        const value = vars.get(cssVar) || '';
+        const card = document.createElement('div');
+        card.className = 'swatch bg-chat-elevated';
+
+        const dot = document.createElement('span');
+        dot.className = 'swatch-dot';
+        dot.style.backgroundColor = value;
+
+        const meta = document.createElement('div');
+        meta.className = 'swatch-meta';
+
+        const name = document.createElement('span');
+        name.className = 'swatch-name text-chat-ink';
+        name.textContent = label;
+
+        const hex = document.createElement('span');
+        hex.className = 'swatch-hex text-chat-muted';
+        hex.textContent = value;
+
+        meta.append(name, hex);
+        card.append(dot, meta);
+        grid.append(card);
+      }
+    }
+
+    const initialRecipe = buildRecipe();
+    const engine = createBubbleEngine($('engine-stage'), initialRecipe).mount();
+
+    let lastExports = { tailwind: null, cssVars: null };
+
+    function sync() {
+      const recipe = buildRecipe();
+      const displayName = THEME_LABELS[state.theme] || state.theme;
+
+      document.documentElement.dataset.demoMode = state.mode;
+      const modeBtn = $('mode-toggle');
+      modeBtn.setAttribute('aria-pressed', String(state.mode === 'dark'));
+      modeBtn.textContent = state.mode === 'dark' ? 'Dark' : 'Light';
+      $('zen-toggle').setAttribute('aria-pressed', String(state.zen));
+      $('tab-tailwind').setAttribute('aria-pressed', String(state.codeTab === 'tailwind'));
+      $('tab-css-vars').setAttribute('aria-pressed', String(state.codeTab === 'css-vars'));
+
+      engine.applyRecipe({ recipe });
+      if (engine.isZen() !== state.zen) {
+        engine.setZen(state.zen);
+      }
+
+      const tailwindExport = exportNativeTheme(recipe, {
+        target: 'tailwind',
+        mode: state.mode,
+        name: displayName,
+        slug: state.theme,
+      });
+      const cssVarsExport = exportNativeTheme(recipe, {
+        target: 'css-vars',
+        mode: state.mode,
+        name: displayName,
+      });
+      lastExports = { tailwind: tailwindExport, cssVars: cssVarsExport };
+
+      const vars = parseThemeDeclarations(tailwindExport.text);
+      for (const [key, val] of vars) {
+        document.documentElement.style.setProperty(key, val);
+      }
+
+      renderSwatches(vars);
+
+      const audit = auditRecipeContrast(recipe, { mode: state.mode });
+      const contrastBadge = $('contrast-badge');
+      contrastBadge.textContent = `WCAG ${audit.grade} · ${audit.minRatio.toFixed(1)}:1`;
+      contrastBadge.dataset.ok = String(audit.ok);
+
+      $('engine-badge').textContent = state.zen ? 'Engine mounted · Zen' : 'Engine mounted';
+      $('engine-meta').textContent = `${state.theme} · ${state.mode} · ${state.status}`;
+      $('token-count-meta').textContent = `${vars.size} @theme tokens`;
+      $('geometry-meta').textContent =
+        `radius: ${vars.get('--radius-chat') || '—'} · composer: ${vars.get('--radius-chat-composer') || '—'} · blur: ${vars.get('--blur-chat') || '0px'}`;
+
+      $('tailwind-theme-output').textContent =
+        state.codeTab === 'tailwind' ? tailwindExport.text : cssVarsExport.text;
+    }
+
+    $('theme-select').addEventListener('change', event => {
+      state.theme = event.target.value;
+      sync();
+    });
+
+    $('model-select').addEventListener('change', event => {
+      state.model = event.target.value;
+      sync();
+    });
+
+    $('status-select').addEventListener('change', event => {
+      state.status = event.target.value;
+      sync();
+    });
+
+    $('mode-toggle').addEventListener('click', () => {
+      state.mode = state.mode === 'dark' ? 'light' : 'dark';
+      sync();
+    });
+
+    $('zen-toggle').addEventListener('click', () => {
+      state.zen = !state.zen;
+      sync();
+    });
+
+    $('tab-tailwind').addEventListener('click', () => {
+      state.codeTab = 'tailwind';
+      sync();
+    });
+
+    $('tab-css-vars').addEventListener('click', () => {
+      state.codeTab = 'css-vars';
+      sync();
+    });
+
+    $('copy-css-btn').addEventListener('click', async () => {
+      const text = $('tailwind-theme-output').textContent || '';
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+        }
+        $('copy-status').textContent = `Copied ${state.codeTab === 'tailwind' ? '@theme' : ':root'} CSS (${text.length} bytes)`;
+      } catch {
+        $('copy-status').textContent = 'Select and copy the generated CSS block below.';
+      }
+    });
+
+    function appendDemoMessage(text) {
+      const userBubble = document.createElement('div');
+      userBubble.setAttribute('data-ab-role', 'user');
+      userBubble.textContent = text;
+      $('transcript').append(userBubble);
+
+      const reply = document.createElement('article');
+      reply.setAttribute('data-ab-role', 'assistant');
+      reply.setAttribute('data-ab-badge-host', 'true');
+      reply.setAttribute('data-ab-live-turn', 'true');
+      const p = document.createElement('p');
+      p.textContent = `Styled with ${THEME_LABELS[state.theme] || state.theme} (${state.mode}) Tailwind v4 tokens.`;
+      reply.append(p);
+      $('transcript').append(reply);
+
+      state.status = 'done';
+      $('status-select').value = 'done';
+      sync();
+    }
+
+    $('sample-send-btn').addEventListener('click', () => {
+      appendDemoMessage(`Previewing ${state.theme} in ${state.mode} mode.`);
+    });
+
+    $('composer').addEventListener('submit', event => {
+      event.preventDefault();
+      const input = $('message');
+      const text = input.textContent.trim();
+      if (!text) return;
+      input.textContent = '';
+      appendDemoMessage(text);
+    });
+
+    $('message').addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        $('composer').requestSubmit();
+      }
+    });
+
+    sync();
+
+    window.__AGENT_BUBBLES_TAILWIND_DEMO__ = {
+      state,
+      engine,
+      sync,
+      getExports: () => lastExports,
+    };
+  </script>
+</body>
+</html>

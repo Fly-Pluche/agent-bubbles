@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en" data-demo-mode="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Agent Bubbles · Vercel AI SDK Streaming Starter Demo (Zero CDN)</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../src/modules/theme.css">
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #11131e;
+      --card: #181c2c;
+      --canvas: #141827;
+      --ink: #eef2ff;
+      --muted: #a1abc7;
+      --line: rgb(148 163 184 / 22%);
+      --chip: rgb(255 255 255 / 6%);
+      --accent: #cba6f7;
+      --accent-ink: #11131e;
+      --danger: #f38ba8;
+      --ok: #a6e3a1;
+    }
+
+    html[data-demo-mode="light"] {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --canvas: #edf1f9;
+      --ink: #181c2b;
+      --muted: #556079;
+      --line: rgb(24 28 43 / 14%);
+      --chip: rgb(24 28 43 / 5%);
+      --accent: #6c47d9;
+      --accent-ink: #ffffff;
+      --danger: #c5305a;
+      --ok: #1f7a4c;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: clamp(16px, 3vw, 32px);
+    }
+
+    .shell {
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px 16px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.28rem;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--chip);
+      color: var(--ink);
+    }
+
+    .pill[data-state="submitted"],
+    .pill[data-state="streaming"],
+    .pill[data-state="thinking"] {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 20%, transparent);
+    }
+
+    .pill[data-state="error"] {
+      border-color: var(--danger);
+      background: color-mix(in srgb, var(--danger) 18%, transparent);
+    }
+
+    .pill[data-ok="true"] {
+      border-color: var(--ok);
+    }
+
+    .notice {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid rgb(251 191 36 / 38%);
+      background: rgb(251 191 36 / 10%);
+      font-size: 0.85rem;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      align-items: center;
+    }
+
+    .toolbar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .toolbar select,
+    .toolbar button {
+      font: inherit;
+      font-size: 0.84rem;
+      color: var(--ink);
+      background: var(--chip);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+
+    .toolbar button.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .toolbar button.danger {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .toolbar button[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+
+    .toolbar button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .chat-frame {
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      overflow: hidden;
+    }
+
+    .frame-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .chat-stage {
+      position: relative;
+      isolation: isolate;
+      background: var(--canvas);
+      padding: clamp(18px, 3vw, 28px);
+      display: grid;
+      gap: 16px;
+      min-height: 360px;
+    }
+
+    .transcript {
+      display: grid;
+      gap: 14px;
+      align-content: start;
+    }
+
+    .transcript p {
+      margin: 0;
+    }
+
+    .stream-cursor {
+      display: inline-block;
+      width: 7px;
+      height: 1em;
+      margin-left: 3px;
+      vertical-align: -2px;
+      border-radius: 2px;
+      background: var(--accent);
+      animation: ab-demo-blink 0.9s steps(2, start) infinite;
+    }
+
+    @keyframes ab-demo-blink {
+      50% { opacity: 0.15; }
+    }
+
+    .error-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--danger);
+      background: color-mix(in srgb, var(--danger) 12%, transparent);
+      font-size: 0.86rem;
+    }
+
+    .error-banner[hidden] {
+      display: none;
+    }
+
+    .error-banner button {
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--danger);
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      margin-top: 6px;
+      padding: 10px 12px 10px 16px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: var(--card);
+    }
+
+    .composer-input {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-width: 0;
+      min-height: 24px;
+      max-height: 110px;
+      overflow-y: auto;
+      outline: none;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: inherit;
+    }
+
+    .composer-input:empty::before {
+      content: attr(data-placeholder);
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .composer button[type="submit"] {
+      position: relative;
+      z-index: 2;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 0;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .telemetry {
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      padding: 12px 14px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .telemetry-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .telemetry-log {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 4px;
+      font: 0.79rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+
+    .telemetry-log li {
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--canvas);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      .stream-cursor {
+        animation: none !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <h1>Agent Bubbles · Vercel AI SDK Streaming Demo</h1>
+        <p>Zero-CDN interactive simulator for <code>useChat()</code> status transitions (<code>submitted</code> → <code>streaming</code> → <code>ready</code> / <code>error</code>), automatic model persona routing, and live caret typing FX.</p>
+      </div>
+      <div class="pills" aria-live="polite">
+        <span id="sdk-status-pill" class="pill" data-state="ready">SDK: ready</span>
+        <span id="ab-status-pill" class="pill" data-state="idle">Engine: idle</span>
+        <span id="persona-pill" class="pill">Persona: claude</span>
+        <span id="contrast-badge" class="pill" data-ok="true">WCAG AA</span>
+      </div>
+    </header>
+
+    <div id="server-hint" class="notice" hidden>
+      ES modules require HTTP(S). Serve the repository root locally (for example,
+      <code>python3 -m http.server 4173</code>) and open
+      <code>http://localhost:4173/examples/vercel-ai-sdk-starter/</code>.
+    </div>
+
+    <section class="toolbar" aria-label="Vercel AI SDK simulator controls">
+      <label>
+        Theme
+        <select id="theme-select">
+          <option value="catppuccin-mocha" selected>Catppuccin Mocha</option>
+          <option value="tokyo-night-storm">Tokyo Night Storm</option>
+          <option value="one-dark-pro">One Dark Pro</option>
+          <option value="dracula-prism">Dracula Prism</option>
+          <option value="everforest-moss">Everforest Moss</option>
+          <option value="starship">Starship</option>
+          <option value="tokyo-rain">Tokyo Rain</option>
+          <option value="kyoto-autumn">Kyoto Autumn</option>
+          <option value="liquid-glass">Liquid Glass</option>
+          <option value="imessage">iMessage Modern</option>
+        </select>
+      </label>
+
+      <label>
+        Model ID
+        <select id="model-select">
+          <option value="anthropic/claude-sonnet-4-5" selected>anthropic/claude-sonnet-4-5</option>
+          <option value="openai/gpt-4o">openai/gpt-4o</option>
+          <option value="google/gemini-2.5-pro">google/gemini-2.5-pro</option>
+          <option value="deepseek/deepseek-reasoner">deepseek/deepseek-reasoner</option>
+          <option value="xai/grok-3">xai/grok-3</option>
+          <option value="alibaba/qwen-2.5-72b">alibaba/qwen-2.5-72b</option>
+          <option value="moonshot/kimi-k2">moonshot/kimi-k2</option>
+        </select>
+      </label>
+
+      <button type="button" id="mode-toggle" aria-pressed="true">Dark</button>
+      <button type="button" id="zen-toggle" aria-pressed="false">Zen</button>
+      <button type="button" id="simulate-stream-btn" class="primary">Simulate Stream</button>
+      <button type="button" id="simulate-error-btn" class="danger">Simulate Error</button>
+      <button type="button" id="stop-stream-btn" disabled>Stop</button>
+    </section>
+
+    <section class="chat-frame" aria-label="Vercel AI SDK live chat stage">
+      <div class="frame-bar">
+        <span><code>attachAiSdkChat(container, { theme, model, status })</code></span>
+        <span id="stream-meta">Ready · 0 streamed chunks</span>
+      </div>
+
+      <div id="chat-stage" class="chat-stage">
+        <div id="transcript" class="transcript">
+          <div data-ab-role="user">Wire Vercel AI SDK useChat() streaming status into Agent Bubbles.</div>
+          <article data-ab-role="assistant" data-ab-message-id="seed-1" data-ab-turn-persona="claude" data-ab-badge-host="true">
+            <p>Click <strong>Simulate Stream</strong> (or send a prompt below) to watch <code>submitted</code> → <code>streaming</code> → <code>ready</code> drive live mascot states and persona routing.</p>
+          </article>
+        </div>
+
+        <div id="error-banner" class="error-banner" role="alert" hidden>
+          <span id="error-text">Stream interrupted (503 Service Unavailable).</span>
+          <button type="button" id="retry-btn">Retry Stream</button>
+        </div>
+
+        <form id="composer" class="composer" data-ab-role="composer">
+          <div
+            id="message"
+            class="composer-input"
+            role="textbox"
+            aria-multiline="true"
+            aria-label="Message input"
+            contenteditable="plaintext-only"
+            data-placeholder="Type here for live caret FX… (Enter to stream a simulated reply)"
+            spellcheck="false"
+          ></div>
+          <button type="submit" id="send-btn" aria-label="Send prompt">↑</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="telemetry" aria-label="Streaming transition telemetry">
+      <div class="telemetry-head">
+        <span><strong>State Transition Log</strong> (<code>data-ab-ai-sdk-status</code> → <code>data-ab-status</code>)</span>
+        <span id="chunk-counter">Chunks: 0</span>
+      </div>
+      <ol id="telemetry-log" class="telemetry-log"></ol>
+    </section>
+  </main>
+
+  <script>
+    if (location.protocol === 'file:') {
+      document.getElementById('server-hint').hidden = false;
+    }
+  </script>
+
+  <script type="module">
+    import {
+      attachAiSdkChat,
+      inferModelPersona,
+      mapAiSdkStatus,
+    } from './aiSdkBridge.mjs';
+
+    const $ = id => document.getElementById(id);
+
+    const state = {
+      theme: 'catppuccin-mocha',
+      mode: 'dark',
+      model: 'anthropic/claude-sonnet-4-5',
+      sdkStatus: 'ready',
+      zen: false,
+      chunks: 0,
+      turnSeq: 1,
+      history: [],
+    };
+
+    let activeTimers = [];
+    let activeCursor = null;
+
+    function clearPendingTimers() {
+      for (const id of activeTimers) clearTimeout(id);
+      activeTimers = [];
+      if (activeCursor) {
+        activeCursor.remove();
+        activeCursor = null;
+      }
+    }
+
+    function recordTransition(sdkStatus, detail) {
+      const engineStatus = mapAiSdkStatus(sdkStatus);
+      const entry = {
+        sdkStatus,
+        engineStatus,
+        persona: inferModelPersona(state.model),
+        detail,
+      };
+      state.history.push(entry);
+
+      const li = document.createElement('li');
+      li.textContent = `${sdkStatus} -> data-ab-status="${engineStatus}" [${entry.persona}] — ${detail}`;
+      $('telemetry-log').append(li);
+      $('telemetry-log').scrollTop = $('telemetry-log').scrollHeight;
+    }
+
+    function updateReadout() {
+      const persona = inferModelPersona(state.model);
+      const engineStatus = mapAiSdkStatus(state.sdkStatus);
+      const busy = state.sdkStatus === 'submitted' || state.sdkStatus === 'streaming';
+
+      document.documentElement.dataset.demoMode = state.mode;
+      const modeBtn = $('mode-toggle');
+      modeBtn.setAttribute('aria-pressed', String(state.mode === 'dark'));
+      modeBtn.textContent = state.mode === 'dark' ? 'Dark' : 'Light';
+      $('zen-toggle').setAttribute('aria-pressed', String(state.zen));
+
+      const sdkPill = $('sdk-status-pill');
+      sdkPill.dataset.state = state.sdkStatus;
+      sdkPill.textContent = `SDK: ${state.sdkStatus}`;
+
+      const abPill = $('ab-status-pill');
+      abPill.dataset.state = engineStatus;
+      abPill.textContent = `Engine: ${engineStatus}`;
+
+      $('persona-pill').textContent = `Persona: ${persona}`;
+      $('stop-stream-btn').disabled = !busy;
+      $('chunk-counter').textContent = `Chunks: ${state.chunks}`;
+      $('stream-meta').textContent = `${state.sdkStatus} · ${state.chunks} streamed chunk${state.chunks === 1 ? '' : 's'}`;
+    }
+
+    const bridge = attachAiSdkChat($('chat-stage'), {
+      theme: state.theme,
+      mode: state.mode,
+      model: state.model,
+      status: state.sdkStatus,
+      mascot: 'builtin-svg',
+      onContrast(report) {
+        const badge = $('contrast-badge');
+        badge.dataset.ok = String(report.ok);
+        badge.textContent = `WCAG ${report.grade} (${report.minRatio.toFixed(1)}:1)`;
+      },
+    });
+
+    function runSimulatedStream(promptText, { submittedDelayMs = 90, chunkDelayMs = 55 } = {}) {
+      clearPendingTimers();
+      $('error-banner').hidden = true;
+
+      const persona = inferModelPersona(state.model);
+      const turnId = `turn-${++state.turnSeq}`;
+      state.chunks = 0;
+
+      const userBubble = document.createElement('div');
+      userBubble.setAttribute('data-ab-role', 'user');
+      userBubble.textContent = promptText;
+      $('transcript').append(userBubble);
+
+      const assistantTurn = document.createElement('article');
+      assistantTurn.setAttribute('data-ab-role', 'assistant');
+      assistantTurn.setAttribute('data-ab-message-id', turnId);
+      assistantTurn.setAttribute('data-ab-turn-persona', persona);
+      assistantTurn.setAttribute('data-ab-badge-host', 'true');
+      assistantTurn.setAttribute('data-ab-live-turn', 'true');
+
+      const body = document.createElement('p');
+      body.textContent = 'Awaiting first token…';
+      assistantTurn.append(body);
+      $('transcript').append(assistantTurn);
+
+      // Phase 1: submitted
+      state.sdkStatus = 'submitted';
+      bridge.setSdkStatus('submitted', { liveTurnId: turnId });
+      recordTransition('submitted', `Sent prompt to ${state.model}`);
+      updateReadout();
+
+      const chunks = [
+        `[${state.model}] `,
+        'Streaming live chunks over the Vercel AI SDK bridge: ',
+        `persona routed to "${persona}", `,
+        `theme "${state.theme}" (${state.mode}), `,
+        'with WCAG 2.1 AA contrast verified and zero runtime dependencies.',
+      ];
+
+      // Phase 2: streaming token chunks
+      const startStreamTimer = setTimeout(() => {
+        state.sdkStatus = 'streaming';
+        body.textContent = '';
+        activeCursor = document.createElement('span');
+        activeCursor.className = 'stream-cursor';
+        activeCursor.setAttribute('aria-hidden', 'true');
+        body.append(activeCursor);
+
+        bridge.setSdkStatus('streaming', { liveTurnId: turnId });
+        recordTransition('streaming', `Receiving ${chunks.length} token chunks`);
+        updateReadout();
+
+        chunks.forEach((chunk, index) => {
+          const chunkTimer = setTimeout(() => {
+            state.chunks = index + 1;
+            const textNode = document.createTextNode(chunk);
+            if (activeCursor && activeCursor.parentNode === body) {
+              body.insertBefore(textNode, activeCursor);
+            } else {
+              body.append(textNode);
+            }
+            updateReadout();
+
+            // Phase 3: ready
+            if (index === chunks.length - 1) {
+              if (activeCursor) {
+                activeCursor.remove();
+                activeCursor = null;
+              }
+              state.sdkStatus = 'ready';
+              bridge.setSdkStatus('ready', { liveTurnId: turnId });
+              recordTransition('ready', `Completed ${chunks.length} chunks`);
+              updateReadout();
+            }
+          }, (index + 1) * chunkDelayMs);
+          activeTimers.push(chunkTimer);
+        });
+      }, submittedDelayMs);
+
+      activeTimers.push(startStreamTimer);
+      return turnId;
+    }
+
+    function runSimulatedError() {
+      clearPendingTimers();
+      const persona = inferModelPersona(state.model);
+      const turnId = `err-${++state.turnSeq}`;
+
+      const turn = document.createElement('article');
+      turn.setAttribute('data-ab-role', 'assistant');
+      turn.setAttribute('data-ab-message-id', turnId);
+      turn.setAttribute('data-ab-turn-persona', persona);
+      turn.setAttribute('data-ab-badge-host', 'true');
+      turn.setAttribute('data-ab-live-turn', 'true');
+      const p = document.createElement('p');
+      p.textContent = `Upstream provider (${state.model}) returned 503 during stream.`;
+      turn.append(p);
+      $('transcript').append(turn);
+
+      state.sdkStatus = 'error';
+      bridge.setSdkStatus('error', { liveTurnId: turnId });
+      $('error-text').textContent = `Stream error from ${state.model} — mascot switched to error state.`;
+      $('error-banner').hidden = false;
+      recordTransition('error', `Simulated failure on ${state.model}`);
+      updateReadout();
+    }
+
+    function stopStream() {
+      clearPendingTimers();
+      state.sdkStatus = 'ready';
+      bridge.setSdkStatus('ready');
+      recordTransition('ready', 'Aborted stream via Stop');
+      updateReadout();
+    }
+
+    $('theme-select').addEventListener('change', e => {
+      state.theme = e.target.value;
+      bridge.setTheme(state.theme);
+      updateReadout();
+    });
+
+    $('model-select').addEventListener('change', e => {
+      state.model = e.target.value;
+      bridge.setModel(state.model);
+      recordTransition(state.sdkStatus, `Switched model to ${state.model}`);
+      updateReadout();
+    });
+
+    $('mode-toggle').addEventListener('click', () => {
+      state.mode = state.mode === 'dark' ? 'light' : 'dark';
+      bridge.setMode(state.mode);
+      updateReadout();
+    });
+
+    $('zen-toggle').addEventListener('click', () => {
+      state.zen = !state.zen;
+      bridge.setZen(state.zen);
+      updateReadout();
+    });
+
+    $('simulate-stream-btn').addEventListener('click', () => {
+      runSimulatedStream(`Stream a live response with ${state.model}.`);
+    });
+
+    $('simulate-error-btn').addEventListener('click', () => {
+      runSimulatedError();
+    });
+
+    $('retry-btn').addEventListener('click', () => {
+      runSimulatedStream(`Retry request with ${state.model}.`);
+    });
+
+    $('stop-stream-btn').addEventListener('click', () => {
+      stopStream();
+    });
+
+    function submitComposer() {
+      const input = $('message');
+      const text = input.textContent.trim();
+      if (!text) return;
+      input.textContent = '';
+      runSimulatedStream(text);
+    }
+
+    $('composer').addEventListener('submit', e => {
+      e.preventDefault();
+      submitComposer();
+    });
+
+    $('message').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        submitComposer();
+      }
+    });
+
+    recordTransition('ready', 'Initialized Vercel AI SDK bridge');
+    updateReadout();
+
+    window.__AGENT_BUBBLES_VERCEL_DEMO__ = {
+      bridge,
+      state,
+      runSimulatedStream,
+      runSimulatedError,
+      stopStream,
+    };
+  </script>
+</body>
+</html>

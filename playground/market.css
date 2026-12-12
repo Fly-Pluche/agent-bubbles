@@ -23,8 +23,8 @@ button, select, .primary {
 }
 button:hover { background-color: var(--tint) }
 button:disabled { opacity: .7; cursor: wait }
-select, .remix, #market-saved { border: 1px solid var(--border); background-color: var(--panel) }
-select:hover, .remix:hover { border-color: var(--accent) }
+select, .remix, #market-saved, #market-share, .context-actions :is(a, button), #market-copy-close { border: 1px solid var(--border); background-color: var(--panel) }
+select:hover, .remix:hover, #market-share:hover, .context-actions :is(a, button):hover, #market-copy-close:hover { border-color: var(--accent) }
 a { text-decoration: none; color: inherit }
 a:hover { text-decoration: underline; text-underline-offset: 3px }
 .primary { color: var(--on-accent); background: var(--accent) }
@@ -34,7 +34,7 @@ a:hover { text-decoration: underline; text-underline-offset: 3px }
 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
 .wrap { width: min(1280px, calc(100% - 80px)); margin-inline: auto }
 header { background: var(--panel); border-bottom: 1px solid var(--border) }
-.mast, .intro, .toolbar, nav, .search, .summary, footer, .links, #market-context, dialog form {
+.mast, .intro, .toolbar, nav, .search, .summary, footer, .links, #market-context, .context-main, .context-actions, .copy-bar, dialog form {
   display: flex; align-items: center; gap: 12px;
 }
 .mast { min-height: 68px; font-weight: 600; font-size: 14px }
@@ -59,12 +59,48 @@ nav button { color: var(--muted); border-radius: 99px; min-height: 34px; padding
 nav [aria-pressed=true] { color: var(--paper); background: var(--ink) }
 .toolbar { gap: 10px; padding-block: 18px }
 #market-count { font-size: 14px; margin-right: auto }
-#market-saved[aria-pressed=true], #market-saved:hover { color: var(--accent); border-color: var(--accent); background: var(--tint) }
+#market-saved[aria-pressed=true], #market-saved:hover, #market-share:hover { color: var(--accent); border-color: var(--accent); background: var(--tint) }
 #market-total { font-variant-numeric: tabular-nums }
 [aria-pressed=true] svg { fill: currentColor }
-#market-context { flex-wrap: wrap; margin: 0 0 18px; padding: 10px 14px; background: var(--tint); border-radius: 12px; overflow-wrap: anywhere }
-#market-context a { color: var(--accent); font-weight: 600 }
-#market-clear { margin-left: auto }
+#market-context {
+  flex-wrap: wrap; justify-content: space-between; gap: 12px 16px; margin: 0 0 18px; padding: 14px 16px;
+  background: color-mix(in srgb, var(--tint) 42%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border));
+  border-radius: 16px; overflow-wrap: anywhere;
+}
+#market-context[data-kind=author] { box-shadow: inset 3px 0 0 var(--accent) }
+.context-main { min-width: 0; flex: 1 1 240px }
+.avatar {
+  flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--accent); color: var(--on-accent); font-weight: 760; font-size: 18px;
+}
+.context-copy { min-width: 0; display: grid; gap: 2px }
+#market-facet { font-size: 16px; line-height: 1.25 }
+.context-meta { font-size: 13px; color: var(--muted) }
+.context-actions { gap: 8px; flex-wrap: wrap }
+.context-actions :is(a, button) {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 34px;
+  padding: 5px 11px; border-radius: 10px; font-size: 13px; font-weight: 600; text-decoration: none;
+}
+.context-actions a { color: var(--accent) }
+.context-actions :is(a, button):hover { background: var(--tint); color: var(--accent); text-decoration: none }
+.copy-bar {
+  margin: -8px 0 16px; padding: 10px 14px; border-radius: 12px; gap: 8px;
+  background: var(--panel); border: 1px solid var(--border);
+}
+.copy-bar .share-field { flex: 1; min-width: 0; margin-top: 0 }
+.share-label { margin-top: 14px; font-weight: 620; color: var(--ink) !important }
+.share-list {
+  display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 10px 0 12px; padding: 0;
+  max-height: 144px; overflow-y: auto;
+}
+.share-list li { padding: 4px 10px; border-radius: 99px; font-size: 13px; background: var(--tint); color: var(--ink) }
+.share-field {
+  width: 100%; margin-top: 12px; padding: 8px 11px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--paper); color: var(--ink); font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.share-status:not(:empty) { margin-top: 10px; color: var(--accent) !important; font-weight: 560 }
+#market-share-empty p { margin-top: 14px }
 #market-notice:not(:empty) { background: var(--tint); color: var(--ink); padding: 10px 15px; margin-bottom: 14px; border-radius: 10px }
 #market-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 22px }
 article { min-width: 0 }
@@ -143,14 +179,16 @@ dialog p { font-size: 14px }
   nav { gap: 1px }
   nav button { padding-inline: 11px }
   .toolbar { gap: 6px; flex-wrap: wrap; padding-block: 12px }
-  .toolbar > :is(select,button) { font-size: 13px; padding-inline: 6px }
+  .toolbar > :is(select,button) { font-size: 13px; padding-inline: 8px }
   #market-count { font-size: 13px; white-space: nowrap }
+  #market-context { padding: 12px 13px }
+  .context-actions { width: 100% }
+  .copy-bar { flex-wrap: wrap }
   .sample { aspect-ratio: 1.8; padding-inline: 23px 27px }
 }
 @media (max-width: 475px) {
   #market-count { order: -1; width: 100% }
-  #market-mode { margin-left: auto }
-  .toolbar > :is(select,button) { font-size: 12px }
+  .toolbar > :is(select,button) { font-size: 12px; padding-inline: 7px }
   .mast .primary > span:first-child { display: none }
   #market-submit { font-size: 12px }
   .mast .brand { font-size: 16px }
@@ -159,7 +197,7 @@ dialog p { font-size: 14px }
   .brand i { display: none }
   .mast { gap: 2px }
   .mast .brand { font-size: 14px }
-  .toolbar > :is(select,button) { padding-inline: 3px }
+  .toolbar > :is(select,button) { padding-inline: 5px }
   .toolbar { gap: 4px }
   .sample { font-size: 13px }
 }

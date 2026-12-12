@@ -1,5 +1,8 @@
 import { createBubbleEngine } from '../src/core/engine.mjs';
 import { encodeShareRecipe } from '../src/core/share.mjs';
+import {
+  authorQuery, authorShareUrl, authorSummary, collectionQuery, collectionShareUrl, parseMarketRoute,
+} from './market-share.mjs';
 import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
 
 const copy = {
@@ -24,6 +27,23 @@ const copy = {
     publish: 'Include the theme name, author, source, license and preview instructions in the GitHub form.',
     privacy: 'Submissions are public. Our maintainers review them before listing. No files are sent when you open the form.',
     form: 'Open GitHub form ↗',
+    shareCollection: 'Share collection', shareAuthor: 'Share author',
+    browseRemixes: n => 'Browse remixes (' + n + ')', authoredThemes: n => 'Authored (' + n + ')',
+    authorStats: (a, r) => (a === 1 ? '1 authored theme' : a + ' authored themes') + (r ? ' · ' + (r === 1 ? '1 remix' : r + ' remixes') : ''),
+    authorRemixesMeta: (who, n) => (n === 1 ? '1 remix' : n + ' remixes') + ' based on themes by ' + who,
+    sourceMeta: n => n === 1 ? '1 remix in catalog' : n + ' remixes in catalog',
+    sharedTitle: 'Shared collection',
+    sharedMeta: 'Previewing a shared selection. Your saved themes stay separate.',
+    sharedEmpty: 'No valid themes in this link',
+    sharedEmptyHint: 'This link is empty or only contains unknown theme IDs. Return to browse all themes.',
+    skippedItems: 'Some unknown items in this link were ignored.',
+    badFilter: 'Unknown filter in URL was ignored.',
+    includedThemes: n => n === 1 ? 'Included theme (1):' : 'Included themes (' + n + '):',
+    shareEmpty: 'Bookmark one or more themes first. Only their public catalog IDs go into the link.',
+    sharePrivacy: 'Only public theme IDs are included. Opening this link will not change anyone’s bookmarks.',
+    copyLink: 'Copy link', previewList: 'Preview list', linkLabel: 'Shareable link',
+    copiedCollection: 'Collection link copied.', copiedAuthor: 'Author link copied.',
+    manualCopy: 'Copy the link manually.', returnAll: 'View all themes',
   },
   zh: {
     title: '主题市场', intro: '点开对话试玩，收藏喜欢的主题，或在工作台里改出自己的版本。',
@@ -45,6 +65,23 @@ const copy = {
     publish: '在 GitHub 表单中写明主题名称、作者、来源、许可和试玩方法。',
     privacy: '投稿将公开展示，由维护者审核后收录。打开表单不会自动上传任何文件。',
     form: '打开 GitHub 投稿表单 ↗',
+    shareCollection: '分享合集', shareAuthor: '分享作者合集',
+    browseRemixes: n => '浏览衍生 (' + n + ')', authoredThemes: n => '全部作品 (' + n + ')',
+    authorStats: (a, r) => '收录 ' + a + ' 套作品' + (r ? ' · ' + r + ' 套衍生' : ''),
+    authorRemixesMeta: (who, n) => '基于 ' + who + ' 作品的 ' + n + ' 套衍生改编',
+    sourceMeta: n => '目录中共 ' + n + ' 套衍生作品',
+    sharedTitle: '分享合集',
+    sharedMeta: '正在预览他人分享的主题合集，不会同步或改动你的收藏。',
+    sharedEmpty: '该分享合集链接没有有效主题',
+    sharedEmptyHint: '链接为空或仅包含未知主题编号，可返回浏览全部公开主题。',
+    skippedItems: '已忽略链接中无效的主题编号。',
+    badFilter: '已忽略地址中无效的筛选参数。',
+    includedThemes: n => '本次将分享以下 ' + n + ' 套主题：',
+    shareEmpty: '请先收藏至少一套主题。分享链接只包含公开主题编号，不含个人数据。',
+    sharePrivacy: '链接仅包含公开主题编号；对方打开后可单独试玩、改同款或收藏，不会覆盖其原有收藏。',
+    copyLink: '复制链接', previewList: '预览合集', linkLabel: '可分享链接',
+    copiedCollection: '已复制合集链接。', copiedAuthor: '已复制作者合集链接。',
+    manualCopy: '无法自动复制，请手动复制链接。', returnAll: '返回全部主题',
   },
 };
 
@@ -88,6 +125,20 @@ const t = key => copy[lang][key];
 const name = page => lang === 'zh' ? page.titleZh : page.title;
 const previewUrl = page => '../themes/' + page.slug + '/';
 const facetUrl = (key, value) => '?' + new URLSearchParams({ [key]: value });
+const shareOptions = () => ({
+  currentUrl: location.href,
+  shareBase: document.querySelector('meta[name=ab-share-base]')?.content || '',
+});
+function handleRouteLink(event, href, before) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  before?.();
+  navigate(href);
+}
+async function copyText(text) {
+  if (!navigator.clipboard?.writeText) return false;
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}
 
 // Only the visible cards own a live engine. Ignore late fetches for cards
 // that have gone offscreen or been replaced by a filter change.
@@ -183,8 +234,9 @@ function card(page) {
   title.href = preview.href;
   title.textContent = name(page);
   const author = row.querySelector('.creator');
-  author.href = facetUrl('author', page.author);
+  author.href = authorQuery(page.author);
   author.textContent = page.author;
+  author.onclick = event => handleRouteLink(event, author.getAttribute('href'));
   if ($('sort').value === 'latest') {
     const date = document.createElement('time');
     date.dateTime = page.published;
@@ -212,37 +264,105 @@ function card(page) {
     const link = document.createElement('a');
     link.href = facetUrl('source', page.slug);
     link.textContent = t('children') + ' (' + children.length + ')';
+    link.onclick = event => handleRouteLink(event, link.getAttribute('href'));
     origin.append(link);
   }
   observer.observe(root);
   return row;
 }
 
-const params = new URLSearchParams(location.search);
-const authorPage = THEME_PAGES.find(page => page.author === params.get('author'));
-const source = pages.get(params.get('source'));
+let route = parseMarketRoute(location.search, THEME_PAGES);
+const hideCopyBar = () => { $('copy-bar').hidden = true; $('copy-url').value = ''; };
+function resetLocalFilters() {
+  tag = ''; savedOnly = false;
+  $('search').value = $('mode').value = '';
+  $('sort').value = 'curated';
+}
+function syncRoute(reset = true) {
+  route = parseMarketRoute(location.search, THEME_PAGES);
+  if (reset) resetLocalFilters();
+  hideCopyBar();
+  showContext();
+  render();
+}
+function navigate(url) { history.pushState(null, '', url); syncRoute(true); }
+
 function showContext() {
-  $('context').hidden = !authorPage && !source;
-  if ($('context').hidden) return;
-  const anchor = $('origin');
-  if (authorPage) {
-    $('facet').textContent = t('by') + ' · ' + authorPage.author;
-    if (authorPage.authorUrl?.startsWith('https://github.com/')) {
-      anchor.href = authorPage.authorUrl;
-      anchor.textContent = t('profile');
-      anchor.hidden = false;
+  const [box, avatar, meta, anchor, remixes, shareAuthor] = ['context', 'avatar', 'meta', 'origin', 'remixes', 'share-author'].map($);
+  avatar.hidden = meta.hidden = anchor.hidden = remixes.hidden = shareAuthor.hidden = true;
+  box.removeAttribute('data-kind');
+  if (route.kind === 'all') {
+    box.hidden = true;
+    document.title = t('title') + ' · Agent Bubbles';
+    return;
+  }
+  box.hidden = false;
+  box.dataset.kind = route.kind;
+  $('clear').textContent = t('returnAll');
+  meta.hidden = false;
+  if (route.kind === 'author') {
+    const info = authorSummary(route.author, THEME_PAGES);
+    avatar.textContent = [...info.author][0]?.toUpperCase() || '?';
+    avatar.hidden = false;
+    $('facet').textContent = info.author;
+    meta.textContent = route.remixes
+      ? t('authorRemixesMeta')(info.author, info.remixes.length)
+      : t('authorStats')(info.authored.length, info.remixes.length);
+    if (info.profileUrl) { anchor.href = info.profileUrl; anchor.textContent = t('profile'); anchor.hidden = false; }
+    if (info.remixes.length || route.remixes) {
+      remixes.href = authorQuery(info.author, !route.remixes);
+      remixes.textContent = route.remixes ? t('authoredThemes')(info.authored.length) : t('browseRemixes')(info.remixes.length);
+      remixes.hidden = false;
     }
-  } else {
-    $('facet').textContent = t('remixes') + ' · ' + name(source);
-    anchor.href = previewUrl(source);
+    shareAuthor.textContent = t('shareAuthor');
+    shareAuthor.hidden = false;
+    document.title = info.author + ' · ' + t('title') + ' · Agent Bubbles';
+  } else if (route.kind === 'source') {
+    const count = THEME_PAGES.filter(item => item.sourceSlug === route.source.slug).length;
+    $('facet').textContent = t('remixes') + ' · ' + name(route.source);
+    meta.textContent = t('sourceMeta')(count);
+    anchor.href = previewUrl(route.source);
     anchor.textContent = t('original');
     anchor.hidden = false;
+    document.title = name(route.source) + ' · ' + t('title') + ' · Agent Bubbles';
+  } else {
+    $('facet').textContent = route.invalid ? t('sharedTitle') : t('sharedTitle') + ' · ' + t('count')(route.slugs.length);
+    meta.textContent = t(route.invalid ? 'sharedEmpty' : 'sharedMeta');
+    document.title = t('sharedTitle') + ' · ' + t('title') + ' · Agent Bubbles';
   }
 }
 
+function renderShareDialog() {
+  const validSlugs = new Set(pages.keys());
+  const list = [...saved].filter(slug => validSlugs.has(slug));
+  const hasItems = list.length > 0;
+  $('share-empty').hidden = hasItems;
+  $('share-body').hidden = !hasItems;
+  $('share-status').textContent = '';
+  if (!hasItems) {
+    $('share-empty-text').textContent = t('shareEmpty');
+    return;
+  }
+  $('share-label').textContent = t('includedThemes')(list.length);
+  $('share-list').replaceChildren(...list.map(slug => {
+    const item = document.createElement('li');
+    item.textContent = name(pages.get(slug));
+    return item;
+  }));
+  $('share-url').value = collectionShareUrl(list, validSlugs, shareOptions());
+  $('open-collection').href = collectionQuery(list, validSlugs);
+}
+
 function matches(page) {
-  if (authorPage && page.author !== authorPage.author) return false;
-  if (!authorPage && source && page.sourceSlug !== source.slug) return false;
+  if (route.kind === 'collection') {
+    if (!route.slugSet.has(page.slug)) return false;
+  } else if (route.kind === 'author') {
+    if (route.remixes) {
+      if (!page.sourceSlug || pages.get(page.sourceSlug)?.author !== route.author) return false;
+    } else if (page.author !== route.author) return false;
+  } else if (route.kind === 'source' && page.sourceSlug !== route.source.slug) {
+    return false;
+  }
   if (savedOnly && !saved.has(page.slug)) return false;
   if (tag && !page.tags.includes(tag)) return false;
   if ($('mode').value && $('mode').value !== page.previewMode) return false;
@@ -257,26 +377,30 @@ function render() {
   if ($('sort').value === 'latest') items.sort((a, b) => b.published.localeCompare(a.published));
   observer.disconnect();
   for (const root of active.keys()) unmount(root);
-  $('notice').textContent = '';
+  $('notice').textContent = route.kind === 'collection' && !route.invalid && route.dropped > 0
+    ? t('skippedItems')
+    : route.badParam ? t('badFilter') : '';
   $('grid').replaceChildren(...items.map(card));
   $('saved').setAttribute('aria-pressed', String(savedOnly));
   $('total').textContent = saved.size;
   $('count').textContent = t('count')(items.length);
   for (const button of $('style').children) button.setAttribute('aria-pressed', String(tag === button.dataset.tag));
   $('empty').hidden = items.length !== 0;
-  const noneSaved = savedOnly && saved.size === 0;
-  $('empty').querySelector('h2').textContent = t(noneSaved ? 'none' : 'empty');
-  $('empty').querySelector('p').textContent = t(noneSaved ? 'bookmark' : 'hint');
+  const invalidList = route.kind === 'collection' && route.invalid;
+  const noneSaved = !invalidList && savedOnly && saved.size === 0;
+  $('empty').querySelector('h2').textContent = t(invalidList ? 'sharedEmpty' : noneSaved ? 'none' : 'empty');
+  $('empty').querySelector('p').textContent = t(invalidList ? 'sharedEmptyHint' : noneSaved ? 'bookmark' : 'hint');
 }
 
 function translate() {
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
-  document.title = t('title') + ' · Agent Bubbles';
   for (const item of document.querySelectorAll('[data-label]')) item.textContent = t(item.dataset.label);
   $('language').textContent = lang === 'zh' ? 'EN' : '中文';
   $('language').lang = lang === 'zh' ? 'en' : 'zh';
   $('search').placeholder = t('search');
   for (const id of ['search', 'style', 'sort', 'mode']) $(id).setAttribute('aria-label', t(id));
+  $('share-url').setAttribute('aria-label', t('linkLabel'));
+  $('copy-url').setAttribute('aria-label', t('linkLabel'));
   document.documentElement.dataset.mode = mode;
   $('appearance').setAttribute('aria-label', t(mode === 'dark' ? 'light' : 'dark'));
   $('style').replaceChildren(...['', ...new Set(THEME_PAGES.flatMap(page => page.tags))].map(value => {
@@ -288,6 +412,7 @@ function translate() {
     return button;
   }));
   showContext();
+  if ($('share-dialog').open) renderShareDialog();
   render();
 }
 $('language').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; write('lang', lang); translate(); };
@@ -298,16 +423,35 @@ $('appearance').onclick = () => {
   $('appearance').setAttribute('aria-label', t(mode === 'dark' ? 'light' : 'dark'));
 };
 $('submit').onclick = () => $('dialog').showModal();
+$('share').onclick = () => { renderShareDialog(); $('share-dialog').showModal(); };
+$('copy-collection').onclick = async () => {
+  const field = $('share-url');
+  if (!field.value) return;
+  if (await copyText(field.value)) { $('share-status').textContent = t('copiedCollection'); return; }
+  field.focus(); field.select();
+  $('share-status').textContent = t('manualCopy');
+};
+$('open-collection').onclick = event => handleRouteLink(event, $('open-collection').getAttribute('href'), () => $('share-dialog').close());
+$('remixes').onclick = event => handleRouteLink(event, $('remixes').getAttribute('href'));
+$('share-author').onclick = async () => {
+  if (route.kind !== 'author') return;
+  const url = authorShareUrl(route.author, THEME_PAGES, shareOptions());
+  if (!url) return;
+  if (await copyText(url)) { hideCopyBar(); $('notice').textContent = t('copiedAuthor'); return; }
+  $('copy-url').value = url; $('copy-bar').hidden = false;
+  $('notice').textContent = t('manualCopy');
+  $('copy-url').focus(); $('copy-url').select();
+};
+$('copy-close').onclick = () => { hideCopyBar(); $('share-author').focus(); };
+$('share-url').onclick = $('copy-url').onclick = event => event.currentTarget.select();
 $('search').oninput = render;
 $('sort').onchange = $('mode').onchange = render;
 $('saved').onclick = () => { savedOnly = !savedOnly; render(); };
 $('reset').onclick = $('clear').onclick = () => {
-  if (source || authorPage) { location.assign('./'); return; }
-  tag = '';
-  savedOnly = false;
-  $('search').value = $('mode').value = '';
-  $('sort').value = 'curated';
+  if (route.kind !== 'all' || location.search) { navigate('./'); return; }
+  resetLocalFilters();
   render();
   $('search').focus();
 };
+window.addEventListener('popstate', () => syncRoute(true));
 translate();

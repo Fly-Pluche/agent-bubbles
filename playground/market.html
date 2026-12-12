@@ -39,6 +39,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-5-7 5Z"/></svg>
         <span data-label="saved">Saved</span> <span id="market-total"></span>
       </button>
+      <button type="button" id="market-share" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>
+        <span data-label="shareCollection">Share collection</span>
+      </button>
       <span id="market-count" role="status"></span>
       <select id="market-mode" aria-label="Theme appearance">
         <option value="" data-label="either">Light &amp; dark</option>
@@ -50,10 +54,24 @@
         <option value="latest" data-label="latest">Newest</option>
       </select>
     </div>
-    <div id="market-context" hidden>
-      <strong id="market-facet"></strong>
-      <a id="market-origin" target="_blank" rel="noopener noreferrer" hidden></a>
-      <button id="market-clear" type="button" data-label="clear">Clear filters</button>
+    <section id="market-context" class="context" hidden>
+      <div class="context-main">
+        <span id="market-avatar" class="avatar" aria-hidden="true" hidden></span>
+        <div class="context-copy">
+          <strong id="market-facet"></strong>
+          <p id="market-meta" class="context-meta" hidden></p>
+        </div>
+      </div>
+      <div class="context-actions">
+        <a id="market-origin" target="_blank" rel="noopener noreferrer" hidden></a>
+        <a id="market-remixes" hidden></a>
+        <button id="market-share-author" type="button" hidden></button>
+        <button id="market-clear" type="button" data-label="clear">Clear filters</button>
+      </div>
+    </section>
+    <div id="market-copy-bar" class="copy-bar" hidden>
+      <input id="market-copy-url" class="share-field" type="text" readonly>
+      <button id="market-copy-close" type="button" data-label="close">Close</button>
     </div>
     <p id="market-notice" role="status"></p>
     <div id="market-grid"></div>
@@ -78,6 +96,25 @@
     <div class="links">
       <a href="../" data-label="studio">Studio</a>
       <a href="https://github.com/Fly-Pluche/agent-bubbles/issues/new?template=theme.yml" class="primary" data-label="form" rel="noreferrer" target="_blank">Open GitHub form ↗</a>
+    </div>
+  </dialog>
+  <dialog id="market-share-dialog" aria-labelledby="market-share-title">
+    <form method="dialog"><h2 id="market-share-title" data-label="shareCollection">Share collection</h2>
+      <button type="submit" data-label="close">Close</button>
+    </form>
+    <div id="market-share-empty" hidden>
+      <p id="market-share-empty-text"></p>
+    </div>
+    <div id="market-share-body" hidden>
+      <p id="market-share-label" class="share-label"></p>
+      <ul id="market-share-list" class="share-list"></ul>
+      <p id="market-share-note" data-label="sharePrivacy"></p>
+      <input id="market-share-url" class="share-field" type="text" readonly>
+      <p id="market-share-status" class="share-status" role="status"></p>
+      <div class="links">
+        <a id="market-open-collection" data-label="previewList">Preview list</a>
+        <button id="market-copy-collection" type="button" class="primary" data-label="copyLink">Copy link</button>
+      </div>
     </div>
   </dialog>
   <template id="market-item">

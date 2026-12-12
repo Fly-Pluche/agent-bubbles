@@ -18,6 +18,8 @@ const qwenFixtureUrl = new URL('./fixtures/browser-qwen.html', import.meta.url).
 const mistralFixtureUrl = new URL('./fixtures/browser-mistral.html', import.meta.url).href;
 const poeFixtureUrl = new URL('./fixtures/browser-poe.html', import.meta.url).href;
 const kimiFixtureUrl = new URL('./fixtures/browser-kimi.html', import.meta.url).href;
+const copilotFixtureUrl = new URL('./fixtures/browser-copilot.html', import.meta.url).href;
+const metaAiFixtureUrl = new URL('./fixtures/browser-meta-ai.html', import.meta.url).href;
 
 const testRecipe = {
   basePreset: 'qq-chibi',
@@ -111,6 +113,8 @@ test('inline-bundle emits strict classic browser extension fragment without addi
   assert.ok(browserBundle.includes('https://chat.mistral.ai'));
   assert.ok(browserBundle.includes('https://poe.com'));
   assert.ok(browserBundle.includes('https://www.kimi.com'));
+  assert.ok(browserBundle.includes('https://copilot.microsoft.com'));
+  assert.ok(browserBundle.includes('https://www.meta.ai'));
   assert.ok(browserBundle.includes('canAttach'));
 
   const defaultGeneric = bundleRuntime({ target: 'generic', bundleAllModules: true });
@@ -123,6 +127,8 @@ test('inline-bundle emits strict classic browser extension fragment without addi
   assert.equal(defaultGeneric.includes('https://chat.mistral.ai'), false);
   assert.equal(defaultGeneric.includes('https://poe.com'), false);
   assert.equal(defaultGeneric.includes('https://www.kimi.com'), false);
+  assert.equal(defaultGeneric.includes('https://copilot.microsoft.com'), false);
+  assert.equal(defaultGeneric.includes('https://www.meta.ai'), false);
   assert.match(defaultGeneric, /\nconst attachRuntime = abModule\d+\.attachRuntime;$/);
 
   assert.doesNotThrow(() => new Function(`
@@ -184,6 +190,8 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
     'http://chat.mistral.ai/',
     'http://poe.com/',
     'http://www.kimi.com/',
+    'http://copilot.microsoft.com/',
+    'http://www.meta.ai/',
     'https://chatgpt.com:8443/',
     'https://gemini.google.com:8443/',
     'https://claude.ai:8443/',
@@ -194,6 +202,20 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
     'https://chat.mistral.ai:8443/',
     'https://poe.com:8443/',
     'https://www.kimi.com:8443/',
+    'https://copilot.microsoft.com:8443/',
+    'https://www.meta.ai:8443/',
+    'https://microsoft.com/',
+    'https://www.copilot.microsoft.com/',
+    'https://copilot.microsoft.com.evil.com/',
+    'https://evil-copilot.microsoft.com/',
+    'https://bing.com/chat',
+    'https://meta.ai/',
+    'https://ai.meta.com/',
+    'https://sub.www.meta.ai/',
+    'https://www.meta.ai.evil.com/',
+    'https://evil-meta.ai/',
+    'https://user:pass@copilot.microsoft.com/',
+    'https://user:pass@www.meta.ai/',
     'https://sub.chatgpt.com/',
     'https://docs.claude.ai/',
     'https://deepseek.com/',
@@ -298,6 +320,8 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
       mistralOriginOnChatGptDom: checkWith('https://chat.mistral.ai/chat/123'),
       poeOriginOnChatGptDom: checkWith('https://poe.com/chat/123'),
       kimiOriginOnChatGptDom: checkWith('https://www.kimi.com/chat/123'),
+      copilotOriginOnChatGptDom: checkWith('https://copilot.microsoft.com/chats/123'),
+      metaAiOriginOnChatGptDom: checkWith('https://www.meta.ai/prompt/123'),
       rejected: Object.fromEntries(origins.map(o => [o, checkWith(o)])),
     };
   })(${JSON.stringify(rejectedOrigins)}, ${JSON.stringify(browserBundle)})`);
@@ -313,6 +337,8 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
   assert.equal(matrix.mistralOriginOnChatGptDom, false);
   assert.equal(matrix.poeOriginOnChatGptDom, false);
   assert.equal(matrix.kimiOriginOnChatGptDom, false);
+  assert.equal(matrix.copilotOriginOnChatGptDom, false);
+  assert.equal(matrix.metaAiOriginOnChatGptDom, false);
   for (const origin of rejectedOrigins) {
     assert.equal(matrix.rejected[origin], false, 'Expected origin rejection for ' + origin);
   }
@@ -401,6 +427,18 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
       kimiAboutProse: testDom('https://www.kimi.com/about', '<main><div class="prose"><h1>About Kimi</h1><p>Landing copy</p></div></main>'),
       kimiBareInput: testDom('https://www.kimi.com/settings', '<main><div class="chat-input-editor" contenteditable="true" style="height:40px"></div></main>'),
       kimiSidebarOnly: testDom('https://www.kimi.com/chat/1', '<aside><div class="chat-content-item-assistant"><div class="markdown-container"><p>Sidebar snippet</p></div></div></aside>'),
+      copilotLoginPage: testDom('https://copilot.microsoft.com/signin', '<main><form><input type="email"><input type="password"><button>Sign in</button></form></main>'),
+      copilotAuthComposer: testDom('https://copilot.microsoft.com/signin', '<main><div class="copilot-composer"><input type="password"><textarea id="userInput" style="height:40px"></textarea></div></main>'),
+      copilotAuthParentFormComposer: testDom('https://copilot.microsoft.com/signin', '<main><form><input type="password"><div class="copilot-composer"><textarea id="userInput" style="height:40px"></textarea></div></form></main>'),
+      copilotDiscoverOnly: testDom('https://copilot.microsoft.com/discover', '<main><section role="feed" data-testid="copilot-discover-feed"><div data-content="ai-message"><div class="copilot-markdown"><p>Daily card</p></div></div></section></main>'),
+      copilotBareInput: testDom('https://copilot.microsoft.com/settings', '<main><textarea id="userInput" style="height:40px"></textarea></main>'),
+      copilotSidebarOnly: testDom('https://copilot.microsoft.com/chats/1', '<aside><div data-content="ai-message"><div class="copilot-markdown"><p>Sidebar snippet</p></div></div></aside>'),
+      metaAiLoginPage: testDom('https://www.meta.ai/login', '<main><form><input type="email"><input type="password"><button>Log in</button></form></main>'),
+      metaAiAuthComposer: testDom('https://www.meta.ai/login', '<main><div class="meta-ai-composer"><input type="password"><div data-testid="meta-ai-input" contenteditable="true" style="height:40px"></div></div></main>'),
+      metaAiAuthParentFormComposer: testDom('https://www.meta.ai/login', '<main><form><input type="password"><div class="meta-ai-composer"><div data-testid="meta-ai-input" contenteditable="true" style="height:40px"></div></div></form></main>'),
+      metaAiDiscoverOnly: testDom('https://www.meta.ai/discover', '<main><section role="feed" data-testid="meta-ai-discover-feed"><div data-testid="meta-ai-assistant-message"><div class="meta-ai-markdown"><p>Feed card</p></div></div></section></main>'),
+      metaAiBareInput: testDom('https://www.meta.ai/settings', '<main><div data-testid="meta-ai-input" contenteditable="true" style="height:40px"></div></main>'),
+      metaAiSidebarOnly: testDom('https://www.meta.ai/prompt/1', '<aside><div data-testid="meta-ai-assistant-message"><div class="meta-ai-markdown"><p>Sidebar snippet</p></div></div></aside>'),
     };
   })(${JSON.stringify(browserBundle)})`);
 
@@ -584,7 +622,7 @@ test('Gemini adapter tags wrappers safely, reacts to SPA mutations, preserves ty
     check(!window.__AGENT_BUBBLES__, 'Subframe refusal must not set window.__AGENT_BUBBLES__');
 
     // Cross-host mismatch: foreign origins on Gemini DOM must be refused.
-    for (const foreignUrl of ['https://chatgpt.com/', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1', 'https://chat.mistral.ai/chat/1', 'https://poe.com/chat/1', 'https://www.kimi.com/chat/1']) {
+    for (const foreignUrl of ['https://chatgpt.com/', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1', 'https://chat.mistral.ai/chat/1', 'https://poe.com/chat/1', 'https://www.kimi.com/chat/1', 'https://copilot.microsoft.com/chats/1', 'https://www.meta.ai/prompt/1']) {
       const crossHost = ${mountHelper}(
         foreignUrl,
         false,
@@ -741,7 +779,7 @@ test('Claude adapter tags wrappers safely, reacts to SPA mutations, preserves ty
     );
     check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on claude.ai must be refused');
 
-    for (const foreignUrl of ['https://chat.deepseek.com/a/chat/s/1', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1', 'https://chat.mistral.ai/chat/1', 'https://poe.com/chat/1', 'https://www.kimi.com/chat/1']) {
+    for (const foreignUrl of ['https://chat.deepseek.com/a/chat/s/1', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1', 'https://chat.mistral.ai/chat/1', 'https://poe.com/chat/1', 'https://www.kimi.com/chat/1', 'https://copilot.microsoft.com/chats/1', 'https://www.meta.ai/prompt/1']) {
       const crossHost = ${mountHelper}(
         foreignUrl,
         false,
@@ -878,7 +916,7 @@ test('DeepSeek adapter tags wrappers safely, reacts to SPA mutations, preserves 
     );
     check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on chat.deepseek.com must be refused');
 
-    for (const foreignUrl of ['https://claude.ai/chat/1', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1', 'https://chat.mistral.ai/chat/1', 'https://poe.com/chat/1', 'https://www.kimi.com/chat/1']) {
+    for (const foreignUrl of ['https://claude.ai/chat/1', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1', 'https://chat.mistral.ai/chat/1', 'https://poe.com/chat/1', 'https://www.kimi.com/chat/1', 'https://copilot.microsoft.com/chats/1', 'https://www.meta.ai/prompt/1']) {
       const crossHost = ${mountHelper}(
         foreignUrl,
         false,
@@ -1044,7 +1082,7 @@ test('Perplexity adapter tags wrappers safely, reacts to SPA mutations, preserve
     );
     check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on www.perplexity.ai must be refused');
 
-    for (const foreignUrl of ['https://chatgpt.com/c/1', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1', 'https://chat.mistral.ai/chat/1', 'https://poe.com/chat/1', 'https://www.kimi.com/chat/1']) {
+    for (const foreignUrl of ['https://chatgpt.com/c/1', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1', 'https://chat.mistral.ai/chat/1', 'https://poe.com/chat/1', 'https://www.kimi.com/chat/1', 'https://copilot.microsoft.com/chats/1', 'https://www.meta.ai/prompt/1']) {
       const crossHost = ${mountHelper}(
         foreignUrl,
         false,
@@ -1254,6 +1292,8 @@ test('Grok adapter tags wrappers safely, reacts to SPA mutations, preserves typi
       'https://chat.mistral.ai/chat/1',
       'https://poe.com/chat/1',
       'https://www.kimi.com/chat/1',
+      'https://copilot.microsoft.com/chats/1',
+      'https://www.meta.ai/prompt/1',
       'https://www.grok.com/chat/demo-1',
       'https://grok.com:8443/chat/demo-1',
       'https://grok.com.evil.com/chat/demo-1',
@@ -1475,6 +1515,8 @@ test('Qwen adapter tags wrappers safely, reacts to SPA mutations, preserves typi
       'https://chat.mistral.ai/chat/1',
       'https://poe.com/chat/1',
       'https://www.kimi.com/chat/1',
+      'https://copilot.microsoft.com/chats/1',
+      'https://www.meta.ai/prompt/1',
       'https://qwen.ai/c/demo-1',
       'https://chat.qwen.ai:8443/c/demo-1',
       'https://chat.qwen.ai.evil.com/c/demo-1',
@@ -1695,6 +1737,8 @@ test('Mistral Le Chat adapter tags wrappers safely, reacts to SPA mutations, pre
       'https://chat.qwen.ai/c/1',
       'https://poe.com/chat/1',
       'https://www.kimi.com/chat/1',
+      'https://copilot.microsoft.com/chats/1',
+      'https://www.meta.ai/prompt/1',
       'https://mistral.ai/chat/demo-1',
       'https://chat.mistral.ai:8443/chat/demo-1',
       'https://chat.mistral.ai.evil.com/chat/demo-1',
@@ -1920,6 +1964,8 @@ test('Poe adapter tags wrappers safely, routes multi-bot personas, reacts to SPA
       'https://chat.qwen.ai/c/1',
       'https://chat.mistral.ai/chat/1',
       'https://www.kimi.com/chat/1',
+      'https://copilot.microsoft.com/chats/1',
+      'https://www.meta.ai/prompt/1',
       'https://www.poe.com/chat/demo-1',
       'https://poe.com:8443/chat/demo-1',
       'https://poe.com.evil.com/chat/demo-1',
@@ -2104,6 +2150,8 @@ test('Kimi adapter tags Lexical composer & wrappers safely without colliding wit
       'https://chat.qwen.ai/c/1',
       'https://chat.mistral.ai/chat/1',
       'https://poe.com/chat/1',
+      'https://copilot.microsoft.com/chats/1',
+      'https://www.meta.ai/prompt/1',
       'https://kimi.com/chat/demo-1',
       'https://www.kimi.com:8443/chat/demo-1',
       'https://www.kimi.com.evil.com/chat/demo-1',
@@ -2250,6 +2298,427 @@ test('Kimi adapter tags Lexical composer & wrappers safely without colliding wit
     check(editor.textContent === '总结一下 Kimi K2 的长上下文优势', 'Kimi destroy() altered editor content');
 
     check(mount.mountWith(${JSON.stringify(testRecipe)}) === true, 'Kimi reapply after destroy failed');
+    window.__AGENT_BUBBLES__.destroy();
+    return { ok: true };
+  })()`);
+
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(errors, []);
+});
+
+test('Microsoft Copilot adapter tags wrappers safely, ignores discover feeds & citations, reacts to SPA mutations, cleans up and reapplies', {
+  ...browserRequired,
+  timeout: 60_000,
+}, async t => {
+  const { evaluate, errors } = await openTestPage(t, copilotFixtureUrl);
+  const mountHelper = buildExtensionMountHelper('https://copilot.microsoft.com', '/chats/demo-1');
+
+  const result = await evaluate(`(async () => {
+    const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+    const wait = async (pred, msg) => {
+      for (let i = 0; i < 80; i++) {
+        if (pred()) return;
+        await new Promise(r => setTimeout(r, 25));
+      }
+      throw new Error(msg);
+    };
+
+    const subMount = ${mountHelper}(
+      'https://copilot.microsoft.com/chats/demo-1',
+      true,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on copilot.microsoft.com must be refused');
+
+    for (const foreignUrl of [
+      'https://chatgpt.com/c/1',
+      'https://gemini.google.com/app/1',
+      'https://claude.ai/chat/1',
+      'https://chat.deepseek.com/a/chat/s/1',
+      'https://www.perplexity.ai/search/1',
+      'https://grok.com/chat/1',
+      'https://chat.qwen.ai/c/1',
+      'https://chat.mistral.ai/chat/1',
+      'https://poe.com/chat/1',
+      'https://www.kimi.com/chat/1',
+      'https://www.meta.ai/prompt/1',
+      'https://microsoft.com/chats/demo-1',
+      'https://www.copilot.microsoft.com/chats/demo-1',
+      'https://copilot.microsoft.com:8443/chats/demo-1',
+      'https://copilot.microsoft.com.evil.com/chats/demo-1',
+    ]) {
+      const foreign = ${mountHelper}(
+        foreignUrl,
+        false,
+        ${JSON.stringify(genericCss)},
+        ${JSON.stringify(browserBundle)},
+        ${JSON.stringify(testRecipe)},
+        ${JSON.stringify(builtinAvatars)}
+      );
+      check(foreign.mounted === false, 'Origin must be refused on Copilot DOM: ' + foreignUrl);
+    }
+
+    const mount = ${mountHelper}(
+      'https://copilot.microsoft.com/chats/demo-1',
+      false,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(mount.mounted === true && Boolean(window.__AGENT_BUBBLES__), 'Expected Copilot mount to succeed');
+
+    const root = document.documentElement;
+    const composer = document.getElementById('copilot-composer');
+    const editor = document.getElementById('userInput');
+    const userBubble = document.getElementById('copilot-user-1');
+    const assistantMd = document.getElementById('copilot-assistant-1');
+
+    check(composer.dataset.abRole === 'composer', 'Expected Copilot composer wrapper to be tagged');
+    check(!editor.dataset.abRole, 'Copilot #userInput textarea must never be tagged directly');
+    check(!editor.querySelector('[data-ab-managed]'), 'Copilot editor must never receive managed children');
+    check(userBubble.dataset.abRole === 'user', 'Expected Copilot user bubble to be tagged');
+    check(assistantMd.dataset.abRole === 'assistant' && assistantMd.dataset.abLiveTurn === 'true', 'Expected Copilot assistant markdown to be tagged and live');
+    check(document.querySelectorAll('[data-ab-role="user"]').length === 1, 'Expected 1 Copilot user role');
+    check(document.querySelectorAll('[data-ab-role="assistant"]').length === 1, 'Expected 1 Copilot assistant role');
+    check(document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Expected 1 Copilot composer role');
+
+    for (const id of [
+      'copilot-nav-user', 'copilot-nav-assistant', 'copilot-nav-md',
+      'copilot-discover', 'copilot-discover-msg', 'copilot-discover-md',
+      'copilot-thinking', 'copilot-thinking-md', 'copilot-sources', 'copilot-sources-md',
+      'copilot-nested-md', 'copilot-code-widget', 'copilot-feedback',
+      'copilot-suggestions', 'copilot-suggestions-md',
+      'copilot-hidden-turn', 'copilot-hidden-md',
+      'copilot-dialog-msg', 'copilot-dialog-md', 'copilot-dialog-composer',
+    ]) {
+      check(!document.getElementById(id).dataset.abRole, 'Excluded Copilot node must not be tagged: ' + id);
+    }
+
+    check(root.dataset.abPersona === 'gemini', 'Expected fallback gemini persona without copilot binding, got ' + root.dataset.abPersona);
+    check(root.dataset.abMode === 'dark', 'Expected dark mode from data-theme, got ' + root.dataset.abMode);
+    check(root.dataset.abStatus === 'idle', 'Expected initial idle status (sr-only alert ignored), got ' + root.dataset.abStatus);
+    const mascotImg = composer.querySelector(':scope > [data-ab-slot="mascot"] img');
+    check(mascotImg && mascotImg.src.startsWith('data:image/'), 'Expected builtin avatar in Copilot composer mascot');
+
+    // Custom Copilot modelBinding resolves cleanly.
+    const withCopilotPersona = mount.mountWith({
+      ...${JSON.stringify(testRecipe)},
+      mascot: {
+        ...${JSON.stringify(testRecipe.mascot)},
+        modelBindings: [{ id: 'copilot', name: 'Copilot', match: ['copilot', 'think deeper'] }],
+      },
+    });
+    check(withCopilotPersona === true && root.dataset.abPersona === 'copilot', 'Expected copilot persona with custom modelBinding, got ' + root.dataset.abPersona);
+
+    // Typing safety & typing FX.
+    editor.value = 'Summarize DirectStorage GPU decompression';
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, data: 'n' }));
+    check(editor.value === 'Summarize DirectStorage GPU decompression', 'Copilot editor disrupted during typing');
+    check(Boolean(composer.querySelector(':scope > [data-ab-slot="typing-fx"] i')), 'Expected Copilot typing FX particles');
+
+    // Inline message edit untags user bubble without spawning a second composer.
+    const editBox = document.createElement('textarea');
+    editBox.style.width = '200px';
+    editBox.style.height = '40px';
+    document.getElementById('copilot-user-turn-1').append(editBox);
+    await wait(() => !userBubble.dataset.abRole && document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Copilot inline edit should untag user bubble without adding composer');
+    editBox.remove();
+    await wait(() => userBubble.dataset.abRole === 'user', 'Exiting Copilot inline edit should re-tag user bubble');
+
+    // SPA mutation: new turn with streaming state.
+    const thread = document.getElementById('copilot-thread');
+    const turn2 = document.createElement('article');
+    turn2.dataset.testid = 'copilot-turn-3';
+    turn2.innerHTML = '<div data-content="user-message"><div data-testid="user-message-content" id="copilot-user-2">How does GDeflate work?</div></div>'
+      + '<div data-content="ai-message" data-state="streaming" data-copilot-model="copilot-think-deeper" id="copilot-assistant-turn-2">'
+      + '<div class="copilot-markdown" id="copilot-assistant-2"><p>GDeflate divides compressed buffers into independent 64 KiB streams so GPU compute shaders can decode them in parallel.</p></div>'
+      + '</div>';
+    thread.append(turn2);
+    await wait(() => document.getElementById('copilot-user-2')?.dataset.abRole === 'user'
+      && document.getElementById('copilot-assistant-2')?.dataset.abRole === 'assistant'
+      && document.getElementById('copilot-assistant-2')?.dataset.abLiveTurn === 'true'
+      && document.getElementById('copilot-assistant-2')?.dataset.abTurnPersona === 'copilot'
+      && !assistantMd.dataset.abLiveTurn
+      && root.dataset.abStatus === 'thinking', 'Copilot SPA streaming turn did not tag, route persona, or set thinking');
+
+    document.getElementById('copilot-assistant-turn-2').setAttribute('data-state', 'complete');
+    await wait(() => root.dataset.abStatus === 'done', 'Clearing Copilot streaming state did not set done');
+
+    // Stop responding button triggers thinking -> done.
+    const stopBtn = document.createElement('button');
+    stopBtn.type = 'button';
+    stopBtn.setAttribute('aria-label', 'Stop responding');
+    stopBtn.textContent = 'Stop';
+    document.querySelector('#copilot-composer .composer-actions').append(stopBtn);
+    await wait(() => root.dataset.abStatus === 'thinking', 'Copilot stop button did not set thinking');
+    stopBtn.remove();
+    await wait(() => root.dataset.abStatus === 'done', 'Removing Copilot stop button did not set done');
+
+    // Error banner triggers error -> idle recovery.
+    const errBanner = document.createElement('div');
+    errBanner.className = 'copilot-error';
+    errBanner.textContent = 'Connection lost';
+    document.getElementById('copilot-main').append(errBanner);
+    await wait(() => root.dataset.abStatus === 'error', 'Copilot error banner did not set error');
+    errBanner.remove();
+    await wait(() => root.dataset.abStatus === 'idle', 'Removing Copilot error banner did not recover');
+
+    // Open dialog quiets composer and excludes dialog nodes.
+    const dlg = document.getElementById('copilot-dialog');
+    dlg.hidden = false;
+    await wait(() => composer.dataset.abComposerQuiet === 'true' && !composer.querySelector(':scope > [data-ab-slot="mascot"]'), 'Open Copilot dialog did not quiet composer');
+    check(!document.getElementById('copilot-dialog-md').dataset.abRole && !document.getElementById('copilot-dialog-composer').dataset.abRole, 'Open Copilot dialog nodes must not be tagged');
+    dlg.hidden = true;
+    await wait(() => Boolean(composer.querySelector(':scope > [data-ab-slot="mascot"]')), 'Closing Copilot dialog did not restore mascot');
+
+    // Theme mode toggle & explicit override.
+    root.setAttribute('data-theme', 'light');
+    await wait(() => root.dataset.abMode === 'light', 'Did not follow Copilot light data-theme toggle');
+
+    const remounted = mount.mountWith({ ...${JSON.stringify(testRecipe)}, basePreset: 'cyber-neon', mode: 'dark' });
+    check(remounted === true && root.dataset.abSkin === 'cyber-neon' && root.dataset.abMode === 'dark', 'Copilot reapply with explicit dark mode failed');
+    check(composer.querySelectorAll(':scope > [data-ab-slot="mascot"]').length === 1, 'Copilot reapply duplicated mascot');
+
+    // Destroy cleanup & reapply after destroy.
+    window.__AGENT_BUBBLES__.destroy();
+    check(window.__AGENT_BUBBLES__ === undefined, 'Copilot destroy() did not delete handle');
+    check(document.querySelectorAll('[data-ab-managed="true"], [data-ab-role], [data-ab-skin]').length === 0, 'Copilot destroy() left artifacts');
+    check(editor.value === 'Summarize DirectStorage GPU decompression', 'Copilot destroy() altered editor value');
+
+    check(mount.mountWith(${JSON.stringify(testRecipe)}) === true, 'Copilot reapply after destroy failed');
+    window.__AGENT_BUBBLES__.destroy();
+    return { ok: true };
+  })()`);
+
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(errors, []);
+});
+
+test('Microsoft Copilot tags light-DOM composer around shadow-input safely without tagging shadow host or auth shadow forms', browserRequired, async t => {
+  const { evaluate, errors } = await openTestPage(t, copilotFixtureUrl);
+  const result = await evaluate(`(() => {
+    document.body.innerHTML = '<main><div class="copilot-composer" id="shadow-wrapper"><div id="shadow-host"></div><button type="button" aria-label="Send">Send</button></div></main>';
+    const host = document.getElementById('shadow-host');
+    const sr = host.attachShadow({ mode: 'open' });
+    sr.innerHTML = '<textarea id="shadow-ta" style="width:200px;height:40px">Shadow draft</textarea>';
+
+    const mount = ${buildExtensionMountHelper('https://copilot.microsoft.com')}(
+      'https://copilot.microsoft.com/', false, ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)}, ${JSON.stringify(testRecipe)}, {}
+    );
+    const wrapper = document.getElementById('shadow-wrapper');
+    const ta = sr.getElementById('shadow-ta');
+    const state = [
+      mount.mounted,
+      wrapper.dataset.abRole,
+      host.hasAttribute('data-ab-role'),
+      Boolean(sr.querySelector('[data-ab-managed]')),
+      ta.value,
+    ];
+    window.__AGENT_BUBBLES__.destroy();
+
+    // Auth password input inside shadow root must cause fail-closed refusal.
+    sr.innerHTML = '<input type="password"><textarea style="width:200px;height:40px"></textarea>';
+    const authAttempt = ${buildExtensionMountHelper('https://copilot.microsoft.com')}(
+      'https://copilot.microsoft.com/signin', false, ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)}, ${JSON.stringify(testRecipe)}, {}
+    );
+    return [...state, wrapper.hasAttribute('data-ab-role'), authAttempt.mounted];
+  })()`);
+  assert.deepEqual(result, [true, 'composer', false, false, 'Shadow draft', false, false]);
+  assert.deepEqual(errors, []);
+});
+
+test('Meta AI adapter tags Lexical composer & wrappers safely without colliding with Perplexity or Kimi, ignores discover feeds, cleans up and reapplies', {
+  ...browserRequired,
+  timeout: 60_000,
+}, async t => {
+  const { evaluate, errors } = await openTestPage(t, metaAiFixtureUrl);
+  const mountHelper = buildExtensionMountHelper('https://www.meta.ai', '/prompt/demo-1');
+
+  const result = await evaluate(`(async () => {
+    const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+    const wait = async (pred, msg) => {
+      for (let i = 0; i < 80; i++) {
+        if (pred()) return;
+        await new Promise(r => setTimeout(r, 25));
+      }
+      throw new Error(msg);
+    };
+
+    const subMount = ${mountHelper}(
+      'https://www.meta.ai/prompt/demo-1',
+      true,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on www.meta.ai must be refused');
+
+    for (const foreignUrl of [
+      'https://chatgpt.com/c/1',
+      'https://gemini.google.com/app/1',
+      'https://claude.ai/chat/1',
+      'https://chat.deepseek.com/a/chat/s/1',
+      'https://www.perplexity.ai/search/1',
+      'https://grok.com/chat/1',
+      'https://chat.qwen.ai/c/1',
+      'https://chat.mistral.ai/chat/1',
+      'https://poe.com/chat/1',
+      'https://www.kimi.com/chat/1',
+      'https://copilot.microsoft.com/chats/1',
+      'https://meta.ai/prompt/demo-1',
+      'https://ai.meta.com/prompt/demo-1',
+      'https://www.meta.ai:8443/prompt/demo-1',
+      'https://www.meta.ai.evil.com/prompt/demo-1',
+    ]) {
+      const foreign = ${mountHelper}(
+        foreignUrl,
+        false,
+        ${JSON.stringify(genericCss)},
+        ${JSON.stringify(browserBundle)},
+        ${JSON.stringify(testRecipe)},
+        ${JSON.stringify(builtinAvatars)}
+      );
+      check(foreign.mounted === false, 'Origin must be refused on Meta AI DOM: ' + foreignUrl);
+    }
+
+    const mount = ${mountHelper}(
+      'https://www.meta.ai/prompt/demo-1',
+      false,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(mount.mounted === true && Boolean(window.__AGENT_BUBBLES__), 'Expected Meta AI mount to succeed');
+
+    const root = document.documentElement;
+    const composer = document.getElementById('meta-composer');
+    const editor = document.getElementById('meta-chat-input');
+    const userBubble = document.getElementById('meta-user-1');
+    const assistantMd = document.getElementById('meta-assistant-1');
+
+    check(composer.dataset.abRole === 'composer', 'Expected Meta AI composer wrapper to be tagged');
+    check(!editor.dataset.abRole, 'Meta AI Lexical editor must never be tagged directly');
+    check(!editor.querySelector('[data-ab-managed]'), 'Meta AI Lexical editor must never receive managed children');
+    check(userBubble.dataset.abRole === 'user', 'Expected Meta AI user bubble to be tagged');
+    check(assistantMd.dataset.abRole === 'assistant' && assistantMd.dataset.abLiveTurn === 'true', 'Expected Meta AI assistant markdown to be tagged and live');
+    check(document.querySelectorAll('[data-ab-role="user"]').length === 1, 'Expected 1 Meta AI user role');
+    check(document.querySelectorAll('[data-ab-role="assistant"]').length === 1, 'Expected 1 Meta AI assistant role');
+    check(document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Expected 1 Meta AI composer role');
+
+    for (const id of [
+      'meta-nav-user', 'meta-nav-assistant', 'meta-nav-md',
+      'meta-discover', 'meta-discover-msg', 'meta-discover-md',
+      'meta-thinking', 'meta-thinking-md', 'meta-sources', 'meta-sources-md',
+      'meta-nested-md', 'meta-code-widget', 'meta-feedback',
+      'meta-suggestions', 'meta-suggestions-md',
+      'meta-hidden-turn', 'meta-hidden-md',
+      'meta-dialog-msg', 'meta-dialog-md', 'meta-dialog-composer',
+    ]) {
+      check(!document.getElementById(id).dataset.abRole, 'Excluded Meta AI node must not be tagged: ' + id);
+    }
+
+    check(root.dataset.abPersona === 'gemini', 'Expected fallback gemini persona without meta-ai binding, got ' + root.dataset.abPersona);
+    check(root.dataset.abMode === 'dark', 'Expected dark mode from data-color-scheme, got ' + root.dataset.abMode);
+    check(root.dataset.abStatus === 'idle', 'Expected initial idle status (sr-only alert ignored), got ' + root.dataset.abStatus);
+    const mascotImg = composer.querySelector(':scope > [data-ab-slot="mascot"] img');
+    check(mascotImg && mascotImg.src.startsWith('data:image/'), 'Expected builtin avatar in Meta AI composer mascot');
+
+    // Custom Llama / Meta AI modelBinding resolves cleanly.
+    const withMetaPersona = mount.mountWith({
+      ...${JSON.stringify(testRecipe)},
+      mascot: {
+        ...${JSON.stringify(testRecipe.mascot)},
+        modelBindings: [{ id: 'meta-ai', name: 'Meta AI', match: ['llama', 'meta ai'] }],
+      },
+    });
+    check(withMetaPersona === true && root.dataset.abPersona === 'meta-ai', 'Expected meta-ai persona with custom modelBinding, got ' + root.dataset.abPersona);
+
+    // Typing safety in contenteditable Lexical editor.
+    editor.textContent = 'Compare Llama 4 Maverick and Scout';
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, data: 't' }));
+    check(editor.textContent === 'Compare Llama 4 Maverick and Scout', 'Meta AI editor disrupted during typing');
+    check(!editor.querySelector('[data-ab-managed]'), 'Typing injected managed nodes inside Meta AI editor');
+    check(Boolean(composer.querySelector(':scope > [data-ab-slot="typing-fx"] i')), 'Expected Meta AI typing FX particles');
+
+    // Inline message edit untags user bubble without spawning a second composer.
+    const editBox = document.createElement('textarea');
+    editBox.style.width = '200px';
+    editBox.style.height = '40px';
+    document.getElementById('meta-user-turn-1').append(editBox);
+    await wait(() => !userBubble.dataset.abRole && document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Meta AI inline edit should untag user bubble without adding composer');
+    editBox.remove();
+    await wait(() => userBubble.dataset.abRole === 'user', 'Exiting Meta AI inline edit should re-tag user bubble');
+
+    // SPA mutation: follow-up turn with streaming state.
+    const thread = document.getElementById('meta-thread');
+    const turn2 = document.createElement('article');
+    turn2.dataset.testid = 'meta-ai-turn-3';
+    turn2.innerHTML = '<div data-testid="meta-ai-user-message"><div class="meta-ai-user-bubble" id="meta-user-2">What is Llama 4 Scout context length?</div></div>'
+      + '<div data-testid="meta-ai-assistant-message" data-is-streaming="true" data-meta-ai-model="llama-4-scout" id="meta-assistant-turn-2">'
+      + '<div class="meta-ai-markdown" id="meta-assistant-2"><p>Llama 4 Scout uses interleaved attention layers without positional embeddings (iRoPE) to generalize cleanly to multi-million token context windows.</p></div>'
+      + '</div>';
+    thread.append(turn2);
+    await wait(() => document.getElementById('meta-user-2')?.dataset.abRole === 'user'
+      && document.getElementById('meta-assistant-2')?.dataset.abRole === 'assistant'
+      && document.getElementById('meta-assistant-2')?.dataset.abLiveTurn === 'true'
+      && document.getElementById('meta-assistant-2')?.dataset.abTurnPersona === 'meta-ai'
+      && !assistantMd.dataset.abLiveTurn
+      && root.dataset.abStatus === 'thinking', 'Meta AI SPA streaming turn did not tag, route persona, or set thinking');
+
+    document.getElementById('meta-assistant-turn-2').setAttribute('data-is-streaming', 'false');
+    await wait(() => root.dataset.abStatus === 'done', 'Clearing Meta AI data-is-streaming did not set done');
+
+    // Stop button triggers thinking -> done.
+    const stopBtn = document.createElement('button');
+    stopBtn.type = 'button';
+    stopBtn.dataset.testid = 'stop-generating-button';
+    stopBtn.setAttribute('aria-label', 'Stop generating');
+    stopBtn.textContent = 'Stop';
+    document.querySelector('#meta-composer .composer-actions').append(stopBtn);
+    await wait(() => root.dataset.abStatus === 'thinking', 'Meta AI stop button did not set thinking');
+    stopBtn.remove();
+    await wait(() => root.dataset.abStatus === 'done', 'Removing Meta AI stop button did not set done');
+
+    // Error banner triggers error -> idle recovery.
+    const errBanner = document.createElement('div');
+    errBanner.className = 'meta-ai-error';
+    errBanner.textContent = 'Something went wrong';
+    document.getElementById('meta-main').append(errBanner);
+    await wait(() => root.dataset.abStatus === 'error', 'Meta AI error banner did not set error');
+    errBanner.remove();
+    await wait(() => root.dataset.abStatus === 'idle', 'Removing Meta AI error banner did not recover');
+
+    // Open dialog quiets composer and excludes dialog nodes.
+    const dlg = document.getElementById('meta-dialog');
+    dlg.hidden = false;
+    await wait(() => composer.dataset.abComposerQuiet === 'true' && !composer.querySelector(':scope > [data-ab-slot="mascot"]'), 'Open Meta AI dialog did not quiet composer');
+    check(!document.getElementById('meta-dialog-md').dataset.abRole && !document.getElementById('meta-dialog-composer').dataset.abRole, 'Open Meta AI dialog nodes must not be tagged');
+    dlg.hidden = true;
+    await wait(() => Boolean(composer.querySelector(':scope > [data-ab-slot="mascot"]')), 'Closing Meta AI dialog did not restore mascot');
+
+    // Theme mode toggle & explicit override.
+    root.setAttribute('data-color-scheme', 'light');
+    await wait(() => root.dataset.abMode === 'light', 'Did not follow Meta AI light data-color-scheme toggle');
+
+    const remounted = mount.mountWith({ ...${JSON.stringify(testRecipe)}, basePreset: 'winter-snow', mode: 'dark' });
+    check(remounted === true && root.dataset.abSkin === 'winter-snow' && root.dataset.abMode === 'dark', 'Meta AI reapply with explicit dark mode failed');
+    check(composer.querySelectorAll(':scope > [data-ab-slot="mascot"]').length === 1, 'Meta AI reapply duplicated mascot');
+
+    // Destroy cleanup & reapply after destroy.
+    window.__AGENT_BUBBLES__.destroy();
+    check(window.__AGENT_BUBBLES__ === undefined, 'Meta AI destroy() did not delete handle');
+    check(document.querySelectorAll('[data-ab-managed="true"], [data-ab-role], [data-ab-skin]').length === 0, 'Meta AI destroy() left artifacts');
+    check(editor.textContent === 'Compare Llama 4 Maverick and Scout', 'Meta AI destroy() altered editor content');
+
+    check(mount.mountWith(${JSON.stringify(testRecipe)}) === true, 'Meta AI reapply after destroy failed');
     window.__AGENT_BUBBLES__.destroy();
     return { ok: true };
   })()`);

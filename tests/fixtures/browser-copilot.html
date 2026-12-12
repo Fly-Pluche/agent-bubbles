@@ -1,0 +1,104 @@
+<!doctype html>
+<html data-theme="dark" lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Microsoft Copilot Fixture</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #14161d; color: #eef2f9; }
+    aside { width: 220px; padding: 12px; }
+    header { height: 48px; padding: 8px 16px; display: flex; align-items: center; }
+    main { max-width: 780px; margin: 0 auto; padding: 16px; }
+    .copilot-discover { margin-bottom: 14px; padding: 10px 12px; border: 1px solid #2b3140; border-radius: 12px; }
+    .copilot-user-bubble { padding: 10px 14px; border-radius: 16px; }
+    .copilot-markdown { padding: 8px 0; }
+    .copilot-composer { margin-top: 16px; padding: 12px; border: 1px solid #32394a; border-radius: 18px; }
+    #userInput { width: 100%; min-height: 36px; resize: none; background: transparent; color: inherit; border: 0; outline: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  </style>
+</head>
+<body>
+  <aside aria-label="Chat history">
+    <a href="/chats/older-copilot">Previous Copilot chat</a>
+    <div data-content="user-message" id="copilot-nav-user">
+      <div data-testid="user-message-content">Sidebar preview prompt</div>
+    </div>
+    <div data-content="ai-message" id="copilot-nav-assistant">
+      <div class="copilot-markdown" id="copilot-nav-md"><p>Sidebar preview reply</p></div>
+    </div>
+  </aside>
+
+  <header>
+    <button type="button" data-testid="copilot-mode-selector" aria-label="Copilot Think Deeper">Copilot Think Deeper</button>
+  </header>
+
+  <main id="copilot-main">
+    <section role="feed" data-testid="copilot-discover-feed" class="copilot-discover" id="copilot-discover">
+      <div data-content="ai-message" id="copilot-discover-msg">
+        <div class="copilot-markdown" id="copilot-discover-md"><p>Copilot Daily discover card that must never be tagged.</p></div>
+      </div>
+    </section>
+
+    <div id="copilot-thread">
+      <article data-testid="copilot-turn-1">
+        <div data-content="user-message" data-testid="copilot-user-message" id="copilot-user-turn-1">
+          <div class="copilot-user-bubble" data-testid="user-message-content" id="copilot-user-1">How does Windows DirectStorage cut GPU asset load latency?</div>
+        </div>
+      </article>
+
+      <article data-testid="copilot-turn-2">
+        <div data-content="ai-message" data-testid="ai-message" data-copilot-model="copilot-think-deeper" id="copilot-assistant-turn-1">
+          <div data-content="reasoning" class="copilot-thinking" data-testid="thinking-block" id="copilot-thinking">
+            <details open>
+              <summary>Thinking</summary>
+              <div class="copilot-markdown" id="copilot-thinking-md"><p>Internal Copilot Think Deeper notes that must never become a bubble.</p></div>
+            </details>
+          </div>
+          <div class="copilot-sources" data-testid="copilot-citations" id="copilot-sources">
+            <a href="https://learn.microsoft.com/directx">DirectStorage Developer Guide</a>
+            <div class="copilot-markdown" id="copilot-sources-md"><p>Citation excerpt that must not be tagged.</p></div>
+          </div>
+          <div class="copilot-markdown" data-testid="copilot-markdown" id="copilot-assistant-1">
+            <p>DirectStorage batches thousands of small NVMe read requests directly into an asynchronous I/O queue and moves GDeflate decompression onto the GPU, bypassing CPU staging bottlenecks.</p>
+            <div class="copilot-markdown" id="copilot-nested-md"><p>Nested markdown block inside the same Copilot reply.</p></div>
+            <div class="copilot-code-block" data-testid="code-block" id="copilot-code-widget">
+              <pre><code>queue-&gt;EnqueueRequest(&amp;request); queue-&gt;Submit();</code></pre>
+            </div>
+          </div>
+          <div class="copilot-message-actions" data-testid="message-actions" id="copilot-feedback">
+            <button type="button" data-testid="copy-button">Copy</button>
+            <button type="button" data-testid="read-aloud-button">Read aloud</button>
+            <button type="button" data-testid="thumbs-up-button">Good</button>
+          </div>
+          <div class="copilot-suggestions" data-testid="copilot-suggestions" id="copilot-suggestions">
+            <div class="copilot-markdown" id="copilot-suggestions-md"><p>Suggested follow-up: Explain GDeflate shader decompression.</p></div>
+          </div>
+        </div>
+      </article>
+
+      <div data-content="ai-message" style="display: none" id="copilot-hidden-turn">
+        <div class="copilot-markdown" id="copilot-hidden-md"><p>Hidden Copilot response.</p></div>
+      </div>
+    </div>
+
+    <div role="alert" class="sr-only" id="copilot-sr-alert">Hidden accessibility alert</div>
+
+    <div class="copilot-composer" data-testid="copilot-composer" id="copilot-composer">
+      <div class="copilot-editor-wrap">
+        <textarea id="userInput" data-testid="copilot-input" rows="2" aria-label="Message Copilot"></textarea>
+      </div>
+      <div class="composer-actions">
+        <button type="button" data-testid="send-button" aria-label="Submit message">Send</button>
+      </div>
+    </div>
+  </main>
+
+  <div role="dialog" aria-modal="true" id="copilot-dialog" hidden>
+    <div data-content="ai-message" id="copilot-dialog-msg">
+      <div class="copilot-markdown" id="copilot-dialog-md"><p>Dialog preview message.</p></div>
+    </div>
+    <div class="copilot-composer" id="copilot-dialog-composer">
+      <textarea id="copilot-dialog-editor" aria-label="Dialog Copilot input"></textarea>
+    </div>
+  </div>
+</body>
+</html>

@@ -12,9 +12,11 @@ const ALLOWED_ORIGINS = Object.freeze({
   'https://chat.mistral.ai': 'mistral',
   'https://poe.com': 'poe',
   'https://www.kimi.com': 'kimi',
+  'https://copilot.microsoft.com': 'copilot',
+  'https://www.meta.ai': 'meta-ai',
 });
 
-const STOP_LABEL_RE = /^(?:stop|stop response|stop model response|stop generating|stop generation|stop streaming|stop message|arrêter|arrêter la génération|停止|停止回答|停止生成)$/i;
+const STOP_LABEL_RE = /^(?:stop|stop response|stop responding|stop model response|stop generating|stop generation|stop streaming|stop message|arrêter|arrêter la génération|停止|停止回答|停止生成)$/i;
 const AUTH_INPUT_SEL = 'input[type="password"], input[type="email"]';
 
 const HIDDEN_SEL = '[hidden], [aria-hidden="true"], [inert], .sr-only, .visually-hidden';
@@ -427,6 +429,145 @@ const KIMI_EDITOR_SEL = [
 ].join(', ');
 const KIMI_MSG_SEL = `${KIMI_USER_MARKER_SEL}, ${KIMI_ASSISTANT_MARKER_SEL}, ${KIMI_PROSE_SEL}, .segment-content`;
 
+const COPILOT_USER_MARKER_SEL = [
+  '[data-content="user-message"]',
+  '[data-testid="copilot-user-message"]',
+  '[data-copilot-role="user"]',
+  '.copilot-user-message',
+].join(', ');
+const COPILOT_ASSISTANT_MARKER_SEL = [
+  '[data-content="ai-message"]',
+  '[data-testid="ai-message"]',
+  '[data-testid="copilot-assistant-message"]',
+  '[data-copilot-role="assistant"]',
+  '.copilot-ai-message',
+  '.copilot-assistant-message',
+].join(', ');
+const COPILOT_PROSE_SEL = [
+  '[data-testid="copilot-markdown"]',
+  '[data-testid="ai-message-content"]',
+  '.copilot-markdown',
+  '.ac-textBlock',
+].join(', ');
+const COPILOT_EXCLUDED_FEED_SEL = [
+  '[role="feed"]',
+  '[data-testid*="discover"]',
+  '[data-testid*="feed"]',
+  '[data-testid*="daily"]',
+  '[data-testid*="carousel"]',
+  '.copilot-discover',
+].join(', ');
+const COPILOT_EXCLUDED_COMPOSER_ANCESTOR = `${EXCLUDED_COMPOSER_ANCESTOR}, ${COPILOT_EXCLUDED_FEED_SEL}`;
+const COPILOT_EXCLUDED_USER_ANCESTOR = [
+  EXCLUDED_MESSAGE_ANCESTOR, 'form', COPILOT_EXCLUDED_FEED_SEL,
+  '[data-testid*="citation"]', '[data-testid*="source"]', '[data-testid*="reference"]',
+  '[data-testid*="footnote"]', '[data-testid*="attribution"]',
+  '[data-testid*="suggestion"]', '[data-testid*="follow-up"]',
+  '.copilot-sources', '.copilot-citations', '.copilot-suggestions',
+].join(', ');
+const COPILOT_EXCLUDED_ASSISTANT_ANCESTOR = [
+  EXCLUDED_MESSAGE_ANCESTOR, 'form', COPILOT_USER_MARKER_SEL, COPILOT_EXCLUDED_FEED_SEL,
+  '[data-content="reasoning"]', '.copilot-thinking',
+  '[data-testid*="think"]', '[data-testid*="thought"]', '[data-testid*="reasoning"]',
+  '[data-testid*="citation"]', '[data-testid*="source"]', '[data-testid*="reference"]',
+  '[data-testid*="footnote"]', '[data-testid*="attribution"]',
+  '.copilot-sources', '.copilot-citations',
+  '[data-testid*="suggestion"]', '[data-testid*="follow-up"]', '.copilot-suggestions',
+  '.copilot-message-actions', '[data-testid="message-actions"]', '[data-testid*="feedback"]',
+  '[data-testid*="action"]', '[data-testid*="copy"]', '[data-testid*="share"]',
+  '[data-testid*="thumbs"]', '[data-testid*="read-aloud"]', '[data-testid*="regenerate"]',
+  '[data-testid*="code-block"]', '.code-block', '.copilot-code-block',
+].join(', ');
+const COPILOT_COMPOSER_WRAPPERS = [
+  '[data-testid="copilot-composer"]',
+  '[data-testid="composer-content"]',
+  '[data-testid="composer-wrapper"]',
+  '.copilot-composer',
+  '.copilot-input-container',
+  'form',
+];
+const COPILOT_EDITOR_SEL = [
+  'textarea#userInput',
+  '[data-testid="copilot-input"]',
+  '[data-testid="copilot-composer"] textarea',
+  '[data-testid="copilot-composer"] [contenteditable]:not([contenteditable="false"])',
+  '.copilot-composer textarea',
+  '.copilot-composer [contenteditable]:not([contenteditable="false"])',
+  '.copilot-input-container textarea',
+  '.copilot-input-container [contenteditable]:not([contenteditable="false"])',
+  'textarea[aria-label*="Copilot" i]',
+  '[contenteditable]:not([contenteditable="false"])[aria-label*="Copilot" i]',
+].join(', ');
+const COPILOT_MSG_SEL = `${COPILOT_USER_MARKER_SEL}, ${COPILOT_ASSISTANT_MARKER_SEL}, ${COPILOT_PROSE_SEL}`;
+
+const META_AI_USER_MARKER_SEL = [
+  '[data-testid="meta-ai-user-message"]',
+  '[data-meta-ai-role="user"]',
+  '[data-testid="user-message-bubble"]',
+  '.meta-ai-user-message',
+].join(', ');
+const META_AI_ASSISTANT_MARKER_SEL = [
+  '[data-testid="meta-ai-assistant-message"]',
+  '[data-meta-ai-role="assistant"]',
+  '[data-testid="assistant-message-bubble"]',
+  '.meta-ai-assistant-message',
+].join(', ');
+const META_AI_PROSE_SEL = [
+  '[data-testid="meta-ai-markdown"]',
+  '[data-testid="assistant-message-content"]',
+  '.meta-ai-markdown',
+].join(', ');
+const META_AI_EXCLUDED_FEED_SEL = [
+  '[role="feed"]',
+  '[data-testid*="discover"]',
+  '[data-testid*="feed"]',
+  '[data-testid*="vibes"]',
+  '[data-testid*="imagine"]',
+  '[data-testid*="gallery"]',
+  '.meta-ai-discover',
+  '.meta-ai-feed',
+].join(', ');
+const META_AI_EXCLUDED_COMPOSER_ANCESTOR = `${EXCLUDED_COMPOSER_ANCESTOR}, ${META_AI_EXCLUDED_FEED_SEL}`;
+const META_AI_EXCLUDED_USER_ANCESTOR = [
+  EXCLUDED_MESSAGE_ANCESTOR, 'form', META_AI_EXCLUDED_FEED_SEL,
+  '[data-testid*="source"]', '[data-testid*="citation"]', '[data-testid*="search-result"]',
+  '[data-testid*="suggestion"]', '[data-testid*="follow-up"]', '[data-testid*="starter"]',
+  '.meta-ai-sources', '.meta-ai-suggestions',
+].join(', ');
+const META_AI_EXCLUDED_ASSISTANT_ANCESTOR = [
+  EXCLUDED_MESSAGE_ANCESTOR, 'form', META_AI_USER_MARKER_SEL, META_AI_EXCLUDED_FEED_SEL,
+  '.meta-ai-thinking',
+  '[data-testid*="think"]', '[data-testid*="thought"]', '[data-testid*="reasoning"]',
+  '[data-testid*="source"]', '[data-testid*="citation"]', '[data-testid*="search-result"]',
+  '.meta-ai-sources',
+  '[data-testid*="suggestion"]', '[data-testid*="follow-up"]', '[data-testid*="starter"]',
+  '.meta-ai-suggestions',
+  '.meta-ai-actions', '[data-testid="message-actions"]', '[data-testid*="feedback"]',
+  '[data-testid*="action"]', '[data-testid*="copy"]', '[data-testid*="share"]',
+  '[data-testid*="thumbs"]', '[data-testid*="regenerate"]',
+  '[data-testid*="code-block"]', '.code-block', '.meta-ai-code-block',
+].join(', ');
+const META_AI_COMPOSER_WRAPPERS = [
+  '[data-testid="meta-ai-composer"]',
+  '[data-testid="composer-container"]',
+  '.meta-ai-composer',
+  '.meta-ai-input-container',
+  'form',
+];
+const META_AI_EDITOR_SEL = [
+  '[data-testid="meta-ai-input"]',
+  '[data-testid="composer-text-input"]',
+  '[data-testid="meta-ai-composer"] [contenteditable]:not([contenteditable="false"])',
+  '[data-testid="meta-ai-composer"] textarea',
+  '.meta-ai-composer [contenteditable]:not([contenteditable="false"])',
+  '.meta-ai-composer textarea',
+  '.meta-ai-input-container [contenteditable]:not([contenteditable="false"])',
+  '.meta-ai-input-container textarea',
+  'textarea[aria-label*="Meta AI" i]',
+  '[contenteditable]:not([contenteditable="false"])[aria-label*="Meta AI" i]',
+].join(', ');
+const META_AI_MSG_SEL = `${META_AI_USER_MARKER_SEL}, ${META_AI_ASSISTANT_MARKER_SEL}, ${META_AI_PROSE_SEL}`;
+
 function isTopFrame(doc) {
   const view = doc?.defaultView;
   if (!view) return false;
@@ -561,6 +702,7 @@ function overlapsAny(target, list) {
 
 function isSafeWrapper(el, editor, root, inScope, visible, excludedAncestor, messageSel) {
   if (!el || el === editor || el.matches(EDITOR_NODE_SEL)) return false;
+  if (el.getAttribute('role') === 'textbox' || Boolean(el.shadowRoot)) return false;
   if (el === root || el === root.ownerDocument?.body || el.tagName === 'MAIN') return false;
   if (!inScope(el) || !visible(el)) return false;
   if (el.closest(excludedAncestor)) return false;
@@ -987,7 +1129,7 @@ function findClaudeComposers(root, inScope, visible) {
   for (const editor of root.querySelectorAll(CLAUDE_EDITOR_SEL)) {
     if (!inScope(editor) || !visible(editor)) continue;
     if (editor.closest(EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(CLAUDE_MSG_SEL)) continue;
-    if (editor.closest('[data-message-author-role], [data-type="unified-composer"], .query-bar, [data-testid="grok-composer"], .grok-composer, .qwen-chat-input, [data-testid="qwen-composer"], [data-testid="mistral-composer"], [data-testid="le-chat-composer"], .mistral-composer, .le-chat-composer, [data-testid="poe-composer"], [class*="ChatMessageInputContainer_inputContainer"], .poe-composer, [data-testid="kimi-composer"], .kimi-chat-input, .chat-editor')) continue;
+    if (editor.closest('[data-message-author-role], [data-type="unified-composer"], .query-bar, [data-testid="grok-composer"], .grok-composer, .qwen-chat-input, [data-testid="qwen-composer"], [data-testid="mistral-composer"], [data-testid="le-chat-composer"], .mistral-composer, .le-chat-composer, [data-testid="poe-composer"], [class*="ChatMessageInputContainer_inputContainer"], .poe-composer, [data-testid="kimi-composer"], .kimi-chat-input, .chat-editor, [data-testid="copilot-composer"], .copilot-composer, .copilot-input-container, [data-testid="meta-ai-composer"], .meta-ai-composer, .meta-ai-input-container')) continue;
     for (const sel of CLAUDE_COMPOSER_WRAPPERS) {
       const candidate = editor.closest(sel);
       if (isSafeWrapper(candidate, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, CLAUDE_MSG_SEL)) {
@@ -1086,7 +1228,7 @@ function findDeepSeekComposers(root, inScope, visible) {
   for (const editor of root.querySelectorAll(DEEPSEEK_EDITOR_SEL)) {
     if (!inScope(editor) || !visible(editor)) continue;
     if (editor.closest(EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(DEEPSEEK_MSG_SEL)) continue;
-    if (editor.closest('.qwen-chat-input, .chat-input-container, .message-input-container, [data-testid="qwen-composer"], .query-bar, [data-testid="grok-composer"], .grok-composer, [data-testid="mistral-composer"], [data-testid="le-chat-composer"], .mistral-composer, .le-chat-composer, [data-testid="poe-composer"], [class*="ChatMessageInputContainer_inputContainer"], .poe-composer, [data-testid="kimi-composer"], .kimi-chat-input, .chat-editor')) continue;
+    if (editor.closest('.qwen-chat-input, .chat-input-container, .message-input-container, [data-testid="qwen-composer"], .query-bar, [data-testid="grok-composer"], .grok-composer, [data-testid="mistral-composer"], [data-testid="le-chat-composer"], .mistral-composer, .le-chat-composer, [data-testid="poe-composer"], [class*="ChatMessageInputContainer_inputContainer"], .poe-composer, [data-testid="kimi-composer"], .kimi-chat-input, .chat-editor, [data-testid="copilot-composer"], .copilot-composer, .copilot-input-container, [data-testid="meta-ai-composer"], .meta-ai-composer, .meta-ai-input-container')) continue;
     let target = null;
     for (const sel of DEEPSEEK_COMPOSER_WRAPPERS) {
       const candidate = editor.closest(sel);
@@ -1217,6 +1359,8 @@ function findPerplexityComposers(root, inScope, visible) {
     '[data-testid="mistral-composer"]', '[data-testid="le-chat-composer"]', '.mistral-composer', '.le-chat-composer',
     '[data-testid="poe-composer"]', '[class*="ChatMessageInputContainer_inputContainer"]', '.poe-composer',
     '[data-testid="kimi-composer"]', '.kimi-chat-input', '.chat-editor',
+    '[data-testid="copilot-composer"]', '.copilot-composer', '.copilot-input-container',
+    '[data-testid="meta-ai-composer"]', '.meta-ai-composer', '.meta-ai-input-container',
   ].join(', ');
   for (const editor of root.querySelectorAll(PERPLEXITY_EDITOR_SEL)) {
     if (!inScope(editor) || !visible(editor)) continue;
@@ -1362,6 +1506,8 @@ function findGrokComposers(root, inScope, visible) {
     '[data-testid="mistral-composer"]', '[data-testid="le-chat-composer"]', '.mistral-composer', '.le-chat-composer',
     '[data-testid="poe-composer"]', '[class*="ChatMessageInputContainer_inputContainer"]', '.poe-composer',
     '[data-testid="kimi-composer"]', '.kimi-chat-input', '.chat-editor',
+    '[data-testid="copilot-composer"]', '.copilot-composer', '.copilot-input-container',
+    '[data-testid="meta-ai-composer"]', '.meta-ai-composer', '.meta-ai-input-container',
   ].join(', ');
   for (const editor of root.querySelectorAll(GROK_EDITOR_SEL)) {
     if (!inScope(editor) || !visible(editor)) continue;
@@ -1547,6 +1693,8 @@ function findQwenComposers(root, inScope, visible) {
     '[data-testid="mistral-composer"]', '[data-testid="le-chat-composer"]', '.mistral-composer', '.le-chat-composer',
     '[data-testid="poe-composer"]', '[class*="ChatMessageInputContainer_inputContainer"]', '.poe-composer',
     '[data-testid="kimi-composer"]', '.kimi-chat-input', '.chat-editor',
+    '[data-testid="copilot-composer"]', '.copilot-composer', '.copilot-input-container',
+    '[data-testid="meta-ai-composer"]', '.meta-ai-composer', '.meta-ai-input-container',
   ].join(', ');
   for (const editor of root.querySelectorAll(QWEN_EDITOR_SEL)) {
     if (!inScope(editor) || !visible(editor)) continue;
@@ -1694,6 +1842,8 @@ function findMistralComposers(root, inScope, visible) {
     '.qwen-chat-input', '.chat-input-container', '.message-input-container', '[data-testid="qwen-composer"]',
     '[data-testid="poe-composer"]', '[class*="ChatMessageInputContainer_inputContainer"]', '.poe-composer',
     '[data-testid="kimi-composer"]', '.kimi-chat-input', '.chat-editor',
+    '[data-testid="copilot-composer"]', '.copilot-composer', '.copilot-input-container',
+    '[data-testid="meta-ai-composer"]', '.meta-ai-composer', '.meta-ai-input-container',
   ].join(', ');
   const msgGuardSel = `${MISTRAL_MSG_SEL}, [data-message-author-role]`;
   for (const editor of root.querySelectorAll(MISTRAL_EDITOR_SEL)) {
@@ -1877,6 +2027,8 @@ function findPoeComposers(root, inScope, visible) {
     '.qwen-chat-input', '.chat-input-container', '.message-input-container', '[data-testid="qwen-composer"]',
     '[data-testid="mistral-composer"]', '[data-testid="le-chat-composer"]', '.mistral-composer', '.le-chat-composer',
     '[data-testid="kimi-composer"]', '.kimi-chat-input', '.chat-editor',
+    '[data-testid="copilot-composer"]', '.copilot-composer', '.copilot-input-container',
+    '[data-testid="meta-ai-composer"]', '.meta-ai-composer', '.meta-ai-input-container',
   ].join(', ');
   for (const editor of root.querySelectorAll(POE_EDITOR_SEL)) {
     if (!inScope(editor) || !visible(editor)) continue;
@@ -2053,6 +2205,8 @@ function findKimiComposers(root, inScope, visible) {
     '.qwen-chat-input', '.chat-input-container', '.message-input-container', '[data-testid="qwen-composer"]',
     '[data-testid="mistral-composer"]', '[data-testid="le-chat-composer"]', '.mistral-composer', '.le-chat-composer',
     '[data-testid="poe-composer"]', '[class*="ChatMessageInputContainer_inputContainer"]', '.poe-composer',
+    '[data-testid="copilot-composer"]', '.copilot-composer', '.copilot-input-container',
+    '[data-testid="meta-ai-composer"]', '.meta-ai-composer', '.meta-ai-input-container',
   ].join(', ');
   for (const editor of root.querySelectorAll(KIMI_EDITOR_SEL)) {
     if (!inScope(editor) || !visible(editor)) continue;
@@ -2200,6 +2354,335 @@ const kimiAdapter = {
   effectRoot: root => defaultEffectRoot(root, 'main'),
 };
 
+function findCopilotComposers(root, inScope, visible) {
+  const candidates = [];
+  const otherHostComposerAncestor = [
+    '[data-message-author-role]', '[data-type="unified-composer"]', 'rich-textarea',
+    '[data-testid="chat-input-container"]', '[data-testid="chat-input-ssr"]',
+    '.ds-chat-input', '.ds-composer', '[data-testid="follow-up-composer"]', '[data-testid="ask-input-container"]',
+    '.query-bar', '[data-testid="grok-composer"]', '.grok-composer',
+    '.qwen-chat-input', '.chat-input-container', '.message-input-container', '[data-testid="qwen-composer"]',
+    '[data-testid="mistral-composer"]', '[data-testid="le-chat-composer"]', '.mistral-composer', '.le-chat-composer',
+    '[data-testid="poe-composer"]', '[class*="ChatMessageInputContainer_inputContainer"]', '.poe-composer',
+    '[data-testid="kimi-composer"]', '.kimi-chat-input', '.chat-editor',
+    '[data-testid="meta-ai-composer"]', '.meta-ai-composer', '.meta-ai-input-container',
+  ].join(', ');
+
+  for (const editor of root.querySelectorAll(COPILOT_EDITOR_SEL)) {
+    if (!inScope(editor) || !visible(editor)) continue;
+    if (!editor.matches('textarea, [contenteditable]:not([contenteditable="false"])')) continue;
+    if (editor.closest(COPILOT_EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(COPILOT_MSG_SEL)) continue;
+    if (editor.closest(otherHostComposerAncestor)) continue;
+    let target = null;
+    for (const sel of COPILOT_COMPOSER_WRAPPERS) {
+      const candidate = editor.closest(sel);
+      if (isSafeWrapper(candidate, editor, root, inScope, visible, COPILOT_EXCLUDED_COMPOSER_ANCESTOR, COPILOT_MSG_SEL)) {
+        target = candidate;
+        break;
+      }
+    }
+    if (!target && editor.matches('textarea#userInput, [data-testid="copilot-input"], [aria-label*="Copilot" i]')) {
+      for (let depth = 0, cur = editor.parentElement; depth < 3 && cur; depth++, cur = cur.parentElement) {
+        if (!isSafeWrapper(cur, editor, root, inScope, visible, COPILOT_EXCLUDED_COMPOSER_ANCESTOR, COPILOT_MSG_SEL)) break;
+        if (cur.querySelector('button, [role="button"]')) {
+          target = cur;
+          break;
+        }
+      }
+    }
+    if (target) candidates.push(target);
+  }
+
+  // Safely support outer light-DOM composer wrappers hosting an open shadow-DOM input element
+  // without ever tagging or mutating the shadow host itself.
+  for (const box of root.querySelectorAll('[data-testid="copilot-composer"], .copilot-composer, .copilot-input-container')) {
+    if (!isSafeWrapper(box, null, root, inScope, visible, COPILOT_EXCLUDED_COMPOSER_ANCESTOR, COPILOT_MSG_SEL)) continue;
+    if (box.closest(otherHostComposerAncestor)) continue;
+    const hasShadowEditor = Array.from(box.querySelectorAll('*')).some(node => {
+      if (!node.shadowRoot || !visible(node)) return false;
+      if (node.closest(COPILOT_EXCLUDED_COMPOSER_ANCESTOR) || node.closest(COPILOT_MSG_SEL)) return false;
+      if (node.shadowRoot.querySelector(AUTH_INPUT_SEL)) return false;
+      const inner = node.shadowRoot.querySelector('textarea, [contenteditable]:not([contenteditable="false"])');
+      return Boolean(inner && visible(inner));
+    });
+    if (hasShadowEditor) candidates.push(box);
+  }
+
+  return dedupeTopLevel(candidates);
+}
+
+function findCopilotUsers(root, inScope, visible, composers) {
+  const candidates = [];
+  for (const msg of root.querySelectorAll(COPILOT_USER_MARKER_SEL)) {
+    if (!inScope(msg) || msg.closest(COPILOT_EXCLUDED_USER_ANCESTOR) || msg.closest(COPILOT_ASSISTANT_MARKER_SEL)) continue;
+    if (msg.parentElement?.closest(COPILOT_USER_MARKER_SEL)) continue;
+    if (containsVisibleEditor(msg, visible)) continue;
+    let target = null;
+    for (const sel of ['[data-testid="user-message-content"]', '.copilot-user-bubble', '.user-message-text']) {
+      const el = Array.from(msg.querySelectorAll(sel))
+        .find(node => inScope(node) && visible(node) && !node.closest(COPILOT_EXCLUDED_USER_ANCESTOR) && !node.matches(EDITOR_NODE_SEL));
+      if (el) {
+        target = el;
+        break;
+      }
+    }
+    if (!target && visible(msg) && !msg.matches(EDITOR_NODE_SEL)) target = msg;
+    if (!target || !hasVisibleContent(target)) continue;
+    if (overlapsAny(target, composers)) continue;
+    candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function findCopilotAssistantTurns(root, inScope, visible, composers, users) {
+  const groups = new Map();
+  const labels = new Map();
+  const cleanDisallowSel = [
+    'details', '[data-content="reasoning"]', '.copilot-thinking',
+    '[data-testid*="think"]', '[data-testid*="thought"]', '[data-testid*="reasoning"]',
+    '[data-testid*="citation"]', '[data-testid*="source"]', '[data-testid*="reference"]',
+    '[data-testid*="footnote"]', '[data-testid*="attribution"]',
+    '.copilot-sources', '.copilot-citations',
+    '[data-testid*="suggestion"]', '[data-testid*="follow-up"]', '.copilot-suggestions',
+    '.copilot-message-actions', '[data-testid="message-actions"]', '[data-testid*="feedback"]', '[data-testid*="action"]',
+  ].join(', ');
+
+  for (const turnRoot of root.querySelectorAll(COPILOT_ASSISTANT_MARKER_SEL)) {
+    if (!inScope(turnRoot) || turnRoot.closest(COPILOT_EXCLUDED_ASSISTANT_ANCESTOR)) continue;
+    if (turnRoot.parentElement?.closest(COPILOT_ASSISTANT_MARKER_SEL) || containsVisibleEditor(turnRoot, visible)) continue;
+
+    let targets = findTopLevelTargets(turnRoot, COPILOT_PROSE_SEL, inScope, visible, COPILOT_EXCLUDED_ASSISTANT_ANCESTOR);
+    if (!targets.length && visible(turnRoot) && !turnRoot.matches(EDITOR_NODE_SEL)
+      && (turnRoot.matches(COPILOT_PROSE_SEL) || !turnRoot.querySelector(cleanDisallowSel))
+      && hasVisibleContent(turnRoot)) {
+      targets = [turnRoot];
+    }
+    targets = targets.filter(target => !overlapsAny(target, composers) && !overlapsAny(target, users));
+    if (!targets.length) continue;
+
+    const turn = turnRoot.closest('[data-testid^="copilot-turn"], [data-testid="ai-turn"], article') || turnRoot;
+    if (!groups.has(turn)) groups.set(turn, []);
+    groups.get(turn).push(...targets);
+    const model = turnRoot.getAttribute('data-copilot-model') || turnRoot.getAttribute('data-model')
+      || turn.getAttribute('data-copilot-model') || turn.getAttribute('data-model');
+    if (model) labels.set(turn, model);
+  }
+
+  for (const md of root.querySelectorAll(COPILOT_PROSE_SEL)) {
+    if (md.closest(COPILOT_ASSISTANT_MARKER_SEL) || !inScope(md) || !visible(md) || md.matches(EDITOR_NODE_SEL)) continue;
+    if (md.closest(COPILOT_EXCLUDED_ASSISTANT_ANCESTOR) || md.parentElement?.closest(COPILOT_PROSE_SEL)) continue;
+    if (containsVisibleEditor(md, visible) || !hasVisibleContent(md)) continue;
+    if (overlapsAny(md, composers) || overlapsAny(md, users)) continue;
+    const turn = md.closest('[data-testid^="copilot-turn"], [data-testid="ai-turn"], article') || md;
+    if (!groups.has(turn)) groups.set(turn, []);
+    groups.get(turn).push(md);
+    const model = turn.getAttribute('data-copilot-model') || turn.getAttribute('data-model')
+      || md.getAttribute('data-copilot-model') || md.getAttribute('data-model');
+    if (model) labels.set(turn, model);
+  }
+  return { groups, labels };
+}
+
+const copilotAdapter = {
+  defaultPersona: 'copilot',
+  editorSelector: COPILOT_EDITOR_SEL,
+  attributes: [
+    'data-theme', 'data-mode', 'data-color-scheme', 'data-testid', 'data-content', 'data-copilot-role',
+    'data-copilot-model', 'data-model', 'data-state', 'data-streaming', 'data-is-streaming',
+    'role', 'open', 'inert', 'disabled', 'aria-disabled', 'aria-busy', 'contenteditable',
+  ],
+  syncRoles: createSiteSyncRoles({
+    findComposers: findCopilotComposers,
+    findUsers: findCopilotUsers,
+    findAssistants: findCopilotAssistantTurns,
+  }),
+  personaSources(root) {
+    const sources = readPickerPersona(
+      root,
+      '[data-testid="copilot-mode-selector"], [data-testid="copilot-model-selector"], [data-testid="model-selector"], [data-testid="model-switcher"]',
+      `${COPILOT_MSG_SEL}, form, [data-testid="copilot-composer"], .copilot-composer, .copilot-input-container, nav, aside`,
+    );
+    const latest = Array.from(root.querySelectorAll(`${COPILOT_ASSISTANT_MARKER_SEL}[data-copilot-model], ${COPILOT_ASSISTANT_MARKER_SEL}[data-model]`))
+      .filter(el => inDocumentScope(root, el) && !el.closest(COPILOT_EXCLUDED_ASSISTANT_ANCESTOR))
+      .at(-1);
+    if (latest) sources.push(latest.getAttribute('data-copilot-model') || latest.getAttribute('data-model'));
+    return sources;
+  },
+  status: (root, visible) => detectSiteStatus(root, visible, {
+    findComposers: findCopilotComposers,
+    lastTurn: (r, inScope) => Array.from(r.querySelectorAll(COPILOT_ASSISTANT_MARKER_SEL))
+      .filter(el => inScope(el) && !el.closest(COPILOT_EXCLUDED_ASSISTANT_ANCESTOR) && !el.parentElement?.closest(COPILOT_ASSISTANT_MARKER_SEL)).at(-1),
+    errorSel: '[data-testid="error-message"], [data-testid="copilot-error"], [data-testid="chat-error"], .copilot-error',
+    stopBtnSel: 'button:not(:disabled), [role="button"]:not([aria-disabled="true"])',
+    stopTestIds: ['stop-button', 'stop-responding-button', 'stop-generating-button', 'stop-response-button'],
+    isStreaming: (r, inScope, check, turn) => Boolean(turn && (
+      ((turn.getAttribute('aria-busy') === 'true' || turn.getAttribute('data-is-streaming') === 'true'
+        || turn.getAttribute('data-streaming') === 'true' || turn.getAttribute('data-state') === 'streaming')
+        && inScope(turn) && isElementShown(turn))
+      || Array.from(turn.querySelectorAll('.copilot-streaming, [data-state="streaming"], [aria-busy="true"], [data-streaming="true"], [data-is-streaming="true"], [role="progressbar"]')).some(check)
+    )),
+  }),
+  mode: readThemeMode,
+  conversationKey,
+  effectRoot: root => defaultEffectRoot(root, 'main'),
+};
+
+function findMetaAiComposers(root, inScope, visible) {
+  const candidates = [];
+  const otherHostComposerAncestor = [
+    '[data-message-author-role]', '[data-type="unified-composer"]', 'rich-textarea',
+    '[data-testid="chat-input-container"]', '[data-testid="chat-input-ssr"]',
+    '.ds-chat-input', '.ds-composer', '[data-testid="follow-up-composer"]', '[data-testid="ask-input-container"]',
+    '.query-bar', '[data-testid="grok-composer"]', '.grok-composer',
+    '.qwen-chat-input', '.chat-input-container', '.message-input-container', '[data-testid="qwen-composer"]',
+    '[data-testid="mistral-composer"]', '[data-testid="le-chat-composer"]', '.mistral-composer', '.le-chat-composer',
+    '[data-testid="poe-composer"]', '[class*="ChatMessageInputContainer_inputContainer"]', '.poe-composer',
+    '[data-testid="kimi-composer"]', '.kimi-chat-input', '.chat-editor',
+    '[data-testid="copilot-composer"]', '.copilot-composer', '.copilot-input-container',
+  ].join(', ');
+
+  for (const editor of root.querySelectorAll(META_AI_EDITOR_SEL)) {
+    if (!inScope(editor) || !visible(editor)) continue;
+    if (!editor.matches('textarea, [contenteditable]:not([contenteditable="false"])')) continue;
+    if (editor.closest(META_AI_EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(META_AI_MSG_SEL)) continue;
+    if (editor.closest(otherHostComposerAncestor)) continue;
+    let target = null;
+    for (const sel of META_AI_COMPOSER_WRAPPERS) {
+      const candidate = editor.closest(sel);
+      if (isSafeWrapper(candidate, editor, root, inScope, visible, META_AI_EXCLUDED_COMPOSER_ANCESTOR, META_AI_MSG_SEL)) {
+        target = candidate;
+        break;
+      }
+    }
+    if (!target && editor.matches('[data-testid="meta-ai-input"], [data-testid="composer-text-input"], [aria-label*="Meta AI" i]')) {
+      for (let depth = 0, cur = editor.parentElement; depth < 3 && cur; depth++, cur = cur.parentElement) {
+        if (!isSafeWrapper(cur, editor, root, inScope, visible, META_AI_EXCLUDED_COMPOSER_ANCESTOR, META_AI_MSG_SEL)) break;
+        if (cur.querySelector('button, [role="button"]')) {
+          target = cur;
+          break;
+        }
+      }
+    }
+    if (target) candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function findMetaAiUsers(root, inScope, visible, composers) {
+  const candidates = [];
+  for (const msg of root.querySelectorAll(META_AI_USER_MARKER_SEL)) {
+    if (!inScope(msg) || msg.closest(META_AI_EXCLUDED_USER_ANCESTOR) || msg.closest(META_AI_ASSISTANT_MARKER_SEL)) continue;
+    if (msg.parentElement?.closest(META_AI_USER_MARKER_SEL)) continue;
+    if (containsVisibleEditor(msg, visible)) continue;
+    let target = null;
+    for (const sel of ['[data-testid="meta-ai-user-text"]', '.meta-ai-user-bubble', '.meta-ai-user-content']) {
+      const el = Array.from(msg.querySelectorAll(sel))
+        .find(node => inScope(node) && visible(node) && !node.closest(META_AI_EXCLUDED_USER_ANCESTOR) && !node.matches(EDITOR_NODE_SEL));
+      if (el) {
+        target = el;
+        break;
+      }
+    }
+    if (!target && visible(msg) && !msg.matches(EDITOR_NODE_SEL)) target = msg;
+    if (!target || !hasVisibleContent(target)) continue;
+    if (overlapsAny(target, composers)) continue;
+    candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function findMetaAiAssistantTurns(root, inScope, visible, composers, users) {
+  const groups = new Map();
+  const labels = new Map();
+  const cleanDisallowSel = [
+    'details', '.meta-ai-thinking',
+    '[data-testid*="think"]', '[data-testid*="thought"]', '[data-testid*="reasoning"]',
+    '[data-testid*="source"]', '[data-testid*="citation"]', '[data-testid*="search-result"]',
+    '.meta-ai-sources',
+    '[data-testid*="suggestion"]', '[data-testid*="follow-up"]', '[data-testid*="starter"]',
+    '.meta-ai-suggestions',
+    '.meta-ai-actions', '[data-testid="message-actions"]', '[data-testid*="feedback"]', '[data-testid*="action"]',
+  ].join(', ');
+
+  for (const turnRoot of root.querySelectorAll(META_AI_ASSISTANT_MARKER_SEL)) {
+    if (!inScope(turnRoot) || turnRoot.closest(META_AI_EXCLUDED_ASSISTANT_ANCESTOR)) continue;
+    if (turnRoot.parentElement?.closest(META_AI_ASSISTANT_MARKER_SEL) || containsVisibleEditor(turnRoot, visible)) continue;
+
+    let targets = findTopLevelTargets(turnRoot, META_AI_PROSE_SEL, inScope, visible, META_AI_EXCLUDED_ASSISTANT_ANCESTOR);
+    if (!targets.length && visible(turnRoot) && !turnRoot.matches(EDITOR_NODE_SEL)
+      && (turnRoot.matches(META_AI_PROSE_SEL) || !turnRoot.querySelector(cleanDisallowSel))
+      && hasVisibleContent(turnRoot)) {
+      targets = [turnRoot];
+    }
+    targets = targets.filter(target => !overlapsAny(target, composers) && !overlapsAny(target, users));
+    if (!targets.length) continue;
+
+    const turn = turnRoot.closest('[data-testid^="meta-ai-turn"], article') || turnRoot;
+    if (!groups.has(turn)) groups.set(turn, []);
+    groups.get(turn).push(...targets);
+    const model = turnRoot.getAttribute('data-meta-ai-model') || turnRoot.getAttribute('data-model')
+      || turn.getAttribute('data-meta-ai-model') || turn.getAttribute('data-model');
+    if (model) labels.set(turn, model);
+  }
+
+  for (const md of root.querySelectorAll(META_AI_PROSE_SEL)) {
+    if (md.closest(META_AI_ASSISTANT_MARKER_SEL) || !inScope(md) || !visible(md) || md.matches(EDITOR_NODE_SEL)) continue;
+    if (md.closest(META_AI_EXCLUDED_ASSISTANT_ANCESTOR) || md.parentElement?.closest(META_AI_PROSE_SEL)) continue;
+    if (containsVisibleEditor(md, visible) || !hasVisibleContent(md)) continue;
+    if (overlapsAny(md, composers) || overlapsAny(md, users)) continue;
+    const turn = md.closest('[data-testid^="meta-ai-turn"], article') || md;
+    if (!groups.has(turn)) groups.set(turn, []);
+    groups.get(turn).push(md);
+    const model = turn.getAttribute('data-meta-ai-model') || turn.getAttribute('data-model')
+      || md.getAttribute('data-meta-ai-model') || md.getAttribute('data-model');
+    if (model) labels.set(turn, model);
+  }
+  return { groups, labels };
+}
+
+const metaAiAdapter = {
+  defaultPersona: 'meta-ai',
+  editorSelector: META_AI_EDITOR_SEL,
+  attributes: [
+    'data-theme', 'data-mode', 'data-color-scheme', 'data-testid', 'data-meta-ai-role',
+    'data-meta-ai-model', 'data-model', 'data-streaming', 'data-is-streaming', 'data-lexical-editor',
+    'role', 'open', 'inert', 'disabled', 'aria-disabled', 'aria-busy', 'contenteditable',
+  ],
+  syncRoles: createSiteSyncRoles({
+    findComposers: findMetaAiComposers,
+    findUsers: findMetaAiUsers,
+    findAssistants: findMetaAiAssistantTurns,
+  }),
+  personaSources(root) {
+    const sources = readPickerPersona(
+      root,
+      '[data-testid="meta-ai-model-selector"], [data-testid="model-selector"], [data-testid="model-switcher"]',
+      `${META_AI_MSG_SEL}, form, [data-testid="meta-ai-composer"], .meta-ai-composer, .meta-ai-input-container, nav, aside`,
+    );
+    const latest = Array.from(root.querySelectorAll(`${META_AI_ASSISTANT_MARKER_SEL}[data-meta-ai-model], ${META_AI_ASSISTANT_MARKER_SEL}[data-model]`))
+      .filter(el => inDocumentScope(root, el) && !el.closest(META_AI_EXCLUDED_ASSISTANT_ANCESTOR))
+      .at(-1);
+    if (latest) sources.push(latest.getAttribute('data-meta-ai-model') || latest.getAttribute('data-model'));
+    return sources;
+  },
+  status: (root, visible) => detectSiteStatus(root, visible, {
+    findComposers: findMetaAiComposers,
+    lastTurn: (r, inScope) => Array.from(r.querySelectorAll(META_AI_ASSISTANT_MARKER_SEL))
+      .filter(el => inScope(el) && !el.closest(META_AI_EXCLUDED_ASSISTANT_ANCESTOR) && !el.parentElement?.closest(META_AI_ASSISTANT_MARKER_SEL)).at(-1),
+    errorSel: '[data-testid="error-message"], [data-testid="meta-ai-error"], [data-testid="chat-error"], .meta-ai-error',
+    stopBtnSel: 'button:not(:disabled), [role="button"]:not([aria-disabled="true"])',
+    stopTestIds: ['stop-button', 'stop-generating-button', 'stop-response-button', 'stop-streaming-button'],
+    isStreaming: (r, inScope, check, turn) => Boolean(turn && (
+      ((turn.getAttribute('aria-busy') === 'true' || turn.getAttribute('data-is-streaming') === 'true'
+        || turn.getAttribute('data-streaming') === 'true') && inScope(turn) && isElementShown(turn))
+      || Array.from(turn.querySelectorAll('.meta-ai-streaming, [aria-busy="true"], [data-streaming="true"], [data-is-streaming="true"], [role="progressbar"]')).some(check)
+    )),
+  }),
+  mode: readThemeMode,
+  conversationKey,
+  effectRoot: root => defaultEffectRoot(root, 'main'),
+};
+
 const ADAPTERS = Object.freeze({
   chatgpt: chatGptAdapter,
   gemini: geminiAdapter,
@@ -2211,6 +2694,8 @@ const ADAPTERS = Object.freeze({
   mistral: mistralAdapter,
   poe: poeAdapter,
   kimi: kimiAdapter,
+  copilot: copilotAdapter,
+  'meta-ai': metaAiAdapter,
 });
 
 export function canAttach(doc = typeof document !== 'undefined' ? document : null) {
@@ -2289,6 +2774,20 @@ export function canAttach(doc = typeof document !== 'undefined' ? document : nul
     const users = findKimiUsers(root, inScope, isVisible, composers);
     if (users.length > 0) return true;
     return findKimiAssistantTurns(root, inScope, isVisible, composers, users).groups.size > 0;
+  }
+  if (host === 'copilot') {
+    const composers = findCopilotComposers(root, inScope, isVisible);
+    if (composers.length > 0) return true;
+    const users = findCopilotUsers(root, inScope, isVisible, composers);
+    if (users.length > 0) return true;
+    return findCopilotAssistantTurns(root, inScope, isVisible, composers, users).groups.size > 0;
+  }
+  if (host === 'meta-ai') {
+    const composers = findMetaAiComposers(root, inScope, isVisible);
+    if (composers.length > 0) return true;
+    const users = findMetaAiUsers(root, inScope, isVisible, composers);
+    if (users.length > 0) return true;
+    return findMetaAiAssistantTurns(root, inScope, isVisible, composers, users).groups.size > 0;
   }
   return false;
 }

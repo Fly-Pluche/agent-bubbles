@@ -81,7 +81,7 @@ test('buildExtension creates a self-contained MV3 package with strict manifest, 
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.version, pkg.version);
   assert.ok(manifest.description.length <= 132, 'Manifest description should stay within store limit');
-  for (const platform of ['ChatGPT', 'Gemini', 'Claude', 'DeepSeek', 'Perplexity', 'Grok', 'Qwen', 'Mistral', 'Poe', 'Kimi']) {
+  for (const platform of ['ChatGPT', 'Gemini', 'Claude', 'DeepSeek', 'Perplexity', 'Grok', 'Qwen', 'Mistral', 'Poe', 'Kimi', 'Copilot', 'Meta AI']) {
     assert.ok(manifest.description.includes(platform), `Expected ${platform} in manifest description`);
   }
   const allowedPerms = new Set(['activeTab', 'scripting', 'storage']);
@@ -148,6 +148,8 @@ test('built runtime bundle follows the integration contract, deduplicates avatar
     'https://chat.mistral.ai',
     'https://poe.com',
     'https://www.kimi.com',
+    'https://copilot.microsoft.com',
+    'https://www.meta.ai',
   ]) {
     assert.ok(runtimeJs.includes(origin), 'Missing supported origin in built runtime.js: ' + origin);
   }
@@ -184,6 +186,8 @@ test('built popup has no remote code, eval or inline scripts and generates all 3
     'apply-btn', 'remove-btn', 'import-btn', 'import-file', 'theme-grid',
     'hero-card', 'hero-scene', 'hero-mascot', 'hero-pin-btn',
     'theme-search', 'search-clear', 'filter-bar', 'pinned-count', 'mode-switch',
+    'finetune-toggle-btn', 'finetune-panel', 'finetune-opacity', 'finetune-blur',
+    'finetune-zen', 'finetune-mascot-off', 'finetune-reset',
   ]) {
     assert.ok(popupHtml.includes(`id="${id}"`), 'Missing expected popup element id: ' + id);
   }
@@ -257,7 +261,7 @@ test('built popup has no remote code, eval or inline scripts and generates all 3
   }
   assert.ok(themedScenesCount >= 14, 'Expected local scene artwork for flagship and scenic themes');
 
-  // Verify built controller & i18n export all 10 supported origins cleanly.
+  // Verify built controller & i18n export all 12 supported origins cleanly.
   const builtController = await import(pathToFileURL(join(out, 'popup/controller.mjs')).href);
   assert.deepEqual(builtController.SUPPORTED_ORIGINS, [
     'https://chatgpt.com',
@@ -270,24 +274,30 @@ test('built popup has no remote code, eval or inline scripts and generates all 3
     'https://chat.mistral.ai',
     'https://poe.com',
     'https://www.kimi.com',
+    'https://copilot.microsoft.com',
+    'https://www.meta.ai',
   ]);
   assert.equal(builtController.classifyTabUrl('https://grok.com/chat/1').hostLabel, 'Grok');
   assert.equal(builtController.classifyTabUrl('https://chat.qwen.ai/c/1').hostLabel, 'Qwen');
   assert.equal(builtController.classifyTabUrl('https://chat.mistral.ai/chat/1').hostLabel, 'Mistral');
   assert.equal(builtController.classifyTabUrl('https://poe.com/chat/1').hostLabel, 'Poe');
   assert.equal(builtController.classifyTabUrl('https://www.kimi.com/chat/1').hostLabel, 'Kimi');
+  assert.equal(builtController.classifyTabUrl('https://copilot.microsoft.com/chats/1').hostLabel, 'Copilot');
+  assert.equal(builtController.classifyTabUrl('https://www.meta.ai/prompt/1').hostLabel, 'Meta AI');
   assert.equal(builtController.classifyTabUrl('https://www.grok.com/').supported, false);
   assert.equal(builtController.classifyTabUrl('https://qwen.ai/').supported, false);
   assert.equal(builtController.classifyTabUrl('https://mistral.ai/').supported, false);
   assert.equal(builtController.classifyTabUrl('https://www.poe.com/').supported, false);
   assert.equal(builtController.classifyTabUrl('https://kimi.com/').supported, false);
+  assert.equal(builtController.classifyTabUrl('https://microsoft.com/').supported, false);
+  assert.equal(builtController.classifyTabUrl('https://meta.ai/').supported, false);
 
   const builtI18n = await import(pathToFileURL(join(out, 'popup/i18n.mjs')).href);
   for (const lang of ['zh', 'en']) {
     for (const host of [
       'chatgpt.com', 'gemini.google.com', 'claude.ai', 'chat.deepseek.com',
       'www.perplexity.ai', 'grok.com', 'chat.qwen.ai', 'chat.mistral.ai',
-      'poe.com', 'www.kimi.com',
+      'poe.com', 'www.kimi.com', 'copilot.microsoft.com', 'www.meta.ai',
     ]) {
       assert.ok(builtI18n.getCopy(lang).statusUnsupported.includes(host), `Built ${lang} i18n missing ${host}`);
     }
@@ -552,6 +562,66 @@ test('built extension popup renders cleanly in Chromium with search, category fi
     document.querySelector('.mode-btn[data-mode="dark"]').click();
     await tick();
     check(appliedRecipes.length === 2 && appliedRecipes[1].mode === 'dark', 'Toggling Quick Mode while active should live-reapply mode=dark');
+
+    // Fine-Tune mini-studio collapsible panel: sliders, toggles, live reapply, ZH layout, and Reset.
+    const ftToggle = document.getElementById('finetune-toggle-btn');
+    const ftPanel = document.getElementById('finetune-panel');
+    const ftOpacity = document.getElementById('finetune-opacity');
+    const ftBlur = document.getElementById('finetune-blur');
+    const ftZen = document.getElementById('finetune-zen');
+    const ftMascot = document.getElementById('finetune-mascot-off');
+    const ftReset = document.getElementById('finetune-reset');
+    check(ftPanel.hidden === true && ftToggle.getAttribute('aria-expanded') === 'false', 'Fine-tune panel should start collapsed');
+    check(ftReset.disabled === true, 'Reset should start disabled');
+
+    ftToggle.click();
+    await tick();
+    check(ftPanel.hidden === false && ftToggle.getAttribute('aria-expanded') === 'true', 'Fine-tune toggle should expand panel');
+    check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'EN popup overflow with Fine-tune panel open');
+
+    ftOpacity.value = '52';
+    ftOpacity.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    check(store.agentBubblesExtensionState.quickOverrides.opacity === 0.52, 'Opacity slider should persist 0.52');
+    check(document.getElementById('finetune-opacity-value').textContent === '52%', 'Opacity readout should show 52%');
+    check(appliedRecipes.length === 3 && appliedRecipes[2].surface.opacity === 0.52, 'Active tab should live-reapply opacity=0.52');
+
+    ftBlur.value = '18';
+    ftBlur.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    check(store.agentBubblesExtensionState.quickOverrides.blur === 18, 'Blur slider should persist 18');
+    check(document.getElementById('finetune-blur-value').textContent === '18 px', 'Blur readout should show 18 px');
+    check(appliedRecipes.length === 4 && appliedRecipes[3].surface.blur === 18, 'Active tab should live-reapply blur=18');
+
+    ftZen.click();
+    await tick();
+    check(store.agentBubblesExtensionState.quickOverrides.zen === true, 'Zen toggle should persist true');
+    check(appliedRecipes.length === 5 && appliedRecipes[4].backdrop.effect === 'none' && appliedRecipes[4].typingFx.effect === 'none', 'Active tab should live-reapply zen recipe');
+
+    ftMascot.click();
+    await tick();
+    check(store.agentBubblesExtensionState.quickOverrides.mascotOff === true, 'Hide companion should persist true');
+    check(document.getElementById('finetune-badge').textContent === '4', 'Fine-tune badge should show 4 active overrides');
+    check(appliedRecipes.length === 6 && appliedRecipes[5].mascot.enabled === false, 'Active tab should live-reapply mascot.enabled=false');
+    check(ftReset.disabled === false, 'Reset should be enabled when overrides active');
+
+    // Switch to ZH with Fine-tune panel open and verify zero horizontal overflow.
+    document.querySelector('.lang-btn[data-lang="zh"]').click();
+    await tick();
+    check(document.getElementById('finetune-toggle-label').textContent === '微调', 'ZH Fine-tune label mismatch');
+    check(ftReset.textContent === '恢复默认', 'ZH Reset label mismatch');
+    check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'ZH popup overflow with Fine-tune panel open');
+    document.querySelector('.lang-btn[data-lang="en"]').click();
+    await tick();
+
+    // 1-click Reset restores Auto defaults and live-reapplies cleanly.
+    ftReset.click();
+    await tick();
+    check(store.agentBubblesExtensionState.quickOverrides.opacity === null && store.agentBubblesExtensionState.quickOverrides.blur === null
+      && store.agentBubblesExtensionState.quickOverrides.zen === null && store.agentBubblesExtensionState.quickOverrides.mascotOff === null,
+      'Reset should clear all quickOverrides to null');
+    check(ftReset.disabled === true && document.getElementById('finetune-badge').hidden === true, 'Reset should disable itself and hide badge');
+    check(appliedRecipes.length === 7 && appliedRecipes[6].mascot.enabled === true, 'Reset should live-reapply natural recipe');
 
     return { ok: true, darkCount, lightCount, atmoCount, minimalCount };
   })()`);

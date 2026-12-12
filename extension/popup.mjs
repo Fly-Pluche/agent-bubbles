@@ -1,16 +1,20 @@
 import { THEMES } from './catalog.mjs';
 import {
+  DEFAULT_QUICK_OVERRIDES,
   STUDIO_BASE_URL,
-  applyModeOverride,
+  applyPopupOverrides,
   applyThemeToTab,
   buildStudioThemeUrl,
   copyTextWithFallback,
+  countActiveQuickOverrides,
   getActiveTab,
   getSiteTheme,
+  hasActiveQuickOverrides,
   loadState,
   probeTabState,
   removeThemeFromTab,
   resolveExtensionApi,
+  sanitizeQuickOverrides,
   saveState,
 } from './controller.mjs';
 import { detectLang, getCopy } from './i18n.mjs';
@@ -59,6 +63,7 @@ const SEARCH_INDEX = new Map(THEMES.map(theme => {
 }));
 
 const dom = {
+  popup: document.querySelector('.popup'),
   appTitle: document.getElementById('app-title'),
   localBadge: document.getElementById('local-badge'),
   langSwitch: document.getElementById('lang-switch'),
@@ -84,6 +89,19 @@ const dom = {
   modeLabel: document.getElementById('mode-label'),
   modeSwitch: document.getElementById('mode-switch'),
   modeButtons: [...document.querySelectorAll('.mode-btn')],
+  finetuneToggleBtn: document.getElementById('finetune-toggle-btn'),
+  finetuneToggleLabel: document.getElementById('finetune-toggle-label'),
+  finetuneBadge: document.getElementById('finetune-badge'),
+  finetunePanel: document.getElementById('finetune-panel'),
+  finetuneOpacityLabel: document.getElementById('finetune-opacity-label'),
+  finetuneOpacityValue: document.getElementById('finetune-opacity-value'),
+  finetuneOpacity: document.getElementById('finetune-opacity'),
+  finetuneBlurLabel: document.getElementById('finetune-blur-label'),
+  finetuneBlurValue: document.getElementById('finetune-blur-value'),
+  finetuneBlur: document.getElementById('finetune-blur'),
+  finetuneZen: document.getElementById('finetune-zen'),
+  finetuneMascotOff: document.getElementById('finetune-mascot-off'),
+  finetuneReset: document.getElementById('finetune-reset'),
   customSlot: document.getElementById('custom-slot'),
   customCard: document.getElementById('custom-card'),
   customChip: document.getElementById('custom-chip'),
@@ -120,6 +138,9 @@ const ui = {
   pinnedThemes: [],
   siteThemes: {},
   modeOverride: 'auto',
+  quickOverrides: { ...DEFAULT_QUICK_OVERRIDES },
+  finetuneOpen: false,
+  reapplyPending: false,
   activeFilter: 'all',
   searchQuery: '',
   tab: null,
@@ -346,12 +367,14 @@ function resolveShapeRadii(shape, composerRadius) {
   }
 }
 
-function resolvePreviewTokens(item, modeOverride) {
+function resolvePreviewTokens(item, modeOverride, quickOverrides = null) {
   const [sw0, sw1, sw2, sw3] = item.swatches;
-  const effectiveMode = resolveEffectiveMode(item, modeOverride);
+  const overrides = sanitizeQuickOverrides(quickOverrides);
+  const effectiveRecipe = applyPopupOverrides(item.recipe, { modeOverride, quickOverrides: overrides });
+  const effectiveMode = resolveEffectiveMode({ ...item, recipe: effectiveRecipe }, modeOverride);
   const isDark = effectiveMode === 'dark';
   const naturalLight = relativeLuminance(sw0) > 0.45;
-  const surf = item.recipe?.surface ?? {};
+  const surf = effectiveRecipe?.surface ?? {};
   const userCfg = { ...surf, ...(surf.user || {}) };
   const assistantCfg = { ...surf, ...(surf.assistant || {}) };
   const composerCfg = { ...surf, ...(surf.composer || {}) };
@@ -366,10 +389,17 @@ function resolvePreviewTokens(item, modeOverride) {
   const userAccent = accentFor(userCfg);
   const assistantAccent = accentFor(assistantCfg);
   const composerAccent = accentFor(composerCfg);
-  const userOpacity = clamp(Number(userCfg.opacity ?? 0.94), 0.34, 1);
-  const assistantOpacity = clamp(Number(assistantCfg.opacity ?? 0.92), 0.34, 1);
-  const composerOpacity = clamp(Number(composerCfg.opacity ?? 0.92), 0.34, 1);
+  const minPreviewOpacity = overrides.opacity !== null ? 0 : 0.34;
+  const userOpacity = clamp(Number(userCfg.opacity ?? 0.94), minPreviewOpacity, 1);
+  const assistantOpacity = clamp(Number(assistantCfg.opacity ?? 0.92), minPreviewOpacity, 1);
+  const composerOpacity = clamp(Number(composerCfg.opacity ?? 0.92), minPreviewOpacity, 1);
   const borderOpacity = clamp(Number(surf.borderOpacity ?? 0.85), 0.14, 1);
+  const surfaceBlur = clamp(Math.round(Number(userCfg.blur ?? surf.blur ?? 0)), 0, 24);
+  const stageBlur = overrides.blur !== null
+    ? Math.round(surfaceBlur * 0.5)
+    : Math.max(4, Math.round(surfaceBlur * 0.4));
+  const isZen = overrides.zen === true;
+  const mascotHidden = effectiveRecipe?.mascot?.enabled === false;
 
   const heroBg0 = isDark
     ? (!naturalLight ? sw0 : mixHex(userAccent, '#111524', 0.18))
@@ -471,6 +501,10 @@ function resolvePreviewTokens(item, modeOverride) {
     radii,
     userOpacity,
     borderOpacity,
+    blur: surfaceBlur,
+    stageBlur,
+    isZen,
+    mascotHidden,
   };
 }
 
@@ -548,12 +582,15 @@ function renderHero() {
   const copy = getCopy(ui.lang);
   const item = currentSelection();
   const [sw0, sw1, sw2, sw3] = item.swatches;
-  const preview = resolvePreviewTokens(item, ui.modeOverride);
+  const preview = resolvePreviewTokens(item, ui.modeOverride, ui.quickOverrides);
   const ink = contrastInk(preview.heroBg0);
   const isLightCanvas = ink === '#111622';
+  const showScene = Boolean(item.scene) && !preview.isZen;
+  const showCompanion = Boolean(item.avatar) && !preview.mascotHidden && !preview.isZen;
 
-  dom.heroCard.dataset.sceneStyle = item.sceneStyle || 'clean';
+  dom.heroCard.dataset.sceneStyle = preview.isZen ? 'clean' : (item.sceneStyle || 'clean');
   dom.heroCard.dataset.previewMode = preview.effectiveMode;
+  dom.heroCard.dataset.zen = String(preview.isZen);
   dom.heroCard.style.setProperty('--sw-0', sw0);
   dom.heroCard.style.setProperty('--sw-1', sw1);
   dom.heroCard.style.setProperty('--sw-2', sw2);
@@ -566,16 +603,19 @@ function renderHero() {
   dom.heroCard.style.setProperty('--hero-muted', mutedInk(preview.heroBg0));
   dom.heroCard.style.setProperty('--hero-accent-ink', contrastInk(sw2));
   dom.heroCard.style.setProperty('--hero-card-ink', contrastInk(sw3));
-  dom.heroCard.style.setProperty('--hero-scrim', rgba(preview.heroBg0, item.scene ? (isLightCanvas ? 0.8 : 0.72) : 0.08));
-  dom.heroCard.style.setProperty('--hero-scrim-soft', rgba(preview.heroBg0, item.scene ? (isLightCanvas ? 0.34 : 0.22) : 0));
+  dom.heroCard.style.setProperty('--hero-scrim', rgba(preview.heroBg0, showScene ? (isLightCanvas ? 0.8 : 0.72) : 0.08));
+  dom.heroCard.style.setProperty('--hero-scrim-soft', rgba(preview.heroBg0, showScene ? (isLightCanvas ? 0.34 : 0.22) : 0));
   dom.heroCard.style.setProperty('--hero-pill-bg', rgba(preview.heroBg0, isLightCanvas ? 0.78 : 0.56));
   dom.heroCard.style.setProperty('--hero-pill-border', isLightCanvas ? 'rgba(17, 22, 34, 0.18)' : 'rgba(255, 255, 255, 0.22)');
 
   dom.miniPreview.dataset.previewMode = preview.effectiveMode;
   dom.miniPreview.dataset.surfaceShape = preview.shape;
   dom.miniPreview.dataset.surfaceBorder = preview.border;
+  dom.miniPreview.dataset.surfaceBlur = String(preview.blur);
+  dom.miniPreview.dataset.zen = String(preview.isZen);
   dom.miniPreview.style.setProperty('--preview-stage-bg', preview.stageBg);
   dom.miniPreview.style.setProperty('--preview-stage-border', preview.stageBorder);
+  dom.miniPreview.style.setProperty('--preview-stage-blur', `${preview.stageBlur}px`);
   dom.miniPreview.style.setProperty('--preview-user-bg', preview.userBg);
   dom.miniPreview.style.setProperty('--preview-user-ink', preview.userInk);
   dom.miniPreview.style.setProperty('--preview-user-border', preview.userBorder);
@@ -592,9 +632,10 @@ function renderHero() {
   dom.miniPreview.style.setProperty('--preview-send-ink', preview.sendInk);
   dom.miniPreview.style.setProperty('--preview-glow-color', preview.glowColor);
   dom.miniPreview.style.setProperty('--preview-surface-opacity', String(preview.userOpacity));
+  dom.miniPreview.style.setProperty('--preview-surface-blur', `${preview.blur}px`);
   dom.miniPreview.style.setProperty('--preview-border-opacity', String(preview.borderOpacity));
 
-  if (item.scene) {
+  if (showScene) {
     dom.heroScene.src = item.scene;
     dom.heroScene.hidden = false;
   } else {
@@ -602,7 +643,7 @@ function renderHero() {
     dom.heroScene.hidden = true;
   }
 
-  if (item.avatar) {
+  if (showCompanion) {
     dom.heroMascot.src = item.avatar;
     dom.heroCompanion.hidden = false;
   } else {
@@ -647,6 +688,8 @@ function renderHero() {
   const tagList = item.isCustom
     ? [copy.customBadge, item.recipe.basePreset]
     : (item.tags || []).map(tag => copy.tags[tag] || tag);
+  if (preview.isZen) tagList.push(copy.finetuneZenTag);
+  if (preview.mascotHidden && !preview.isZen) tagList.push(copy.finetuneMascotHiddenTag);
   for (const label of tagList) {
     const pill = document.createElement('span');
     pill.className = 'hero-tag';
@@ -682,6 +725,63 @@ function renderModeSwitch() {
     btn.setAttribute('aria-checked', String(checked));
     btn.tabIndex = checked ? 0 : -1;
   }
+}
+
+function renderFineTune() {
+  const copy = getCopy(ui.lang);
+  const item = currentSelection();
+  const surf = item.recipe?.surface ?? {};
+  const overrides = sanitizeQuickOverrides(ui.quickOverrides);
+  const activeCount = countActiveQuickOverrides(overrides);
+
+  dom.finetuneToggleLabel.textContent = copy.finetuneToggle;
+  dom.finetuneToggleBtn.setAttribute('aria-expanded', String(ui.finetuneOpen));
+  dom.finetuneToggleBtn.setAttribute('aria-label', copy.finetuneToggleAria);
+  dom.finetuneToggleBtn.title = copy.finetuneToggleAria;
+  dom.finetuneToggleBtn.dataset.active = String(activeCount > 0);
+  dom.finetuneBadge.textContent = String(activeCount);
+  dom.finetuneBadge.hidden = activeCount === 0;
+
+  dom.popup.dataset.finetuneOpen = String(ui.finetuneOpen);
+  dom.finetunePanel.hidden = !ui.finetuneOpen;
+  dom.finetunePanel.setAttribute('aria-label', copy.finetunePanelAria);
+
+  const defaultOpacityPct = Math.round(clamp(Number(surf.opacity ?? 0.94), 0, 1) * 100);
+  const opacityAuto = overrides.opacity === null;
+  const opacityPct = opacityAuto ? defaultOpacityPct : Math.round(overrides.opacity * 100);
+  const opacityText = opacityAuto ? copy.finetuneAuto : copy.finetunePercent(opacityPct);
+  dom.finetuneOpacityLabel.textContent = copy.finetuneOpacity;
+  dom.finetuneOpacityValue.textContent = opacityText;
+  dom.finetuneOpacityValue.dataset.auto = String(opacityAuto);
+  dom.finetuneOpacity.value = String(opacityPct);
+  dom.finetuneOpacity.dataset.auto = String(opacityAuto);
+  dom.finetuneOpacity.setAttribute('aria-valuetext', opacityText);
+
+  const defaultBlurPx = Math.round(clamp(Number(surf.blur ?? 0), 0, 24));
+  const blurAuto = overrides.blur === null;
+  const blurPx = blurAuto ? defaultBlurPx : overrides.blur;
+  const blurText = blurAuto ? copy.finetuneAuto : copy.finetunePx(blurPx);
+  dom.finetuneBlurLabel.textContent = copy.finetuneBlur;
+  dom.finetuneBlurValue.textContent = blurText;
+  dom.finetuneBlurValue.dataset.auto = String(blurAuto);
+  dom.finetuneBlur.value = String(blurPx);
+  dom.finetuneBlur.dataset.auto = String(blurAuto);
+  dom.finetuneBlur.setAttribute('aria-valuetext', blurText);
+
+  const zenOn = overrides.zen === true;
+  dom.finetuneZen.setAttribute('aria-pressed', String(zenOn));
+  dom.finetuneZen.textContent = zenOn ? copy.finetuneZenOn : copy.finetuneZenAuto;
+  dom.finetuneZen.title = copy.finetuneZenLabel;
+
+  const mascotHide = overrides.mascotOff === true;
+  dom.finetuneMascotOff.setAttribute('aria-pressed', String(mascotHide));
+  dom.finetuneMascotOff.textContent = mascotHide ? copy.finetuneMascotHide : copy.finetuneMascotAuto;
+  dom.finetuneMascotOff.title = copy.finetuneMascotLabel;
+
+  dom.finetuneReset.textContent = copy.finetuneReset;
+  dom.finetuneReset.setAttribute('aria-label', copy.finetuneResetAria);
+  dom.finetuneReset.title = copy.finetuneResetAria;
+  dom.finetuneReset.disabled = activeCount === 0;
 }
 
 function renderSearchControls() {
@@ -854,6 +954,7 @@ function renderAll() {
   renderHero();
   renderActions();
   renderModeSwitch();
+  renderFineTune();
   renderCustomSlot();
   renderSearchControls();
   renderFilters();
@@ -867,6 +968,7 @@ async function selectTheme(id) {
   ui.selectedId = id;
   ui.importNotice = null;
   renderHero();
+  renderFineTune();
   renderStudioLink();
   renderCustomSlot();
   renderCatalog();
@@ -922,6 +1024,7 @@ async function runApply() {
     const result = await applyThemeToTab(api, tab, selection.recipe, {
       themeId: selection.id,
       modeOverride: ui.modeOverride,
+      quickOverrides: ui.quickOverrides,
       validThemeIds: CATALOG_BY_ID,
     });
     if (result.ok && result.siteThemes) {
@@ -952,6 +1055,42 @@ async function setModeOverride(nextMode) {
   }
 }
 
+function setFineTuneOpen(nextOpen, { restoreToggleFocus = false } = {}) {
+  ui.finetuneOpen = Boolean(nextOpen);
+  if (ui.finetuneOpen && ui.pasteOpen) {
+    ui.pasteOpen = false;
+    renderPastePanel();
+  }
+  renderFineTune();
+  if (!ui.finetuneOpen && restoreToggleFocus) {
+    dom.finetuneToggleBtn.focus();
+  }
+}
+
+async function updateQuickOverrides(patch) {
+  const next = sanitizeQuickOverrides({ ...ui.quickOverrides, ...patch });
+  ui.quickOverrides = next;
+  renderHero();
+  renderFineTune();
+  renderStudioLink();
+  await saveState(resolveExtensionApi(), { quickOverrides: next }, { validThemeIds: CATALOG_BY_ID });
+  if (!ui.tabState.active || !ui.tabState.tabInfo?.supported) return;
+  if (ui.busy) {
+    ui.reapplyPending = true;
+    return;
+  }
+  await runApply();
+  while (ui.reapplyPending && ui.tabState.active && ui.tabState.tabInfo?.supported && !ui.busy) {
+    ui.reapplyPending = false;
+    await runApply();
+  }
+}
+
+async function resetQuickOverrides() {
+  if (!hasActiveQuickOverrides(ui.quickOverrides)) return;
+  await updateQuickOverrides({ ...DEFAULT_QUICK_OVERRIDES });
+}
+
 function formatImportError(error, copy) {
   let message = copy.importErrors['read-failed'];
   if (error instanceof RecipeImportError) {
@@ -963,6 +1102,10 @@ function formatImportError(error, copy) {
 
 function setPasteOpen(nextOpen, { focusInput = false, restoreToggleFocus = false } = {}) {
   ui.pasteOpen = Boolean(nextOpen);
+  if (ui.pasteOpen && ui.finetuneOpen) {
+    ui.finetuneOpen = false;
+    renderFineTune();
+  }
   renderPastePanel();
   if (ui.pasteOpen && focusInput) {
     dom.pasteInput.focus();
@@ -1001,7 +1144,10 @@ async function runCopyShareLink() {
   const selection = currentSelection();
   const label = themeDisplayName(selection);
   try {
-    const effectiveRecipe = applyModeOverride(selection.recipe, ui.modeOverride);
+    const effectiveRecipe = applyPopupOverrides(selection.recipe, {
+      modeOverride: ui.modeOverride,
+      quickOverrides: ui.quickOverrides,
+    });
     const shared = await buildStudioShareUrl(effectiveRecipe, STUDIO_BASE_URL);
     const copied = await copyTextWithFallback(shared.url);
     if (copied.ok) {
@@ -1070,6 +1216,48 @@ dom.modeSwitch.addEventListener('click', event => {
 
 dom.modeSwitch.addEventListener('keydown', event => {
   handleHorizontalRadioKeydown(event, dom.modeButtons, btn => setModeOverride(btn.dataset.mode));
+});
+
+dom.finetuneToggleBtn.addEventListener('click', () => {
+  setFineTuneOpen(!ui.finetuneOpen);
+});
+
+dom.finetunePanel.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    setFineTuneOpen(false, { restoreToggleFocus: true });
+  }
+});
+
+function handleOpacityInput() {
+  const pct = clamp(Math.round(Number(dom.finetuneOpacity.value)), 0, 100);
+  const next = pct / 100;
+  if (ui.quickOverrides.opacity === next) return;
+  updateQuickOverrides({ opacity: next });
+}
+
+function handleBlurInput() {
+  const px = clamp(Math.round(Number(dom.finetuneBlur.value)), 0, 24);
+  if (ui.quickOverrides.blur === px) return;
+  updateQuickOverrides({ blur: px });
+}
+
+dom.finetuneOpacity.addEventListener('input', handleOpacityInput);
+dom.finetuneOpacity.addEventListener('change', handleOpacityInput);
+
+dom.finetuneBlur.addEventListener('input', handleBlurInput);
+dom.finetuneBlur.addEventListener('change', handleBlurInput);
+
+dom.finetuneZen.addEventListener('click', () => {
+  updateQuickOverrides({ zen: ui.quickOverrides.zen === true ? null : true });
+});
+
+dom.finetuneMascotOff.addEventListener('click', () => {
+  updateQuickOverrides({ mascotOff: ui.quickOverrides.mascotOff === true ? null : true });
+});
+
+dom.finetuneReset.addEventListener('click', () => {
+  resetQuickOverrides();
 });
 
 dom.searchInput.addEventListener('input', () => {
@@ -1313,6 +1501,7 @@ async function init() {
   if (MODE_IDS.includes(saved.modeOverride)) {
     ui.modeOverride = saved.modeOverride;
   }
+  ui.quickOverrides = sanitizeQuickOverrides(saved.quickOverrides);
   ui.siteThemes = saved.siteThemes || {};
   if (saved.customRecipe?.recipe) {
     // Re-validate persisted custom recipe in case storage was edited externally.
@@ -1336,11 +1525,13 @@ async function init() {
   if (rememberedSiteTheme && !ui.userChangedSelection) {
     ui.selectedId = rememberedSiteTheme;
     renderHero();
+    renderFineTune();
     renderStudioLink();
     renderCustomSlot();
     renderCatalog();
   } else {
     renderHero();
+    renderFineTune();
   }
   renderStatus();
   renderActions();

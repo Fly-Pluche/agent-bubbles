@@ -1,0 +1,104 @@
+<!doctype html>
+<html data-color-scheme="dark" lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Meta AI Chat Fixture</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #101319; color: #eef2fa; }
+    aside { width: 220px; padding: 12px; }
+    header { height: 48px; padding: 8px 16px; display: flex; align-items: center; }
+    main { max-width: 780px; margin: 0 auto; padding: 16px; }
+    .meta-ai-discover { margin-bottom: 14px; padding: 10px 12px; border: 1px solid #283042; border-radius: 12px; }
+    .meta-ai-user-bubble { padding: 10px 14px; border-radius: 16px; }
+    .meta-ai-markdown { padding: 8px 0; }
+    .meta-ai-composer { margin-top: 16px; padding: 12px; border: 1px solid #303a4f; border-radius: 18px; }
+    #meta-chat-input { min-height: 36px; outline: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  </style>
+</head>
+<body>
+  <aside aria-label="Chats">
+    <a href="/prompt/older-meta-ai">Previous Meta AI chat</a>
+    <div data-testid="meta-ai-user-message" id="meta-nav-user">
+      <div class="meta-ai-user-bubble">Sidebar preview prompt</div>
+    </div>
+    <div data-testid="meta-ai-assistant-message" id="meta-nav-assistant">
+      <div class="meta-ai-markdown" id="meta-nav-md"><p>Sidebar preview reply</p></div>
+    </div>
+  </aside>
+
+  <header>
+    <button type="button" data-testid="meta-ai-model-selector" aria-label="Llama 4 Maverick">Llama 4 Maverick</button>
+  </header>
+
+  <main id="meta-main">
+    <section role="feed" data-testid="meta-ai-discover-feed" class="meta-ai-discover" id="meta-discover">
+      <div data-testid="meta-ai-assistant-message" id="meta-discover-msg">
+        <div class="meta-ai-markdown" id="meta-discover-md"><p>Meta AI Discover feed card that must never be tagged.</p></div>
+      </div>
+    </section>
+
+    <div id="meta-thread">
+      <article data-testid="meta-ai-turn-1">
+        <div data-testid="meta-ai-user-message" data-meta-ai-role="user" id="meta-user-turn-1">
+          <div class="meta-ai-user-bubble" data-testid="meta-ai-user-text" id="meta-user-1">How does Grouped-Query Attention save KV-cache memory in Llama?</div>
+        </div>
+      </article>
+
+      <article data-testid="meta-ai-turn-2">
+        <div data-testid="meta-ai-assistant-message" data-meta-ai-role="assistant" data-meta-ai-model="llama-4-maverick" id="meta-assistant-turn-1">
+          <div class="meta-ai-thinking" data-testid="thinking-block" id="meta-thinking">
+            <details open>
+              <summary>Reasoning</summary>
+              <div class="meta-ai-markdown" id="meta-thinking-md"><p>Internal Meta AI reasoning trace that must never become a bubble.</p></div>
+            </details>
+          </div>
+          <div class="meta-ai-sources" data-testid="meta-ai-sources" id="meta-sources">
+            <a href="https://ai.meta.com/llama/">Llama Model Card</a>
+            <div class="meta-ai-markdown" id="meta-sources-md"><p>Search source card that must not be tagged.</p></div>
+          </div>
+          <div class="meta-ai-markdown" data-testid="meta-ai-markdown" id="meta-assistant-1">
+            <p>Grouped-Query Attention shares each key and value projection across a group of query heads, shrinking KV-cache bandwidth linearly while keeping multi-head quality nearly intact.</p>
+            <div class="meta-ai-markdown" id="meta-nested-md"><p>Nested markdown block inside the same Meta AI reply.</p></div>
+            <div class="meta-ai-code-block" data-testid="code-block" id="meta-code-widget">
+              <pre><code>kv_bytes = 2 * layers * kv_heads * head_dim * seq_len * dtype_bytes</code></pre>
+            </div>
+          </div>
+          <div class="meta-ai-actions" data-testid="message-actions" id="meta-feedback">
+            <button type="button" data-testid="copy-button">Copy</button>
+            <button type="button" data-testid="regenerate-button">Regenerate</button>
+            <button type="button" data-testid="thumbs-up-button">Good</button>
+          </div>
+          <div class="meta-ai-suggestions" data-testid="meta-ai-suggestions" id="meta-suggestions">
+            <div class="meta-ai-markdown" id="meta-suggestions-md"><p>Suggested prompt: Compare GQA with Multi-Head Latent Attention.</p></div>
+          </div>
+        </div>
+      </article>
+
+      <div data-testid="meta-ai-assistant-message" hidden id="meta-hidden-turn">
+        <div class="meta-ai-markdown" id="meta-hidden-md"><p>Hidden Meta AI response.</p></div>
+      </div>
+    </div>
+
+    <div role="alert" class="sr-only" id="meta-sr-alert">Hidden accessibility alert</div>
+
+    <div class="meta-ai-composer" data-testid="meta-ai-composer" id="meta-composer">
+      <div class="meta-editor-wrap">
+        <div id="meta-chat-input" data-testid="meta-ai-input" data-lexical-editor="true" contenteditable="true" role="textbox" aria-label="Ask Meta AI anything"><p></p></div>
+      </div>
+      <div class="composer-actions">
+        <button type="button" data-testid="send-button" aria-label="Send message">Send</button>
+      </div>
+    </div>
+  </main>
+
+  <div role="dialog" aria-modal="true" id="meta-dialog" hidden>
+    <div data-testid="meta-ai-assistant-message" id="meta-dialog-msg">
+      <div class="meta-ai-markdown" id="meta-dialog-md"><p>Dialog preview message.</p></div>
+    </div>
+    <div class="meta-ai-composer" id="meta-dialog-composer">
+      <div data-testid="meta-ai-input" data-lexical-editor="true" contenteditable="true" id="meta-dialog-editor" aria-label="Dialog Meta AI input"></div>
+    </div>
+  </div>
+</body>
+</html>

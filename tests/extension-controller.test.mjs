@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  DEFAULT_QUICK_OVERRIDES,
   MAX_SITE_THEMES,
   RUNTIME_CSS_FILE,
   RUNTIME_JS_FILE,
@@ -8,15 +9,19 @@ import {
   SUPPORTED_ORIGINS,
   VALID_MODES,
   applyModeOverride,
+  applyPopupOverrides,
   applyThemeToTab,
   buildStudioThemeUrl,
   classifyTabUrl,
   copyTextWithFallback,
+  countActiveQuickOverrides,
   getSiteTheme,
+  hasActiveQuickOverrides,
   loadState,
   probeTabState,
   removeThemeFromTab,
   resolveExtensionApi,
+  sanitizeQuickOverrides,
   sanitizeSiteThemes,
   saveState,
 } from '../extension/controller.mjs';
@@ -92,6 +97,13 @@ function createMockChrome({
               if (!allow) return false;
               page.__AGENT_BUBBLES__?.destroy?.();
               page.__AGENT_BUBBLES__ = {
+                zen: false,
+                setZen(flag) {
+                  this.zen = Boolean(flag);
+                },
+                isZen() {
+                  return this.zen;
+                },
                 getRecipe: () => recipe,
                 destroy() {
                   destroyCount++;
@@ -148,6 +160,8 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     'https://chat.mistral.ai',
     'https://poe.com',
     'https://www.kimi.com',
+    'https://copilot.microsoft.com',
+    'https://www.meta.ai',
   ]);
 
   assert.deepEqual(classifyTabUrl('https://chatgpt.com/c/abc?model=gpt-5'), {
@@ -245,6 +259,26 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     origin: 'https://www.kimi.com',
     hostLabel: 'Kimi',
   });
+  assert.deepEqual(classifyTabUrl('https://copilot.microsoft.com/chats/demo-123'), {
+    supported: true,
+    origin: 'https://copilot.microsoft.com',
+    hostLabel: 'Copilot',
+  });
+  assert.deepEqual(classifyTabUrl('https://copilot.microsoft.com:443/'), {
+    supported: true,
+    origin: 'https://copilot.microsoft.com',
+    hostLabel: 'Copilot',
+  });
+  assert.deepEqual(classifyTabUrl('https://www.meta.ai/prompt/demo-123'), {
+    supported: true,
+    origin: 'https://www.meta.ai',
+    hostLabel: 'Meta AI',
+  });
+  assert.deepEqual(classifyTabUrl('https://www.meta.ai:443/'), {
+    supported: true,
+    origin: 'https://www.meta.ai',
+    hostLabel: 'Meta AI',
+  });
 
   for (const rejected of [
     'http://chatgpt.com/',
@@ -257,6 +291,22 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     'http://chat.mistral.ai/',
     'http://poe.com/',
     'http://www.kimi.com/',
+    'http://copilot.microsoft.com/',
+    'http://www.meta.ai/',
+    'https://microsoft.com/',
+    'https://www.copilot.microsoft.com/',
+    'https://copilot.microsoft.com:8443/chats/1',
+    'https://copilot.microsoft.com.evil.com/',
+    'https://evil-copilot.microsoft.com/',
+    'https://user:pass@copilot.microsoft.com/',
+    'https://bing.com/chat',
+    'https://meta.ai/',
+    'https://ai.meta.com/',
+    'https://sub.www.meta.ai/',
+    'https://www.meta.ai:8443/prompt/1',
+    'https://www.meta.ai.evil.com/',
+    'https://evil-meta.ai/',
+    'https://user:pass@www.meta.ai/',
     'https://sub.chatgpt.com/',
     'https://chatgpt.com.evil.com/',
     'https://chatgpt.com:8443/',
@@ -337,7 +387,7 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     for (const host of [
       'chatgpt.com', 'gemini.google.com', 'claude.ai', 'chat.deepseek.com',
       'www.perplexity.ai', 'grok.com', 'chat.qwen.ai', 'chat.mistral.ai',
-      'poe.com', 'www.kimi.com',
+      'poe.com', 'www.kimi.com', 'copilot.microsoft.com', 'www.meta.ai',
     ]) {
       assert.ok(copy.statusUnsupported.includes(host), `Expected ${host} in ${lang} statusUnsupported`);
     }
@@ -414,6 +464,8 @@ test('apply, reapply, reload detection and remove avoid duplicate CSS/observers 
     [56, 'https://chat.mistral.ai/chat/demo', 'Mistral'],
     [57, 'https://poe.com/chat/demo', 'Poe'],
     [58, 'https://www.kimi.com/chat/demo', 'Kimi'],
+    [59, 'https://copilot.microsoft.com/chats/demo', 'Copilot'],
+    [60, 'https://www.meta.ai/prompt/demo', 'Meta AI'],
   ]) {
     const siteTab = { id, url, status: 'complete' };
     const ready = await probeTabState(mock.chromeApi, siteTab, await loadState(mock.chromeApi));
@@ -703,8 +755,10 @@ test('controller sanitizes per-site theme preferences, builds safe Studio URLs, 
     '{"__proto__":{"polluted":true},"constructor":"imessage","prototype":"imessage",' +
     '"https://chatgpt.com":"imessage","https://claude.ai":"kyoto-autumn",' +
     '"https://chat.mistral.ai":"starship","https://poe.com":"cyber-neon","https://www.kimi.com":"imessage",' +
+    '"https://copilot.microsoft.com":"starship","https://www.meta.ai":"kyoto-autumn",' +
     '"https://grok.com":"unknown-theme","https://chat.qwen.ai":"__custom__",' +
     '"https://mistral.ai":"imessage","https://www.poe.com":"imessage","https://kimi.com":"imessage",' +
+    '"https://meta.ai":"imessage","https://microsoft.com":"imessage",' +
     '"https://evil.example":"imessage","http://chatgpt.com":"imessage","https://claude.ai:8443":"imessage"}'
   );
   const cleaned = sanitizeSiteThemes(pollutedInput, validIds);
@@ -714,6 +768,8 @@ test('controller sanitizes per-site theme preferences, builds safe Studio URLs, 
     'https://chat.mistral.ai': 'starship',
     'https://poe.com': 'cyber-neon',
     'https://www.kimi.com': 'imessage',
+    'https://copilot.microsoft.com': 'starship',
+    'https://www.meta.ai': 'kyoto-autumn',
   });
   assert.equal(({}).polluted, undefined);
   assert.equal(Object.hasOwn(cleaned, '__proto__'), false);
@@ -736,6 +792,9 @@ test('controller sanitizes per-site theme preferences, builds safe Studio URLs, 
   assert.equal(getSiteTheme(cleaned, 'https://chat.mistral.ai', validIds), 'starship');
   assert.equal(getSiteTheme(cleaned, 'https://poe.com', validIds), 'cyber-neon');
   assert.equal(getSiteTheme(cleaned, 'https://www.kimi.com', validIds), 'imessage');
+  assert.equal(getSiteTheme(cleaned, 'https://copilot.microsoft.com', validIds), 'starship');
+  assert.equal(getSiteTheme(cleaned, 'https://www.meta.ai', validIds), 'kyoto-autumn');
+  assert.equal(getSiteTheme(cleaned, 'https://meta.ai', validIds), null);
   assert.equal(getSiteTheme(cleaned, 'https://grok.com', validIds), null);
   assert.equal(getSiteTheme(cleaned, 'https://kimi.com', validIds), null);
   assert.equal(getSiteTheme(cleaned, 'https://evil.example', validIds), null);
@@ -762,6 +821,8 @@ test('controller sanitizes per-site theme preferences, builds safe Studio URLs, 
     [{ id: 105, url: 'https://chat.mistral.ai/chat/5', status: 'complete' }, 'starship'],
     [{ id: 106, url: 'https://poe.com/chat/6', status: 'complete' }, 'kyoto-autumn'],
     [{ id: 107, url: 'https://www.kimi.com/chat/7', status: 'complete' }, 'cyber-neon'],
+    [{ id: 108, url: 'https://copilot.microsoft.com/chats/8', status: 'complete' }, 'starship'],
+    [{ id: 109, url: 'https://www.meta.ai/prompt/9', status: 'complete' }, 'kyoto-autumn'],
   ];
   for (const [tab, themeId] of tabs) {
     const res = await applyThemeToTab(mock.chromeApi, tab, recipe, { themeId, validThemeIds: validIds });
@@ -784,7 +845,134 @@ test('controller sanitizes per-site theme preferences, builds safe Studio URLs, 
     'https://chat.mistral.ai': 'starship',
     'https://poe.com': 'kyoto-autumn',
     'https://www.kimi.com': 'cyber-neon',
+    'https://copilot.microsoft.com': 'starship',
+    'https://www.meta.ai': 'kyoto-autumn',
   });
+});
+
+test('controller sanitizes quickOverrides strictly, applies popup overrides immutably, and wires Zen into mounted tabs', async () => {
+  assert.deepEqual(DEFAULT_QUICK_OVERRIDES, { opacity: null, blur: null, zen: null, mascotOff: null });
+
+  // Non-objects, prototype pollution, inherited properties, NaN/Infinity, out-of-range, and wrong types fail closed.
+  assert.deepEqual(sanitizeQuickOverrides(null), DEFAULT_QUICK_OVERRIDES);
+  assert.deepEqual(sanitizeQuickOverrides([]), DEFAULT_QUICK_OVERRIDES);
+  assert.deepEqual(sanitizeQuickOverrides('bad'), DEFAULT_QUICK_OVERRIDES);
+  assert.deepEqual(sanitizeQuickOverrides(Object.create({ opacity: 0.5, blur: 10, zen: true, mascotOff: true })), DEFAULT_QUICK_OVERRIDES);
+
+  const polluted = JSON.parse(
+    '{"__proto__":{"polluted":true},"opacity":1.75,"blur":-4,"zen":"true","mascotOff":1,"extra":"evil"}'
+  );
+  const sanitizedPolluted = sanitizeQuickOverrides(polluted);
+  assert.deepEqual(sanitizedPolluted, { opacity: 1, blur: 0, zen: null, mascotOff: null });
+  assert.equal(({}).polluted, undefined);
+  assert.equal(Object.hasOwn(sanitizedPolluted, 'extra'), false);
+
+  assert.deepEqual(sanitizeQuickOverrides({ opacity: -0.5, blur: 99, zen: true, mascotOff: false }), {
+    opacity: 0,
+    blur: 24,
+    zen: true,
+    mascotOff: false,
+  });
+  assert.deepEqual(sanitizeQuickOverrides({ opacity: NaN, blur: Infinity, zen: null, mascotOff: true }), {
+    opacity: null,
+    blur: null,
+    zen: null,
+    mascotOff: true,
+  });
+  assert.deepEqual(sanitizeQuickOverrides({ opacity: 0, blur: 0 }), {
+    opacity: 0,
+    blur: 0,
+    zen: null,
+    mascotOff: null,
+  });
+  assert.equal(hasActiveQuickOverrides(DEFAULT_QUICK_OVERRIDES), false);
+  assert.equal(countActiveQuickOverrides({ opacity: 0, blur: 0, zen: true, mascotOff: true }), 4);
+  assert.equal(hasActiveQuickOverrides({ opacity: 0, blur: null, zen: null, mascotOff: null }), true);
+
+  // applyPopupOverrides is strictly immutable and overrides per-role surface opacity/blur cleanly.
+  const source = normalizeRecipe({
+    basePreset: 'qq-chibi',
+    mode: 'auto',
+    surface: {
+      opacity: 0.92,
+      blur: 14,
+      user: { opacity: 0.96, blur: 10 },
+      assistant: { opacity: 0.88, blur: 16 },
+      composer: { opacity: 0.94, blur: 18 },
+    },
+    backdrop: { ambient: 'aurora', effect: 'starlight', forceEffect: true },
+    typingFx: { effect: 'sparkles', intensity: 0.8 },
+    ornaments: { tail: 'imessage', innerFx: 'corner-frost', cornerCharm: 'sakura-blossom', composerTop: 'persona-ears' },
+    mascot: { enabled: true },
+  }, { strict: true });
+  const snapshot = structuredClone(source);
+
+  assert.equal(applyPopupOverrides(source, { modeOverride: 'auto', quickOverrides: DEFAULT_QUICK_OVERRIDES }), source);
+
+  const overridden = applyPopupOverrides(source, {
+    modeOverride: 'light',
+    quickOverrides: { opacity: 0.55, blur: 20, zen: true, mascotOff: true },
+  });
+  assert.deepEqual(source, snapshot, 'Source recipe must never be mutated');
+  assert.equal(overridden.mode, 'light');
+  assert.equal(overridden.surface.opacity, 0.55);
+  assert.equal(overridden.surface.blur, 20);
+  assert.equal(overridden.surface.user.opacity, undefined);
+  assert.equal(overridden.surface.user.blur, undefined);
+  assert.equal(overridden.surface.assistant.opacity, undefined);
+  assert.equal(overridden.surface.composer.blur, undefined);
+  assert.equal(overridden.backdrop.effect, 'none');
+  assert.equal(overridden.backdrop.ambient, 'none');
+  assert.equal(overridden.backdrop.forceEffect, false);
+  assert.equal(overridden.typingFx.effect, 'none');
+  assert.deepEqual(overridden.ornaments, {
+    tail: 'none',
+    innerFx: 'none',
+    cornerCharm: 'none',
+    composerTop: 'none',
+  });
+  assert.equal(overridden.mascot.enabled, false);
+  // Output must remain 100% strict schema-valid.
+  assert.doesNotThrow(() => normalizeRecipe(overridden, { strict: true }));
+
+  // Persistence & live mounting via applyThemeToTab (including Copilot & Meta AI tabs).
+  const mock = createMockChrome();
+  assert.deepEqual((await loadState(mock.chromeApi)).quickOverrides, DEFAULT_QUICK_OVERRIDES);
+
+  await saveState(mock.chromeApi, {
+    quickOverrides: { opacity: 0.42, blur: 18, zen: true, mascotOff: true },
+  });
+  assert.deepEqual((await loadState(mock.chromeApi)).quickOverrides, {
+    opacity: 0.42,
+    blur: 18,
+    zen: true,
+    mascotOff: true,
+  });
+
+  const copilotTab = { id: 88, url: 'https://copilot.microsoft.com/chats/fine-tune', status: 'complete' };
+  const applied = await applyThemeToTab(mock.chromeApi, copilotTab, source, {
+    themeId: 'qq-chibi',
+    modeOverride: 'dark',
+    quickOverrides: { opacity: 0.42, blur: 18, zen: true, mascotOff: true },
+  });
+  assert.equal(applied.ok, true);
+  const mountedHandle = mock.worldFor(88).__AGENT_BUBBLES__;
+  assert.equal(mountedHandle.getRecipe().mode, 'dark');
+  assert.equal(mountedHandle.getRecipe().surface.opacity, 0.42);
+  assert.equal(mountedHandle.getRecipe().surface.blur, 18);
+  assert.equal(mountedHandle.getRecipe().mascot.enabled, false);
+  assert.equal(mountedHandle.isZen(), true);
+
+  // Resetting overrides restores Zen off and natural recipe values.
+  const resetApplied = await applyThemeToTab(mock.chromeApi, copilotTab, source, {
+    themeId: 'qq-chibi',
+    modeOverride: 'auto',
+    quickOverrides: DEFAULT_QUICK_OVERRIDES,
+  });
+  assert.equal(resetApplied.ok, true);
+  assert.equal(mock.worldFor(88).__AGENT_BUBBLES__.isZen(), false);
+  assert.equal(mock.worldFor(88).__AGENT_BUBBLES__.getRecipe().mascot.enabled, true);
+  assert.equal(mock.worldFor(88).__AGENT_BUBBLES__.getRecipe().surface.opacity, 0.92);
 });
 
 test('copyTextWithFallback uses navigator.clipboard first, falls back to execCommand without inline styles, and handles failure cleanly', async () => {

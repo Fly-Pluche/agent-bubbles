@@ -307,12 +307,14 @@ test('controller works via Firefox globalThis.browser and strictly sanitizes per
 
     const recipe = normalizeRecipe({ basePreset: 'imessage' }, { strict: true });
 
-    // Apply different themes across ChatGPT, Claude, Grok, and Qwen via globalThis.browser.
+    // Apply different themes across ChatGPT, Claude, Grok, Qwen, Copilot, and Meta AI via globalThis.browser.
     const matrix = [
       [{ id: 21, url: 'https://chatgpt.com/c/1', status: 'complete' }, 'imessage'],
       [{ id: 22, url: 'https://claude.ai/chat/2', status: 'complete' }, 'kyoto-autumn'],
       [{ id: 23, url: 'https://grok.com/chat/3', status: 'complete' }, 'starship'],
       [{ id: 24, url: 'https://chat.qwen.ai/c/4', status: 'complete' }, 'whale-fall'],
+      [{ id: 25, url: 'https://copilot.microsoft.com/chats/5', status: 'complete' }, 'tokyo-rain'],
+      [{ id: 26, url: 'https://www.meta.ai/prompt/6', status: 'complete' }, 'firefly-forest'],
     ];
     for (const [siteTab, themeId] of matrix) {
       const applied = await applyThemeToTab(undefined, siteTab, recipe, {
@@ -329,6 +331,8 @@ test('controller works via Firefox globalThis.browser and strictly sanitizes per
       '"https://evil.example":"imessage","http://grok.com":"starship",' +
       '"https://chatgpt.com":"imessage","https://claude.ai":"kyoto-autumn",' +
       '"https://grok.com":"starship","https://chat.qwen.ai":"whale-fall",' +
+      '"https://copilot.microsoft.com":"tokyo-rain","https://www.meta.ai":"firefly-forest",' +
+      '"https://meta.ai":"starship","https://microsoft.com":"starship",' +
       '"https://gemini.google.com":"not-a-real-theme","https://chat.deepseek.com":"../evil"}'
     );
     for (let i = 0; i < 300; i++) {
@@ -348,6 +352,8 @@ test('controller works via Firefox globalThis.browser and strictly sanitizes per
       'https://claude.ai': 'kyoto-autumn',
       'https://grok.com': 'starship',
       'https://chat.qwen.ai': 'whale-fall',
+      'https://copilot.microsoft.com': 'tokyo-rain',
+      'https://www.meta.ai': 'firefly-forest',
     });
     assert.ok(Object.keys(loaded.siteThemes).length <= MAX_SITE_THEMES);
     assert.equal(({}).polluted, undefined);
@@ -368,7 +374,7 @@ test('controller works via Firefox globalThis.browser and strictly sanitizes per
     );
     assert.deepEqual(saved.siteThemes, loaded.siteThemes);
     assert.equal(sanitizeSiteThemes(null, catalogIds) && Object.keys(sanitizeSiteThemes(null, catalogIds)).length, 0);
-    assert.equal(SUPPORTED_ORIGINS.length, 10);
+    assert.equal(SUPPORTED_ORIGINS.length, 12);
 
     // Removing theme from Claude cleans CSS while preserving Claude's remembered preference.
     const removed = await removeThemeFromTab(undefined, matrix[1][0]);
@@ -414,6 +420,8 @@ test('built Firefox MV3 popup pre-selects per-site themes without auto-injecting
     chatgpt: { id: 102, url: 'https://chatgpt.com/c/demo', status: 'complete' },
     grok: { id: 103, url: 'https://grok.com/chat/demo', status: 'complete' },
     perplexity: { id: 104, url: 'https://www.perplexity.ai/search/demo', status: 'complete' },
+    copilot: { id: 105, url: 'https://copilot.microsoft.com/chats/demo', status: 'complete' },
+    metaAi: { id: 106, url: 'https://www.meta.ai/prompt/demo', status: 'complete' },
   };
   const activeTab = hostMap[hostKey] || hostMap.claude;
   const store = {
@@ -422,11 +430,14 @@ test('built Firefox MV3 popup pre-selects per-site themes without auto-injecting
       selectedThemeId: 'cyber-neon',
       pinnedThemes: [],
       modeOverride: 'auto',
+      quickOverrides: { opacity: null, blur: null, zen: null, mascotOff: null },
       appliedTabs: {},
       siteThemes: {
         'https://chatgpt.com': 'imessage',
         'https://claude.ai': 'kyoto-autumn',
         'https://grok.com': 'starship',
+        'https://copilot.microsoft.com': 'tokyo-rain',
+        'https://www.meta.ai': 'firefly-forest',
         'https://evil.example': 'starship',
       },
     },
@@ -659,6 +670,30 @@ test('built Firefox MV3 popup pre-selects per-site themes without auto-injecting
       return { ok: true };
     })()`);
     assert.equal(perpRes.ok, true);
+    assert.deepEqual(errors, []);
+  }
+
+  // Part D: Cold-start init() on Copilot and Meta AI verifies per-site pre-selection without auto-injecting.
+  for (const [hostParam, expectedTheme, expectedHint] of [
+    ['copilot', 'tokyo-rain', 'Last used on Copilot'],
+    ['metaAi', 'firefly-forest', 'Last used on Meta AI'],
+  ]) {
+    const { evaluate, waitFor, errors } = await openTestPage(
+      t,
+      `http://127.0.0.1:${port}/popup/test-boot.html?host=${hostParam}&lang=en`,
+      { monitor: true }
+    );
+    await waitFor('document.getElementById("site-theme-hint") && !document.getElementById("site-theme-hint").hidden');
+
+    const hostRes = await evaluate(`(() => {
+      const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+      check(document.querySelector('.theme-item[aria-checked="true"]')?.dataset.themeId === ${JSON.stringify(expectedTheme)}, 'Expected ' + ${JSON.stringify(expectedTheme)});
+      check(document.getElementById('site-theme-hint').textContent === ${JSON.stringify(expectedHint)}, 'Hint mismatch: ' + document.getElementById('site-theme-hint').textContent);
+      check(globalThis.__TEST_TELEMETRY__.mountCalls.length === 0, 'Must never auto-inject on ' + ${JSON.stringify(hostParam)});
+      check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'Popup overflow on ' + ${JSON.stringify(hostParam)});
+      return { ok: true };
+    })()`);
+    assert.equal(hostRes.ok, true);
     assert.deepEqual(errors, []);
   }
 });

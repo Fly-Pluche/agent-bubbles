@@ -9,6 +9,8 @@ export const SUPPORTED_ORIGINS = Object.freeze([
   'https://chat.mistral.ai',
   'https://poe.com',
   'https://www.kimi.com',
+  'https://copilot.microsoft.com',
+  'https://www.meta.ai',
 ]);
 
 export const HOST_LABELS = Object.freeze({
@@ -22,9 +24,17 @@ export const HOST_LABELS = Object.freeze({
   'https://chat.mistral.ai': 'Mistral',
   'https://poe.com': 'Poe',
   'https://www.kimi.com': 'Kimi',
+  'https://copilot.microsoft.com': 'Copilot',
+  'https://www.meta.ai': 'Meta AI',
 });
 
 export const VALID_MODES = Object.freeze(['auto', 'dark', 'light']);
+export const DEFAULT_QUICK_OVERRIDES = Object.freeze({
+  opacity: null,
+  blur: null,
+  zen: null,
+  mascotOff: null,
+});
 export const RUNTIME_CSS_FILE = 'runtime/theme.css';
 export const RUNTIME_JS_FILE = 'runtime/runtime.js';
 export const STORAGE_KEY = 'agentBubblesExtensionState';
@@ -155,6 +165,37 @@ export function sanitizeModeOverride(mode) {
   return VALID_MODES.includes(mode) ? mode : 'auto';
 }
 
+export function sanitizeQuickOverrides(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...DEFAULT_QUICK_OVERRIDES };
+  }
+  let opacity = null;
+  if (Object.hasOwn(raw, 'opacity') && typeof raw.opacity === 'number' && Number.isFinite(raw.opacity)) {
+    opacity = Math.round(Math.max(0, Math.min(1, raw.opacity)) * 100) / 100;
+  }
+  let blur = null;
+  if (Object.hasOwn(raw, 'blur') && typeof raw.blur === 'number' && Number.isFinite(raw.blur)) {
+    blur = Math.round(Math.max(0, Math.min(24, raw.blur)));
+  }
+  const zen = Object.hasOwn(raw, 'zen') && typeof raw.zen === 'boolean' ? raw.zen : null;
+  const mascotOff = Object.hasOwn(raw, 'mascotOff') && typeof raw.mascotOff === 'boolean' ? raw.mascotOff : null;
+  return { opacity, blur, zen, mascotOff };
+}
+
+export function countActiveQuickOverrides(overrides) {
+  const clean = sanitizeQuickOverrides(overrides);
+  let count = 0;
+  if (clean.opacity !== null) count++;
+  if (clean.blur !== null) count++;
+  if (clean.zen === true) count++;
+  if (clean.mascotOff === true) count++;
+  return count;
+}
+
+export function hasActiveQuickOverrides(overrides) {
+  return countActiveQuickOverrides(overrides) > 0;
+}
+
 export function applyModeOverride(recipe, modeOverride = 'auto') {
   if (!recipe || typeof recipe !== 'object' || Array.isArray(recipe)) return recipe;
   const mode = sanitizeModeOverride(modeOverride);
@@ -162,6 +203,70 @@ export function applyModeOverride(recipe, modeOverride = 'auto') {
     return { ...recipe, mode };
   }
   return recipe;
+}
+
+export function applyPopupOverrides(recipe, { modeOverride = 'auto', quickOverrides = null } = {}) {
+  if (!recipe || typeof recipe !== 'object' || Array.isArray(recipe)) return recipe;
+  const mode = sanitizeModeOverride(modeOverride);
+  const overrides = sanitizeQuickOverrides(quickOverrides);
+  const hasMode = mode === 'dark' || mode === 'light';
+  const hasSurface = overrides.opacity !== null || overrides.blur !== null;
+  const hasZen = overrides.zen === true;
+  const hasMascotOff = overrides.mascotOff === true;
+
+  if (!hasMode && !hasSurface && !hasZen && !hasMascotOff) {
+    return recipe;
+  }
+
+  const next = { ...recipe };
+  if (hasMode) {
+    next.mode = mode;
+  }
+  if (hasSurface) {
+    const baseSurface = recipe.surface && typeof recipe.surface === 'object' && !Array.isArray(recipe.surface)
+      ? recipe.surface
+      : {};
+    const nextSurface = { ...baseSurface };
+    if (overrides.opacity !== null) nextSurface.opacity = overrides.opacity;
+    if (overrides.blur !== null) nextSurface.blur = overrides.blur;
+    for (const role of ['user', 'assistant', 'composer']) {
+      const baseRole = baseSurface[role];
+      if (baseRole && typeof baseRole === 'object' && !Array.isArray(baseRole)) {
+        const nextRole = { ...baseRole };
+        if (overrides.opacity !== null) delete nextRole.opacity;
+        if (overrides.blur !== null) delete nextRole.blur;
+        nextSurface[role] = nextRole;
+      }
+    }
+    next.surface = nextSurface;
+  }
+  if (hasZen) {
+    const baseBackdrop = recipe.backdrop && typeof recipe.backdrop === 'object' && !Array.isArray(recipe.backdrop)
+      ? recipe.backdrop
+      : {};
+    const baseTypingFx = recipe.typingFx && typeof recipe.typingFx === 'object' && !Array.isArray(recipe.typingFx)
+      ? recipe.typingFx
+      : {};
+    const baseOrnaments = recipe.ornaments && typeof recipe.ornaments === 'object' && !Array.isArray(recipe.ornaments)
+      ? recipe.ornaments
+      : {};
+    next.backdrop = { ...baseBackdrop, ambient: 'none', effect: 'none', forceEffect: false };
+    next.typingFx = { ...baseTypingFx, effect: 'none' };
+    next.ornaments = {
+      ...baseOrnaments,
+      tail: 'none',
+      innerFx: 'none',
+      cornerCharm: 'none',
+      composerTop: 'none',
+    };
+  }
+  if (hasMascotOff) {
+    const baseMascot = recipe.mascot && typeof recipe.mascot === 'object' && !Array.isArray(recipe.mascot)
+      ? recipe.mascot
+      : {};
+    next.mascot = { ...baseMascot, enabled: false };
+  }
+  return next;
 }
 
 export function classifyTabUrl(rawUrl) {
@@ -207,7 +312,7 @@ function probePageRuntime() {
 }
 
 // Executed inside the target tab's top-frame ISOLATED world; must stay self-contained.
-function mountPageRecipe(recipe) {
+function mountPageRecipe(recipe, options) {
   if (typeof globalThis.__AB_EXT_MOUNT__ !== 'function') {
     return { ok: false, missingMount: true, active: Boolean(window.__AGENT_BUBBLES__) };
   }
@@ -215,6 +320,10 @@ function mountPageRecipe(recipe) {
   if (!mounted) {
     try {
       window.__AGENT_BUBBLES__?.destroy?.();
+    } catch {}
+  } else if (typeof window.__AGENT_BUBBLES__?.setZen === 'function') {
+    try {
+      window.__AGENT_BUBBLES__.setZen(Boolean(options?.zen));
     } catch {}
   }
   return { ok: mounted, missingMount: false, active: Boolean(window.__AGENT_BUBBLES__) };
@@ -249,6 +358,7 @@ export async function loadState(chromeApi = resolveExtensionApi(), options = {})
     pinnedThemes: [],
     modeOverride: 'auto',
     siteThemes: {},
+    quickOverrides: { ...DEFAULT_QUICK_OVERRIDES },
   };
   if (!chromeApi?.storage?.local?.get) return defaults;
   try {
@@ -267,6 +377,7 @@ export async function loadState(chromeApi = resolveExtensionApi(), options = {})
       pinnedThemes: sanitizePinnedThemes(saved.pinnedThemes),
       modeOverride: sanitizeModeOverride(saved.modeOverride),
       siteThemes: sanitizeSiteThemes(saved.siteThemes, validThemeIds),
+      quickOverrides: sanitizeQuickOverrides(saved.quickOverrides),
     };
   } catch {
     return defaults;
@@ -291,6 +402,7 @@ export async function saveState(chromeApi = resolveExtensionApi(), patch = {}, o
     pinnedThemes: sanitizePinnedThemes(patch.pinnedThemes ?? current.pinnedThemes),
     modeOverride: sanitizeModeOverride(patch.modeOverride ?? current.modeOverride),
     siteThemes: sanitizeSiteThemes(patch.siteThemes ?? current.siteThemes, validThemeIds),
+    quickOverrides: sanitizeQuickOverrides(patch.quickOverrides ?? current.quickOverrides),
   };
   if (chromeApi?.storage?.local?.set) {
     try {
@@ -408,12 +520,16 @@ export async function applyThemeToTab(chromeApi = resolveExtensionApi(), tab, re
     });
     cssInserted = true;
 
-    const effectiveRecipe = applyModeOverride(recipe, meta.modeOverride);
+    const sanitizedQuick = sanitizeQuickOverrides(meta.quickOverrides);
+    const effectiveRecipe = applyPopupOverrides(recipe, {
+      modeOverride: meta.modeOverride,
+      quickOverrides: sanitizedQuick,
+    });
     const mountResults = await chromeApi.scripting.executeScript({
       target: { tabId: tab.id },
       world: 'ISOLATED',
       func: mountPageRecipe,
-      args: [effectiveRecipe],
+      args: [effectiveRecipe, { zen: sanitizedQuick.zen === true }],
     });
     const outcome = mountResults?.[0]?.result;
 

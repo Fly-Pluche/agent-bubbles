@@ -417,7 +417,33 @@ test('built extension popup updates live mini-chat preview across themes & modes
     check(luma(lightSnap.assistantBg) > luma(darkSnap.assistantBg) + 80, 'Light mode assistant bubble must be significantly brighter than dark mode');
     check(luma(lightSnap.composerBg) > luma(darkSnap.composerBg) + 80, 'Light mode composer pill must be significantly brighter than dark mode');
 
-    // 3. Copy #r= Link via navigator.clipboard.writeText and verify round-trip payload preserves modeOverride=light.
+    // 3. Fine-Tune overrides live-update mini-chat preview AND flow into Copy #r= Link.
+    document.getElementById('finetune-toggle-btn').click();
+    await tick();
+    const ftPanel = document.getElementById('finetune-panel');
+    const ftOpacity = document.getElementById('finetune-opacity');
+    const ftBlur = document.getElementById('finetune-blur');
+    const ftMascot = document.getElementById('finetune-mascot-off');
+    const ftReset = document.getElementById('finetune-reset');
+    check(ftPanel.hidden === false, 'Fine-tune panel should open');
+    check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'Popup overflow with Fine-tune panel open');
+
+    const beforeFineTuneBg = getComputedStyle(previewUser).backgroundColor;
+    ftOpacity.value = '40';
+    ftOpacity.dispatchEvent(new Event('input', { bubbles: true }));
+    ftBlur.value = '20';
+    ftBlur.dispatchEvent(new Event('input', { bubbles: true }));
+    ftMascot.click();
+    await tick();
+
+    const afterFineTuneBg = getComputedStyle(previewUser).backgroundColor;
+    const afterFineTuneBlur = getComputedStyle(previewUser).backdropFilter;
+    check(afterFineTuneBg !== beforeFineTuneBg, 'Bubble opacity override must live-update mini preview background');
+    check(miniPreview.style.getPropertyValue('--preview-surface-opacity') === '0.4', 'Mini preview opacity CSS var should be 0.4');
+    check(miniPreview.style.getPropertyValue('--preview-surface-blur') === '20px' && afterFineTuneBlur.includes('blur(20px)'), 'Mini preview glass blur should reflect 20px, got ' + afterFineTuneBlur);
+    check(document.getElementById('hero-companion').hidden === true, 'Hide companion toggle must immediately hide hero mascot');
+
+    // Copy #r= Link via navigator.clipboard.writeText and verify round-trip payload preserves modeOverride=light + quickOverrides.
     const copiedTexts = [];
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -433,6 +459,15 @@ test('built extension popup updates live mini-chat preview across themes & modes
     check(copiedTexts.length === 1, 'Expected clipboard.writeText to be called once');
     check(copiedTexts[0].startsWith(${JSON.stringify(`${STUDIO_BASE_URL}#r=v1.`)}), 'Copied link should start with Studio #r=v1., got ' + copiedTexts[0]);
     check(copyBtn.dataset.copied === 'true', 'Copy button should reflect copied confirmation state');
+
+    // Reset Fine-Tune overrides and verify mini-chat preview & hero companion restore cleanly.
+    ftReset.click();
+    await tick();
+    check(document.getElementById('hero-companion').hidden === false, 'Reset should restore hero companion');
+    check(miniPreview.style.getPropertyValue('--preview-surface-blur') === '16px', 'Reset should restore tokyo-rain natural 16px blur');
+    document.getElementById('finetune-toggle-btn').click();
+    await tick();
+    check(ftPanel.hidden === true, 'Fine-tune toggle should collapse panel');
 
     // 4. Copy #r= Link fallback via document.execCommand("copy") when navigator.clipboard.writeText rejects.
     Object.defineProperty(navigator, 'clipboard', {
@@ -531,9 +566,12 @@ test('built extension popup updates live mini-chat preview across themes & modes
   assert.equal(result.ok, true);
   assert.deepEqual(errors, []);
 
-  // Verify the URL copied from the popup with Quick Mode = light decodes back cleanly with mode === 'light'.
+  // Verify the URL copied from the popup with Quick Mode = light + Fine-Tune overrides decodes back cleanly.
   const decodedCopied = await parseRecipeOrShareInput(result.copiedUrl);
   assert.equal(decodedCopied.source, 'share');
   assert.equal(decodedCopied.recipe.surface.palette, 'tokyo-rain');
   assert.equal(decodedCopied.recipe.mode, 'light');
+  assert.equal(decodedCopied.recipe.surface.opacity, 0.4);
+  assert.equal(decodedCopied.recipe.surface.blur, 20);
+  assert.equal(decodedCopied.recipe.mascot.enabled, false);
 });

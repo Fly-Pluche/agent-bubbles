@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/playground/setup.css">
   <link rel="stylesheet" href="/playground/share-card.css">
   <link rel="stylesheet" href="/playground/ai-theme.css">
+  <link rel="stylesheet" href="/playground/quick-edit.css">
 </head>
 <body>
   <aside id="fallback" hidden><h1>Agent Bubbles Studio</h1><p>Run <code>npm run preview</code> in your local checkout and open the address printed in the terminal.</p><p id="load-error"></p></aside>
@@ -112,17 +113,19 @@
             <label class="active-model"><span data-i18n="activeModel">Active model</span> <select id="active-model"></select></label>
             <label class="active-model"><span data-i18n="previewStatus">Preview status</span> <select id="preview-status"></select></label>
             <button type="button" id="toggle-zen" aria-pressed="false" data-i18n="zenMode">Zen mode</button>
+            <button type="button" id="compare-before" aria-pressed="false" disabled data-i18n="compareBefore">Hold to compare</button>
           </header>
+          <div id="quick-edit-mount"></div>
           <div id="chat" class="chat">
-            <div class="transcript" id="transcript">
+            <div class="transcript" id="transcript" tabindex="0">
               <div data-ab-role="user" data-i18n="sampleUser1">Can we give this conversation a little more character?</div>
               <article data-ab-role="assistant" data-ab-turn-persona="gemini" data-ab-badge-host="true">
                 <p data-i18n="sampleAssistant1">Try a different material for the bubbles, then add a little motion when you type. Every part of the conversation follows the same recipe.</p>
-                <pre tabindex="0"><code>engine.<b>setSurface</b>({ opacity: <em>0.65</em> })
-engine.<b>setTypingFx</b>({ effect: <em>'sparkles'</em> })</code></pre>
+                <pre tabindex="0"><code><span id="sample-surface">engine.<b>setSurface</b>({ <span id="sample-role"></span>opacity: <em id="sample-opacity"></em>, blur: <em id="sample-blur"></em><span id="sample-end"></span> })</span>
+engine.<b>setTypingFx</b>({ effect: <em id="sample-typing"></em> })</code></pre>
               </article>
-              <div id="progress" class="progress-turn" data-ab-turn-persona="claude" data-ab-badge-host="false" data-i18n="sampleProgress">Checking the preview…</div>
-              <article data-ab-role="assistant" data-ab-turn-persona="claude" data-ab-badge-host="true" data-ab-live-turn="true">
+              <div id="progress" class="progress-turn" data-ab-badge-host="false"></div>
+              <article data-ab-role="assistant" data-ab-badge-host="true" data-ab-live-turn="true">
                 <p data-i18n="sampleAssistant2">Here are two details you can try.</p>
                 <table><caption class="sr" data-i18n="tableCaption">Preview interactions</caption><thead><tr><th data-i18n="tableCol1">Try this</th><th data-i18n="tableCol2">Watch for</th></tr></thead>
                   <tbody><tr><td data-i18n="tableRow1A">Type a message</td><td data-i18n="tableRow1B">Particles at the rim or caret</td></tr><tr><td data-i18n="tableRow2A">Switch the model</td><td data-i18n="tableRow2B">A new composer companion</td></tr></tbody></table>

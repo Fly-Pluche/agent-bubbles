@@ -715,6 +715,6 @@ test('preview mini bubbles keep text opaque and maintain >= 4.5:1 WCAG contrast 
 test('Studio scrollable pre regions are keyboard focusable without making aria-hidden sample focusable', async () => {
   const html = await readFile(new URL('../playground/index.html', import.meta.url), 'utf8');
   assert.match(html, /<pre id="json" tabindex="0"><\/pre>/);
-  assert.match(html, /<pre tabindex="0"><code>engine\./);
+  assert.match(html, /<pre tabindex="0"><code><span id="sample-surface">engine\./);
   assert.doesNotMatch(html, /<pre id="color-sample"[^>]*tabindex=/);
 });

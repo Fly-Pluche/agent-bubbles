@@ -12,6 +12,7 @@ import { shareLinkFor } from './share-link.mjs';
 import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
 import { getHost } from '../src/adapters/hosts.mjs';
 import { I18N } from './i18n.mjs';
+import { mountQuickEdit } from './quick-edit.mjs';
 
 const isOnlineStudio = document.documentElement.dataset.studioMode === 'online';
 const $ = id => document.getElementById(id);
@@ -273,6 +274,7 @@ function loadSavedForTarget(target, recordEdit = true) {
 }
 
 function applyPatch(patch) {
+  endCompare();
   const origin = recipeOrigins.get(patch.recipe || recipe);
   engine.applyRecipe(patch);
   recipe = draft.recipe = engine.getRecipe();
@@ -294,8 +296,57 @@ function rememberEdit(before) {
 function updateHistoryButtons() {
   const changed = pendingUndoBase !== null && !sameValues(pendingUndoBase, recipe);
   $('undo-recipe').disabled = !changed && !draft.undo.length;
+  compareButton.disabled = $('undo-recipe').disabled;
   $('redo-recipe').disabled = changed || !draft.redo.length;
 }
+
+// Only the preview engine borrows the previous snapshot. Exports, editor controls
+// and the host's undo/redo stacks continue to point at the current draft.
+const compareButton = $('compare-before');
+let comparing = false;
+function startCompare() {
+  if (comparing || compareButton.disabled) return;
+  flushGesture();
+  const previous = draft.undo.at(-1);
+  if (!previous) return;
+  comparing = true;
+  compareButton.setAttribute('aria-pressed', 'true');
+  $('preview').dataset.comparing = '';
+  engine.refresh(previewState, { recipe: previous });
+  syncSample(previous);
+}
+function endCompare() {
+  if (!comparing) return;
+  comparing = false;
+  compareButton.setAttribute('aria-pressed', 'false');
+  delete $('preview').dataset.comparing;
+  engine.refresh(previewState, { recipe });
+  syncSample(recipe);
+}
+compareButton.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || comparing) return;
+  if (event.isTrusted) compareButton.setPointerCapture(event.pointerId);
+  startCompare();
+});
+compareButton.addEventListener('keydown', event => {
+  if (event.key !== ' ' && event.key !== 'Enter') return;
+  event.preventDefault();
+  if (!event.repeat) startCompare();
+});
+compareButton.addEventListener('keyup', event => {
+  if (event.key === ' ' || event.key === 'Enter') endCompare();
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) {
+  compareButton.addEventListener(type, endCompare);
+}
+window.addEventListener('blur', endCompare);
+document.addEventListener('visibilitychange', endCompare);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && comparing) {
+    event.preventDefault();
+    endCompare();
+  }
+});
 
 function flushGesture() {
   if (pendingUndoBase === null) return;
@@ -521,11 +572,11 @@ control(composerPanel, 'customColor', 'surface.composer.accent', 'color', {
   get: r => r.surface.composer.accent ?? r.surface.accent,
   visible: r => r.surface.composer.colorSource === 'custom',
 });
-range(composerPanel, 'surfaceOpacity', 'surface.composer.opacity', {
+range(composerPanel, 'opacity', 'surface.composer.opacity', {
   get: r => r.surface.composer.opacity ?? r.surface.opacity,
   format: percent,
 });
-range(composerPanel, 'glassBlur', 'surface.composer.blur', {
+range(composerPanel, 'blur', 'surface.composer.blur', {
   get: r => r.surface.composer.blur ?? r.surface.blur,
   max: 24, step: 1, format: px,
 });
@@ -816,6 +867,8 @@ function applyLocale() {
   $('refresh-host-status').setAttribute('aria-label', t.refreshHost);
   $('refresh-host-status').title = t.refreshHost;
   fillSelect($('preview-status'), states);
+  compareButton.title = dict().compareHint;
+  $('chat').dataset.comparisonLabel = dict().comparing;
   $('reset').title = t.resetTitle;
   for (const [id, label] of [['undo-recipe', t.undoRecipe], ['redo-recipe', t.redoRecipe]]) {
     $(id).title = label;
@@ -851,6 +904,7 @@ function applyLocale() {
   ruleMatch.placeholder = t.labels.keywordsPlaceholder;
   add.textContent = t.labels.addModelRuleBtn;
   modelSignature = '';
+  quickEdit?.setLang(lang);
   refresh();
 }
 for (const radio of document.querySelectorAll('[name=lang]')) {
@@ -869,7 +923,21 @@ function hasInlineImage(value) {
   if (typeof value === 'string') return /^data:image\//i.test(value);
   return value && typeof value === 'object' && Object.values(value).some(hasInlineImage);
 }
+function syncSample(current, role = quickEdit.activeRole()) {
+  const base = current.surface;
+  // Keep displaying a reply override after the quick-edit panel closes.
+  if (!role && (base.assistant.opacity != null || base.assistant.blur != null)) role = 'assistant';
+  const local = base[role];
+  $('sample-role').textContent = role ? role + ': { ' : '';
+  $('sample-end').textContent = role ? ' }' : '';
+  $('sample-opacity').textContent = String(local?.opacity ?? base.opacity);
+  $('sample-blur').textContent = String(local?.blur ?? base.blur);
+  $('sample-typing').textContent = "'" + current.typingFx.effect + "'";
+  $('progress').textContent = dict().sampleProgress + ' · ' + human($('chat').dataset.abStatus);
+}
+
 function refresh() {
+  endCompare();
   updateHistoryButtons();
   const size = $('recipe-size');
   size.hidden = !hasInlineImage(recipe);
@@ -896,6 +964,8 @@ function refresh() {
   syncModels();
   $('preview-status').value = previewState.status;
   engine.refresh(previewState);
+  // Earlier turns keep their model. The live turn follows the effective preview state.
+  syncSample(recipe);
   wallpaper.hidden = !wallpaperShown(recipe);
   for (const field of controls) {
     field.row.hidden = field.visible ? !field.visible(recipe) : false;
@@ -908,6 +978,7 @@ function refresh() {
       if (field.format) field.output.value = field.format(value);
     }
   }
+  quickEdit?.sync();
   refreshCommands();
   if ($('recipe-source').open) $('json').textContent = JSON.stringify(recipe, null, 2);
 }
@@ -1394,6 +1465,19 @@ $('uninstall-live')?.addEventListener('click', async () => {
     btn.textContent = dict().uninstallLive;
     refreshHostStatus();
   }
+});
+
+const quickEdit = mountQuickEdit({
+  mount: $('quick-edit-mount'),
+  preview: $('preview'),
+  chat: $('chat'),
+  getRecipe: () => recipe,
+  commit,
+  flushGesture,
+  finishGesture: control => { if (control === pendingControl) flushGesture(); },
+  getLang: () => lang,
+  compareButton,
+  onActiveChange: role => syncSample(recipe, role),
 });
 
 applyLocale();

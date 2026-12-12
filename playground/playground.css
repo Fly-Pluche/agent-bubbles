@@ -58,9 +58,7 @@ h2 { font-size: 1.14rem; letter-spacing: -.035em; line-height: 1.2 }
 .my-theme-item:has(.my-theme-del) .my-theme-card { border-top-right-radius: 0; border-bottom-right-radius: 0 }
 .mobile-nav { display: none }
 #custom { font-size: .71rem; font-weight: 700; border-radius: 4px; padding: 1px 6px; color: var(--active); background: var(--tint) }
-.preset-strip { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 7px }
-.preset { display: flex; align-items: center; gap: 9px; padding: 9px 10px; font-size: .81rem; text-align: left; line-height: 1.15 }
-.preset[aria-pressed=true], .model-choice[aria-pressed=true] { border-color: var(--active); background: var(--tint); box-shadow: inset 0 0 0 1px var(--active) }
+.model-choice[aria-pressed=true] { border-color: var(--active); background: var(--tint); box-shadow: inset 0 0 0 1px var(--active) }
 .swatch { position: relative; display: block; width: 40px; height: 30px; flex: none; border-radius: 6px; background: var(--ground); border: 1px solid #28233d19; overflow: hidden }
 .swatch::before, .swatch::after { content: ""; position: absolute; width: 19px; height: 8px; border: 1px var(--stroke,solid) var(--edge); border-radius: var(--curve,5px 5px 2px 5px); background: var(--swatch); top: 4px; right: 4px }
 .swatch::after { top: 15px; left: 4px; width: 23px; background: var(--reply); border-radius: var(--curve,5px 5px 5px 2px) }
@@ -102,18 +100,21 @@ input[type=checkbox] { justify-self: end; width: 16px; height: 16px }
 .model-choice img { width: 28px; height: 30px; object-fit: contain; flex: none }
 .asset-state { display: flex; gap: 6px; align-items: center; font-size: .78rem; color: var(--muted) }
 .asset-state select { width: auto; margin-left: auto }
-.window { position: sticky; top: 12px; overflow: hidden }
+.window { position: sticky; top: 12px; overflow: hidden; overflow-anchor: none }
 .window-bar h2 { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap }
 .chat-icon { width: 16px; height: 13px; border: 1.7px solid currentColor; border-radius: 5px 5px 5px 1px }
 .active-model { display: flex; align-items: center; gap: 8px; font-size: .77rem; color: var(--muted) }
 .active-model select { width: auto; max-width: 140px }
-.chat { isolation: isolate; position: relative; background: var(--canvas); padding: 20px clamp(18px,4vw,46px) 17px; font-size: .91rem }
+.chat { --chat-pad-x: clamp(18px,4vw,46px); isolation: isolate; position: relative; background: var(--canvas); padding: 20px var(--chat-pad-x) 17px; font-size: .91rem }
 .transcript { display: grid; position: relative; z-index: 1; gap: 13px; line-height: 1.46 }
 .transcript article, .transcript > div { min-width: 0 }
 .chat pre, .command-box, #json { font: .83rem/1.55 "IBM Plex Mono", ui-monospace, monospace }
-.chat pre { margin: 8px 0 0; padding: 9px 12px; color: #f3f1ff; background: #302d45; border-radius: 7px; overflow: auto }
+#chat pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; padding: 9px 12px; color: #f3f1ff; background: #302d45; border-radius: 7px; overflow: auto }
 code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
 .chat pre b { color: #c3bcff; font-weight: 550 }
+#chat[data-material-reference] .progress-turn:not([data-ab-role]) {
+  justify-self: start; background: var(--paper); border-radius: 4px; box-shadow: 0 0 0 3px var(--paper);
+}
 .chat pre em { color: #a9e6c9; font-style: normal }
 .progress-turn:not([data-ab-role]) { color: var(--muted); font-size: .79rem }
 .chat table { width: 100%; border-collapse: collapse; margin-top: 6px; text-align: left; font-size: .8rem }
@@ -130,21 +131,18 @@ code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
 #json { max-height: 260px; overflow: auto; padding: 10px; background: var(--wash); border-radius: 7px }
 @media (max-width: 950px) {
   .shell, #fallback { width: calc(100% - 32px) }
-  .preset { display: grid; gap: 4px; justify-items: center; text-align: center; padding: 6px 3px }
   .workbench { grid-template-columns: minmax(230px,.55fr) minmax(0,1fr); gap: 12px }
 }
 @media (max-width: 700px) {
   .shell, #fallback { width: calc(100% - 24px) }
   .heading { align-items: flex-start; flex-direction: column; gap: 12px; margin-block: 21px 16px }
-  .preset-strip { display: flex; overflow-x: auto; padding: 3px }
-  .preset { flex: 1 0 73px }
   .workbench { display: flex; flex-direction: column }
   .mobile-nav { display: flex; position: sticky; top: 0; z-index: 6; gap: 16px; margin-top: 9px; border-bottom: 1px solid var(--line); background: var(--page) }
   .mobile-nav a { padding-block: 9px; font-size: .83rem; color: var(--active); font-weight: 620; text-decoration: none }
   #inspector, #preview, #install-title { scroll-margin-top: 45px }
   .inspector, .window { width: 100% }
   .window { position: static; order: -1 }
-  .chat { padding-inline: 20px }
+  .chat { --chat-pad-x: 20px }
   .command-box { align-items: flex-start; flex-direction: column }
   .active-model { flex-wrap: wrap; justify-content: flex-end }
   .active-model select { max-width: 104px }
@@ -155,6 +153,14 @@ code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
 
 .window-bar { flex-wrap: wrap; gap: 8px }
 .window-bar h2 { margin-right: auto }
+#compare-before { flex: none; padding: 6px 9px; font-size: .78rem; touch-action: none; user-select: none; -webkit-touch-callout: none }
+#compare-before[aria-pressed=true] { color: var(--active); background: var(--tint); border-color: var(--active) }
+.window[data-comparing] .chat::before {
+  content: attr(data-comparison-label);
+  position: absolute; z-index: 4; top: 6px; left: 10px;
+  pointer-events: none; padding: 3px 9px; border-radius: 6px;
+  background: var(--ink); color: var(--paper); font-size: .75rem; font-weight: 650;
+}
 .host-probe, .port-field { display: inline-flex; align-items: center; gap: 4px; font-size: .78rem }
 #target-port { width: 6ch; box-sizing: content-box; padding: 5px; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); background: var(--paper) }
 #host-status { background: var(--tint); padding: 4px 7px; border-radius: 10px }
@@ -204,3 +210,16 @@ code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
   .studio-links { width: 100%; justify-content: space-between; margin-inline-end: 0 }
   .mast-controls { width: 100%; justify-content: space-between }
 }
+
+/* Keep the sample legible without a dark rectangle dominating light themes. */
+#chat[data-ab-mode="light"] pre {
+  color: #24273e;
+  background: rgb(246 248 255 / 92%);
+  box-shadow: inset 0 0 0 1px rgb(38 44 82 / 15%);
+}
+.chat[data-ab-mode="light"] pre b { color: #5037a2 }
+.chat[data-ab-mode="light"] pre em { color: #006655 }
+.chat[data-ab-mode="light"] [data-ab-badge] > img {
+  filter: drop-shadow(0 1px 1px rgb(44 42 84 / 52%)) drop-shadow(0 2px 4px rgb(46 37 81 / 20%));
+}
+.chat [data-ab-badge="composer"][data-ab-placement="top-right"] { right: 44px }

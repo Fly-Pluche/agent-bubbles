@@ -91,7 +91,30 @@ export const I18N = {
     myThemesTitle: 'Current & My Themes',
     currentHostTheme: host => `Current · ${host}`,
     savedThemeSub: (preset, opacity, fx) => `${preset} · ${Math.round(opacity * 100)}% · ${fx}`,
-    myThemesEmpty: 'No saved custom themes yet. Click "Save theme" or "Apply" to keep your mix here.',
+    myThemesEmpty: 'No saved custom themes yet. Click "Save theme" or "Apply" — or import a .ab-pack.json pack.',
+    myThemesEmptyOnline: 'No saved themes in this browser yet. Import a .ab-pack.json pack to load custom themes here.',
+    exportPack: 'Export pack',
+    exportPackTitle: 'Download all saved My Themes as a portable .ab-pack.json collection',
+    exportPackEmptyTitle: 'Save or import at least one theme to export a .ab-pack.json pack',
+    exportPackEmpty: 'No saved custom themes to export yet.',
+    exportedPack: count => `Exported ${count} ${count === 1 ? 'theme' : 'themes'} to agent-bubbles-themes.ab-pack.json.`,
+    exportedPackWarn: (count, stripped, skipped) => {
+      const notes = [];
+      if (stripped) notes.push(`${stripped} oversized image set(s) stripped`);
+      if (skipped) notes.push(`${skipped} invalid/oversized item(s) omitted`);
+      return `Exported ${count} ${count === 1 ? 'theme' : 'themes'} (${notes.join(', ')}).`;
+    },
+    importPack: 'Import pack',
+    importPackTitle: 'Import a .ab-pack.json theme collection (up to 50 themes, <= 512 KiB)',
+    importedPack: (count, name) => `Imported ${count} ${count === 1 ? 'theme' : 'themes'} from ${name}.`,
+    importedPackDetails: (imported, duplicates, rejected) => {
+      const extras = [];
+      if (duplicates) extras.push(`${duplicates} duplicate(s) skipped`);
+      if (rejected) extras.push(`${rejected} invalid rejected`);
+      return `Imported ${imported} ${imported === 1 ? 'theme' : 'themes'} (${extras.join(', ')}).`;
+    },
+    importedPackAllDup: duplicates => `All ${duplicates} ${duplicates === 1 ? 'theme is' : 'themes are'} already in My Themes (0 new imported).`,
+    importPackFailed: msg => `Theme pack import failed. ${msg}`,
     loadedHistoryTheme: name => `Switched to saved theme: ${name}`,
     deleteSavedTitle: 'Remove from history',
     customBadge: 'Custom',
@@ -262,12 +285,20 @@ export const I18N = {
     installTabsLabel: 'Install and export formats',
     tabCli: 'Desktop CLI',
     tabEmbed: 'Web Embed (ESM / CSS)',
+    tabBadge: 'README Badge',
     tabJson: 'Recipe JSON',
     embedHint: 'Drop this zero-dependency ESM + CSS snippet into any web chat app to render your designed theme.',
     copyEmbed: 'Copy embed',
     copyJson: 'Copy JSON',
     embedCopied: 'Web embed snippet copied.',
     embedCopyFallback: 'Web Embed snippet selected. Use your keyboard to copy it.',
+    copyReadmeBadge: 'Copy README badge',
+    copyReadmeBadgeTitle: 'Copy a Shields.io GitHub README badge linking directly to this live theme',
+    badgeHint: 'Paste this Markdown badge into your GitHub README or PR so anyone can preview your theme live in Online Studio.',
+    badgePreview: 'Preview',
+    badgeCopied: 'GitHub README badge Markdown copied.',
+    badgeCopyFallback: 'README badge Markdown selected below. Use your keyboard to copy it.',
+    badgeFailed: 'Could not generate README badge for this recipe.',
   },
   zh: {
     pageTitle: '客制化工作台 · Agent Bubbles',
@@ -351,7 +382,30 @@ export const I18N = {
     myThemesTitle: '当前与我的主题',
     currentHostTheme: host => `当前 · ${host}`,
     savedThemeSub: (preset, opacity, fx) => `${preset} · ${Math.round(opacity * 100)}% · ${fx}`,
-    myThemesEmpty: '暂无已保存的自定义主题，点击上方「保存当前主题」或「一键应用」后会自动记录在这里。',
+    myThemesEmpty: '暂无已保存的自定义主题，点击「保存当前主题」「一键应用」或导入 .ab-pack.json 合集。',
+    myThemesEmptyOnline: '当前浏览器暂无已保存的主题，可点击「导入合集」加载 .ab-pack.json 主题包。',
+    exportPack: '导出合集',
+    exportPackTitle: '将「我的主题」中的全部自定义主题导出为便携的 .ab-pack.json 合集文件',
+    exportPackEmptyTitle: '请先保存或导入至少 1 套主题，再导出 .ab-pack.json 合集',
+    exportPackEmpty: '暂无可导出的已保存自定义主题。',
+    exportedPack: count => `已导出 ${count} 套主题至 agent-bubbles-themes.ab-pack.json。`,
+    exportedPackWarn: (count, stripped, skipped) => {
+      const notes = [];
+      if (stripped) notes.push(`已清理 ${stripped} 项超大内联图片`);
+      if (skipped) notes.push(`已略过 ${skipped} 项无效或超限条目`);
+      return `已导出 ${count} 套主题（${notes.join('，')}）。`;
+    },
+    importPack: '导入合集',
+    importPackTitle: '导入 .ab-pack.json 主题合集文件（最多 50 套，≤ 512 KiB）',
+    importedPack: (count, name) => `已从 ${name} 导入 ${count} 套主题。`,
+    importedPackDetails: (imported, duplicates, rejected) => {
+      const extras = [];
+      if (duplicates) extras.push(`跳过 ${duplicates} 项重复`);
+      if (rejected) extras.push(`拦截 ${rejected} 项无效配方`);
+      return `已导入 ${imported} 套主题（${extras.join('，')}）。`;
+    },
+    importedPackAllDup: duplicates => `合集中的 ${duplicates} 套主题均已存在于「我的主题」中（新增 0 套）。`,
+    importPackFailed: msg => `主题合集导入失败：${msg}`,
     loadedHistoryTheme: name => `已切换到我的主题：${name}`,
     deleteSavedTitle: '移除此历史记录',
     customBadge: '已自定义',
@@ -522,11 +576,19 @@ export const I18N = {
     installTabsLabel: '安装与导出格式',
     tabCli: '桌面端 CLI',
     tabEmbed: 'Web 嵌入 (ESM / CSS)',
+    tabBadge: 'README 徽章',
     tabJson: '配方 JSON',
     embedHint: '将下方零依赖 ESM + CSS 片段粘贴到任意 Web 聊天应用，即可直接渲染当前设计的主题。',
     copyEmbed: '复制嵌入代码',
     copyJson: '复制 JSON',
     embedCopied: '已复制 Web 嵌入代码。',
     embedCopyFallback: '已选中 Web 嵌入代码，请使用键盘快捷键复制。',
+    copyReadmeBadge: '复制 README 徽章',
+    copyReadmeBadgeTitle: '复制 Shields.io GitHub README 徽章 Markdown，点击直达在线试玩当前主题',
+    badgeHint: '将下方 Markdown 徽章粘贴到 GitHub README 或 PR 中，访客点击即可在在线工作台实时预览当前主题。',
+    badgePreview: '预览',
+    badgeCopied: '已复制 GitHub README 徽章 Markdown。',
+    badgeCopyFallback: '已选中下方 README 徽章 Markdown，请使用键盘快捷键复制。',
+    badgeFailed: '无法为当前配方生成 README 徽章。',
   },
 };

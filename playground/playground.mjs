@@ -13,7 +13,25 @@ import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
 import { getHost } from '../src/adapters/hosts.mjs';
 import { I18N } from './i18n.mjs';
 import { mountQuickEdit } from './quick-edit.mjs';
-import { mountCommandPalette, isApplePlatform, buildNativeExportPaletteItems, buildMixerPaletteItems, buildImportIdePaletteItems } from './command-palette.mjs';
+import {
+  mountCommandPalette,
+  isApplePlatform,
+  buildNativeExportPaletteItems,
+  buildMixerPaletteItems,
+  buildImportIdePaletteItems,
+  buildShortcutsPaletteItems,
+  buildReadmeBadgePaletteItems,
+} from './command-palette.mjs';
+import {
+  mountShortcutsHelp,
+  serializeThemePack,
+  parseThemePack,
+  buildReadmeBadgeMarkdown,
+  resolveReadmeBadgeMeta,
+  recipeSignature,
+  MAX_THEME_PACK_BYTES,
+  MAX_THEME_PACK_ITEMS,
+} from './shortcuts-help.mjs';
 import {
   evaluateRecipeContrast,
   fixRecipeContrast,
@@ -153,16 +171,10 @@ if (isOnlineStudio) {
   const platform = navigator.userAgentData?.platform || navigator.platform;
   studioInfo.platform = /mac/i.test(platform) ? 'darwin' : /win/i.test(platform) ? 'win32' : 'linux';
 }
-function recipeSignature(value) {
-  const json = JSON.stringify(value);
-  let hash = 2166136261;
-  for (let i = 0; i < json.length; i++) hash = Math.imul(hash ^ json.charCodeAt(i), 16777619);
-  return (hash >>> 0).toString(16).padStart(8, '0');
-}
 let themeHistory = (() => {
   try {
     const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-    return Array.isArray(raw) ? raw.filter(item => item?.recipe).slice(0, 8) : [];
+    return Array.isArray(raw) ? raw.filter(item => item?.recipe).slice(0, MAX_THEME_PACK_ITEMS) : [];
   } catch { return []; }
 })();
 function persistHistory() {
@@ -189,10 +201,35 @@ function recordThemeHistory(target, savedRecipe) {
   const stamp = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   const name = `${hostLabel(target)} · ${stamp}`;
   themeHistory = [
-    { id: String(Date.now()), target, name, sig, recipe: structuredClone(savedRecipe) },
+    { id: String(Date.now()), target, name, savedAt: now.toISOString(), sig, recipe: structuredClone(savedRecipe) },
     ...themeHistory.filter(item => item.sig !== sig || !sameValues(item.recipe, savedRecipe)),
-  ].slice(0, 8);
+  ].slice(0, MAX_THEME_PACK_ITEMS);
   persistHistory();
+}
+function collectMyThemeEntries() {
+  const entries = [];
+  const target = activeTarget();
+  const hostSaved = studioInfo.savedRecipes?.[target];
+  const normalizedHost = hostSaved && normalizeRecipe(hostSaved, { strict: false });
+  if (normalizedHost) {
+    entries.push({
+      id: `host-${target}`,
+      name: dict().currentHostTheme(hostLabel(target)),
+      savedAt: new Date().toISOString(),
+      recipe: normalizedHost,
+    });
+  }
+  for (const entry of themeHistory) {
+    if (!entry?.recipe) continue;
+    if (normalizedHost && sameValues(normalizedHost, entry.recipe)) continue;
+    entries.push({
+      id: entry.id,
+      name: entry.name,
+      savedAt: entry.savedAt,
+      recipe: entry.recipe,
+    });
+  }
+  return entries;
 }
 function swatchNodeFor(id, fallbackPreset = id) {
   const palette = swatchColors(id, fallbackPreset);
@@ -250,10 +287,18 @@ function renderMyThemes() {
     items.push(wrap);
   }
   if (!items.length) {
-    strip.replaceChildren(el('span', dict().myThemesEmpty, 'my-theme-empty'));
+    strip.replaceChildren(el('span', isOnlineStudio ? dict().myThemesEmptyOnline : dict().myThemesEmpty, 'my-theme-empty'));
   } else {
     strip.replaceChildren(...items);
   }
+  const exportBtn = $('export-pack');
+  if (exportBtn) {
+    const hasExportable = items.length > 0;
+    exportBtn.disabled = !hasExportable;
+    exportBtn.title = hasExportable ? dict().exportPackTitle : dict().exportPackEmptyTitle;
+  }
+  const importBtn = $('import-pack');
+  if (importBtn) importBtn.title = dict().importPackTitle;
 }
 const fileRequests = new Map();
 const svgCache = new Map();
@@ -899,6 +944,8 @@ function applyLocale() {
   if ($('open-mixer')) $('open-mixer').title = t.mixAndDiffTitle;
   if ($('open-import-ide')) $('open-import-ide').title = t.importIdeTitle;
   if ($('surprise-remix')) $('surprise-remix').title = t.surpriseTitle;
+  if ($('copy-readme-badge')) $('copy-readme-badge').title = t.copyReadmeBadgeTitle;
+  if ($('copy-badge-code')) $('copy-badge-code').title = t.copyReadmeBadgeTitle;
   if ($('install-tabs')) $('install-tabs').setAttribute('aria-label', t.installTabsLabel);
   if ($('color-format-tabs')) $('color-format-tabs').setAttribute('aria-label', t.colorFormatsLabel);
   if (colorDialog?.open && colorExporter) renderPalette();
@@ -927,6 +974,7 @@ function applyLocale() {
   modelSignature = '';
   quickEdit?.setLang(lang);
   commandPalette?.setLang(lang);
+  shortcutsHelp?.setLang(lang);
   activeMixer?.setLang(lang);
   activeImportIde?.setLang(lang);
   refresh();
@@ -1006,6 +1054,8 @@ function refresh() {
   updateContrastBadge();
   refreshCommands();
   if ($('embed-code')) $('embed-code').textContent = buildWebEmbedSnippet(recipe, { lang });
+  if ($('panel-badge') && !$('panel-badge').hidden) refreshReadmeBadge();
+  else syncBadgePreviewPill();
   if ($('recipe-source').open) $('json').textContent = JSON.stringify(recipe, null, 2);
 }
 const customPorts = new Map();
@@ -1634,6 +1684,7 @@ $('save-recipe')?.addEventListener('click', async () => {
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
     rememberSavedRecipe(target, submittedDraft, submittedRecipe, data.recipePath);
+    recordThemeHistory(target, submittedRecipe);
     notify(dict().savedRecipeOk(hostLabel(target)));
     refresh();
   } catch (error) {
@@ -1745,8 +1796,153 @@ const installTabs = [...document.querySelectorAll('#install-tabs [role="tab"]')]
 const installPanels = {
   cli: $('panel-cli'),
   embed: $('panel-embed'),
+  badge: $('panel-badge'),
   json: $('panel-json'),
 };
+
+function resolveCurrentThemeBadgeInputs() {
+  const matched = themeCards.find(item => item.recipe && sameValues(item.recipe, recipe))?.mix;
+  const themeName = recipe.meta?.name
+    || (matched ? (lang === 'zh' ? matched.titleZh : matched.title) : human(recipe.basePreset));
+  const palette = swatchColors(matched?.id || recipe.basePreset, recipe.basePreset);
+  const accentHex = recipe.surface.colorSource === 'custom' && recipe.surface.accent
+    ? recipe.surface.accent
+    : (palette[2] || palette[1] || '#6355c4');
+  return { themeName, accentHex };
+}
+
+function syncBadgePreviewPill() {
+  const left = $('badge-preview-left');
+  const right = $('badge-preview-right');
+  if (!left || !right) return;
+  const meta = resolveReadmeBadgeMeta(resolveCurrentThemeBadgeInputs());
+  left.textContent = meta.label;
+  right.textContent = meta.message;
+  right.style.background = meta.hex;
+  right.style.color = meta.ink;
+}
+
+let badgeRequest = 0;
+async function generateCurrentBadgeMarkdown() {
+  const current = recipe;
+  const { themeName, accentHex } = resolveCurrentThemeBadgeInputs();
+  const { hash, omitted } = await encodeShareRecipe(current);
+  const shareUrl = shareLinkFor(hash, {
+    currentUrl: location.href,
+    online: isOnlineStudio,
+    shareBase: document.querySelector('meta[name="ab-share-base"]')?.content,
+  });
+  const markdown = buildReadmeBadgeMarkdown({ themeName, shareUrl, accentHex });
+  return { current, markdown, omitted };
+}
+
+async function refreshReadmeBadge() {
+  syncBadgePreviewPill();
+  const codeNode = $('badge-code');
+  if (!codeNode) return;
+  const ticket = ++badgeRequest;
+  const current = recipe;
+  try {
+    const { markdown } = await generateCurrentBadgeMarkdown();
+    if (ticket !== badgeRequest || recipe !== current) return;
+    codeNode.textContent = markdown;
+  } catch {
+    if (ticket === badgeRequest && recipe === current) codeNode.textContent = '';
+  }
+}
+
+async function copyReadmeBadge(triggerBtn = null) {
+  const ticket = ++badgeRequest;
+  const current = recipe;
+  const stillCurrent = () => ticket === badgeRequest && recipe === current;
+  try {
+    const { markdown, omitted } = await generateCurrentBadgeMarkdown();
+    if (!stillCurrent()) return;
+    if ($('badge-code')) $('badge-code').textContent = markdown;
+    syncBadgePreviewPill();
+    try {
+      await navigator.clipboard.writeText(markdown);
+      if (!stillCurrent()) return;
+      if (triggerBtn) {
+        triggerBtn.textContent = dict().copied;
+        setTimeout(() => { triggerBtn.textContent = dict().copyReadmeBadge; }, 1300);
+      }
+      shareNotice(dict().badgeCopied, omitted);
+    } catch {
+      if (!stillCurrent()) return;
+      setInstallTab('badge');
+      const code = $('badge-code');
+      if (code) {
+        code.textContent = markdown;
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        code.scrollIntoView({ block: 'nearest' });
+      }
+      shareNotice(dict().badgeCopyFallback, omitted);
+    }
+  } catch {
+    if (stillCurrent()) notify(dict().badgeFailed, 'warning');
+  }
+}
+
+$('copy-readme-badge')?.addEventListener('click', event => copyReadmeBadge(event.currentTarget));
+$('copy-badge-code')?.addEventListener('click', event => copyReadmeBadge(event.currentTarget));
+
+$('export-pack')?.addEventListener('click', () => {
+  const entries = collectMyThemeEntries();
+  if (!entries.length) {
+    notify(dict().exportPackEmpty, 'warning');
+    return;
+  }
+  const result = serializeThemePack(entries);
+  if (!result.pack.items.length) {
+    notify(dict().exportPackEmpty, 'warning');
+    return;
+  }
+  downloadText(result.json, 'agent-bubbles-themes.ab-pack.json', 'application/json; charset=utf-8');
+  if (result.strippedMediaCount || result.skippedCount) {
+    notify(dict().exportedPackWarn(result.pack.items.length, result.strippedMediaCount, result.skippedCount), 'warning');
+  } else {
+    notify(dict().exportedPack(result.pack.items.length), 'success');
+  }
+});
+
+$('import-pack')?.addEventListener('click', () => $('pack-file')?.click());
+$('pack-file')?.addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+  try {
+    if (file.size > MAX_THEME_PACK_BYTES) {
+      notify(dict().importPackFailed(`File (${(file.size / 1024).toFixed(1)} KiB) exceeds 512 KiB limit.`), 'warning');
+      return;
+    }
+    const text = await file.text();
+    const parsed = parseThemePack(text, { existing: themeHistory });
+    if (!parsed.ok) {
+      notify(dict().importPackFailed(parsed.error), 'warning');
+      return;
+    }
+    themeHistory = parsed.merged;
+    persistHistory();
+    renderMyThemes();
+    if (parsed.importedCount === 0 && parsed.duplicateCount > 0) {
+      notify(dict().importedPackAllDup(parsed.duplicateCount));
+    } else if (parsed.duplicateCount || parsed.rejectedCount) {
+      notify(
+        dict().importedPackDetails(parsed.importedCount, parsed.duplicateCount, parsed.rejectedCount),
+        parsed.rejectedCount ? 'warning' : 'success',
+      );
+    } else {
+      notify(dict().importedPack(parsed.importedCount, file.name), 'success');
+    }
+  } catch (error) {
+    notify(dict().importPackFailed(error.message), 'warning');
+  }
+});
 
 function setInstallTab(tabName, focusTab = false) {
   for (const tab of installTabs) {
@@ -1760,6 +1956,8 @@ function setInstallTab(tabName, focusTab = false) {
   }
   if (tabName === 'embed' && $('embed-code')) {
     $('embed-code').textContent = buildWebEmbedSnippet(recipe, { lang });
+  } else if (tabName === 'badge') {
+    refreshReadmeBadge();
   } else if (tabName === 'json' && $('recipe-source')) {
     $('recipe-source').open = true;
     $('json').textContent = JSON.stringify(recipe, null, 2);
@@ -1933,6 +2131,10 @@ function buildStudioPaletteItems() {
       keywords: ['embed', 'code', 'esm', 'css', 'sdk', 'web', 'snippet', 'copy', '嵌入', '代码', '复制'],
       run: () => copyEmbedFromPalette(),
     },
+    ...buildReadmeBadgePaletteItems({
+      lang,
+      onCopy: () => copyReadmeBadge(),
+    }),
     ...buildNativeExportPaletteItems({
       lang,
       onSelect: format => openColorExport(format),
@@ -1940,6 +2142,10 @@ function buildStudioPaletteItems() {
     ...buildImportIdePaletteItems({
       lang,
       onOpen: () => openImportIde(),
+    }),
+    ...buildShortcutsPaletteItems({
+      lang,
+      onOpen: () => shortcutsHelp.open(),
     }),
     {
       id: 'action-export-json',
@@ -2017,6 +2223,18 @@ const commandPalette = mountCommandPalette({
   trigger: $('cmdk-trigger'),
   getLang: () => lang,
   getItems: buildStudioPaletteItems,
+});
+
+const shortcutsHelp = mountShortcutsHelp({
+  trigger: $('open-shortcuts'),
+  getLang: () => lang,
+  onOpenCommandPalette: () => commandPalette.open(),
+  onAction: action => {
+    if (action === 'mixer') openThemeMixer('blend');
+    else if (action === 'import-ide') openImportIde();
+    else if (action === 'export-colors') openColorExport();
+    else if (action === 'share-card') $('share-card-open')?.click();
+  },
 });
 
 applyLocale();

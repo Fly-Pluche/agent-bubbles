@@ -81,6 +81,16 @@ const ICON_PATHS = {
     'M12 6v6',
     'M9 17h6',
   ],
+  keyboard: [
+    'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z',
+    'M7 10h1m3 0h1m3 0h1m-9 3h1m3 0h4m3 0h1m-8 3h6',
+  ],
+  badge: [
+    'M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8Z',
+    'M11 6v12',
+    'M7 12h1.5',
+    'M14 12h3',
+  ],
 };
 
 export const NATIVE_EXPORT_SHORTCUTS = Object.freeze([
@@ -253,6 +263,74 @@ export function buildImportIdePaletteItems({ lang = 'en', onOpen } = {}) {
     badgeTone: 'muted',
     keepFocusAfter: true,
     run: () => onOpen?.(),
+  }));
+}
+
+export const SHORTCUTS_PALETTE_SHORTCUTS = Object.freeze([
+  {
+    id: 'action-shortcuts-help',
+    icon: 'keyboard',
+    shortcut: '?',
+    titleEn: 'Keyboard shortcuts',
+    titleZh: '快捷键一览',
+    subEn: 'View all Studio keyboard shortcuts, compare keys & quick-edit triggers',
+    subZh: '查看工作台全部键盘快捷键、按住对比与气泡原地微调提示',
+    keywords: [
+      'shortcuts', 'keyboard', 'hotkeys', 'keybindings', 'cheat', 'cheatsheet', 'help', '?',
+      '快捷键', '快捷键一览', '键盘', '速查表', '帮助',
+    ],
+  },
+]);
+
+/**
+ * Build Command Palette quick action that launches Studio's `?` Keyboard Shortcuts modal.
+ */
+export function buildShortcutsPaletteItems({ lang = 'en', onOpen } = {}) {
+  const zh = lang === 'zh';
+  return SHORTCUTS_PALETTE_SHORTCUTS.map(entry => ({
+    id: entry.id,
+    group: 'actions',
+    icon: entry.icon,
+    title: zh ? entry.titleZh : entry.titleEn,
+    subtitle: zh ? entry.subZh : entry.subEn,
+    keywords: entry.keywords,
+    shortcut: entry.shortcut,
+    keepFocusAfter: true,
+    run: () => onOpen?.(),
+  }));
+}
+
+export const README_BADGE_PALETTE_SHORTCUTS = Object.freeze([
+  {
+    id: 'action-copy-readme-badge',
+    icon: 'badge',
+    badge: 'MD',
+    titleEn: 'Copy GitHub README Badge (Markdown)',
+    titleZh: '复制 GitHub README 徽章 (Markdown)',
+    subEn: 'Shields.io badge + direct Online Studio #r=v1. interactive link',
+    subZh: '生成 Shields.io 徽章 + 在线工作台 #r=v1. 实时试玩链接',
+    keywords: [
+      'readme', 'badge', 'markdown', 'github', 'shields', 'md', 'pr', 'snippet',
+      '徽章', '自述', '标记', 'markdown',
+    ],
+  },
+]);
+
+/**
+ * Build Command Palette quick action that copies the GitHub README badge Markdown snippet.
+ */
+export function buildReadmeBadgePaletteItems({ lang = 'en', onCopy } = {}) {
+  const zh = lang === 'zh';
+  return README_BADGE_PALETTE_SHORTCUTS.map(entry => ({
+    id: entry.id,
+    group: 'actions',
+    icon: entry.icon,
+    title: zh ? entry.titleZh : entry.titleEn,
+    subtitle: zh ? entry.subZh : entry.subEn,
+    keywords: entry.keywords,
+    badge: entry.badge,
+    badgeTone: 'muted',
+    run: () => onCopy?.(),
   }));
 }
 

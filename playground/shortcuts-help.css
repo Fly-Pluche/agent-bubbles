@@ -1,0 +1,481 @@
+/* Keyboard Shortcuts Cheat Sheet Modal (`?`) — Apple / Linear / Raycast Craft */
+.ab-shortcuts-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid var(--line, #dcdde8);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--wash, #f1f2f8) 65%, var(--paper, #ffffff));
+  color: var(--muted, #606179);
+  cursor: pointer;
+  flex: none;
+  transition: border-color .14s ease, background-color .14s ease, color .14s ease;
+}
+
+.ab-shortcuts-trigger:hover {
+  color: var(--ink, #1f2033);
+  border-color: var(--active, #5545ae);
+  background: var(--paper, #ffffff);
+}
+
+.ab-shortcuts-trigger:focus-visible {
+  outline: 3px solid var(--active, #5545ae);
+  outline-offset: 2px;
+}
+
+.ab-shortcuts-trigger-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--line, #dcdde8) 92%, var(--ink, #1f2033) 8%);
+  border-bottom-width: 2px;
+  background: color-mix(in srgb, var(--wash, #f1f2f8) 85%, var(--paper, #ffffff));
+  color: var(--ink, #1f2033);
+  font: 680 12px/1 ui-monospace, "SF Mono", "IBM Plex Mono", monospace;
+}
+
+:root[data-ui-mode="dark"] .ab-shortcuts-trigger-kbd {
+  background: color-mix(in srgb, var(--wash, #323244) 88%, #0e101c);
+  border-color: color-mix(in srgb, var(--line, #454456) 88%, #ffffff 12%);
+}
+
+/* Modal dialog */
+#shortcuts-dialog {
+  --sh-panel: var(--paper, #ffffff);
+  --sh-wash: var(--wash, #f0f0f7);
+  --sh-tint: var(--tint, #eeecff);
+  --sh-line: var(--line, #dddee9);
+  --sh-ink: var(--ink, #25243b);
+  --sh-muted: var(--muted, #605f77);
+  --sh-accent: var(--active, #5545ae);
+  --sh-kbd-bg: color-mix(in srgb, var(--sh-wash) 78%, var(--sh-panel));
+  --sh-kbd-border: color-mix(in srgb, var(--sh-line) 88%, var(--sh-ink) 12%);
+  --sh-kbd-shadow: 0 1px 0 rgb(18 20 40 / 12%), inset 0 1px 0 rgb(255 255 255 / 72%);
+  --sh-backdrop: rgb(10 12 28 / 54%);
+  --sh-shadow: 0 28px 72px -12px rgb(10 12 30 / 32%), 0 8px 24px -6px rgb(10 12 30 / 15%), inset 0 1px 0 rgb(255 255 255 / 70%);
+
+  width: min(784px, calc(100vw - 24px));
+  max-width: calc(100vw - 16px);
+  max-height: min(90dvh, 800px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--sh-line);
+  border-radius: 18px;
+  background: var(--sh-panel);
+  color: var(--sh-ink);
+  box-shadow: var(--sh-shadow);
+  overflow: hidden;
+  font: 14px/1.46 "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", system-ui, sans-serif;
+}
+
+:root[data-ui-mode="light"] #shortcuts-dialog { color-scheme: light; }
+:root[data-ui-mode="dark"] #shortcuts-dialog {
+  color-scheme: dark;
+  --sh-kbd-bg: color-mix(in srgb, var(--sh-wash) 84%, #101220);
+  --sh-kbd-border: color-mix(in srgb, var(--sh-line) 84%, #ffffff 16%);
+  --sh-kbd-shadow: 0 1px 0 rgb(0 0 0 / 50%), inset 0 1px 0 rgb(255 255 255 / 8%);
+  --sh-backdrop: rgb(5 6 16 / 68%);
+  --sh-shadow: 0 32px 84px -10px rgb(0 0 0 / 66%), 0 8px 24px -6px rgb(0 0 0 / 44%), inset 0 1px 0 rgb(255 255 255 / 8%);
+}
+
+#shortcuts-dialog:not([open]) { display: none; }
+#shortcuts-dialog::backdrop {
+  background: var(--sh-backdrop);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+#shortcuts-dialog [hidden] { display: none !important; }
+
+#shortcuts-dialog .ab-sh-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: min(90dvh, 800px);
+  min-width: 0;
+  animation: ab-sh-in .14s cubic-bezier(.16, 1, .3, 1);
+}
+
+@keyframes ab-sh-in {
+  from { opacity: 0; transform: translateY(-6px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Header */
+#shortcuts-dialog .ab-sh-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--sh-line);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sh-tint) 36%, var(--sh-panel)), var(--sh-panel));
+  flex: none;
+  min-width: 0;
+}
+
+#shortcuts-dialog .ab-sh-head-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+#shortcuts-dialog .ab-sh-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--sh-accent) 32%, var(--sh-line));
+  background: var(--sh-tint);
+  color: var(--sh-accent);
+  flex: none;
+}
+
+#shortcuts-dialog .ab-sh-header-icon {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#shortcuts-dialog .ab-sh-title-group {
+  min-width: 0;
+}
+
+#shortcuts-dialog .ab-sh-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 730;
+  letter-spacing: -.03em;
+  line-height: 1.24;
+  color: var(--sh-ink);
+}
+
+#shortcuts-dialog .ab-sh-subtitle {
+  margin: 3px 0 0;
+  font-size: .8rem;
+  color: var(--sh-muted);
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+
+#shortcuts-dialog .ab-sh-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  min-height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--sh-line);
+  background: var(--sh-wash);
+  color: var(--sh-ink);
+  font-size: .79rem;
+  font-weight: 630;
+  cursor: pointer;
+  transition: border-color .12s ease, background-color .12s ease;
+}
+
+#shortcuts-dialog .ab-sh-close:hover {
+  border-color: var(--sh-accent);
+  background: var(--sh-tint);
+}
+
+/* Body */
+#shortcuts-dialog .ab-sh-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 16px 20px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sh-line) transparent;
+}
+
+#shortcuts-dialog .ab-sh-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+#shortcuts-dialog .ab-sh-section {
+  min-width: 0;
+  border: 1px solid var(--sh-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sh-wash) 44%, var(--sh-panel));
+  padding: 12px 14px;
+}
+
+#shortcuts-dialog .ab-sh-cat-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 9px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--sh-line) 75%, transparent);
+  font-size: .72rem;
+  font-weight: 740;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--sh-muted);
+}
+
+#shortcuts-dialog .ab-sh-cat-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sh-accent);
+  flex: none;
+}
+
+#shortcuts-dialog .ab-sh-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+#shortcuts-dialog .ab-sh-list-wide {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+#shortcuts-dialog .ab-sh-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 5px 4px;
+  border-radius: 9px;
+}
+
+#shortcuts-dialog .ab-sh-row + .ab-sh-row {
+  border-top: 1px solid color-mix(in srgb, var(--sh-line) 50%, transparent);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  padding-top: 9px;
+}
+
+#shortcuts-dialog .ab-sh-list-wide .ab-sh-row,
+#shortcuts-dialog .ab-sh-list-wide .ab-sh-row + .ab-sh-row {
+  border-top: 0;
+  padding: 0;
+  border-radius: 10px;
+}
+
+#shortcuts-dialog .ab-sh-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--sh-line) 85%, transparent);
+  background: var(--sh-panel);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .12s ease, background-color .12s ease, transform .12s ease;
+}
+
+#shortcuts-dialog .ab-sh-action-row:hover {
+  border-color: var(--sh-accent);
+  background: color-mix(in srgb, var(--sh-tint) 60%, var(--sh-panel));
+}
+
+#shortcuts-dialog .ab-sh-row-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+#shortcuts-dialog .ab-sh-row-label {
+  font-size: .83rem;
+  font-weight: 650;
+  color: var(--sh-ink);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+#shortcuts-dialog .ab-sh-row-desc {
+  font-size: .72rem;
+  color: var(--sh-muted);
+  line-height: 1.34;
+  overflow-wrap: anywhere;
+}
+
+/* Tactile keycaps */
+#shortcuts-dialog .ab-sh-keys {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: none;
+  max-width: 56%;
+}
+
+#shortcuts-dialog .ab-sh-chord {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+#shortcuts-dialog .ab-sh-key-sep {
+  font-size: .7rem;
+  color: var(--sh-muted);
+  opacity: .75;
+  padding-inline: 1px;
+}
+
+#shortcuts-dialog .ab-sh-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--sh-kbd-border);
+  border-bottom-width: 2px;
+  background: var(--sh-kbd-bg);
+  box-shadow: var(--sh-kbd-shadow);
+  color: var(--sh-ink);
+  font: 640 11px/1 ui-monospace, "SF Mono", "IBM Plex Mono", monospace;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+
+#shortcuts-dialog .ab-sh-kbd-subtle {
+  height: 20px;
+  font-size: 10.5px;
+  color: var(--sh-muted);
+}
+
+/* Footer */
+#shortcuts-dialog .ab-sh-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 20px;
+  border-top: 1px solid var(--sh-line);
+  background: color-mix(in srgb, var(--sh-wash) 58%, var(--sh-panel));
+  flex: none;
+  min-width: 0;
+}
+
+#shortcuts-dialog .ab-sh-tip {
+  margin: 0;
+  font-size: .76rem;
+  color: var(--sh-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#shortcuts-dialog .ab-sh-cmdk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--sh-accent) 42%, var(--sh-line));
+  background: var(--sh-tint);
+  color: var(--sh-accent);
+  font-size: .78rem;
+  font-weight: 660;
+  cursor: pointer;
+  flex: none;
+  transition: border-color .12s ease, background-color .12s ease;
+}
+
+#shortcuts-dialog .ab-sh-cmdk-btn:hover {
+  border-color: var(--sh-accent);
+  background: color-mix(in srgb, var(--sh-tint) 85%, var(--sh-accent) 15%);
+}
+
+@media (max-width: 640px) {
+  #shortcuts-dialog {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    border-radius: 15px;
+  }
+  #shortcuts-dialog .ab-sh-header {
+    padding: 13px 14px 11px;
+  }
+  #shortcuts-dialog .ab-sh-body {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  #shortcuts-dialog .ab-sh-grid,
+  #shortcuts-dialog .ab-sh-list-wide {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #shortcuts-dialog .ab-sh-section {
+    padding: 10px 12px;
+  }
+  #shortcuts-dialog .ab-sh-row,
+  #shortcuts-dialog .ab-sh-action-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px 10px;
+  }
+  #shortcuts-dialog .ab-sh-keys {
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+  #shortcuts-dialog .ab-sh-footer {
+    padding: 10px 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  #shortcuts-dialog .ab-sh-icon-badge {
+    display: none;
+  }
+  #shortcuts-dialog .ab-sh-close .ab-sh-kbd-subtle {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ab-shortcuts-trigger,
+  #shortcuts-dialog .ab-sh-shell,
+  #shortcuts-dialog .ab-sh-close,
+  #shortcuts-dialog .ab-sh-action-row,
+  #shortcuts-dialog .ab-sh-cmdk-btn {
+    animation: none;
+    transition: none;
+  }
+}

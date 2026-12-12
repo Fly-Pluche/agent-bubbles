@@ -46,8 +46,10 @@ h2 { font-size: 1.14rem; letter-spacing: -.035em; line-height: 1.2 }
 #notice { color: var(--active); font-size: .9rem; overflow-wrap: anywhere }
 #notice:not(:empty) { margin-block: 8px }
 .my-themes { margin-bottom: 14px }
-.my-themes .section-title, .presets .section-title { justify-content: flex-start; margin-bottom: 9px }
+.my-themes .section-title, .presets .section-title { justify-content: flex-start; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 9px }
 .my-themes h2, .presets h2 { font-size: .92rem }
+.my-themes-actions { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex-wrap: wrap }
+.my-themes-actions button { padding: 4px 10px; font-size: .76rem; line-height: 1.25 }
 .my-theme-strip { display: flex; flex-wrap: wrap; gap: 7px; align-items: stretch }
 .my-theme-empty { color: var(--muted); font-size: .8rem; padding: 6px 2px }
 .my-theme-item { display: inline-flex; align-items: stretch; border-radius: 8px }
@@ -470,11 +472,13 @@ code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
   letter-spacing: .03em;
 }
 #copy-embed,
+#copy-badge-code,
 #copy-json {
   padding: 4px 10px;
   font-size: .78rem;
 }
-#embed-code {
+#embed-code,
+#badge-code {
   margin: 0;
   padding: 12px 14px;
   max-height: 300px;
@@ -483,6 +487,54 @@ code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
   color: var(--ink);
   white-space: pre;
   tab-size: 2;
+}
+#badge-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.badge-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 8px 0 10px;
+}
+.badge-preview-label {
+  font-size: .76rem;
+  font-weight: 620;
+  color: var(--muted);
+}
+.ab-readme-badge-preview {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  border-radius: 3px;
+  overflow: hidden;
+  font: 600 11px/1.2 "DejaVu Sans", Verdana, "DM Sans", system-ui, sans-serif;
+  box-shadow: 0 1px 2px rgb(15 16 32 / 18%);
+}
+.ab-readme-badge-left {
+  padding: 4px 8px;
+  background: #555555;
+  color: #ffffff;
+  white-space: nowrap;
+}
+.ab-readme-badge-right {
+  padding: 4px 8px;
+  background: #6355c4;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#copy-readme-badge {
+  color: var(--active);
+  border-color: color-mix(in srgb, var(--active) 36%, var(--line));
+  background: color-mix(in srgb, var(--tint) 60%, var(--paper));
+}
+#copy-readme-badge:hover {
+  border-color: var(--active);
+  background: var(--tint);
 }
 .json-toolbar {
   display: flex;

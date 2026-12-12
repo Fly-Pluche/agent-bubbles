@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/playground/command-palette.css">
   <link rel="stylesheet" href="/playground/theme-mixer.css">
   <link rel="stylesheet" href="/playground/import-ide.css">
+  <link rel="stylesheet" href="/playground/shortcuts-help.css">
 </head>
 <body>
   <aside id="fallback" hidden><h1>Agent Bubbles Studio</h1><p>Run <code>npm run preview</code> in your local checkout and open the address printed in the terminal.</p><p id="load-error"></p></aside>
@@ -31,6 +32,9 @@
           <svg class="ab-cmdk-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <span class="ab-cmdk-trigger-label" data-i18n="commandPalette">Commands</span>
           <kbd class="ab-cmdk-kbd">⌘K</kbd>
+        </button>
+        <button type="button" id="open-shortcuts" class="ab-shortcuts-trigger" aria-haspopup="dialog" aria-label="Keyboard shortcuts" aria-keyshortcuts="?" title="Keyboard shortcuts (?)">
+          <kbd class="ab-shortcuts-trigger-kbd" aria-hidden="true">?</kbd>
         </button>
         <fieldset class="mode" aria-label="Language"><legend class="sr" data-i18n="langLegend">Language</legend>
           <label><input type="radio" name="lang" value="zh"><span>中文</span></label>
@@ -152,8 +156,16 @@
           <p id="color-notice" role="status" aria-live="polite"></p>
         </div>
       </dialog>
-      <section class="my-themes" id="my-themes" data-local-only aria-labelledby="my-themes-title">
-        <div class="section-title"><h2 id="my-themes-title" data-i18n="myThemesTitle">Current &amp; My Themes</h2><span id="custom" data-i18n="customBadge" hidden>Custom</span></div>
+      <section class="my-themes" id="my-themes" aria-labelledby="my-themes-title">
+        <div class="section-title">
+          <h2 id="my-themes-title" data-i18n="myThemesTitle">Current &amp; My Themes</h2>
+          <span id="custom" data-i18n="customBadge" hidden>Custom</span>
+          <div class="my-themes-actions">
+            <button type="button" id="export-pack" data-i18n="exportPack">Export pack</button>
+            <button type="button" id="import-pack" data-i18n="importPack">Import pack</button>
+            <input type="file" id="pack-file" accept=".ab-pack.json,.json,application/json" hidden>
+          </div>
+        </div>
         <div id="my-theme-strip" class="my-theme-strip"></div>
       </section>
       <section class="presets" aria-labelledby="featured-title">
@@ -214,11 +226,13 @@ engine.<b>setTypingFx</b>({ effect: <em id="sample-typing"></em> })</code></pre>
           </label>
           <button type="button" class="primary" data-apply-live data-local-only data-i18n="applyLive">Apply to Antigravity</button>
           <button type="button" id="uninstall-live" data-local-only data-i18n="uninstallLive">Uninstall</button>
+          <button type="button" id="copy-readme-badge" data-i18n="copyReadmeBadge">Copy README badge</button>
           <button type="button" data-export data-i18n="exportRecipeJson">Export recipe.json</button>
         </div></div>
         <div id="install-tabs" class="install-tabs" role="tablist" aria-label="Install and export formats">
           <button type="button" role="tab" id="tab-cli" aria-selected="true" aria-controls="panel-cli" data-install-tab="cli" data-i18n="tabCli">Desktop CLI</button>
           <button type="button" role="tab" id="tab-embed" aria-selected="false" aria-controls="panel-embed" tabindex="-1" data-install-tab="embed" data-i18n="tabEmbed">Web Embed (ESM / CSS)</button>
+          <button type="button" role="tab" id="tab-badge" aria-selected="false" aria-controls="panel-badge" tabindex="-1" data-install-tab="badge" data-i18n="tabBadge">README Badge</button>
           <button type="button" role="tab" id="tab-json" aria-selected="false" aria-controls="panel-json" tabindex="-1" data-install-tab="json" data-i18n="tabJson">Recipe JSON</button>
         </div>
         <div id="panel-cli" class="install-panel" role="tabpanel" aria-labelledby="tab-cli">
@@ -241,6 +255,23 @@ engine.<b>setTypingFx</b>({ effect: <em id="sample-typing"></em> })</code></pre>
               <button type="button" id="copy-embed" data-copy="embed-code" aria-describedby="embed-hint" data-i18n="copyEmbed">Copy embed</button>
             </div>
             <pre id="embed-code" tabindex="0"></pre>
+          </div>
+        </div>
+        <div id="panel-badge" class="install-panel" role="tabpanel" aria-labelledby="tab-badge" hidden>
+          <p id="badge-hint" data-i18n="badgeHint">Paste this Markdown badge into your GitHub README or PR so anyone can preview your theme live in Online Studio.</p>
+          <div class="badge-preview-row">
+            <span class="badge-preview-label" data-i18n="badgePreview">Preview</span>
+            <span id="badge-preview-pill" class="ab-readme-badge-preview" aria-live="polite">
+              <span id="badge-preview-left" class="ab-readme-badge-left">Agent Bubbles</span>
+              <span id="badge-preview-right" class="ab-readme-badge-right">QQ Chibi</span>
+            </span>
+          </div>
+          <div class="embed-box">
+            <div class="embed-box-bar">
+              <span class="embed-lang">Markdown · Shields.io</span>
+              <button type="button" id="copy-badge-code" data-i18n="copyReadmeBadge">Copy README badge</button>
+            </div>
+            <pre id="badge-code" tabindex="0"></pre>
           </div>
         </div>
         <div id="panel-json" class="install-panel" role="tabpanel" aria-labelledby="tab-json" hidden>

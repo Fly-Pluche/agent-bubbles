@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import * as mainSdk from 'agent-bubbles';
 import * as diffSubpath from 'agent-bubbles/diff';
 import * as diffCore from '../src/core/diff.mjs';
-import { SUPPORTED_ORIGINS } from '../extension/controller.mjs';
+import { HOST_LABELS, SUPPORTED_ORIGINS } from '../extension/controller.mjs';
 import { BUILTIN_PRESETS } from '../src/core/recipe.mjs';
 
 const cliPath = fileURLToPath(new URL('../bin/cli.mjs', import.meta.url));
@@ -93,11 +93,24 @@ test('public SDK (agent-bubbles) and subpath (agent-bubbles/diff) expose identic
   assert.match(dts, /'\.\/diff':\s*DiffSubpathModule;/);
 });
 
-test('bin/cli.mjs static fallback DEFAULT_WEB_SITES stays aligned with all 10 extension hosts', () => {
+test('bin/cli.mjs static fallback DEFAULT_WEB_SITES stays aligned 1-to-1 with all 12 extension hosts', () => {
   const cliSource = readFileSync(cliPath, 'utf8');
-  for (const origin of SUPPORTED_ORIGINS) {
-    assert.ok(cliSource.includes(origin), `Expected DEFAULT_WEB_SITES in bin/cli.mjs to include ${origin}`);
-  }
+  const blockMatch = cliSource.match(/const DEFAULT_WEB_SITES = Object\.freeze\(\[([\s\S]*?)\]\);/);
+  assert.ok(blockMatch, 'Expected DEFAULT_WEB_SITES declaration in bin/cli.mjs');
+  const entries = [...blockMatch[1].matchAll(
+    /id:\s*'([^']+)',\s*name:\s*'([^']+)',\s*origin:\s*'([^']+)'/g,
+  )].map(([, id, name, origin]) => ({ id, name, origin }));
+
+  assert.equal(SUPPORTED_ORIGINS.length, 12);
+  assert.equal(entries.length, SUPPORTED_ORIGINS.length);
+  assert.deepEqual(
+    entries,
+    SUPPORTED_ORIGINS.map(origin => {
+      const name = HOST_LABELS[origin];
+      const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      return { id, name, origin };
+    }),
+  );
 });
 
 // ---------------------------------------------------------------------------

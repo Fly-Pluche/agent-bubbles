@@ -438,7 +438,7 @@ test('agent-bubbles info prints concise environment, targets, dynamic theme cata
 
   assert.deepEqual(info.targets.all, ['generic', 'antigravity', 'codex', 'dsh']);
   assert.deepEqual(info.targets.desktop.map(t => t.id), ['antigravity', 'codex', 'dsh']);
-  assert.equal(info.targets.web.length, 10);
+  assert.equal(SUPPORTED_ORIGINS.length, 12);
   assert.equal(info.targets.web.length, SUPPORTED_ORIGINS.length);
   assert.deepEqual(
     info.targets.web.map(s => s.origin),
@@ -447,6 +447,10 @@ test('agent-bubbles info prints concise environment, targets, dynamic theme cata
   assert.deepEqual(
     info.targets.web.map(s => s.name),
     SUPPORTED_ORIGINS.map(origin => HOST_LABELS[origin]),
+  );
+  assert.deepEqual(
+    info.targets.web.map(s => s.id),
+    SUPPORTED_ORIGINS.map(origin => HOST_LABELS[origin].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')),
   );
 
   assert.equal(info.catalog.presetsCount, expectedPresets);
@@ -463,7 +467,13 @@ test('agent-bubbles info prints concise environment, targets, dynamic theme cata
   assert.match(humanRes.stdout, new RegExp(`Agent Bubbles v${pkg.version.replaceAll('.', '\\.')}`));
   assert.match(humanRes.stdout, /Environment:\s+Node v\d+/);
   assert.match(humanRes.stdout, /Desktop hosts:.*antigravity.*codex.*dsh/);
-  assert.match(humanRes.stdout, new RegExp(`Web targets:.*${SUPPORTED_ORIGINS.length} extension sites.*ChatGPT.*Qwen.*Mistral.*Poe.*Kimi`));
+  const expectedWebList = SUPPORTED_ORIGINS
+    .map(origin => HOST_LABELS[origin].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join(', ');
+  assert.match(
+    humanRes.stdout,
+    new RegExp(`Web targets:.*${SUPPORTED_ORIGINS.length} extension sites \\(${expectedWebList}\\)`),
+  );
   assert.match(
     humanRes.stdout,
     new RegExp(`Theme catalog:\\s+${expectedTotal} themes \\(${expectedPresets} built-in presets \\+ ${expectedRecipes.length} example recipes\\)`),

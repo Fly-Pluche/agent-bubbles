@@ -1095,6 +1095,8 @@ const DEFAULT_WEB_SITES = Object.freeze([
   Object.freeze({ id: 'mistral', name: 'Mistral', origin: 'https://chat.mistral.ai' }),
   Object.freeze({ id: 'poe', name: 'Poe', origin: 'https://poe.com' }),
   Object.freeze({ id: 'kimi', name: 'Kimi', origin: 'https://www.kimi.com' }),
+  Object.freeze({ id: 'copilot', name: 'Copilot', origin: 'https://copilot.microsoft.com' }),
+  Object.freeze({ id: 'meta-ai', name: 'Meta AI', origin: 'https://www.meta.ai' }),
 ]);
 
 const NATIVE_FORMAT_METADATA = Object.freeze({

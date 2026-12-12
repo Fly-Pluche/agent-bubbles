@@ -545,6 +545,7 @@ code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
 
 @media (max-width: 480px) {
   .window-bar { padding: 10px 12px; gap: 6px; }
+  .window-bar > * { max-width: 100%; }
   .contrast-pill { flex-wrap: wrap; border-radius: 12px; }
   .install-tabs [role="tab"] { padding: 5px 8px; font-size: .75rem; }
 }

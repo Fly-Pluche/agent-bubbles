@@ -101,6 +101,10 @@ const ICON_PATHS = {
     'm8 9 3 3-3 3',
     'M13 15h3',
   ],
+  eye: [
+    'M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z',
+    'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
+  ],
 };
 
 export const NATIVE_EXPORT_SHORTCUTS = Object.freeze([
@@ -409,6 +413,116 @@ export function buildDualPreviewPaletteItems({ lang = 'en', active = false, onTo
     badgeTone: active ? 'active' : 'muted',
     run: () => onToggle?.(),
   }));
+}
+
+export const VISION_SIM_PALETTE_SHORTCUTS = Object.freeze([
+  {
+    id: 'action-vision-protanopia',
+    mode: 'protanopia',
+    icon: 'eye',
+    badgeEn: 'CVD',
+    badgeZh: '红色盲',
+    titleEn: 'Vision simulation: Protanopia',
+    titleZh: '视觉模拟：红色盲 (Protanopia)',
+    subEn: 'Simulate red-blind (L-cone) color vision in Live Preview',
+    subZh: '在实时预览中模拟红色盲（L 视锥缺失）色觉效果',
+    keywords: [
+      'vision', 'vision simulation: protanopia', 'cvd', 'colorblind', 'color blind', 'a11y', 'accessibility',
+      'simulate', 'protanopia', 'red-blind', 'red green',
+      '色盲', '色觉', '视觉模拟', '红色盲', '无障碍',
+    ],
+  },
+  {
+    id: 'action-vision-deuteranopia',
+    mode: 'deuteranopia',
+    icon: 'eye',
+    badgeEn: 'CVD',
+    badgeZh: '绿色盲',
+    titleEn: 'Vision simulation: Deuteranopia',
+    titleZh: '视觉模拟：绿色盲 (Deuteranopia)',
+    subEn: 'Simulate green-blind (M-cone) color vision in Live Preview',
+    subZh: '在实时预览中模拟绿色盲（M 视锥缺失）色觉效果',
+    keywords: [
+      'vision', 'vision simulation: deuteranopia', 'cvd', 'colorblind', 'color blind', 'a11y', 'accessibility',
+      'simulate', 'deuteranopia', 'green-blind', 'red green',
+      '色盲', '色觉', '视觉模拟', '绿色盲', '无障碍',
+    ],
+  },
+  {
+    id: 'action-vision-tritanopia',
+    mode: 'tritanopia',
+    icon: 'eye',
+    badgeEn: 'CVD',
+    badgeZh: '蓝色盲',
+    titleEn: 'Vision simulation: Tritanopia',
+    titleZh: '视觉模拟：蓝色盲 (Tritanopia)',
+    subEn: 'Simulate blue-blind (S-cone) color vision in Live Preview',
+    subZh: '在实时预览中模拟蓝色盲（S 视锥缺失）色觉效果',
+    keywords: [
+      'vision', 'vision simulation: tritanopia', 'cvd', 'colorblind', 'color blind', 'a11y', 'accessibility',
+      'simulate', 'tritanopia', 'blue-blind', 'blue yellow',
+      '色盲', '色觉', '视觉模拟', '蓝色盲', '无障碍',
+    ],
+  },
+  {
+    id: 'action-vision-achromatopsia',
+    mode: 'achromatopsia',
+    icon: 'eye',
+    badgeEn: 'Gray',
+    badgeZh: '全色盲',
+    titleEn: 'Vision simulation: Grayscale (Achromatopsia)',
+    titleZh: '视觉模拟：全色盲 / 灰度 (Achromatopsia)',
+    subEn: 'Simulate Rec.709 luminance-only monochrome vision in Live Preview',
+    subZh: '在实时预览中模拟全色盲纯灰度亮度视觉效果',
+    keywords: [
+      'vision', 'vision simulation: grayscale', 'cvd', 'colorblind', 'color blind', 'a11y', 'accessibility',
+      'simulate', 'achromatopsia', 'grayscale', 'greyscale', 'monochrome', 'luminance',
+      '色盲', '色觉', '视觉模拟', '全色盲', '灰度', '黑白', '无障碍',
+    ],
+  },
+  {
+    id: 'action-vision-reset',
+    mode: 'none',
+    icon: 'reset',
+    badgeEn: 'Reset',
+    badgeZh: '恢复',
+    titleEn: 'Vision simulation: Reset',
+    titleZh: '视觉模拟：恢复正常视觉 (Reset)',
+    subEn: 'Turn off color-vision deficiency filter and restore normal colors',
+    subZh: '关闭色觉障碍模拟滤镜，恢复正常色彩预览',
+    keywords: [
+      'vision', 'vision simulation: reset', 'cvd', 'colorblind', 'color blind', 'a11y', 'accessibility',
+      'reset', 'normal', 'off', 'clear', 'disable',
+      '色盲', '色觉', '视觉模拟', '恢复', '正常', '关闭', '重置', '无障碍',
+    ],
+  },
+]);
+
+/**
+ * Build Command Palette quick actions for Studio's Live Color-Vision Deficiency (CVD) Simulator.
+ */
+export function buildVisionSimPaletteItems({ lang = 'en', activeMode = 'none', onSelect } = {}) {
+  const zh = lang === 'zh';
+  return VISION_SIM_PALETTE_SHORTCUTS.map(entry => {
+    const isActive = entry.mode !== 'none' && entry.mode === activeMode;
+    const isNormal = entry.mode === 'none' && activeMode === 'none';
+    return {
+      id: entry.id,
+      group: 'actions',
+      icon: entry.icon,
+      title: zh ? entry.titleZh : entry.titleEn,
+      subtitle: zh ? entry.subZh : entry.subEn,
+      keywords: entry.keywords,
+      active: isActive,
+      badge: isActive
+        ? undefined
+        : isNormal
+          ? (zh ? '正常' : 'Normal')
+          : (zh ? entry.badgeZh : entry.badgeEn),
+      badgeTone: isNormal ? 'active' : 'muted',
+      run: () => onSelect?.(entry.mode),
+    };
+  });
 }
 
 function createIcon(name, cls = 'ab-cmdk-row-icon') {

@@ -735,6 +735,15 @@ export const SHORTCUT_GROUPS = Object.freeze([
         keys: [['⌘K', 'Dual']],
       },
       {
+        id: 'vision-sim',
+        action: 'vision-sim',
+        labelEn: 'Color Vision Simulator (CVD)',
+        labelZh: '色觉无障碍模拟 (CVD)',
+        descEn: 'Simulate Protanopia, Deuteranopia, Tritanopia, or Grayscale live in preview',
+        descZh: '实时模拟红色盲、绿色盲、蓝色盲与全色盲灰度视觉，校验气泡区分度',
+        keys: [['⌘K', 'Vision']],
+      },
+      {
         id: 'mixer',
         action: 'mixer',
         labelEn: 'Theme Mixer & Visual Diff',

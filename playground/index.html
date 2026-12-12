@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="/playground/import-ide.css">
   <link rel="stylesheet" href="/playground/shortcuts-help.css">
   <link rel="stylesheet" href="/playground/dual-preview.css">
+  <link rel="stylesheet" href="/playground/vision-sim.css">
 </head>
 <body>
   <aside id="fallback" hidden><h1>Agent Bubbles Studio</h1><p>Run <code>npm run preview</code> in your local checkout and open the address printed in the terminal.</p><p id="load-error"></p></aside>
@@ -204,12 +205,20 @@
             <label class="active-model"><span data-i18n="previewStatus">Preview status</span> <select id="preview-status"></select></label>
             <button type="button" id="toggle-zen" aria-pressed="false" data-i18n="zenMode">Zen mode</button>
             <button type="button" id="toggle-dual-preview" aria-pressed="false"><span class="dual-toggle-icon" aria-hidden="true"></span><span data-i18n="dualPreview">Dark + Light</span></button>
+            <select id="vision-mode" aria-label="Color vision simulation">
+              <option value="none">Vision: Normal</option>
+              <option value="protanopia">Protanopia (No Red)</option>
+              <option value="deuteranopia">Deuteranopia (No Green)</option>
+              <option value="tritanopia">Tritanopia (No Blue)</option>
+              <option value="achromatopsia">Achromatopsia (Grayscale)</option>
+            </select>
             <button type="button" id="compare-before" aria-pressed="false" disabled data-i18n="compareBefore">Hold to compare</button>
             <div id="contrast-pill" class="contrast-pill" data-grade="AAA" role="status" aria-live="polite">
               <span class="contrast-dot" aria-hidden="true"></span>
               <span id="contrast-label">AAA · 12.0:1</span>
               <button type="button" id="contrast-fix" class="contrast-fix" hidden data-i18n="fixContrast">Fix contrast</button>
             </div>
+            <div id="vision-pill" class="vision-pill" role="status" aria-live="polite" hidden></div>
           </header>
           <div id="quick-edit-mount"></div>
           <div id="preview-stage" class="preview-stage">

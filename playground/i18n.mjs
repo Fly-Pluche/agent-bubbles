@@ -314,6 +314,25 @@ export const I18N = {
     dualComposerLabel: 'Companion preview message',
     dualSendLabel: 'Send companion preview message',
     dualContrastLowTitle: (ratio, role, mode) => `Low WCAG 2.1 contrast in ${mode} mode (${ratio}:1 on ${role}, below 4.5:1 AA). Adjust colors or opacity so both modes stay readable.`,
+    visionModeLabel: 'Color vision simulation',
+    visionNormal: 'Vision: Normal',
+    visionProtanopia: 'Protanopia (No Red)',
+    visionDeuteranopia: 'Deuteranopia (No Green)',
+    visionTritanopia: 'Tritanopia (No Blue)',
+    visionAchromatopsia: 'Achromatopsia (Grayscale)',
+    visionShortNames: {
+      none: 'Normal',
+      protanopia: 'Protanopia',
+      deuteranopia: 'Deuteranopia',
+      tritanopia: 'Tritanopia',
+      achromatopsia: 'Grayscale',
+    },
+    visionDistinct: 'Distinct',
+    visionLowSplit: 'Low split',
+    visionReset: 'Reset color vision simulation',
+    visionPillTitle: (name, distinct, uaRatio, uaDeltaE, asRatio) =>
+      `${name} simulation · ${distinct ? 'Bubbles stay visually distinct' : 'User & assistant bubbles have low separation'} ` +
+      `(User vs Assistant ${uaRatio.toFixed(2)}:1, ΔE ${uaDeltaE.toFixed(1)} · Accent vs Surface ${asRatio.toFixed(2)}:1). Preview only — recipe & exports stay unchanged.`,
   },
   zh: {
     pageTitle: '客制化工作台 · Agent Bubbles',
@@ -620,5 +639,24 @@ export const I18N = {
     dualComposerLabel: '对照预览输入框',
     dualSendLabel: '发送对照预览消息',
     dualContrastLowTitle: (ratio, role, mode) => `${mode === 'dark' ? '深色' : '浅色'}模式 WCAG 2.1 对比度偏低（${role} ${ratio}:1，低于 4.5:1 AA 标准）。建议调整配色或不透明度，确保双模式清晰易读。`,
+    visionModeLabel: '色觉无障碍模拟',
+    visionNormal: '视觉：正常',
+    visionProtanopia: '红色盲 (Protanopia)',
+    visionDeuteranopia: '绿色盲 (Deuteranopia)',
+    visionTritanopia: '蓝色盲 (Tritanopia)',
+    visionAchromatopsia: '全色盲 (灰度)',
+    visionShortNames: {
+      none: '正常',
+      protanopia: '红色盲',
+      deuteranopia: '绿色盲',
+      tritanopia: '蓝色盲',
+      achromatopsia: '全色盲',
+    },
+    visionDistinct: '区分清晰',
+    visionLowSplit: '区分偏弱',
+    visionReset: '关闭色觉模拟',
+    visionPillTitle: (name, distinct, uaRatio, uaDeltaE, asRatio) =>
+      `${name}模拟 · ${distinct ? '用户与 AI 气泡及强调色保持清晰区分' : '用户与 AI 气泡区分度偏弱，建议强化明度或边框对比'} ` +
+      `（用户/AI ${uaRatio.toFixed(2)}:1，ΔE ${uaDeltaE.toFixed(1)} · 强调色/背景 ${asRatio.toFixed(2)}:1）。仅作用于实时预览，不会修改配方与导出内容。`,
   },
 };

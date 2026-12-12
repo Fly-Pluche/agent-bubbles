@@ -14,6 +14,7 @@ import { getHost } from '../src/adapters/hosts.mjs';
 import { I18N } from './i18n.mjs';
 import { mountQuickEdit } from './quick-edit.mjs';
 import { mountDualPreview } from './dual-preview.mjs';
+import { mountVisionSimulator } from './vision-sim.mjs';
 import {
   mountCommandPalette,
   isApplePlatform,
@@ -23,6 +24,7 @@ import {
   buildShortcutsPaletteItems,
   buildReadmeBadgePaletteItems,
   buildDualPreviewPaletteItems,
+  buildVisionSimPaletteItems,
 } from './command-palette.mjs';
 import {
   mountShortcutsHelp,
@@ -128,6 +130,7 @@ function studioPreset(basePreset) {
   return normalizeRecipe({ basePreset, mode: 'auto', persona: 'auto', status: 'auto', policy: { scope: 'bubbles+composer' } });
 }
 let dualPreview = null;
+let visionSim = null;
 const engine = createBubbleEngine($('chat'), studioPreset('qq-chibi')).mount();
 const zenButton = $('toggle-zen');
 zenButton.addEventListener('click', () => {
@@ -384,6 +387,7 @@ function startCompare() {
   engine.refresh(previewState, { recipe: previous });
   syncSample(previous);
   dualPreview?.sync({ overrideRecipe: previous, comparing: true });
+  visionSim?.sync(previous);
 }
 function endCompare() {
   if (!comparing) return;
@@ -393,6 +397,7 @@ function endCompare() {
   engine.refresh(previewState, { recipe });
   syncSample(recipe);
   dualPreview?.sync({ overrideRecipe: null, comparing: false });
+  visionSim?.sync();
 }
 compareButton.addEventListener('pointerdown', event => {
   if (event.button !== 0 || comparing) return;
@@ -986,6 +991,7 @@ function applyLocale() {
   modelSignature = '';
   quickEdit?.setLang(lang);
   dualPreview?.setLang(lang);
+  visionSim?.setLang(lang);
   commandPalette?.setLang(lang);
   shortcutsHelp?.setLang(lang);
   activeMixer?.setLang(lang);
@@ -1066,6 +1072,7 @@ function refresh() {
   quickEdit?.sync();
   updateContrastBadge();
   dualPreview?.sync();
+  visionSim?.sync();
   refreshCommands();
   if ($('embed-code')) $('embed-code').textContent = buildWebEmbedSnippet(recipe, { lang });
   if ($('panel-badge') && !$('panel-badge').hidden) refreshReadmeBadge();
@@ -1772,6 +1779,17 @@ dualPreview = mountDualPreview({
   humanize: human,
 });
 
+visionSim = mountVisionSimulator({
+  select: $('vision-mode'),
+  previewStage: $('preview-stage'),
+  badge: $('vision-pill'),
+  getRecipe: () => recipe,
+  getMode: () => effectivePreviewMode(),
+  getPersona: () => effectivePreviewPersona(),
+  getLang: () => lang,
+  getDict: () => dict(),
+});
+
 let lastRemixMood = null;
 let latestContrast = null;
 
@@ -2106,6 +2124,11 @@ function buildStudioPaletteItems() {
       active: Boolean(dualPreview?.isActive()),
       onToggle: () => dualPreview?.toggle(),
     }),
+    ...buildVisionSimPaletteItems({
+      lang,
+      activeMode: visionSim?.getMode() || 'none',
+      onSelect: mode => visionSim?.setMode(mode),
+    }),
     {
       id: 'action-undo',
       group: 'actions',
@@ -2283,6 +2306,10 @@ const shortcutsHelp = mountShortcutsHelp({
     else if (action === 'export-colors') openColorExport();
     else if (action === 'share-card') $('share-card-open')?.click();
     else if (action === 'dual-preview') dualPreview?.toggle();
+    else if (action === 'vision-sim') {
+      if (visionSim?.getMode() === 'none') visionSim.setMode('deuteranopia');
+      $('vision-mode')?.focus({ preventScroll: true });
+    }
   },
 });
 

@@ -1,0 +1,188 @@
+/* Live Color-Vision Deficiency (CVD) Accessibility Simulator for Studio */
+
+/* Keep SVG <defs><filter> mounted in layout tree with zero visual footprint (never display:none!) */
+.ab-vision-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Same-document SVG <feColorMatrix> filter application (100% Online Studio CSP safe).
+   Targets `.chat` inside `.preview-stage` so filtering works identically in Single Preview
+   (where `.preview-stage` uses `display: contents`), Dual Dark+Light Preview, and Hold-to-Compare. */
+.preview-stage[data-vision="protanopia"] .chat {
+  filter: url(#ab-cvd-protanopia);
+}
+
+.preview-stage[data-vision="deuteranopia"] .chat {
+  filter: url(#ab-cvd-deuteranopia);
+}
+
+.preview-stage[data-vision="tritanopia"] .chat {
+  filter: url(#ab-cvd-tritanopia);
+}
+
+.preview-stage[data-vision="achromatopsia"] .chat {
+  filter: url(#ab-cvd-achromatopsia);
+}
+
+/* Compact Vision Simulator selector in Studio preview toolbar */
+#vision-mode {
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 8px;
+  min-height: 29px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background-color: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color .14s ease, background-color .14s ease, color .14s ease;
+}
+
+#vision-mode:hover {
+  border-color: var(--active);
+}
+
+#vision-mode[data-vision-active="true"] {
+  border-color: var(--active);
+  background-color: var(--tint);
+  color: var(--active);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--active) 32%, transparent);
+}
+
+/* Live CVD status pill (hidden when vision mode is 'none') */
+.vision-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 2px 6px 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--wash);
+  color: var(--ink);
+  font-size: .73rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: 100%;
+  min-width: 0;
+  transition: border-color .14s ease, background-color .14s ease, color .14s ease;
+}
+
+.vision-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--active);
+}
+
+.vision-pill[data-distinct="true"] {
+  border-color: light-dark(#86efac, #1f5c3d);
+  background: light-dark(#ecfdf5, #122b22);
+  color: light-dark(#14532d, #86efac);
+}
+
+.vision-pill[data-distinct="true"] .vision-dot {
+  background: light-dark(#16a34a, #4ade80);
+}
+
+.vision-pill[data-distinct="false"] {
+  border-color: light-dark(#f59e0b, #b45309);
+  background: light-dark(#fffbeb, #3b240b);
+  color: light-dark(#92400e, #fde68a);
+}
+
+.vision-pill[data-distinct="false"] .vision-dot {
+  background: light-dark(#d97706, #fbbf24);
+}
+
+.vision-swatches {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.vision-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+}
+
+.vision-swatch + .vision-swatch {
+  margin-left: -3px;
+}
+
+.vision-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vision-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  padding: 0;
+  margin-left: 1px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: inherit;
+  font-size: .82rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+  transition: background-color .12s ease, border-color .12s ease;
+}
+
+.vision-reset:hover {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.vision-reset:focus-visible {
+  outline: 2px solid var(--active);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  #vision-mode {
+    padding: 4px 6px;
+    font-size: .74rem;
+    max-width: 100%;
+  }
+
+  .vision-pill {
+    flex-wrap: wrap;
+    border-radius: 12px;
+    white-space: normal;
+    row-gap: 3px;
+  }
+
+  .vision-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #vision-mode,
+  .vision-pill,
+  .vision-reset {
+    transition: none;
+  }
+}

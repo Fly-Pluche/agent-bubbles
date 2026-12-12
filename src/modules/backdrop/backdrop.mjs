@@ -15,6 +15,23 @@ const particles = {
   'firefly-forest': fireflyForest, 'liquid-glass': liquidGlass,
 };
 
+const FIREFLY_NODES = [
+  { x: 9, y: 18, size: 4, dur: 9.4, delay: -1.6, dx: 24, dy: -22, tone: 'gold', path: 'a' },
+  { x: 22, y: 74, size: 3.5, dur: 11.2, delay: -6.1, dx: -18, dy: -28, tone: 'emerald', path: 'b' },
+  { x: 34, y: 28, size: 3, dur: 8.6, delay: -3.4, dx: 20, dy: 16, tone: 'emerald', path: 'c' },
+  { x: 46, y: 82, size: 4.5, dur: 12.4, delay: -8.3, dx: -26, dy: -20, tone: 'gold', path: 'a' },
+  { x: 58, y: 16, size: 3.5, dur: 10.2, delay: -4.8, dx: 18, dy: 24, tone: 'gold', path: 'b' },
+  { x: 71, y: 64, size: 4, dur: 9.8, delay: -2.2, dx: -22, dy: -18, tone: 'emerald', path: 'c' },
+  { x: 84, y: 24, size: 4.5, dur: 11.8, delay: -7.5, dx: -24, dy: 20, tone: 'gold', path: 'a' },
+  { x: 91, y: 78, size: 3.5, dur: 10.6, delay: -5.2, dx: -16, dy: -26, tone: 'emerald', path: 'b' },
+  { x: 15, y: 48, size: 3, dur: 12.8, delay: -9.4, dx: 26, dy: -14, tone: 'emerald', path: 'c' },
+  { x: 64, y: 42, size: 4, dur: 8.9, delay: -0.9, dx: -20, dy: -24, tone: 'gold', path: 'a' },
+  { x: 41, y: 56, size: 3, dur: 11.4, delay: -6.8, dx: 22, dy: 18, tone: 'gold', path: 'b' },
+  { x: 78, y: 46, size: 3.5, dur: 9.2, delay: -3.9, dx: -18, dy: -22, tone: 'emerald', path: 'c' },
+  { x: 27, y: 88, size: 4, dur: 13.2, delay: -10.1, dx: 20, dy: -30, tone: 'gold', path: 'a' },
+  { x: 88, y: 54, size: 3, dur: 10.0, delay: -4.2, dx: -24, dy: 16, tone: 'emerald', path: 'b' },
+];
+
 export function mountBackdrop(ctx, config) {
   const { host, slots, doc, view } = ctx;
   const scene = particles[config.effect];
@@ -36,15 +53,36 @@ export function mountBackdrop(ctx, config) {
     slot.style.setProperty('--ab-wallpaper-blur', config.blur + 'px');
   }
   const off = manageLayer(ctx, slot, undefined, { respectQuiet: false, respectReducedMotion: false, respectZen: false });
-  let offAuroraMotion;
-  if (config.ambient === 'aurora') {
-    const syncAurora = () => {
+  let offAmbientMotion;
+  if (config.ambient === 'aurora' || config.ambient === 'fireflies') {
+    const syncAmbient = () => {
       const s = ctx.signals.state;
       const paused = Boolean(!s.pageVisible || s.zen || s.reducedMotion || s.composerQuiet);
       slot.setAttribute('data-ab-ambient-paused', paused ? 'true' : 'false');
     };
-    offAuroraMotion = ctx.signals.on('change', syncAurora);
-    syncAurora();
+    offAmbientMotion = ctx.signals.on('change', syncAmbient);
+    syncAmbient();
+  }
+  let firefliesLayer;
+  if (config.ambient === 'fireflies') {
+    slot.querySelector('[data-ab-fireflies]')?.remove();
+    firefliesLayer = doc.createElement('span');
+    firefliesLayer.dataset.abManaged = 'true';
+    firefliesLayer.dataset.abFireflies = 'ambient';
+    for (const node of FIREFLY_NODES) {
+      const fly = doc.createElement('i');
+      fly.dataset.abTone = node.tone;
+      fly.dataset.abPath = node.path;
+      fly.style.left = node.x + '%';
+      fly.style.top = node.y + '%';
+      fly.style.setProperty('--ab-ff-size', node.size + 'px');
+      fly.style.setProperty('--ab-ff-dur', node.dur + 's');
+      fly.style.setProperty('--ab-ff-delay', node.delay + 's');
+      fly.style.setProperty('--ab-ff-dx', node.dx + 'px');
+      fly.style.setProperty('--ab-ff-dy', node.dy + 'px');
+      firefliesLayer.append(fly);
+    }
+    slot.append(firefliesLayer);
   }
   let offParticles;
   if (paint && config.intensity > 0) {
@@ -73,9 +111,10 @@ export function mountBackdrop(ctx, config) {
     }
   }
   return () => {
-    offAuroraMotion?.();
+    offAmbientMotion?.();
     offParticles?.();
     off();
+    firefliesLayer?.remove();
     slots.removeSlot(host, 'backdrop');
     if (wasStatic && host.style.position === 'relative') host.style.position = prior;
   };

@@ -387,6 +387,7 @@
       "none",
       "aurora-glow",
       "aurora",
+      "fireflies",
       "dot-grid",
       "wallpaper"
     ]
@@ -403,7 +404,8 @@
       "maple-fall",
       "prism",
       "aurora-ribbon",
-      "matrix-glyph"
+      "matrix-glyph",
+      "ink-ripple"
     ],
     "anchors": [
       "composer-rim",

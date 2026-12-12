@@ -13,7 +13,7 @@ const effectLeaves = new Set([
   'snowfall', 'sakura-rain', 'starlight', 'sparkles', 'sakura-burst', 'frost-melt',
   'pixel-pop', 'neon-pulse', 'corner-frost', 'sakura-twig', 'snow-drift',
   'starship', 'whale-fall', 'tokyo-rain', 'kyoto-autumn', 'firefly-forest', 'liquid-glass',
-  'bubble-rise', 'maple-fall', 'prism', 'aurora-ribbon', 'matrix-glyph',
+  'bubble-rise', 'maple-fall', 'prism', 'aurora-ribbon', 'matrix-glyph', 'ink-ripple',
 ]);
 
 function omitModule(path, capabilities) {

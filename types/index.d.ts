@@ -50,7 +50,7 @@ export type SurfacePalette =
 export type SurfaceColorSource = 'follow-model' | 'custom' | 'neutral';
 export type SurfaceRole = 'user' | 'assistant' | 'composer';
 
-export type BackdropAmbient = 'none' | 'aurora-glow' | 'aurora' | 'dot-grid' | 'wallpaper';
+export type BackdropAmbient = 'none' | 'aurora-glow' | 'aurora' | 'fireflies' | 'dot-grid' | 'wallpaper';
 export type BackdropEffect =
   | 'none'
   | 'snowfall'
@@ -74,7 +74,8 @@ export type TypingFxEffect =
   | 'maple-fall'
   | 'prism'
   | 'aurora-ribbon'
-  | 'matrix-glyph';
+  | 'matrix-glyph'
+  | 'ink-ripple';
 export type TypingFxAnchor = 'composer-rim' | 'caret';
 export type TypingFxPalette = 'follow-model' | 'native' | 'custom';
 
@@ -1399,7 +1400,11 @@ export type DeveloperClassicThemeId =
   | 'rose-pine-moon'
   | 'nord-aurora'
   | 'gruvbox-warm'
-  | 'dracula-prism';
+  | 'dracula-prism'
+  | 'one-dark-pro'
+  | 'solarized-dusk'
+  | 'monokai-pro'
+  | 'everforest-moss';
 
 export type BuiltinThemeId = PresetId | FlagshipThemeId | DeveloperClassicThemeId;
 

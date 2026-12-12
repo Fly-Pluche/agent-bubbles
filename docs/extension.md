@@ -4,7 +4,7 @@
 
 ## 中文指南
 
-Agent Bubbles 提供一个**零依赖、纯本地运行**的 Manifest V3 跨浏览器扩展，支持 **Chrome / Edge** 与 **Firefox（121+）**，可在 **7 个主流网页版 AI 聊天站点**上按需切换全部 **26 套内置主题**（含 6 套开发者经典配色），或导入本地 Studio 导出的 `recipe.json` 配方。
+Agent Bubbles 提供一个**零依赖、纯本地运行**的 Manifest V3 跨浏览器扩展，支持 **Chrome / Edge** 与 **Firefox（121+）**，可在 **10 个主流网页版 AI 聊天站点**上按需切换全部 **30 套内置主题**（含 10 套开发者经典配色），或导入本地 Studio 导出的 `recipe.json` 配方。
 
 ### 1. 构建与打包扩展
 
@@ -18,7 +18,7 @@ npm run build:extension
 npm run build:extension -- --target firefox
 ```
 
-构建产物完全自包含，内置 `manifest.json`、弹窗界面、运行时脚本、本地编译 CSS、26 套双语主题目录、本地场景与角色资源、图标以及 `LICENSE` / `ATTRIBUTION.md`。Firefox 构建会额外写入 `browser_specific_settings.gecko`（ID `agent-bubbles@fly-pluche.github.io`、`strict_min_version: "121.0"` 及 `data_collection_permissions.required: ["none"]`）。
+构建产物完全自包含，内置 `manifest.json`、弹窗界面、运行时脚本、本地编译 CSS、30 套双语主题目录、本地场景与角色资源、图标以及 `LICENSE` / `ATTRIBUTION.md`。Firefox 构建会额外写入 `browser_specific_settings.gecko`（ID `agent-bubbles@fly-pluche.github.io`、`strict_min_version: "121.0"` 及 `data_collection_permissions.required: ["none"]`）。
 
 如需生成确定性、纯 Node.js 打包并自动校验 CRC-32 与中央目录的 zip 归档（零外部 `zip` 命令依赖），运行：
 
@@ -47,7 +47,7 @@ CI 在 `push` 时也会自动构建并上传归档产物。解压后同样可通
 
 ### 3. 支持的网站与弹窗功能
 
-1. 打开受支持的网页对话（严格精确 HTTPS 源）：
+1. 打开受支持的网页对话（共 **10 个**严格精确 HTTPS 源）：
    - `https://chatgpt.com`（ChatGPT）
    - `https://gemini.google.com`（Gemini）
    - `https://claude.ai`（Claude，实验性，基于合成布局验证）
@@ -55,8 +55,11 @@ CI 在 `push` 时也会自动构建并上传归档产物。解压后同样可通
    - `https://www.perplexity.ai`（Perplexity，实验性，基于合成布局验证）
    - `https://grok.com`（Grok，实验性，基于合成布局验证）
    - `https://chat.qwen.ai`（Qwen，实验性，基于合成布局验证）
+   - `https://chat.mistral.ai`（Mistral，实验性，基于合成布局验证）
+   - `https://poe.com`（Poe，实验性，基于合成布局验证）
+   - `https://www.kimi.com`（Kimi，实验性，基于合成布局验证）
 2. 点击工具栏中的 **Agent Bubbles** 图标打开弹窗：
-   - **实时搜索（按 `/` 快速聚焦）**：按中/英文名称、风格标签、预设、动效或 ID 即时筛选 26 套主题。
+   - **实时搜索（按 `/` 快速聚焦）**：按中/英文名称、风格标签、预设、动效或 ID 即时筛选全部 30 套主题。
    - **6 个分类筛选标签**：`全部`、`置顶`、`深色`、`浅色`、`氛围`、`极简`。
    - **置顶收藏（`★`）**：点击卡片或预览卡上的星标将常用主题置顶到列表顶部。
    - **外观快速覆盖（自动 / 深色 / 浅色）**：临时覆盖当前应用配方的明暗模式，不改动原始配方。
@@ -66,7 +69,7 @@ CI 在 `push` 时也会自动构建并上传归档产物。解压后同样可通
 
 ### 4. 权限与隐私说明（零额外权限）
 
-扩展适配从 2 个站点扩展至 7 个站点并新增 Firefox MV3 与弹窗交互，**未申请任何新增权限**：
+扩展适配从 2 个站点扩展至 **10 个站点**并新增 Firefox MV3 与弹窗交互，**未申请任何新增权限**：
 
 - 仅声明 `activeTab`、`scripting`、`storage` 三项最小权限：
   - **无** `host_permissions`、**无** `<all_urls>`、**无**后台 Service Worker、**无**内容脚本自动注入。
@@ -79,15 +82,15 @@ CI 在 `push` 时也会自动构建并上传归档产物。解压后同样可通
 
 - **刷新页面会重置主题**：由于扩展故意不申请全站主机权限、也不启用后台常驻脚本，刷新页面或整页跳转后浏览器会清除已注入的样式与运行时。再次打开弹窗时会提示「页面已刷新，主题已重置」，并已帮你定位到该站点上次使用的主题，点击**应用到当前页**即可一键恢复。
 - **非对话页与空白状态**：即使位于受支持的精确 HTTPS 源，如果当前页面尚未加载出可见对话区域或输入框（如登录页、设置页），运行时会主动拒绝挂载并自动清理临时样式，弹窗会提示打开对话后重试。
-- **实验性站点与合成布局测试**：`claude.ai`、`chat.deepseek.com`、`www.perplexity.ai`、`grok.com` 与 `chat.qwen.ai` 属于**实验性支持**，基于保守的已知结构标记实现，并在隔离的合成 HTML 布局（synthetic layouts）中完成自动化验证，未接触真实登录态账号。
+- **实验性站点与合成布局测试**：`claude.ai`、`chat.deepseek.com`、`www.perplexity.ai`、`grok.com`、`chat.qwen.ai`、`chat.mistral.ai`、`poe.com` 与 `www.kimi.com` 属于**实验性支持**，基于保守的已知结构标记实现，并在隔离的合成 HTML 布局（synthetic layouts）中完成自动化验证，未接触真实登录态账号。
 - **站点 DOM 变更**：各 AI 聊天网页的前端结构可能随官方更新而变化；如更新后未检测到对话区域，请优先确认已打开实际对话或升级到最新构建。
-- **自动化测试**：离线运行 `node --test tests/extension*.test.mjs tests/browser-adapter.test.mjs` 可验证构建、Chrome/Firefox manifest、权限边界、按站记忆、隔离注入与 7 站点适配；实机验证建议在独立临时浏览器配置（Profile）中加载。
+- **自动化测试**：离线运行 `node --test tests/extension*.test.mjs tests/browser-adapter.test.mjs` 可验证构建、Chrome/Firefox manifest、权限边界、按站记忆、隔离注入与全部 10 站点适配；实机验证建议在独立临时浏览器配置（Profile）中加载。
 
 ---
 
 ## English
 
-Agent Bubbles ships a **zero-dependency, local-only** Manifest V3 cross-browser extension for **Chrome / Edge** and **Firefox (121+)** that applies all **26 built-in themes** (including the 6 Developer Classics)—or an imported local Studio `recipe.json`—on demand across **7 AI web chat hosts**.
+Agent Bubbles ships a **zero-dependency, local-only** Manifest V3 cross-browser extension for **Chrome / Edge** and **Firefox (121+)** that applies all **30 built-in themes** (including all 10 Developer Classics)—or an imported local Studio `recipe.json`—on demand across **10 AI web chat hosts**.
 
 ### 1. Build & Package the Extension
 
@@ -101,7 +104,7 @@ npm run build:extension
 npm run build:extension -- --target firefox
 ```
 
-Each build outputs a self-contained unpacked directory with `manifest.json`, popup UI, bundled runtime, compiled local CSS, the generated 26-theme catalog, local scene/avatar assets, icons, `LICENSE`, and `ATTRIBUTION.md`. Firefox builds inject `browser_specific_settings.gecko` (`id: "agent-bubbles@fly-pluche.github.io"`, `strict_min_version: "121.0"`, and `data_collection_permissions.required: ["none"]`).
+Each build outputs a self-contained unpacked directory with `manifest.json`, popup UI, bundled runtime, compiled local CSS, the generated 30-theme catalog, local scene/avatar assets, icons, `LICENSE`, and `ATTRIBUTION.md`. Firefox builds inject `browser_specific_settings.gecko` (`id: "agent-bubbles@fly-pluche.github.io"`, `strict_min_version: "121.0"`, and `data_collection_permissions.required: ["none"]`).
 
 To build a deterministic, CRC-32 verified zip archive using pure Node.js (zero external `zip` binary needed):
 
@@ -130,7 +133,7 @@ CI also builds and uploads extension packages on `push`. Unzipped archives can b
 
 ### 3. Supported Sites & Popup Features
 
-1. Open a conversation on one of the 7 exact supported HTTPS origins:
+1. Open a conversation on one of the **10** exact supported HTTPS origins:
    - `https://chatgpt.com` (ChatGPT)
    - `https://gemini.google.com` (Gemini)
    - `https://claude.ai` (Claude — experimental, verified with synthetic layouts)
@@ -138,8 +141,11 @@ CI also builds and uploads extension packages on `push`. Unzipped archives can b
    - `https://www.perplexity.ai` (Perplexity — experimental, verified with synthetic layouts)
    - `https://grok.com` (Grok — experimental, verified with synthetic layouts)
    - `https://chat.qwen.ai` (Qwen — experimental, verified with synthetic layouts)
+   - `https://chat.mistral.ai` (Mistral — experimental, verified with synthetic layouts)
+   - `https://poe.com` (Poe — experimental, verified with synthetic layouts)
+   - `https://www.kimi.com` (Kimi — experimental, verified with synthetic layouts)
 2. Click the **Agent Bubbles** toolbar icon:
-   - **Live search (`/` shortcut)**: filter all 26 themes instantaneously by English/Chinese title, tags, mood, preset, effect, or ID.
+   - **Live search (`/` shortcut)**: filter all 30 themes instantaneously by English/Chinese title, tags, mood, preset, effect, or ID.
    - **6 category pills**: `All`, `Pinned`, `Dark`, `Light`, `Atmospheric`, and `Minimal`.
    - **Pinned favorites (`★`)**: pin themes from the hero card or any theme card to keep them at the top of the grid.
    - **Quick Mode toggle (`Auto` / `Dark` / `Light`)**: override the applied color mode on the fly without modifying the underlying recipe.
@@ -149,7 +155,7 @@ CI also builds and uploads extension packages on `push`. Unzipped archives can b
 
 ### 4. Permissions & Privacy (Zero Extra Permissions)
 
-Expanding to 7 web chat hosts, Firefox MV3, and rich popup controls added **zero new permissions**:
+Expanding to **10 web chat hosts**, Firefox MV3, and rich popup controls added **zero new permissions**:
 
 - Strictly declares only `activeTab`, `scripting`, and `storage`:
   - **No** `host_permissions`, **no** `<all_urls>`, **no** background service worker, **no** automatic `content_scripts`.
@@ -162,6 +168,6 @@ Expanding to 7 web chat hosts, Firefox MV3, and rich popup controls added **zero
 
 - **Page refresh resets the theme**: Because the extension intentionally avoids broad host permissions and background scripts, reloading or full navigation clears injected CSS and runtime state. Reopening the popup detects the reload, pre-selects your remembered theme for that site, and prompts you to click **Apply to Tab**.
 - **Empty or non-chat views**: Even on exact supported HTTPS origins, pages without a visible chat or composer (such as login or settings pages) decline to mount, remove temporary CSS, and display an actionable status message.
-- **Experimental hosts & synthetic fixtures**: Support for `claude.ai`, `chat.deepseek.com`, `www.perplexity.ai`, `grok.com`, and `chat.qwen.ai` is **experimental**, relies on conservative structural markers, and is verified offline against isolated synthetic HTML fixtures rather than live signed-in accounts.
+- **Experimental hosts & synthetic fixtures**: Support for `claude.ai`, `chat.deepseek.com`, `www.perplexity.ai`, `grok.com`, `chat.qwen.ai`, `chat.mistral.ai`, `poe.com`, and `www.kimi.com` is **experimental**, relies on conservative structural markers, and is verified offline against isolated synthetic HTML fixtures rather than live signed-in accounts.
 - **Upstream DOM changes**: Web chat frontends evolve over time. If an active conversation reports no visible chat after an upstream site change, verify you are on a conversation view or rebuild from the latest commit.
-- **Automated testing**: Run `node --test tests/extension*.test.mjs tests/browser-adapter.test.mjs` offline to verify Chromium & Firefox builds, manifest constraints, per-site memory, isolation, imports, and all 7 site adapters. For manual real-browser checks, load the unpacked folder inside an isolated temporary profile.
+- **Automated testing**: Run `node --test tests/extension*.test.mjs tests/browser-adapter.test.mjs` offline to verify Chromium & Firefox builds, manifest constraints, per-site memory, isolation, imports, and all 10 site adapters. For manual real-browser checks, load the unpacked folder inside an isolated temporary profile.

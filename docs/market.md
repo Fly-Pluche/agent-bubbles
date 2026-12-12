@@ -1,15 +1,15 @@
 # 主题市场与试玩体验 / Theme Market & Live Try
 
-[浏览 26 套主题市场 / Open the 26-theme market](https://fly-pluche.github.io/agent-bubbles/market/) · [投稿说明 / Contribute](../CONTRIBUTING.md)
+[浏览 30 套主题市场 / Open the 30-theme market](https://fly-pluche.github.io/agent-bubbles/market/) · [投稿说明 / Contribute](../CONTRIBUTING.md)
 
 ## 中文指南
 
-### 1. 26 套主题与开发者经典配色（6 套）
+### 1. 30 套主题与开发者经典配色（10 套）
 
-主题市场与在线 Studio、试玩页和浏览器扩展共享同一套 **26 主题目录**（7 套内置风格预设 + 19 套精选配方）：
+主题市场与在线 Studio、试玩页和浏览器扩展共享同一套 **30 主题目录**（7 套内置风格预设 + 23 套精选配方）：
 
-- **开发者经典配色合集（`经典配色 6`）**：精选 6 套源自经典编辑器与终端的标志性主题——**卡布奇诺摩卡（Catppuccin Mocha）**、**东京之夜·风暴（Tokyo Night Storm）**、**玫瑰松·暮月（Rosé Pine Moon）**、**北欧极光（Nord Aurora）**、**复古暖棕（Gruvbox Warm）**与**德古拉棱镜（Dracula Prism）**。每套配备专属定制矢量封面（`playground/covers/<slug>.svg`）、`经典` 徽章，并通过深浅双模 WCAG AA/AAA 对比度校验。点击顶部 `经典配色 6` 筛选胶囊即可进入合集横幅视图。
-- **全站 `⌘K` / `Ctrl+K` 命令面板**：在主题市场、在线 Studio 与任意主题试玩页均可按 `⌘K`（Windows/Linux 为 `Ctrl+K`）或点击顶部 `命令面板` 按钮，用键盘模糊检索全部 26 套主题、切换页面明暗与中/英文，或直接跳转到 Studio、市场与常用操作。
+- **开发者经典配色合集（`经典配色 10`）**：精选 10 套源自经典编辑器与终端的标志性主题——**卡布奇诺摩卡（Catppuccin Mocha）**、**东京之夜·风暴（Tokyo Night Storm）**、**玫瑰松·暮月（Rosé Pine Moon）**、**北欧极光（Nord Aurora）**、**复古暖棕（Gruvbox Warm）**、**德古拉棱镜（Dracula Prism）**、**原子暗夜（One Dark Pro）**、**日蚀暮蓝（Solarized Dusk）**、**摩诺凯暗金（Monokai Pro）**与**常青苔森（Everforest Moss）**。每套配备专属定制矢量封面（`playground/covers/<slug>.svg`）、`经典` 徽章，并通过深浅双模 WCAG AA/AAA 对比度校验。点击顶部 `经典配色 10` 筛选胶囊即可进入 10 色板横幅视图。
+- **全站 `⌘K` / `Ctrl+K` 命令面板**：在主题市场、在线 Studio 与任意主题试玩页均可按 `⌘K`（Windows/Linux 为 `Ctrl+K`）或点击顶部 `命令面板` 按钮，用键盘模糊检索全部 30 套主题、切换页面明暗与中/英文，或直接跳转到 Studio、市场、主题混搭与常用操作。
 - **搜索、排序与署名**：支持按中/英文主题名、作者、模型、氛围或标签搜索；明暗筛选匹配作者设置的默认预览模式，页面右上角外观切换只改网站底色而不改配方。「编辑推荐」沿用维护者目录顺序，「最新收录」按收录日期排序，无虚构点赞或下载榜单。
 
 ### 2. 试玩页：Before / After 前后对比滑帘与多比例分享卡
@@ -17,12 +17,12 @@
 点开任意主题卡片进入独立试玩页（`/themes/<slug>/`）：
 
 - **Before / After 前后对比滑帘**：点击顶部 **「前后对比 / Before / After」**，用鼠标拖动或键盘方向键移动分屏手柄，实时对比「原生无主题（Plain Native）」与「Agent Bubbles」在气泡、背景、代码与输入框上的差异。
-- **同步打字与三端同屏对比**：可在试玩页直接打字体验全部 10 款打字特效（含全新 `aurora-ribbon` 与 `matrix-glyph`）、切换多轮示例、模型与状态、播放演示，或点击「同屏对比」并排试用三端效果。
+- **同步打字与三端同屏对比**：可在试玩页直接打字体验全部 10 款打字特效（含 `aurora-ribbon` 与 `matrix-glyph`）、切换多轮示例、模型与状态、播放演示，或点击「同屏对比」并排试用三端效果。
 - **多比例 PNG 分享卡 + 一键复制图片**：点击 **「生成展示卡 / Create card」**，可在 5 种画幅间即时切换——`1.91:1`（1200×630 横版封面）、`16:9`（1200×675 社交横屏）、`4:3`（1200×900 图文/小红书/B站）、`1:1`（1080×1080 方形展示）与 `4:5`（1080×1350 竖版海报）。预览底部展示实时色板与 WCAG 对比度徽章，支持 **「复制图片（Copy PNG）」** 一键写入剪贴板或 **「下载 PNG」**（全部本地绘制示例对话，不截取真实聊天）。
 
-### 3. 收藏、作者主页与合集分享
+### 3. 收藏、改同款混搭、作者主页与合集分享
 
-- 点主题进入试玩，点「改同款」把完整配方与原作标识带入 Studio；点署名进入作者页，展示公开署名、GitHub 链接、收录数及「分享作者合集」与「浏览衍生」入口。
+- 点主题进入试玩，点「改同款」把完整配方与原作标识带入 Studio，可进一步使用 **主题混搭与配方对比（Mix & Diff）** 将任意两套目录主题按图层自由拼装，或一键导出 **6 种原生配色格式**（VS Code/Cursor/Windsurf、Zed、Tailwind v4、CSS Variables、Codex、OpenCode）；点署名进入作者页，展示公开署名、GitHub 链接、收录数及「分享作者合集」与「浏览衍生」入口。
 - 书签仅保存在当前浏览器的 `localStorage` 中（存储受限时仅当前页有效），不上传不跨端同步。
 - 点「分享合集」可将当前已收藏主题生成可预览的公开列表链接（`?list=slug1,slug2`）。链接只含经过校验与去重的公开主题编号，且始终使用公开规范地址（不含 `localhost`）；打开他人分享链接不会同步、覆盖或合并接收方原有收藏。
 - 「投稿主题」打开流程说明与 GitHub 表单链接，不会自动发布或上传文件；投稿前请先清除私有数据。
@@ -31,12 +31,12 @@
 
 ## English
 
-### 1. 26 Live Themes & the Developer Classics Collection (6)
+### 1. 30 Live Themes & the Developer Classics Collection (10)
 
-The Theme Market, Online Studio, Try pages, and browser extension share one unified **26-theme catalog** (7 built-in presets + 19 curated recipes):
+The Theme Market, Online Studio, Try pages, and browser extension share one unified **30-theme catalog** (7 built-in presets + 23 curated recipes):
 
-- **Developer Classics (`Classics 6`)**: Six iconic editor/terminal color schemes adapted for AI chat—**Catppuccin Mocha**, **Tokyo Night Storm**, **Rosé Pine Moon**, **Nord Aurora**, **Gruvbox Warm**, and **Dracula Prism**—each paired with bespoke vector cover art (`playground/covers/<slug>.svg`), a `Classic` badge, and verified WCAG AA/AAA contrast. Click the **Classics 6** filter pill to open the spotlight banner and browse all six together.
-- **Universal `⌘K` / `Ctrl+K` Command Palette**: Available across the Theme Market, Studio, and every Try page. Press `⌘K` (or `Ctrl+K`) to jump straight to any of the 26 themes, switch appearance or language, or run quick actions without leaving the keyboard.
+- **Developer Classics (`Classics 10`)**: Ten iconic editor/terminal color schemes adapted for AI chat—**Catppuccin Mocha**, **Tokyo Night Storm**, **Rosé Pine Moon**, **Nord Aurora**, **Gruvbox Warm**, **Dracula Prism**, **One Dark Pro**, **Solarized Dusk**, **Monokai Pro**, and **Everforest Moss**—each paired with bespoke vector cover art (`playground/covers/<slug>.svg`), a `Classic` badge, and verified WCAG AA/AAA contrast in both dark and light modes. Click the **Classics 10** filter pill to open the 10-swatch spotlight banner and browse all ten together.
+- **Universal `⌘K` / `Ctrl+K` Command Palette**: Available across the Theme Market, Studio, and every Try page. Press `⌘K` (or `Ctrl+K`) to jump straight to any of the 30 themes, switch appearance or language, open Theme Mixer / Export Colors in Studio, or run quick actions without leaving the keyboard.
 - **Search, sorting & credits**: Search in English or Chinese by title, author, model, mood, or style tag. The light/dark filter matches each theme's default preview mode; toggling site appearance leaves theme previews intact. **Recommended** follows the maintained catalog order and **Newest** sorts by date added—no fabricated popularity metrics.
 
 ### 2. Try Pages: Before / After Split Curtain & Multi-Aspect Share Cards
@@ -47,9 +47,9 @@ Open any theme card to launch its live Try page (`/themes/<slug>/`):
 - **Live typing & side-by-side comparison**: Type directly in the composer to feel all 10 typing effects (including `aurora-ribbon` and `matrix-glyph`), switch models/status/samples, run **Play demo**, or open **Side by side** to compare three hosts at once.
 - **Multi-aspect PNG Share Cards + 1-click Copy PNG**: Click **Create card** to render local posters across 5 aspect ratios—`1.91:1` Wide OG (1200×630), `16:9` Social/GitHub/X (1200×675), `4:3` Editorial (1200×900), `1:1` Square (1080×1080), and `4:5` Portrait (1080×1350)—complete with live palette swatches, WCAG contrast badge, **Copy PNG** to clipboard, and **Download PNG** (drawn locally from sample messages only).
 
-### 3. Bookmarks, Creator Profiles & Collection Sharing
+### 3. Bookmarks, Remixing, Creator Profiles & Collection Sharing
 
-- Click a theme to try it, or select **Remix** to load its recipe and source ID in Studio. Click an author credit to inspect their profile strip (public name, GitHub link, authored count, **Share author**, and **Browse remixes**).
+- Click a theme to try it, or select **Remix** to load its recipe and source ID in Studio—where you can blend any two catalog themes layer-by-layer with **Mix & Diff** or export colors across **6 developer formats** (VS Code/Cursor/Windsurf, Zed, Tailwind v4, CSS Variables, Codex, OpenCode). Click an author credit to inspect their profile strip (public name, GitHub link, authored count, **Share author**, and **Browse remixes**).
 - Bookmarks stay local in this browser and origin (falling back to session-only if storage is blocked).
 - Select **Share collection** to generate an explicit, previewable link (`?list=slug1,slug2`) using the canonical public URL (never `localhost`). Links carry only validated, deduplicated public catalog slugs—never private data—and opening a shared list never modifies or merges the recipient's own bookmarks.
 - **Submit a theme** opens the public GitHub submission guide; nothing is uploaded automatically.
@@ -58,16 +58,17 @@ Open any theme card to launch its live Try page (`/themes/<slug>/`):
 
 ## 维护与收录 / Maintainer Review
 
-1. **校验与对比度检查**：在 Studio 重新导入配方并核对署名、来源与许可，移除任何个人信息、私有模型名或未核验图片；将配方 JSON 放到 `examples/recipes/`（也可用 `node bin/cli.mjs init-theme <id>` 生成脚手架），运行严格校验与 WCAG 审计。
-   Import the recipe in Studio, verify public attribution and permissions, remove private data, place the JSON in `examples/recipes/`, and run strict validation + contrast auditing.
+1. **校验与对比度检查**：在 Studio 重新导入配方并核对署名、来源与许可，移除任何个人信息、私有模型名或未核验图片；将配方 JSON 放到 `examples/recipes/`（也可用 `node bin/cli.mjs init-theme <id>` 生成脚手架），运行严格校验、WCAG 审计与 `diff` 差异检查。
+   Import the recipe in Studio, verify public attribution and permissions, remove private data, place the JSON in `examples/recipes/`, and run strict validation, contrast auditing, and `diff` inspection.
 2. **登记目录与封面**：在 `playground/featured.mjs` / `playground/theme-pages.mjs` 登记元数据（含稳定地址、原作、收录日期、标签与集合），按需更新 `playground/i18n.mjs`、`playground/swatches.mjs`，并提供 `playground/covers/<slug>.svg`（或 `.png`）。
    Register catalog metadata, bilingual labels, swatches, and a cover (`playground/covers/<slug>.svg` or `.png`). The Market, Studio, Try pages, and Extension all consume this shared catalog.
-3. **验证路由与构建**：验证根路径与子路径下的市场、试玩页、命令面板、改编链接（支持 `?author=Fly-Pluche`、`?author=Fly-Pluche&remixes=1`、`?source=cyber-neon`、`?list=catppuccin-mocha,starship`）与扩展目录构建。
+3. **验证路由与构建**：验证根路径与子路径下的市场、试玩页、命令面板、改编链接（支持 `?author=Fly-Pluche`、`?author=Fly-Pluche&remixes=1`、`?source=cyber-neon`、`?list=catppuccin-mocha,one-dark-pro,starship`）与扩展目录构建。
 
 ```sh
 npm run check
 npm run validate:recipes
 node bin/cli.mjs audit examples/recipes/<slug>.json --mode both
+node bin/cli.mjs diff <base-preset> examples/recipes/<slug>.json --markdown
 npm run build:studio
 npm run build:extension
 npm test

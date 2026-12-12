@@ -1,10 +1,10 @@
 # 原生配色与设计令牌导出 / Native Theme & Token Export
 
-**仅导出静态配色与设计令牌。** `exportNativeTheme()` 与 `agent-bubbles export-native` 将任意 Agent Bubbles 配方转换为 6 种主流开发者生态格式：Codex Desktop、OpenCode、VS Code / Cursor / Windsurf、Zed、原生 CSS Custom Properties 与 Tailwind CSS v4 `@theme`。导出过程**纯文本、零外部依赖、浏览器与 Node.js 通用**，不会连接桌面客户端、不会修改你的本地设置，也不会嵌入壁纸或角色图片。导入前请先备份当前主题。
+**仅导出静态配色与设计令牌。** `exportNativeTheme()` 与 `agent-bubbles export-native` 将任意 Agent Bubbles 配方转换为 9 种主流开发者与终端生态格式：Codex Desktop、OpenCode、VS Code / Cursor / Windsurf、Zed、原生 CSS Custom Properties、Tailwind CSS v4 `@theme`、Base16 YAML、Ghostty 与 Alacritty。导出过程**纯文本、零外部依赖、浏览器与 Node.js 通用**，不会连接桌面客户端、不会修改你的本地设置，也不会嵌入壁纸或角色图片。导入前请先备份当前主题。
 
-**Static color & token export only.** `exportNativeTheme()` and `agent-bubbles export-native` convert any Agent Bubbles recipe into 6 developer-ecosystem formats: Codex Desktop, OpenCode, VS Code / Cursor / Windsurf, Zed, plain CSS Custom Properties, and Tailwind CSS v4 `@theme`. Export is **text-only, zero-dependency, and browser + Node safe** — it never touches desktop apps, modifies local settings, or embeds images. Back up your current theme before importing.
+**Static color & token export only.** `exportNativeTheme()` and `agent-bubbles export-native` convert any Agent Bubbles recipe into 9 developer and terminal ecosystem formats: Codex Desktop, OpenCode, VS Code / Cursor / Windsurf, Zed, plain CSS Custom Properties, Tailwind CSS v4 `@theme`, Base16 YAML, Ghostty, and Alacritty. Export is **text-only, zero-dependency, and browser + Node safe** — it never touches desktop apps, modifies local settings, or embeds images. Back up your current theme before importing.
 
-## 支持的 6 种导出目标 / Supported Export Formats
+## 支持的 9 种导出目标 / Supported Export Formats
 
 | Target (`--target`) | 适用生态 / Ecosystem | 文件名后缀 / Filename | MIME Type | 说明 / Notes |
 | --- | --- | --- | --- | --- |
@@ -14,10 +14,13 @@
 | `zed` | Zed Editor (`v0.2.0`) | `*.zed.json` | `application/json; charset=utf-8` | Zed Theme Family v0.2.0 JSON（含表面层级、语法、终端与 `players`） |
 | `css-vars` | 任意 Web / 框架 / Any web app | `*.tokens.css` | `text/css; charset=utf-8` | `:root` 或 `[data-theme="<slug>"]` 的 `--ab-*` CSS 变量 |
 | `tailwind` | Tailwind CSS v4 | `*.tailwind.css` | `text/css; charset=utf-8` | 可直接贴入 `app.css` 的 `@theme { --color-chat-*: ...; }` 代码块 |
+| `base16` | Base16 / Tinted Theming（Neovim、Helix、Vim、tmux 等） | `*.base16.yaml` | `application/yaml; charset=utf-8` | 标准 Base16 YAML 方案（`base00`–`base0F`，完整支持 `import-theme` 双向往返） |
+| `ghostty` | Ghostty Terminal | `*.ghostty` | `text/plain; charset=utf-8` | 即拷即用 Ghostty 主题配置（背景、前景、光标、选区与 16 色 ANSI `palette`） |
+| `alacritty` | Alacritty Terminal (`v0.13+`) | `*.alacritty.toml` | `application/toml; charset=utf-8` | Alacritty v0.13+ TOML 主题（`[colors.primary/cursor/selection/normal/bright]`） |
 
-所有导出目标在浅色（`light`）和深色（`dark`）模式下都会自动校验 WCAG 2.1 AA（`>= 4.5:1`）前景/背景可读性，低对比度强调色会自动向正文色收敛。
+所有 9 种导出目标在浅色（`light`）和深色（`dark`）模式下都会自动校验 WCAG 2.1 AA（`>= 4.5:1`）前景/背景可读性，低对比度强调色会自动向正文色收敛。
 
-All 6 targets verify WCAG 2.1 AA (`>= 4.5:1`) foreground/background contrast in both `light` and `dark` modes, automatically shifting low-contrast accents toward readable ink.
+All 9 targets verify WCAG 2.1 AA (`>= 4.5:1`) foreground/background contrast in both `light` and `dark` modes, automatically shifting low-contrast accents toward readable ink.
 
 ---
 
@@ -193,12 +196,160 @@ node bin/cli.mjs export-native --target tailwind --mode dark --recipe examples/r
 
 ---
 
+## 7. Base16 通用配色方案 / Base16 Scheme YAML (`base16`)
+
+导出符合 Tinted Theming / Base16 规范的通用 YAML 方案（`system: "base16"`、`name`、`author: "Agent Bubbles"`、`variant: "dark" | "light"` 与完整的 `palette: base00..base0F`），所有色槽均保证 `base05`（前景）与 `base0D`（强调色）对 `base00`（背景）对比度 `>= 4.5:1`。该格式可直接接入 Neovim、Helix、Vim、Emacs、tmux 等 Base16 构建生态，也可通过 `agent-bubbles import-theme` / `importExternalTheme()` **无缝回导**为 Agent Bubbles 配方。
+
+Exports a standards-compliant Base16 / Tinted Theming YAML scheme (`system: "base16"`, `name`, `author: "Agent Bubbles"`, `variant: "dark" | "light"`, and full `palette: base00..base0F`) with guaranteed `>= 4.5:1` contrast for `base05` (foreground) and `base0D` (accent) against `base00` (background). Use it with Neovim, Helix, Vim, Emacs, tmux, or any Base16 builder — and round-trip it straight back through `agent-bubbles import-theme` / `importExternalTheme()`.
+
+1. 导出到 Tinted Theming / Base16 自定义方案目录（或本地任意 `.yaml` 路径）：
+   ```sh
+   mkdir -p ~/.config/tinted-theming/tinty/custom-schemes/base16
+   node bin/cli.mjs export-native --target base16 --mode dark --recipe examples/recipes/starship.json --out ~/.config/tinted-theming/tinty/custom-schemes/base16/agent-bubbles-starship-dark.base16.yaml
+   ```
+2. 导出的 YAML 结构示例 / Example YAML output:
+   ```yaml
+   # Agent Bubbles — Starship (dark) · Base16 Scheme
+   system: "base16"
+   name: "Agent Bubbles — Starship Dark"
+   author: "Agent Bubbles"
+   variant: "dark"
+   palette:
+     base00: "#141932"
+     base01: "#21263e"
+     base02: "#3d3c6b"
+     base03: "#5b5e70"
+     base04: "#a6a8b1"
+     base05: "#f1f1f3"
+     base06: "#f7f7f8"
+     base07: "#ffffff"
+     base08: "#ff91a0"
+     base09: "#ffab70"
+     base0A: "#ffce82"
+     base0B: "#65e6ac"
+     base0C: "#5eead4"
+     base0D: "#a697ff"
+     base0E: "#c7afff"
+     base0F: "#ffac93"
+   ```
+3. 如需验证导出 ↔ 导入往返 / Round-trip back into a recipe:
+   ```sh
+   node bin/cli.mjs import-theme ~/.config/tinted-theming/tinty/custom-schemes/base16/agent-bubbles-starship-dark.base16.yaml --out starship-roundtrip.json
+   ```
+
+---
+
+## 8. Ghostty 终端 / Ghostty Terminal (`ghostty`)
+
+导出可直接放入 Ghostty 主题目录的纯文本配色文件，包含 `background`、`foreground`、`cursor-color`、`cursor-text`、`selection-background`、`selection-foreground` 以及完整的 `palette = 0=#...` 到 `palette = 15=#...` 16 色 ANSI 调色板，前景/背景、光标文本与选区前景/背景均严格满足 `>= 4.5:1` 可读性。
+
+Exports a drop-in Ghostty theme config containing `background`, `foreground`, `cursor-color`, `cursor-text`, `selection-background`, `selection-foreground`, and the complete 16-color ANSI `palette = 0=#...` through `palette = 15=#...`, with guaranteed `>= 4.5:1` contrast across foreground/background, cursor, and selection pairs.
+
+1. 将导出的主题保存到 `~/.config/ghostty/themes/`（文件名即主题名，不强制扩展名或保留 `.ghostty` 均可）：
+   ```sh
+   mkdir -p ~/.config/ghostty/themes
+   node bin/cli.mjs export-native --target ghostty --mode dark --recipe examples/recipes/whale-fall.json --out ~/.config/ghostty/themes/agent-bubbles-whale-fall-dark.ghostty
+   ```
+2. 在 `~/.config/ghostty/config`（macOS 也可使用 `~/Library/Application Support/com.mitchellh.ghostty/config`）中启用该主题：
+   ```ini
+   theme = agent-bubbles-whale-fall-dark.ghostty
+   ```
+   ```ini
+   # Agent Bubbles — Whale Fall (dark) · Ghostty Theme
+   background = #062c40
+   foreground = #f0f2f4
+   cursor-color = #46cadd
+   cursor-text = #10131b
+   selection-background = #18586c
+   selection-foreground = #f0f2f4
+   palette = 0=#1d4052
+   palette = 1=#ff91a0
+   palette = 2=#65e6ac
+   palette = 3=#ffce82
+   palette = 4=#88caff
+   palette = 5=#c7afff
+   palette = 6=#5eead4
+   palette = 7=#f0f2f4
+   palette = 8=#a6b4bc
+   palette = 9=#ffa9b5
+   palette = 10=#87ecbe
+   palette = 11=#ffd99e
+   palette = 12=#a2d6ff
+   palette = 13=#d3c1ff
+   palette = 14=#81efdd
+   palette = 15=#ffffff
+   ```
+3. 重载配置（macOS `Cmd+Shift+,` / Linux `Ctrl+Shift+,`）；恢复时移除 `theme = ...` 行并删除该文件即可。
+
+Reload Ghostty config (`Cmd+Shift+,` on macOS or `Ctrl+Shift+,` on Linux). Remove the `theme = ...` line and delete the theme file to revert.
+
+---
+
+## 9. Alacritty 终端 / Alacritty Terminal (`alacritty`)
+
+导出面向 Alacritty `v0.13+` 的标准 TOML 主题文件，涵盖 `[colors.primary]`、`[colors.cursor]`、`[colors.selection]`、`[colors.normal]` 与 `[colors.bright]` 五个完整分区，所有文本、光标、选区与 ANSI 彩色均通过 `>= 4.5:1` 对比度校验，且对标题注释与键值执行严格转义。
+
+Exports a clean Alacritty `v0.13+` TOML theme covering `[colors.primary]`, `[colors.cursor]`, `[colors.selection]`, `[colors.normal]`, and `[colors.bright]` with guaranteed `>= 4.5:1` readability and strict TOML/comment sanitization.
+
+1. 将导出的 TOML 保存到 `~/.config/alacritty/themes/`：
+   ```sh
+   mkdir -p ~/.config/alacritty/themes
+   node bin/cli.mjs export-native --target alacritty --mode dark --recipe examples/recipes/tokyo-night-storm.json --out ~/.config/alacritty/themes/agent-bubbles-tokyo-night-storm-dark.alacritty.toml
+   ```
+2. 在 `~/.config/alacritty/alacritty.toml` 中通过 `[general].import` 引入：
+   ```toml
+   [general]
+   import = [
+     "~/.config/alacritty/themes/agent-bubbles-tokyo-night-storm-dark.alacritty.toml",
+   ]
+   ```
+   ```toml
+   # Agent Bubbles — Tokyo Night Storm (dark) · Alacritty Theme
+
+   [colors.primary]
+   background = "#0e141f"
+   foreground = "#f1f1f2"
+
+   [colors.cursor]
+   text = "#10131b"
+   cursor = "#a18bf9"
+
+   [colors.selection]
+   text = "#f1f1f2"
+   background = "#2f2a5d"
+
+   [colors.normal]
+   black = "#252a34"
+   red = "#ff91a0"
+   green = "#65e6ac"
+   yellow = "#ffce82"
+   blue = "#88caff"
+   magenta = "#c7afff"
+   cyan = "#5eead4"
+   white = "#f1f1f2"
+
+   [colors.bright]
+   black = "#a4a6aa"
+   red = "#ffa9b5"
+   green = "#87ecbe"
+   yellow = "#ffd99e"
+   blue = "#a2d6ff"
+   magenta = "#d3c1ff"
+   cyan = "#81efdd"
+   white = "#ffffff"
+   ```
+3. Alacritty 会自动热重载配置；恢复时从 `import` 列表中移除该路径并删除文件即可。
+
+Alacritty hot-reloads `alacritty.toml` automatically. Remove the entry from `import` and delete the theme file to revert.
+
+---
+
 ## 映射范围与诚实边界 / Scope & Honest Limitations
 
-- **会导出什么 / What carries over**：全局材质（`surface.palette`）、明暗模式（`light` / `dark`）、颜色来源（`follow-model` / `custom` / `neutral`）、显式指定的模型强调色、语义 diff/状态色，以及（在 `css-vars` / `tailwind` 中）圆角、模糊度与用户气泡自定义色。所有前景色/背景色对均保证 `>= 4.5:1` 对比度，且 `name` / `slug` 会经过严格白名单净化，杜绝 CSS 注入。
+- **会导出什么 / What carries over**：全局材质（`surface.palette`）、明暗模式（`light` / `dark`）、颜色来源（`follow-model` / `custom` / `neutral`）、显式指定的模型强调色、语义 diff/状态色、16 色 ANSI / Base16 调色板，以及（在 `css-vars` / `tailwind` 中）圆角、模糊度与用户气泡自定义色。所有核心前景/背景、光标与选区色对均保证 `>= 4.5:1` 对比度，且 `name` / `slug` 会经过严格白名单净化与转义，杜绝 CSS / YAML / TOML / 配置文件注入。
 - **不会导出什么 / What requires the Engine or Extension**：气泡尖角与装饰件（`ornaments`）、打字粒子特效（`typingFx`）、背景动态粒子与壁纸（`backdrop`）、随模型切换的 Q 版角色与多状态动画（`mascot`），以及实时 DOM 注入能力。这些视觉与交互特性需要运行 [Agent Bubbles 引擎 / SDK](sdk.md) 或[浏览器扩展](extension.md)。
-- **保留完整配方**：导出产物为单向静态快照；若要继续在 Studio 中二次编辑，请始终另存完整的 `recipe.json`。
-- **验证边界**：所有 6 种格式均经过自动化结构、CSS 语法、防注入与 26 套主题全量明暗 WCAG 2.1 AA 对比度测试；Codex Desktop、OpenCode、VS Code/Cursor/Windsurf 与 Zed 均依据公开文档与 Schema 生成，不同客户端版本间仍建议在导入前做好备份。
+- **单向快照与双向往返 / Snapshots vs Round-Trip**：`vscode`、`zed`、`base16`、`css-vars` 与 `tailwind` 支持通过 `agent-bubbles import-theme` / `importExternalTheme()` 重新导入为合法且符合 WCAG AA 的配方（但会丢失动效、饰件等非色彩层）；`codex`、`opencode`、`ghostty` 与 `alacritty` 为单向静态配色快照。若要在 Studio 中保留完整动效并继续二次编辑，请始终另存完整的 `recipe.json`。
+- **验证边界 / Verification Scope**：所有 9 种格式均经过自动化结构解析、防注入安全测试，以及全部 30 套主题 × 明暗双模式（60 组）的 WCAG 2.1 AA 对比度验证与 Base16 双向往返测试；Codex Desktop、OpenCode、VS Code/Cursor/Windsurf、Zed、Base16、Ghostty 与 Alacritty 均依据公开文档与官方 Schema 生成，不同客户端版本间仍建议在导入前做好备份。
 
 ---
 
@@ -215,6 +366,9 @@ node bin/cli.mjs export-native --target vscode --mode dark --recipe examples/rec
 node bin/cli.mjs export-native --target zed --mode dark --recipe examples/recipes/nord-aurora.json --out nord.zed.json
 node bin/cli.mjs export-native --target css-vars --mode light --recipe examples/recipes/kyoto-autumn.json --out kyoto.tokens.css
 node bin/cli.mjs export-native --target tailwind --mode dark --recipe examples/recipes/dracula-prism.json --out dracula.tailwind.css
+node bin/cli.mjs export-native --target base16 --mode dark --recipe examples/recipes/starship.json --out starship.base16.yaml
+node bin/cli.mjs export-native --target ghostty --mode dark --recipe examples/recipes/whale-fall.json --out whale-fall.ghostty
+node bin/cli.mjs export-native --target alacritty --mode dark --recipe examples/recipes/tokyo-night-storm.json --out tokyo-night.alacritty.toml
 ```
 
 ### Browser & Node ESM SDK
@@ -222,7 +376,8 @@ node bin/cli.mjs export-native --target tailwind --mode dark --recipe examples/r
 ```js
 import { exportNativeTheme } from 'agent-bubbles/native-theme';
 
-// Supported targets: ['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind']
+// Supported targets (9 formats):
+// ['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind', 'base16', 'ghostty', 'alacritty']
 console.log(exportNativeTheme.formats);
 
 const vscode = exportNativeTheme(
@@ -246,8 +401,23 @@ const tailwind = exportNativeTheme(
   { target: 'tailwind', mode: 'dark' },
 );
 
+const base16 = exportNativeTheme(
+  { basePreset: 'cyber-neon' },
+  { target: 'base16', mode: 'dark', name: 'Starship', slug: 'starship' },
+);
+
+const ghostty = exportNativeTheme(
+  { basePreset: 'imessage' },
+  { target: 'ghostty', mode: 'dark', name: 'Whale Fall', slug: 'whale-fall' },
+);
+
+const alacritty = exportNativeTheme(
+  { basePreset: 'cyber-neon' },
+  { target: 'alacritty', mode: 'dark', name: 'Tokyo Night', slug: 'tokyo-night' },
+);
+
 // Every call returns { target, format, mode, filename, mime, text, colors }.
-console.log(tailwind.filename, tailwind.mime, tailwind.text);
+console.log(base16.filename, base16.mime, ghostty.filename, alacritty.filename);
 ```
 
 CLI 与模块默认导出 `codex` 格式，并采用配方指定的明暗模式（当配方 `mode` 为 `auto` 时默认导出 `dark`；Studio 预览弹窗默认跟随当前预览明暗模式）。

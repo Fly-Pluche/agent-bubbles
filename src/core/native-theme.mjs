@@ -9,6 +9,9 @@ const NATIVE_THEME_FORMATS = Object.freeze([
   'zed',
   'css-vars',
   'tailwind',
+  'base16',
+  'ghostty',
+  'alacritty',
 ]);
 
 const FLAGSHIP_PALETTES = new Set([
@@ -135,6 +138,17 @@ function sanitizeDisplayName(value, fallback) {
     .trim()
     .slice(0, 64);
   return cleaned || fallback;
+}
+
+// Defense-in-depth escaping for YAML double-quoted scalars, TOML basic strings,
+// and single-line comments across terminal/scheme exporters.
+function escapeQuotedString(value) {
+  return String(value)
+    .replace(/[\x00-\x1f\x7f]/g, ' ')
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/ {2,}/g, ' ')
+    .trim();
 }
 
 function titleFromSlug(slug) {
@@ -586,12 +600,195 @@ function tailwindTheme(tokens, mode, displayName) {
   return lines.join('\n') + '\n';
 }
 
+// Derive WCAG 2.1 AA-verified 16-color ANSI terminal tokens shared by Ghostty and Alacritty.
+function deriveTerminalPalette(tokens, colors, mode) {
+  const dark = mode === 'dark';
+  const background = tokens.editorBg;
+  const foreground = tokens.primaryInk;
+  const cursorColor = readableOnAll(tokens.accentSafe, [background], foreground);
+  const cursorText = bestInkFor(cursorColor, '#ffffff', '#10131b');
+  const selectionBg = tokens.selectionBg;
+  const selectionFg = bestInkFor(selectionBg, dark ? foreground : '#ffffff', dark ? '#10131b' : foreground);
+
+  const red = readableOnAll(colors.removed, [background], foreground);
+  const green = readableOnAll(colors.added, [background], foreground);
+  const yellow = readableOnAll(colors.warning, [background], foreground);
+  const blue = readableOnAll(colors.info, [background], foreground);
+  const magenta = readableOnAll(colors.skill, [background], foreground);
+  const cyan = readableOnAll(dark ? '#5eead4' : '#006d77', [background], foreground);
+
+  const brightTarget = dark ? '#ffffff' : '#000000';
+  const brightMix = dark ? 0.22 : 0.16;
+  const brightRed = readableOnAll(mix(red, brightTarget, brightMix), [background], foreground);
+  const brightGreen = readableOnAll(mix(green, brightTarget, brightMix), [background], foreground);
+  const brightYellow = readableOnAll(mix(yellow, brightTarget, brightMix), [background], foreground);
+  const brightBlue = readableOnAll(mix(blue, brightTarget, brightMix), [background], foreground);
+  const brightMagenta = readableOnAll(mix(magenta, brightTarget, brightMix), [background], foreground);
+  const brightCyan = readableOnAll(mix(cyan, brightTarget, brightMix), [background], foreground);
+
+  const black = dark ? tokens.elevated : foreground;
+  const white = dark ? foreground : mix(background, foreground, 0.14);
+  const brightBlack = readableOnAll(tokens.mutedInk, [background], foreground);
+  const brightWhite = dark ? '#ffffff' : (background === '#ffffff' ? mix(background, foreground, 0.06) : '#ffffff');
+
+  const palette16 = [
+    black,
+    red,
+    green,
+    yellow,
+    blue,
+    magenta,
+    cyan,
+    white,
+    brightBlack,
+    brightRed,
+    brightGreen,
+    brightYellow,
+    brightBlue,
+    brightMagenta,
+    brightCyan,
+    brightWhite,
+  ];
+
+  return {
+    background,
+    foreground,
+    cursorColor,
+    cursorText,
+    selectionBg,
+    selectionFg,
+    normal: { black, red, green, yellow, blue, magenta, cyan, white },
+    bright: {
+      black: brightBlack,
+      red: brightRed,
+      green: brightGreen,
+      yellow: brightYellow,
+      blue: brightBlue,
+      magenta: brightMagenta,
+      cyan: brightCyan,
+      white: brightWhite,
+    },
+    palette16,
+  };
+}
+
+function base16Theme(tokens, colors, mode, displayName) {
+  const dark = mode === 'dark';
+  const modeLabel = dark ? 'Dark' : 'Light';
+  const safeName = escapeQuotedString(displayName);
+
+  const base00 = tokens.editorBg;
+  const base05 = readableOnAll(tokens.primaryInk, [base00], bestInkFor(base00, '#ffffff', '#10131b'));
+  const base01 = dark ? tokens.surface : mix(base00, base05, 0.06);
+  const base02 = tokens.selectionBg;
+  const base03 = mix(base00, base05, dark ? 0.32 : 0.30);
+  const base04 = readableOnAll(tokens.mutedInk, [base00], base05);
+  const base06 = readableOnAll(mix(base05, dark ? '#ffffff' : '#000000', 0.45), [base00], base05);
+  const base07 = readableOnAll(dark ? '#ffffff' : '#0a0d14', [base00], base05);
+
+  const base08 = readableOnAll(colors.removed, [base00], base05);
+  const base09 = readableOnAll(dark ? '#ffab70' : '#a84700', [base00], base05);
+  const base0A = readableOnAll(colors.warning, [base00], base05);
+  const base0B = readableOnAll(colors.added, [base00], base05);
+  const base0C = readableOnAll(dark ? '#5eead4' : '#006d77', [base00], base05);
+  const base0D = readableOnAll(tokens.accentSafe, [base00], base05);
+  const base0E = readableOnAll(colors.skill, [base00], base05);
+  const base0F = readableOnAll(mix(colors.removed, colors.warning, 0.45), [base00], base05);
+
+  const entries = [
+    ['base00', base00],
+    ['base01', base01],
+    ['base02', base02],
+    ['base03', base03],
+    ['base04', base04],
+    ['base05', base05],
+    ['base06', base06],
+    ['base07', base07],
+    ['base08', base08],
+    ['base09', base09],
+    ['base0A', base0A],
+    ['base0B', base0B],
+    ['base0C', base0C],
+    ['base0D', base0D],
+    ['base0E', base0E],
+    ['base0F', base0F],
+  ];
+
+  const lines = [
+    `# Agent Bubbles — ${safeName} (${mode}) · Base16 Scheme`,
+    'system: "base16"',
+    `name: "Agent Bubbles — ${safeName} ${modeLabel}"`,
+    'author: "Agent Bubbles"',
+    `variant: "${mode}"`,
+    'palette:',
+    ...entries.map(([slot, hex]) => `  ${slot}: "${hex}"`),
+  ];
+  return lines.join('\n') + '\n';
+}
+
+function ghosttyTheme(tokens, colors, mode, displayName) {
+  const safeName = escapeQuotedString(displayName);
+  const term = deriveTerminalPalette(tokens, colors, mode);
+  const lines = [
+    `# Agent Bubbles — ${safeName} (${mode}) · Ghostty Theme`,
+    `background = ${term.background}`,
+    `foreground = ${term.foreground}`,
+    `cursor-color = ${term.cursorColor}`,
+    `cursor-text = ${term.cursorText}`,
+    `selection-background = ${term.selectionBg}`,
+    `selection-foreground = ${term.selectionFg}`,
+    ...term.palette16.map((hex, idx) => `palette = ${idx}=${hex}`),
+  ];
+  return lines.join('\n') + '\n';
+}
+
+function alacrittyTheme(tokens, colors, mode, displayName) {
+  const safeName = escapeQuotedString(displayName);
+  const term = deriveTerminalPalette(tokens, colors, mode);
+  const lines = [
+    `# Agent Bubbles — ${safeName} (${mode}) · Alacritty Theme`,
+    '',
+    '[colors.primary]',
+    `background = "${term.background}"`,
+    `foreground = "${term.foreground}"`,
+    '',
+    '[colors.cursor]',
+    `text = "${term.cursorText}"`,
+    `cursor = "${term.cursorColor}"`,
+    '',
+    '[colors.selection]',
+    `text = "${term.selectionFg}"`,
+    `background = "${term.selectionBg}"`,
+    '',
+    '[colors.normal]',
+    `black = "${term.normal.black}"`,
+    `red = "${term.normal.red}"`,
+    `green = "${term.normal.green}"`,
+    `yellow = "${term.normal.yellow}"`,
+    `blue = "${term.normal.blue}"`,
+    `magenta = "${term.normal.magenta}"`,
+    `cyan = "${term.normal.cyan}"`,
+    `white = "${term.normal.white}"`,
+    '',
+    '[colors.bright]',
+    `black = "${term.bright.black}"`,
+    `red = "${term.bright.red}"`,
+    `green = "${term.bright.green}"`,
+    `yellow = "${term.bright.yellow}"`,
+    `blue = "${term.bright.blue}"`,
+    `magenta = "${term.bright.magenta}"`,
+    `cyan = "${term.bright.cyan}"`,
+    `white = "${term.bright.white}"`,
+  ];
+  return lines.join('\n') + '\n';
+}
+
 /** Export colors and design tokens only. This function never opens, embeds or installs recipe assets. */
 export function exportNativeTheme(recipe, { target, format, mode, name, slug } = {}) {
   const resolvedTarget = target !== undefined ? target : (format !== undefined ? format : 'codex');
   if (typeof resolvedTarget !== 'string' || !NATIVE_THEME_FORMATS.includes(resolvedTarget)) {
     throw new TypeError(
-      'Unsupported native theme target. Expected codex or opencode (also supports vscode, zed, css-vars, tailwind).',
+      'Unsupported native theme target. Expected codex or opencode (also supports vscode, zed, css-vars, tailwind, base16, ghostty, alacritty).',
     );
   }
   const normalized = normalizeRecipe(recipe, { strict: true });
@@ -673,13 +870,50 @@ export function exportNativeTheme(recipe, { target, format, mode, name, slug } =
     };
   }
 
-  const text = tailwindTheme(tokens, mode, displayName);
+  if (resolvedTarget === 'tailwind') {
+    const text = tailwindTheme(tokens, mode, displayName);
+    return {
+      target: 'tailwind',
+      format: 'tailwind',
+      mode,
+      filename: fileBase + '.tailwind.css',
+      mime: 'text/css; charset=utf-8',
+      text,
+      colors,
+    };
+  }
+  if (resolvedTarget === 'base16') {
+    const text = base16Theme(tokens, colors, mode, displayName);
+    return {
+      target: 'base16',
+      format: 'base16',
+      mode,
+      filename: fileBase + '.base16.yaml',
+      mime: 'application/yaml; charset=utf-8',
+      text,
+      colors,
+    };
+  }
+  if (resolvedTarget === 'ghostty') {
+    const text = ghosttyTheme(tokens, colors, mode, displayName);
+    return {
+      target: 'ghostty',
+      format: 'ghostty',
+      mode,
+      filename: fileBase + '.ghostty',
+      mime: 'text/plain; charset=utf-8',
+      text,
+      colors,
+    };
+  }
+
+  const text = alacrittyTheme(tokens, colors, mode, displayName);
   return {
-    target: 'tailwind',
-    format: 'tailwind',
+    target: 'alacritty',
+    format: 'alacritty',
     mode,
-    filename: fileBase + '.tailwind.css',
-    mime: 'text/css; charset=utf-8',
+    filename: fileBase + '.alacritty.toml',
+    mime: 'application/toml; charset=utf-8',
     text,
     colors,
   };

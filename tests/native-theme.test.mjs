@@ -5,7 +5,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { BUILTIN_PRESETS, normalizeRecipe } from '../src/core/recipe.mjs';
+import * as nativeThemeModule from '../src/core/native-theme.mjs';
 import { exportNativeTheme } from '../src/core/native-theme.mjs';
+import { detectImportFormat, importExternalTheme } from '../src/core/import-theme.mjs';
+import { validateRecipe } from '../src/core/validate.mjs';
+import { auditRecipeContrast } from '../src/core/contrast.mjs';
 import { THEME_PAGES, loadThemePage } from '../playground/theme-pages.mjs';
 
 const nativeThemeSrcPath = new URL('../src/core/native-theme.mjs', import.meta.url);
@@ -54,16 +58,124 @@ function parseCssBlock(css, expectedHeaderRe) {
   return tokens;
 }
 
-test('src/core/native-theme.mjs has zero node:* imports (browser-safe ESM) and exposes all 6 formats', () => {
+const BASE16_SLOTS = [
+  'base00', 'base01', 'base02', 'base03',
+  'base04', 'base05', 'base06', 'base07',
+  'base08', 'base09', 'base0A', 'base0B',
+  'base0C', 'base0D', 'base0E', 'base0F',
+];
+
+const ANSI_NAMES = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'];
+
+function parseBase16Scheme(yaml) {
+  const lines = yaml.trimEnd().split('\n');
+  assert.match(lines[0], /^# [^\x00-\x1f\x7f]+$/, `Expected single-line YAML header comment, got: ${lines[0]}`);
+  const meta = {};
+  const palette = {};
+  let inPalette = false;
+  for (const line of lines.slice(1)) {
+    if (!inPalette) {
+      if (line === 'palette:') {
+        inPalette = true;
+        continue;
+      }
+      const match = /^(system|name|author|variant): "([^"\\\x00-\x1f\x7f]+)"$/.exec(line);
+      assert.ok(match, `Unexpected Base16 YAML top-level line: ${line}`);
+      assert.equal(Object.hasOwn(meta, match[1]), false, `Duplicate Base16 metadata key: ${match[1]}`);
+      meta[match[1]] = match[2];
+    } else {
+      const match = /^  (base0[0-9A-F]): "(#[0-9a-f]{6})"$/.exec(line);
+      assert.ok(match, `Unexpected Base16 YAML palette line: ${line}`);
+      assert.equal(Object.hasOwn(palette, match[1]), false, `Duplicate Base16 slot: ${match[1]}`);
+      palette[match[1]] = match[2];
+    }
+  }
+  assert.equal(inPalette, true, 'Missing palette: section in Base16 YAML');
+  assert.deepEqual(Object.keys(meta), ['system', 'name', 'author', 'variant']);
+  assert.deepEqual(Object.keys(palette), BASE16_SLOTS);
+  return { header: lines[0], meta, palette };
+}
+
+function parseGhosttyConfig(text) {
+  const lines = text.trimEnd().split('\n');
+  assert.match(lines[0], /^# [^\x00-\x1f\x7f]+$/, `Expected single-line Ghostty header comment, got: ${lines[0]}`);
+  const config = {};
+  const palette = {};
+  for (const line of lines.slice(1)) {
+    const palMatch = /^palette = (1[0-5]|[0-9])=(#[0-9a-f]{6})$/.exec(line);
+    if (palMatch) {
+      const idx = Number(palMatch[1]);
+      assert.equal(Object.hasOwn(palette, idx), false, `Duplicate Ghostty palette index: ${idx}`);
+      palette[idx] = palMatch[2];
+      continue;
+    }
+    const kvMatch = /^(background|foreground|cursor-color|cursor-text|selection-background|selection-foreground) = (#[0-9a-f]{6})$/.exec(line);
+    assert.ok(kvMatch, `Unexpected Ghostty config line: ${line}`);
+    assert.equal(Object.hasOwn(config, kvMatch[1]), false, `Duplicate Ghostty key: ${kvMatch[1]}`);
+    config[kvMatch[1]] = kvMatch[2];
+  }
+  assert.deepEqual(Object.keys(config), [
+    'background',
+    'foreground',
+    'cursor-color',
+    'cursor-text',
+    'selection-background',
+    'selection-foreground',
+  ]);
+  assert.equal(Object.keys(palette).length, 16);
+  for (let i = 0; i < 16; i++) {
+    assert.match(palette[i], /^#[0-9a-f]{6}$/, `Missing Ghostty palette index ${i}`);
+  }
+  return { header: lines[0], config, palette };
+}
+
+function parseAlacrittyToml(text) {
+  const lines = text.trimEnd().split('\n');
+  assert.match(lines[0], /^# [^\x00-\x1f\x7f]+$/, `Expected single-line TOML header comment, got: ${lines[0]}`);
+  const sections = {};
+  let current = null;
+  for (const line of lines.slice(1)) {
+    if (line === '') continue;
+    const secMatch = /^\[([a-z.]+)\]$/.exec(line);
+    if (secMatch) {
+      const name = secMatch[1];
+      assert.equal(Object.hasOwn(sections, name), false, `Duplicate TOML section: [${name}]`);
+      sections[name] = {};
+      current = sections[name];
+      continue;
+    }
+    assert.ok(current, `Key-value line outside TOML section: ${line}`);
+    const kvMatch = /^([a-z]+) = "(#[0-9a-f]{6})"$/.exec(line);
+    assert.ok(kvMatch, `Unexpected Alacritty TOML line: ${line}`);
+    assert.equal(Object.hasOwn(current, kvMatch[1]), false, `Duplicate TOML key: ${kvMatch[1]}`);
+    current[kvMatch[1]] = kvMatch[2];
+  }
+  assert.deepEqual(Object.keys(sections), [
+    'colors.primary',
+    'colors.cursor',
+    'colors.selection',
+    'colors.normal',
+    'colors.bright',
+  ]);
+  assert.deepEqual(Object.keys(sections['colors.primary']), ['background', 'foreground']);
+  assert.deepEqual(Object.keys(sections['colors.cursor']), ['text', 'cursor']);
+  assert.deepEqual(Object.keys(sections['colors.selection']), ['text', 'background']);
+  assert.deepEqual(Object.keys(sections['colors.normal']), ANSI_NAMES);
+  assert.deepEqual(Object.keys(sections['colors.bright']), ANSI_NAMES);
+  return { header: lines[0], sections };
+}
+
+test('src/core/native-theme.mjs has zero node:* imports (browser-safe ESM), strict export surface, and exposes all 9 formats', () => {
   const source = readFileSync(nativeThemeSrcPath, 'utf8');
   assert.doesNotMatch(
     source,
     /\b(?:from|import\s*\()\s*['"]node:/,
     'native-theme.mjs must remain browser-compatible with no node:* imports',
   );
+  assert.deepEqual(Object.keys(nativeThemeModule), ['exportNativeTheme']);
   assert.deepEqual(
     exportNativeTheme.formats,
-    ['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind'],
+    ['codex', 'opencode', 'vscode', 'zed', 'css-vars', 'tailwind', 'base16', 'ghostty', 'alacritty'],
   );
   assert.ok(Object.isFrozen(exportNativeTheme.formats));
 });
@@ -593,5 +705,274 @@ test('CLI export-native supports all 4 new developer targets (vscode, zed, css-v
     } else if (target === 'tailwind') {
       assert.match(stdout, /@theme \{[\s\S]*--color-chat-canvas:/);
     }
+  }
+});
+
+test('Base16 YAML export covers all 30 THEME_PAGES in dark and light modes with all 16 slots and >= 4.5:1 contrast', async t => {
+  const pages = await loadAllThemePages(t);
+  const contrastSlots = [
+    'base04', 'base05', 'base06', 'base07',
+    'base08', 'base09', 'base0A', 'base0B',
+    'base0C', 'base0D', 'base0E', 'base0F',
+  ];
+
+  for (const { page, recipe } of pages) {
+    for (const mode of ['dark', 'light']) {
+      const result = exportNativeTheme(recipe, { target: 'base16', mode, slug: page.slug, name: page.title });
+      assert.equal(result.target, 'base16');
+      assert.equal(result.format, 'base16');
+      assert.equal(result.mode, mode);
+      assert.equal(result.mime, 'application/yaml; charset=utf-8');
+      assert.match(result.filename, /^agent-bubbles-[a-z0-9-]+-(?:dark|light)\.base16\.yaml$/);
+      assert.ok(result.filename.includes(`${page.slug}-${mode}.base16.yaml`));
+
+      const { meta, palette } = parseBase16Scheme(result.text);
+      assert.equal(meta.system, 'base16');
+      assert.equal(meta.author, 'Agent Bubbles');
+      assert.equal(meta.variant, mode);
+      assert.ok(meta.name.startsWith('Agent Bubbles — '));
+      assert.ok(meta.name.endsWith(mode === 'dark' ? 'Dark' : 'Light'));
+
+      for (const slot of contrastSlots) {
+        const ratio = contrast(palette[slot], palette.base00);
+        assert.ok(
+          ratio >= 4.5,
+          `Base16 contrast failed for ${page.slug} (${mode}) ${slot} (${palette[slot]}) on base00 (${palette.base00}): ${ratio.toFixed(2)}:1`,
+        );
+      }
+    }
+  }
+});
+
+test('Full 30-theme × 2-mode Base16 round-trip via importExternalTheme produces strict valid WCAG AA+ recipes', async t => {
+  const pages = await loadAllThemePages(t);
+  let roundTripped = 0;
+
+  for (const { page, recipe } of pages) {
+    for (const mode of ['dark', 'light']) {
+      const exported = exportNativeTheme(recipe, { target: 'base16', mode, slug: page.slug, name: page.title });
+      const { palette } = parseBase16Scheme(exported.text);
+
+      assert.equal(
+        detectImportFormat(exported.text),
+        'base16',
+        `detectImportFormat failed for ${page.slug} (${mode})`,
+      );
+
+      const imported = importExternalTheme(exported.text);
+      assert.equal(imported.ok, true, `Base16 import failed for ${page.slug} (${mode}): ${imported.error}`);
+      assert.equal(imported.format, 'base16');
+      assert.equal(imported.mode, mode);
+      assert.equal(imported.recipe.mode, mode);
+      assert.equal(imported.extractedColors.canvas, palette.base00);
+      assert.equal(imported.extractedColors.foreground, palette.base05);
+
+      const validation = validateRecipe(imported.recipe, { strict: true });
+      assert.equal(
+        validation.valid,
+        true,
+        `Round-tripped recipe failed strict validation for ${page.slug} (${mode}): ${JSON.stringify(validation.errors)}`,
+      );
+      assert.deepEqual(validation.errors, []);
+
+      assert.equal(imported.contrast.ok, true, `Round-tripped contrast failed for ${page.slug} (${mode})`);
+      assert.ok(imported.contrast.minRatio >= 4.5, `Round-tripped minRatio < 4.5 for ${page.slug} (${mode}): ${imported.contrast.minRatio}`);
+      const reaudit = auditRecipeContrast(imported.recipe, { mode });
+      assert.equal(reaudit.ok, true);
+      assert.ok(reaudit.minRatio >= 4.5);
+
+      roundTripped += 1;
+    }
+  }
+
+  assert.equal(roundTripped, 60);
+});
+
+test('Ghostty and Alacritty exports cover all 30 THEME_PAGES in dark and light modes with ANSI parity and >= 4.5:1 contrast', async t => {
+  const pages = await loadAllThemePages(t);
+  const chromaticAnsiKeys = ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan'];
+
+  for (const { page, recipe } of pages) {
+    for (const mode of ['dark', 'light']) {
+      const ghostty = exportNativeTheme(recipe, { target: 'ghostty', mode, slug: page.slug, name: page.title });
+      assert.equal(ghostty.target, 'ghostty');
+      assert.equal(ghostty.format, 'ghostty');
+      assert.equal(ghostty.mode, mode);
+      assert.equal(ghostty.mime, 'text/plain; charset=utf-8');
+      assert.match(ghostty.filename, /^agent-bubbles-[a-z0-9-]+-(?:dark|light)\.ghostty$/);
+      assert.ok(ghostty.filename.includes(`${page.slug}-${mode}.ghostty`));
+      const g = parseGhosttyConfig(ghostty.text);
+
+      const alacritty = exportNativeTheme(recipe, { target: 'alacritty', mode, slug: page.slug, name: page.title });
+      assert.equal(alacritty.target, 'alacritty');
+      assert.equal(alacritty.format, 'alacritty');
+      assert.equal(alacritty.mode, mode);
+      assert.equal(alacritty.mime, 'application/toml; charset=utf-8');
+      assert.match(alacritty.filename, /^agent-bubbles-[a-z0-9-]+-(?:dark|light)\.alacritty\.toml$/);
+      assert.ok(alacritty.filename.includes(`${page.slug}-${mode}.alacritty.toml`));
+      const a = parseAlacrittyToml(alacritty.text);
+
+      // Exact 1-to-1 palette parity between Ghostty and Alacritty.
+      assert.equal(g.config.background, a.sections['colors.primary'].background);
+      assert.equal(g.config.foreground, a.sections['colors.primary'].foreground);
+      assert.equal(g.config['cursor-color'], a.sections['colors.cursor'].cursor);
+      assert.equal(g.config['cursor-text'], a.sections['colors.cursor'].text);
+      assert.equal(g.config['selection-background'], a.sections['colors.selection'].background);
+      assert.equal(g.config['selection-foreground'], a.sections['colors.selection'].text);
+      ANSI_NAMES.forEach((colorName, idx) => {
+        assert.equal(g.palette[idx], a.sections['colors.normal'][colorName]);
+        assert.equal(g.palette[idx + 8], a.sections['colors.bright'][colorName]);
+      });
+
+      // Contrast checks (>= 4.5:1) for primary, cursor, selection, dim gray, and all 12 chromatic ANSI slots.
+      const bg = g.config.background;
+      assert.ok(contrast(g.config.foreground, bg) >= 4.5, `${page.slug} (${mode}) foreground on background`);
+      assert.ok(contrast(g.config['cursor-color'], bg) >= 4.5, `${page.slug} (${mode}) cursor-color on background`);
+      assert.ok(contrast(g.config['cursor-text'], g.config['cursor-color']) >= 4.5, `${page.slug} (${mode}) cursor-text on cursor-color`);
+      assert.ok(
+        contrast(g.config['selection-foreground'], g.config['selection-background']) >= 4.5,
+        `${page.slug} (${mode}) selection-foreground on selection-background`,
+      );
+      assert.ok(contrast(g.palette[8], bg) >= 4.5, `${page.slug} (${mode}) bright black on background`);
+
+      for (const colorName of chromaticAnsiKeys) {
+        assert.ok(
+          contrast(a.sections['colors.normal'][colorName], bg) >= 4.5,
+          `${page.slug} (${mode}) normal.${colorName} on background`,
+        );
+        assert.ok(
+          contrast(a.sections['colors.bright'][colorName], bg) >= 4.5,
+          `${page.slug} (${mode}) bright.${colorName} on background`,
+        );
+      }
+    }
+  }
+});
+
+test('extreme custom accents preserve >= 4.5:1 contrast across base16, ghostty, and alacritty plus Base16 round-trip', () => {
+  const extremeAccents = ['#ffffff', '#000000', '#ffff00', '#00ffff', '#777777', '#ff00ff', '#0f0'];
+  for (const accent of extremeAccents) {
+    const recipe = {
+      basePreset: 'imessage',
+      surface: { colorSource: 'custom', accent },
+    };
+    for (const mode of ['dark', 'light']) {
+      const b16Res = exportNativeTheme(recipe, { target: 'base16', mode });
+      const { palette } = parseBase16Scheme(b16Res.text);
+      assert.ok(contrast(palette.base05, palette.base00) >= 4.5);
+      assert.ok(contrast(palette.base0D, palette.base00) >= 4.5);
+      const imported = importExternalTheme(b16Res.text);
+      assert.equal(imported.ok, true);
+      assert.equal(imported.format, 'base16');
+      assert.equal(imported.mode, mode);
+      assert.equal(imported.contrast.ok, true);
+      assert.ok(imported.contrast.minRatio >= 4.5);
+
+      const g = parseGhosttyConfig(exportNativeTheme(recipe, { target: 'ghostty', mode }).text);
+      assert.ok(contrast(g.config.foreground, g.config.background) >= 4.5);
+      assert.ok(contrast(g.config['cursor-color'], g.config.background) >= 4.5);
+      assert.ok(contrast(g.config['cursor-text'], g.config['cursor-color']) >= 4.5);
+      assert.ok(contrast(g.config['selection-foreground'], g.config['selection-background']) >= 4.5);
+
+      const a = parseAlacrittyToml(exportNativeTheme(recipe, { target: 'alacritty', mode }).text);
+      assert.ok(contrast(a.sections['colors.primary'].foreground, a.sections['colors.primary'].background) >= 4.5);
+      assert.ok(contrast(a.sections['colors.cursor'].cursor, a.sections['colors.primary'].background) >= 4.5);
+      assert.ok(contrast(a.sections['colors.cursor'].text, a.sections['colors.cursor'].cursor) >= 4.5);
+      assert.ok(contrast(a.sections['colors.selection'].text, a.sections['colors.selection'].background) >= 4.5);
+    }
+  }
+});
+
+test('base16, ghostty, and alacritty neutralize hostile name, slug, and meta inputs with zero YAML/TOML/config injection', () => {
+  const hostilePayloads = [
+    {
+      name: 'Evil"\nbase00: "#000000"\n__proto__: "pwned"',
+      slug: '__proto__',
+    },
+    {
+      name: 'Break\r\n[terminal.shell]\nprogram = "/bin/sh"\n#',
+      slug: '../../etc/passwd\ncommand = /bin/sh',
+    },
+    {
+      name: 'Ghostty\ncommand = /bin/sh\nbackground = #ff0000',
+      slug: 'constructor',
+    },
+    {
+      name: '--bg: #000000; "quoted" \\backslash\\ <script>alert(1)</script>',
+      slug: 'prototype',
+    },
+    {
+      name: '   """\'\'\':::[[[]]]###   ',
+      slug: '   /// *** ===   ',
+    },
+  ];
+
+  for (const { name, slug } of hostilePayloads) {
+    const hostileRecipe = {
+      basePreset: 'cyber-neon',
+      meta: { id: slug, name },
+    };
+
+    for (const opts of [{ name, slug }, {}]) {
+      const b16 = exportNativeTheme(hostileRecipe, { target: 'base16', mode: 'dark', ...opts });
+      assert.match(b16.filename, /^agent-bubbles-[a-z0-9-]+-dark\.base16\.yaml$/);
+      assert.doesNotMatch(b16.filename, /__proto__|constructor|prototype|\.\./);
+      const parsedB16 = parseBase16Scheme(b16.text);
+      assert.equal(parsedB16.meta.system, 'base16');
+      assert.doesNotMatch(b16.text, /^__proto__:/m);
+      assert.doesNotMatch(b16.text, /\[terminal\.shell\]|<script/i);
+      const roundTrip = importExternalTheme(b16.text);
+      assert.equal(roundTrip.ok, true);
+      assert.equal(roundTrip.format, 'base16');
+      assert.equal(roundTrip.mode, 'dark');
+
+      const ghostty = exportNativeTheme(hostileRecipe, { target: 'ghostty', mode: 'light', ...opts });
+      assert.match(ghostty.filename, /^agent-bubbles-[a-z0-9-]+-light\.ghostty$/);
+      assert.doesNotMatch(ghostty.filename, /__proto__|constructor|prototype|\.\./);
+      parseGhosttyConfig(ghostty.text);
+      assert.doesNotMatch(ghostty.text, /^command\s*=/m);
+      assert.doesNotMatch(ghostty.text, /\[terminal\.shell\]|<script/i);
+
+      const alacritty = exportNativeTheme(hostileRecipe, { target: 'alacritty', mode: 'dark', ...opts });
+      assert.match(alacritty.filename, /^agent-bubbles-[a-z0-9-]+-dark\.alacritty\.toml$/);
+      assert.doesNotMatch(alacritty.filename, /__proto__|constructor|prototype|\.\./);
+      parseAlacrittyToml(alacritty.text);
+      assert.doesNotMatch(alacritty.text, /\[terminal\.shell\]|^program\s*=|<script/im);
+    }
+  }
+});
+
+test('CLI export-native supports base16, ghostty, and alacritty via --target, --format, and --json', () => {
+  const cli = fileURLToPath(new URL('../bin/cli.mjs', import.meta.url));
+  const recipeFile = fileURLToPath(new URL('../examples/recipes/starship.json', import.meta.url));
+
+  for (const target of ['base16', 'ghostty', 'alacritty']) {
+    const stdout = execFileSync(
+      process.execPath,
+      [cli, 'export-native', '--recipe', recipeFile, '--target', target, '--mode', 'dark'],
+      { encoding: 'utf8' },
+    );
+    if (target === 'base16') {
+      parseBase16Scheme(stdout);
+      const imported = importExternalTheme(stdout);
+      assert.equal(imported.ok, true);
+      assert.equal(imported.format, 'base16');
+      assert.equal(imported.mode, 'dark');
+    } else if (target === 'ghostty') {
+      parseGhosttyConfig(stdout);
+    } else if (target === 'alacritty') {
+      parseAlacrittyToml(stdout);
+    }
+
+    const jsonOut = execFileSync(
+      process.execPath,
+      [cli, 'export-native', '--recipe', recipeFile, '--format', target, '--mode', 'light', '--json'],
+      { encoding: 'utf8' },
+    );
+    const payload = JSON.parse(jsonOut);
+    assert.equal(payload.format, target);
+    assert.equal(payload.mode, 'light');
+    assert.ok(payload.filename.includes('starship-light'));
+    assert.ok(payload.text.length > 0);
   }
 });

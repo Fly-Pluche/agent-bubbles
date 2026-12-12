@@ -1297,6 +1297,107 @@ export interface NativeThemeExport {
 }
 
 // ---------------------------------------------------------------------------
+// Custom Element / Web Component (`agent-bubbles/web-component`)
+// ---------------------------------------------------------------------------
+
+export type FlagshipThemeId =
+  | 'starship'
+  | 'whale-fall'
+  | 'tokyo-rain'
+  | 'kyoto-autumn'
+  | 'firefly-forest'
+  | 'liquid-glass';
+
+export type DeveloperClassicThemeId =
+  | 'catppuccin-mocha'
+  | 'tokyo-night-storm'
+  | 'rose-pine-moon'
+  | 'nord-aurora'
+  | 'gruvbox-warm'
+  | 'dracula-prism';
+
+export type BuiltinThemeId = PresetId | FlagshipThemeId | DeveloperClassicThemeId;
+
+export type ChatElementMascotInput =
+  | boolean
+  | MascotAssetPack
+  | PartialMascotConfig
+  | 'on'
+  | 'off'
+  | 'none'
+  | 'true'
+  | 'false'
+  | '0'
+  | '1';
+
+export type ChatElementTypingFxInput =
+  | TypingFxEffect
+  | PartialTypingFxConfig
+  | 'off'
+  | 'false'
+  | '';
+
+export interface AgentBubblesChangeEventDetail {
+  reason:
+    | 'mount'
+    | 'attribute'
+    | 'theme'
+    | 'recipe'
+    | 'status'
+    | 'model'
+    | 'mode'
+    | 'typing-fx'
+    | 'mascot'
+    | 'zen'
+    | (string & {});
+  theme: string;
+  recipe: Recipe;
+  zen: boolean;
+  status: StatusSetting;
+  model: PersonaSetting;
+  attribute?: string;
+  oldValue?: string | null;
+  newValue?: string | null;
+}
+
+export interface AgentBubblesChatElement extends HTMLElement {
+  readonly engine: ThemeEngine | null;
+  theme: BuiltinThemeId | (string & {});
+  preset: BuiltinThemeId | (string & {});
+  mode: ColorMode;
+  typingFx: TypingFxEffect;
+  mascot: string;
+  zen: boolean;
+  status: StatusSetting;
+  model: PersonaSetting;
+  persona: PersonaSetting;
+  connectedCallback(): void;
+  disconnectedCallback(): void;
+  attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void;
+  setTheme(id: BuiltinThemeId | (string & {})): this;
+  applyRecipe(patch?: PartialRecipe): this;
+  getRecipe(): Recipe;
+  auditContrast(options?: AuditRecipeContrastOptions): ContrastAuditReport;
+  validate(options?: ValidateRecipeOptions): ValidationResult;
+  setStatus(status: StatusSetting | (string & {})): this;
+  setModel(model: PersonaSetting | (string & {}) | null | undefined): this;
+  setPersona(persona: PersonaSetting | (string & {}) | null | undefined): this;
+  setMode(mode: ColorMode): this;
+  setTypingFx(value: ChatElementTypingFxInput): this;
+  setMascot(value: ChatElementMascotInput): this;
+  setZen(enabled: boolean): boolean;
+  toggleZen(): boolean;
+  isZen(): boolean;
+  refresh(hostState?: HostState, patch?: PartialRecipe): this;
+}
+
+export interface AgentBubblesChatElementConstructor {
+  new (): AgentBubblesChatElement;
+  readonly prototype: AgentBubblesChatElement;
+  readonly observedAttributes: readonly string[];
+}
+
+// ---------------------------------------------------------------------------
 // Main Module Runtime Exports (`agent-bubbles` -> `./src/index.mjs`)
 // ---------------------------------------------------------------------------
 
@@ -1674,6 +1775,24 @@ export interface WatchSubpathModule {
   watchHost: typeof watchHost;
 }
 
+/** Module contract for `agent-bubbles/web-component` (`./src/web-component.mjs`). */
+export interface WebComponentSubpathModule {
+  readonly DEFAULT_ELEMENT_NAME: 'agent-bubbles-chat';
+  readonly THEME_CSS_SPECIFIER: 'agent-bubbles/theme.css';
+  readonly THEME_CSS_HREF: string;
+  readonly BUILTIN_THEMES: Readonly<Record<BuiltinThemeId, Readonly<Recipe>>>;
+  readonly AgentBubblesChatElement: AgentBubblesChatElementConstructor;
+  registerAgentBubblesElement(
+    name?: string,
+    registry?: CustomElementRegistry,
+  ): AgentBubblesChatElementConstructor | CustomElementConstructor | null;
+  registerTheme(id: string, recipe: PartialRecipe): Recipe;
+  resolveBuiltinTheme(id: string): Recipe | null;
+  listBuiltinThemes(): string[];
+  createChatElementStyles(tagName?: string): string;
+  createThemeStylesheetLink(doc?: Document, href?: string): HTMLLinkElement | null;
+}
+
 /** Complete map of all `package.json` subpath exports. */
 export interface PackageSubpathExports {
   './manifest': ThemePackManifest;
@@ -1708,4 +1827,5 @@ export interface PackageSubpathExports {
   './signals': SignalsSubpathModule;
   './slots': SlotsSubpathModule;
   './matcher': MatcherSubpathModule;
+  './web-component': WebComponentSubpathModule;
 }

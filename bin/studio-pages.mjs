@@ -30,7 +30,7 @@ function renderPage(template, page, path, base) {
   const root = base || DEFAULT_SHARE_BASE;
   const title = escape(page.title + ' · Agent Bubbles');
   const description = escape(page.description);
-  const image = escape(new URL('playground/covers/' + page.slug + '.png', root).href);
+  const image = escape(new URL(page.cover || 'playground/covers/' + page.slug + '.png', root).href);
   const permalink = escape(new URL(path, root).href);
   const meta = [
     '<meta http-equiv="Content-Security-Policy" content="' + studioCsp + '">',

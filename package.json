@@ -86,7 +86,8 @@
     "./registry": "./src/core/registry.mjs",
     "./signals": "./src/core/signals.mjs",
     "./slots": "./src/core/slots.mjs",
-    "./matcher": "./src/modules/mascot/matcher.mjs"
+    "./matcher": "./src/modules/mascot/matcher.mjs",
+    "./web-component": "./src/web-component.mjs"
   },
   "bin": {
     "agent-bubbles": "./bin/cli.mjs"
@@ -101,7 +102,9 @@
     "preview": "node bin/cli.mjs preview",
     "build:studio": "node scripts/build-studio.mjs",
     "build:extension": "node scripts/build-extension.mjs",
+    "build:extension:firefox": "node scripts/build-extension.mjs --target firefox",
     "package:extension": "node scripts/package-extension.mjs",
+    "package:extension:firefox": "node scripts/package-extension.mjs --target firefox",
     "build": "node bin/cli.mjs build",
     "install-autostart": "node bin/cli.mjs install-autostart",
     "uninstall-autostart": "node bin/cli.mjs uninstall-autostart",

@@ -525,7 +525,7 @@ test('built Firefox MV3 popup pre-selects per-site themes without auto-injecting
   // Part A: Unmodified built popup.html renders cleanly with safe Studio link and zero overflow.
   {
     const { evaluate, waitFor, errors } = await openTestPage(t, `http://127.0.0.1:${port}/popup/popup.html`, { monitor: true });
-    await waitFor('document.querySelectorAll(".theme-item").length === 20');
+    await waitFor(`document.querySelectorAll(".theme-item").length === ${THEME_PAGES.length}`);
 
     const res = await evaluate(`(() => {
       const check = (ok, msg) => { if (!ok) throw new Error(msg); };

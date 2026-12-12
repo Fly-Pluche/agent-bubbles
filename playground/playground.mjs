@@ -1796,7 +1796,9 @@ function buildStudioPaletteItems() {
       group: 'actions',
       icon: 'market',
       title: zh ? '打开主题市场' : 'Open Theme Market',
-      subtitle: zh ? '浏览全部 20 套主题、收藏并分享合集' : 'Browse all 20 themes, save favorites, and share collections',
+      subtitle: zh
+        ? `浏览全部 ${THEME_PAGES.length} 套主题、收藏并分享合集`
+        : `Browse all ${THEME_PAGES.length} themes, save favorites, and share collections`,
       keywords: ['market', 'gallery', 'browse', 'themes', 'store', '主题市场', '市场', '浏览'],
       keepFocusAfter: true,
       run: () => { location.assign(marketHref); },

@@ -1,16 +1,18 @@
+import { THEME_PAGES } from './theme-pages.mjs';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const COPY = {
   en: {
     dialogTitle: 'Command Palette',
-    placeholder: 'Search 20 themes or commands…',
+    placeholder: n => `Search ${n} themes or commands…`,
     clear: 'Clear search',
     close: 'Close',
     esc: 'Esc',
     groupActions: 'Quick actions',
     groupThemes: 'Themes',
     emptyTitle: 'No matching commands or themes',
-    emptyHint: 'Try a theme name (Sakura, Starship, 鲸落) or action (Dark, Remix, Export).',
+    emptyHint: 'Try a theme name (Sakura, Starship, Catppuccin, 鲸落) or action (Dark, Remix, Export).',
     navHint: 'Navigate',
     selectHint: 'Run',
     closeHint: 'Close',
@@ -19,14 +21,14 @@ const COPY = {
   },
   zh: {
     dialogTitle: '命令面板',
-    placeholder: '搜索 20 套主题或快捷操作…',
+    placeholder: n => `搜索 ${n} 套主题或快捷操作…`,
     clear: '清空搜索',
     close: '关闭',
     esc: 'Esc',
     groupActions: '快捷操作',
     groupThemes: '全部主题',
     emptyTitle: '没有找到匹配的命令或主题',
-    emptyHint: '可输入主题中英文名（樱花、Starship、鲸落）或操作（深色、随机、导出）。',
+    emptyHint: '可输入主题中英文名（樱花、Starship、Catppuccin、鲸落）或操作（深色、随机、导出）。',
     navHint: '选择',
     selectHint: '执行',
     closeHint: '关闭',
@@ -289,9 +291,11 @@ export function mountCommandPalette({
 
   function applyCopy() {
     const t = copy();
+    const themeCount = allItems.filter(item => item.group === 'themes').length || THEME_PAGES.length;
+    const placeholderText = t.placeholder(themeCount);
     heading.textContent = t.dialogTitle;
-    input.placeholder = t.placeholder;
-    input.setAttribute('aria-label', t.placeholder);
+    input.placeholder = placeholderText;
+    input.setAttribute('aria-label', placeholderText);
     clearBtn.setAttribute('aria-label', t.clear);
     clearBtn.title = t.clear;
     escBtn.textContent = t.esc;
@@ -477,8 +481,8 @@ export function mountCommandPalette({
     const other = document.querySelector('dialog[open]');
     if (other && other !== dialog) return;
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    applyCopy();
     allItems = getItems() || [];
+    applyCopy();
     input.value = '';
     renderResults();
     dialog.showModal();
@@ -567,10 +571,12 @@ export function mountCommandPalette({
     close,
     isOpen,
     setLang: () => {
-      applyCopy();
       if (dialog.open) {
         allItems = getItems() || [];
+        applyCopy();
         renderResults();
+      } else {
+        applyCopy();
       }
     },
     destroy: () => {

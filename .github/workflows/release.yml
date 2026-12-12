@@ -58,20 +58,26 @@ jobs:
       - name: Syntax check
         run: npm run check
 
+      - name: Validate example recipes
+        run: npm run validate:recipes
+
       - name: Run full test suite
         run: CI=true npm test
 
       - name: Build core artifacts
         run: npm run build
 
-      - name: Package MV3 browser extension
-        run: npm run package:extension
+      - name: Package MV3 browser extensions (Chromium & Firefox)
+        run: |
+          set -euo pipefail
+          npm run package:extension
+          npm run package:extension:firefox
 
       - name: Generate and verify SHA-256 checksums
         run: |
           set -euo pipefail
           cd dist
-          sha256sum agent-bubbles-extension.zip > SHA256SUMS.txt
+          sha256sum agent-bubbles-extension.zip agent-bubbles-extension-firefox.zip > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
           cat SHA256SUMS.txt
 
@@ -84,6 +90,7 @@ jobs:
           name: release-artifacts
           path: |
             dist/agent-bubbles-extension.zip
+            dist/agent-bubbles-extension-firefox.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
@@ -155,4 +162,5 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             dist/agent-bubbles-extension.zip
+            dist/agent-bubbles-extension-firefox.zip
             dist/SHA256SUMS.txt

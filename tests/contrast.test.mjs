@@ -144,7 +144,7 @@ test('suggestReadableAccent reaches >= minRatio across difficult accents, surfac
   assert.throws(() => suggestReadableAccent('#5b6cff', '#ffffff', { minRatio: 22 }), RangeError);
 });
 
-test('auditRecipeContrast passes sensibly on all 7 builtin presets and all 20 featured recipes', async () => {
+test('auditRecipeContrast passes sensibly on all 7 builtin presets and all 26 catalog themes', async () => {
   assert.equal(Object.keys(BUILTIN_PRESETS).length, 7);
   for (const presetId of Object.keys(BUILTIN_PRESETS)) {
     const report = auditRecipeContrast({ basePreset: presetId });
@@ -160,7 +160,7 @@ test('auditRecipeContrast passes sensibly on all 7 builtin presets and all 20 fe
     assert.equal(report.minRatio, Math.min(...report.checks.map(c => c.ratio)));
   }
 
-  assert.equal(THEME_PAGES.length, 20);
+  assert.equal(THEME_PAGES.length, 26);
   for (const page of THEME_PAGES) {
     const raw = page.preset
       ? { basePreset: page.id, mode: 'auto', status: 'auto', persona: 'auto', policy: { scope: 'bubbles+composer' } }

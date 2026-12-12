@@ -24,11 +24,19 @@ jobs:
       - run: npm run validate:recipes
       - run: npm test
       - run: npm run package:extension
+      - run: npm run package:extension:firefox
       - name: Upload extension zip artifact
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
           name: agent-bubbles-extension
           path: dist/agent-bubbles-extension.zip
+          if-no-files-found: error
+      - name: Upload Firefox extension zip artifact
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-bubbles-extension-firefox
+          path: dist/agent-bubbles-extension-firefox.zip
           if-no-files-found: error
       - run: npm pack --dry-run

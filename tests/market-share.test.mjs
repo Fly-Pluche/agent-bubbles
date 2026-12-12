@@ -27,7 +27,7 @@ async function serveBuiltSite(t, out, prefix = '/sub/site/') {
   const types = {
     '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
     '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8',
-    '.webp': 'image/webp', '.png': 'image/png',
+    '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml',
   };
   const server = createServer(async (req, res) => {
     try {
@@ -111,10 +111,22 @@ test('collection and author links only expose validated, deduped, catalog-capped
   );
   assert.equal(authorQuery('Fly-Pluche', true), '?author=Fly-Pluche&remixes=1');
 
+  const flyPlucheAuthored = THEME_PAGES.filter(p => p.author === 'Fly-Pluche');
+  const agentBubblesAuthored = THEME_PAGES.filter(p => p.author === 'Agent Bubbles');
+  const flyPlucheSlugs = new Set(flyPlucheAuthored.map(p => p.slug));
+  assert.equal(THEME_PAGES.length, 26);
+  assert.equal(flyPlucheAuthored.length, 20);
+  assert.equal(agentBubblesAuthored.length, 6);
+
   const summary = authorSummary('Fly-Pluche', THEME_PAGES);
-  assert.equal(summary.authored.length, THEME_PAGES.length);
-  assert.equal(summary.remixes.length, THEME_PAGES.filter(p => p.sourceSlug).length);
+  assert.equal(summary.authored.length, flyPlucheAuthored.length);
+  assert.equal(summary.remixes.length, THEME_PAGES.filter(p => p.sourceSlug && flyPlucheSlugs.has(p.sourceSlug)).length);
   assert.equal(summary.profileUrl, 'https://github.com/Fly-Pluche');
+
+  const classicsSummary = authorSummary('Agent Bubbles', THEME_PAGES);
+  assert.equal(classicsSummary.authored.length, agentBubblesAuthored.length);
+  assert.equal(classicsSummary.remixes.length, 0);
+  assert.equal(classicsSummary.profileUrl, 'https://github.com/Fly-Pluche');
 });
 
 test('parseMarketRoute safely handles bad links, duplicates, unknown params and remix views', () => {
@@ -318,11 +330,13 @@ test('author profile strip, remixes view, custom shareBase, bad links, dark/ligh
     remixesHref: el('remixes').getAttribute('href'),
     count: document.querySelectorAll('[data-market-theme]').length,
   })`);
+  const flyPlucheAuthored = THEME_PAGES.filter(p => p.author === 'Fly-Pluche');
+  const flyPlucheSlugs = new Set(flyPlucheAuthored.map(p => p.slug));
   assert.equal(profile.name, 'Fly-Pluche');
   assert.match(profile.meta, /20 authored themes/);
   assert.equal(profile.github, 'https://github.com/Fly-Pluche');
   assert.equal(profile.remixesHref, '?author=Fly-Pluche&remixes=1');
-  assert.equal(profile.count, THEME_PAGES.length);
+  assert.equal(profile.count, flyPlucheAuthored.length);
 
   // Author share uses custom canonical shareBase (no localhost) + accessible clipboard fallback
   const authorFallback = await run(`(async () => {
@@ -348,14 +362,14 @@ test('author profile strip, remixes view, custom shareBase, bad links, dark/ligh
   assert.equal(authorFallback.closed, true);
 
   // Browse remixes + back/forward navigation
-  const expectedRemixes = THEME_PAGES.filter(p => p.sourceSlug).map(p => p.slug);
+  const expectedRemixes = THEME_PAGES.filter(p => p.sourceSlug && flyPlucheSlugs.has(p.sourceSlug)).map(p => p.slug);
   await run(`el('remixes').click()`);
   await page.waitFor('location.search === "?author=Fly-Pluche&remixes=1"');
   assert.deepEqual(await run('[...document.querySelectorAll("[data-market-theme]")].map(r => r.dataset.marketTheme)'), expectedRemixes);
 
   await run('history.back()');
   await page.waitFor('location.search === "?author=Fly-Pluche"');
-  assert.equal(await run('document.querySelectorAll("[data-market-theme]").length'), THEME_PAGES.length);
+  assert.equal(await run('document.querySelectorAll("[data-market-theme]").length'), flyPlucheAuthored.length);
 
   await run('history.forward()');
   await page.waitFor('location.search === "?author=Fly-Pluche&remixes=1"');

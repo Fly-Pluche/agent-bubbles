@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-studio/
 dist-extension/
+dist-extension-firefox/
 .DS_Store
 *.log
 .env

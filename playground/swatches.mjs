@@ -24,6 +24,12 @@ const featuredSwatches = {
   'sakura-glass-caret': ['#fff5f7', '#f7cfd9', '#d87a98', '#fffbf5'],
   'minimal-focus-composer': ['#181c28', '#3c4f7a', '#7c96d6', '#222838'],
   'retro-arcade-pop': ['#161b2e', '#36446e', '#a994ff', '#212842'],
+  'catppuccin-mocha': ['#1e1e2e', '#45475a', '#cba6f7', '#313244'],
+  'tokyo-night-storm': ['#24283b', '#414868', '#7aa2f7', '#1f2335'],
+  'rose-pine-moon': ['#232136', '#56526e', '#c4a7e7', '#2a273f'],
+  'nord-aurora': ['#2e3440', '#4c566a', '#88c0d0', '#3b4252'],
+  'gruvbox-warm': ['#282828', '#504945', '#fabd2f', '#3c3836'],
+  'dracula-prism': ['#282a36', '#44475a', '#bd93f9', '#1e1f29'],
 };
 
 export function swatchColors(id, fallbackPreset = id) {

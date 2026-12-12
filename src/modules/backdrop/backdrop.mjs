@@ -21,7 +21,6 @@ export function mountBackdrop(ctx, config) {
   const paint = scene?.paint ?? scene;
   if (config.ambient === 'none' && (!paint || !config.intensity)) return;
   const slot = slots.ensureSlot(host, 'backdrop', { layer: 'backdrop', prepend: true });
-  slot.setAttribute('data-ab-layer', 'backdrop');
   slot.setAttribute('data-ab-ambient', config.ambient);
   const viewport = host === doc.body || host === doc.documentElement;
   const wasStatic = !viewport && view.getComputedStyle?.(host)?.position === 'static';

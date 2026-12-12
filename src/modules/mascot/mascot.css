@@ -20,6 +20,9 @@
   object-fit: contain;
   filter: drop-shadow(0 2px 3px rgb(0 0 0 / 22%));
 }
+[data-ab-mode="light"] [data-ab-badge][data-ab-managed] > img {
+  filter: drop-shadow(0 1px 1px rgb(44 42 84 / 52%)) drop-shadow(0 2px 4px rgb(46 37 81 / 20%));
+}
 [data-ab-badge="assistant"][data-ab-managed] { margin: -2px 0 8px; }
 [data-ab-badge="assistant"][data-ab-placement="pop-out"] {
   margin: calc(-30px * var(--ab-mascot-scale, 1)) 0 8px -5px !important;
@@ -39,6 +42,10 @@
   width: calc(46px * var(--ab-mascot-scale, 1)); height: calc(46px * var(--ab-mascot-scale, 1));
 }
 [data-ab-badge] > span { color: color-mix(in srgb, var(--ab-accent) 65%, var(--ab-card-text, currentColor)); }
+/* Use the bubble ink when the model name sits directly on a custom fill. */
+[data-ab-color-source="custom"] > [data-ab-badge="assistant"][data-ab-nameplate="minimal"] > span {
+  color: var(--ab-ink, var(--ab-card-text));
+}
 [data-ab-badge][data-ab-nameplate="none"] > span,
 [data-ab-badge="composer"] > span { display: none; }
 [data-ab-badge]:is([data-ab-nameplate="pill"], [data-ab-nameplate="pixel"], [data-ab-nameplate="stamp"]) > span {

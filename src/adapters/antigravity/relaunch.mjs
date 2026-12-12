@@ -171,7 +171,7 @@ export function createAntigravityRelaunchController(options = {}) {
     sleep = delay, spawnSyncImpl = spawnSync, spawnImpl = spawn } = options;
   const appPath = options.appPath && (platform === 'win32' ? win32.resolve(options.appPath) : resolve(options.appPath));
   const daemonStartedAtMs = now();
-  const ignoredPids = new Set(), announcedExemptPids = new Set();
+  const ignoredPids = new Set();
   let isRelaunching = false;
   function save(guard) {
     if (platform === 'darwin') assertOutsideAppBundle(guardFile);
@@ -222,10 +222,7 @@ export function createAntigravityRelaunchController(options = {}) {
     if (hasActivePort || isRelaunching) return { action: 'idle' };
     isRelaunching = true;
     try {
-      for (const pid of ignoredPids) if (!isPidAlive(pid)) {
-        ignoredPids.delete(pid);
-        announcedExemptPids.delete(pid);
-      }
+      for (const pid of ignoredPids) if (!isPidAlive(pid)) ignoredPids.delete(pid);
       for (const proc of probeProcesses({ platform, appPath })) {
         if (!Number.isSafeInteger(proc.pid) || proc.pid <= 1 || (!appPath && proc.channel !== 'stable')) continue;
         if (appPath && ![proc.appPath, proc.exePath].some(path => platform === 'win32'
@@ -275,9 +272,8 @@ export function createAntigravityRelaunchController(options = {}) {
         if (decision.action === 'wait') return { action: 'wait', ...info, reason: decision.reason };
         if (decision.action === 'exempt') {
           ignoredPids.add(proc.pid);
-          const firstNotice = !announcedExemptPids.has(proc.pid);
-          announcedExemptPids.add(proc.pid);
-          return { action: 'exempt', ...info, reason: decision.reason, firstNotice };
+          // A live PID already exempted is skipped until it exits.
+          return { action: 'exempt', ...info, reason: decision.reason, firstNotice: true };
         }
       }
       return { action: 'idle' };

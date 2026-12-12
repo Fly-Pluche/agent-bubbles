@@ -46,9 +46,18 @@
   animation-direction: reverse;
 }
 [data-ab-particles="tokyo-rain"] {
-  --ab-scene-light: radial-gradient(ellipse 72% 46% at 12% 0%, #e83c9652, transparent 75%),
-    radial-gradient(ellipse 32% 73% at 100% 62%, #13c0f238, transparent),
-    linear-gradient(180deg, transparent 65%, #ce28931c);
+  --ab-scene-light: radial-gradient(ellipse 76% 52% at 14% 4%, #ff3e9e66, transparent 74%),
+    radial-gradient(ellipse 62% 56% at 86% 42%, #18d2ff5c, transparent 70%),
+    radial-gradient(ellipse 66% 50% at 24% 66%, #e83c9648, transparent 72%),
+    radial-gradient(ellipse 58% 46% at 72% 84%, #6a4cff44, transparent 74%),
+    linear-gradient(180deg, transparent 52%, #ce289329);
+}
+[data-ab-mode="dark"] [data-ab-particles="tokyo-rain"] {
+  --ab-scene-light: radial-gradient(ellipse 78% 54% at 14% 4%, #ff3e9e82, transparent 74%),
+    radial-gradient(ellipse 68% 58% at 84% 42%, #18d2ff75, transparent 70%),
+    radial-gradient(ellipse 68% 54% at 24% 64%, #ff4aa866, transparent 72%),
+    radial-gradient(ellipse 62% 50% at 68% 82%, #7252ff5c, transparent 74%),
+    linear-gradient(180deg, transparent 42%, #d42b963d);
 }
 [data-ab-particles="tokyo-rain"] > i {
   width: 1px;

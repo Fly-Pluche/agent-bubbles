@@ -35,6 +35,13 @@
   [data-ab-palette="tokyo-rain"] {
     --ab-day: #fff2fa; --ab-night: #231830; --ab-rim: #ff75b8; --ab-rim-alt: #51e2ff;
   }
+  :scope[data-ab-mode="dark"] [data-ab-surface="active"][data-ab-color-source="follow-model"][data-ab-palette="tokyo-rain"] {
+    --ab-paper: #2b1c40;
+    --ab-bubble-start: color-mix(in srgb, var(--ab-rim) 40%, var(--ab-paper));
+    --ab-bubble-end: color-mix(in srgb, var(--ab-rim-alt) 22%, var(--ab-paper));
+    --ab-card-start: color-mix(in srgb, var(--ab-rim) 22%, var(--ab-paper));
+    --ab-card-end: color-mix(in srgb, var(--ab-rim-alt) 14%, var(--ab-paper));
+  }
   [data-ab-palette="kyoto-autumn"] {
     --ab-day: #fff7e9; --ab-night: #30211a; --ab-rim: #cf572d; --ab-rim-alt: #f4ad45;
   }
@@ -48,8 +55,8 @@
     --ab-fill: linear-gradient(118deg, var(--ab-stop1), var(--ab-stop2) 48%, var(--ab-stop1) 49%, var(--ab-stop2));
   }
   [data-ab-role][data-ab-surface="active"][data-ab-color-source="follow-model"][data-ab-palette="tokyo-rain"] {
-    --ab-fill: linear-gradient(107deg, var(--ab-stop1), var(--ab-stop2) 85%),
-      linear-gradient(90deg, transparent 60%, rgb(74 205 255 / calc(.35 * var(--ab-fill-alpha))));
+    --ab-neon-cyan: color-mix(in srgb, #4acdff calc(var(--ab-fill-alpha) * 100%), transparent);
+    --ab-fill: linear-gradient(107deg, var(--ab-stop1), var(--ab-stop2) 66%, color-mix(in srgb, var(--ab-stop2) 72%, var(--ab-neon-cyan)));
     --ab-shadow: -2px 0 6px rgb(255 66 166 / calc(.25 * var(--ab-edge-alpha))),
       2px 0 7px rgb(81 226 255 / calc(.22 * var(--ab-edge-alpha))), var(--ab-lift);
   }
@@ -62,9 +69,10 @@
     --ab-fill: radial-gradient(ellipse 97% 170% at 8% 0%, var(--ab-stop1), var(--ab-stop2));
   }
   [data-ab-surface="active"][data-ab-color-source="follow-model"][data-ab-palette="liquid-glass"] {
-    --ab-fill: linear-gradient(133deg, rgb(122 230 255 / calc(.16 * var(--ab-fill-alpha))), transparent 38%,
-      transparent 64%, rgb(243 154 242 / calc(.18 * var(--ab-fill-alpha)))),
-      linear-gradient(120deg, var(--ab-stop1), var(--ab-stop2));
+    --ab-glass-cyan: color-mix(in srgb, #7ae6ff calc(var(--ab-fill-alpha) * 100%), transparent);
+    --ab-glass-pink: color-mix(in srgb, #f39af2 calc(var(--ab-fill-alpha) * 100%), transparent);
+    --ab-fill: linear-gradient(124deg, color-mix(in srgb, var(--ab-stop1) 84%, var(--ab-glass-cyan)), var(--ab-stop1) 36%,
+      var(--ab-stop2) 66%, color-mix(in srgb, var(--ab-stop2) 82%, var(--ab-glass-pink)));
     --ab-shadow: inset 0 1px 0 rgb(255 255 255 / calc(.72 * var(--ab-fill-alpha))),
       inset 0 -2px 4px rgb(150 151 239 / calc(.23 * var(--ab-fill-alpha))), 0 8px 20px #26348416;
   }

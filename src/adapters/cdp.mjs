@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { compileRuntimeScript, compileThemeCss } from '../core/compile.mjs';
+import { captureScrollSnapshot, restoreScrollSnapshot } from './attach-host.mjs';
 import { getHost } from './hosts.mjs';
 
 export function getPortFileCandidates(target = 'antigravity', appPath) {
@@ -71,14 +72,16 @@ async function discover(host, options, signal) {
   throw error;
 }
 
-function evaluate(endpoint, expression, hostName, signal, probe = false) {
+function evaluate(endpoint, expression, hostName, signal, probe = false, timeoutMs = 5000) {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
     const ws = new WebSocket(endpoint);
     const abort = () => finish(signal.reason);
     signal?.addEventListener('abort', abort, { once: true });
     let settled = false;
-    const timer = setTimeout(() => finish(new Error(`${hostName} did not answer within 5 seconds.`)), 5000);
+    const ms = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 5000;
+    const timeoutLabel = ms === 5000 ? '5 seconds' : `${Math.round(ms / 1000)} seconds`;
+    const timer = setTimeout(() => finish(new Error(`${hostName} did not answer within ${timeoutLabel}.`)), ms);
     function finish(err, value) {
       if (settled) return;
       settled = true;
@@ -113,6 +116,26 @@ function evaluate(endpoint, expression, hostName, signal, probe = false) {
   });
 }
 
+function findScrollEffectRoot(doc, target) {
+  if (!doc?.querySelectorAll) return doc?.body || doc?.documentElement || null;
+  if (target === 'codex') {
+    const shown = el => !el.closest('[hidden], [aria-hidden="true"], [inert]') && el.checkVisibility?.() !== false;
+    const scroll = Array.from(doc.querySelectorAll('[data-app-action-timeline-scroll], .thread-scroll-container')).find(shown);
+    return scroll?.closest('[data-request-input-activity-root]') || scroll || doc.body || null;
+  }
+  if (target === 'dsh') {
+    const chat = Array.from(doc.querySelectorAll('[data-conversation-content]')).find(node => {
+      const owner = node.closest('[data-ab-skin]');
+      return (!owner || owner === doc.documentElement) && !node.closest('[hidden], [aria-hidden="true"]');
+    });
+    return chat?.querySelector('[data-conversation-scroll], .EvIC1a_scroll') || doc.body || null;
+  }
+  if (target === 'antigravity') {
+    return doc.querySelector('[data-testid="conversation-view"]') || doc.body || null;
+  }
+  return doc.body || doc.documentElement || null;
+}
+
 function themeExpression(host, payload, type, digest, probe = false, deferToHostIntegration = false) {
   const hostCheck = `
     if (!(${host.matchesUrl})(location, ${JSON.stringify(type)}, globalThis.document?.title)) return false;
@@ -121,14 +144,23 @@ function themeExpression(host, payload, type, digest, probe = false, deferToHost
     if (owned && (owned.target ?? 'antigravity') !== target) return false;
     const styleId = 'agent-bubbles-style';
   `;
+  const scrollPrelude = `
+    const abDoc = typeof document === 'undefined' ? null : document;
+    const captureScroll = ${captureScrollSnapshot};
+    const restoreScroll = ${restoreScrollSnapshot};
+    const findEffectRoot = ${findScrollEffectRoot};
+  `;
   if (!payload && !probe) return `(() => {
     ${hostCheck}
     if (!owned) return false;
+    ${scrollPrelude}
+    const scrollSnap = captureScroll(abDoc, findEffectRoot(abDoc, target));
     const hadHandle = Boolean(owned.handle && owned.handle === window.__AGENT_BUBBLES__);
     const hadStyle = Boolean(owned.style?.isConnected);
     if (hadHandle) owned.handle.destroy();
     owned.style?.remove();
     delete window.__AGENT_BUBBLES_STANDALONE__;
+    restoreScroll(scrollSnap);
     return hadHandle || hadStyle;
   })()`;
   const legacyOwner = digest ? '' : " && !(owned && target === 'antigravity')";
@@ -154,18 +186,24 @@ function themeExpression(host, payload, type, digest, probe = false, deferToHost
   if (probe) return `(() => { ${verified} return 'stale'; })()`;
   return `(() => {
     ${verified}
+    ${scrollPrelude}
+    const scrollKey = Symbol.for('agent-bubbles.scrollSnapshot');
+    const scrollSnap = captureScroll(abDoc, findEffectRoot(abDoc, target));
     const style = owned?.style ?? document.createElement('style');
     style.id = styleId;
-    style.textContent = ${JSON.stringify(payload.css)};
-    document.head.append(style);
+    window[scrollKey] = scrollSnap;
     try {
+      style.textContent = ${JSON.stringify(payload.css)};
+      document.head.append(style);
       ${digest ? 'const zen = owned?.handle?.isZen?.();' : ''}
       ${payload.js}
-      ${digest ? 'if (zen) window.__AGENT_BUBBLES__.setZen(true);' : ''}
+      ${digest ? 'if (zen) { window.__AGENT_BUBBLES__.setZen(true); restoreScroll(scrollSnap); }' : ''}
       window.__AGENT_BUBBLES_STANDALONE__ = { style, handle: window.__AGENT_BUBBLES__, target${digest ? ', digest: ' + JSON.stringify(digest) : ''} };
     } catch (error) {
       style.remove();
       throw error;
+    } finally {
+      delete window[scrollKey];
     }
     return true;
   })()`;
@@ -199,12 +237,12 @@ export async function probeHost(options = {}) {
 export async function injectIntoHost(options = {}) {
   const host = getHost(options.target ?? 'antigravity');
   if (!host.matchesUrl) throw new TypeError(`CDP injection requires a desktop target, received ${host.id}.`);
-  const { signal, deferToHostIntegration = false } = options;
+  const { signal, deferToHostIntegration = false, timeoutMs = 5000 } = options;
   const digest = options.clean ? undefined : options.watchDigest;
   if (digest !== undefined && (typeof digest !== 'string' || !digest.length)) {
     throw new TypeError('watchDigest must be a non-empty string.');
   }
-  const { port, targets } = await discover(host, options, signal && AbortSignal.any([signal, AbortSignal.timeout(5000)]));
+  const { port, targets } = await discover(host, options, signal && AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]));
   const settings = { ...options, target: host.id };
   const compile = () => ({ css: compileThemeCss(settings), js: compileRuntimeScript(settings) });
   // Ordinary injection keeps its eager validation. Watch compiles only on a stale page.
@@ -225,7 +263,7 @@ export async function injectIntoHost(options = {}) {
     try {
       if (probeFirst) {
         const probe = themeExpression(host, null, page.type, digest, true, deferToHostIntegration);
-        const state = await evaluate(endpoint, probe, host.name, signal, !deferToHostIntegration);
+        const state = await evaluate(endpoint, probe, host.name, signal, !deferToHostIntegration, timeoutMs);
         signal?.throwIfAborted();
         if (state !== 'stale') {
           if (deferToHostIntegration && state === 'host-managed') {
@@ -239,7 +277,7 @@ export async function injectIntoHost(options = {}) {
       if (!expressions.has(page.type)) {
         expressions.set(page.type, themeExpression(host, payload, page.type, digest, false, deferToHostIntegration));
       }
-      const changed = await evaluate(endpoint, expressions.get(page.type), host.name, signal);
+      const changed = await evaluate(endpoint, expressions.get(page.type), host.name, signal, false, timeoutMs);
       if (deferToHostIntegration && changed === 'host-managed') {
         hostManaged.push(page.id);
         unchanged.push(page.id);

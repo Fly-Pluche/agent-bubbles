@@ -36,7 +36,7 @@
     --ab-end-at: 92%;
   }
   [data-ab-palette="default"][data-ab-role="user"] {
-    --ab-shadow: inset 0 1px rgb(255 255 255 / 28%), 0 2px 5px rgb(22 30 65 / 12%);
+    --ab-shadow: inset 0 1px rgb(255 255 255 / calc(.28 * var(--ab-fill-alpha))), 0 2px 5px rgb(22 30 65 / 12%);
   }
   :scope[data-ab-mode="dark"] [data-ab-palette="default"] {
     --ab-bubble-start: color-mix(in srgb, var(--ab-tint) 44%, #1e2438);

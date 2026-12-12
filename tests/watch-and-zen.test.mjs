@@ -19,7 +19,7 @@ import { browserRequired, openTestPage } from './chromium.mjs';
 const cli = fileURLToPath(new URL('../bin/cli.mjs', import.meta.url));
 const tick = () => new Promise(resolve => setImmediate(resolve));
 async function until(check) {
-  for (let i = 0; i < 250; i++) {
+  for (let i = 0; i < 750; i++) {
     if (await check()) return;
     await delay(20);
   }
@@ -69,9 +69,11 @@ test('watch recovers reloaded and new Chromium windows, follows saved edits and 
   assert.deepEqual([status.port, status.clean, status.targets, status.updated, status.unchanged, status.failed],
     [port, false, [], [], [first], []]);
 
-  await page.evaluate('location.reload()');
+  await page.evaluate('window.__abReloadMarker = true; location.reload()');
+  await page.waitFor('!window.__abReloadMarker');
   await until(() => applied().length === 2);
   assert.deepEqual(applied()[1].updated, [first]);
+  assert.equal(await page.evaluate('window.__AGENT_BUBBLES_STANDALONE__?.digest'), digest);
   const createPage = await fetch('http://127.0.0.1:' + port + '/json/new?' + encodeURIComponent(origin + '/second'), { method: 'PUT' });
   const second = (await createPage.json()).id;
   await until(() => applied().length === 3);

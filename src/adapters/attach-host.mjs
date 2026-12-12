@@ -5,12 +5,140 @@ import { hasHostMutation, isManagedNode } from '../core/slots.mjs';
 import { leanModuleIds } from '../core/bundle-profile.mjs';
 import { matchModel } from '../modules/mascot/matcher.mjs';
 
+const SCROLL_SNAPSHOT_KEY = Symbol.for('agent-bubbles.scrollSnapshot');
+
+export function captureScrollSnapshot(doc, effectRoot) {
+  if (!doc?.documentElement) return null;
+  const view = doc.defaultView;
+  const getStyle = el => {
+    try { return view?.getComputedStyle?.(el); } catch { return null; }
+  };
+  const scrollingEl = doc.scrollingElement || doc.documentElement;
+  const isOverflowScrollable = y => y === 'auto' || y === 'scroll' || y === 'overlay';
+  const isEligible = el => {
+    if (!el || el.nodeType !== 1) return false;
+    const overflowY = getStyle(el)?.overflowY;
+    if (el === scrollingEl) {
+      if (overflowY === 'hidden') return false;
+      return el.scrollHeight > el.clientHeight || el.scrollTop > 0;
+    }
+    if (!isOverflowScrollable(overflowY)) return false;
+    return el.scrollHeight > el.clientHeight || el.scrollTop > 0;
+  };
+
+  const candidates = [];
+  const seen = new Set();
+  const push = el => {
+    if (el && el.nodeType === 1 && !seen.has(el)) {
+      seen.add(el);
+      candidates.push(el);
+    }
+  };
+
+  const start = effectRoot?.nodeType === 1 ? effectRoot : doc.body || doc.documentElement;
+  push(start);
+  if (start.querySelectorAll) {
+    for (const el of start.querySelectorAll('*')) {
+      if (el.closest?.('[data-ab-managed="true"]')) continue;
+      if (el.tagName === 'PRE' || el.tagName === 'CODE' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') continue;
+      push(el);
+    }
+  }
+  for (let cur = start.parentElement; cur; cur = cur.parentElement) {
+    push(cur);
+  }
+  push(scrollingEl);
+
+  let container = null;
+  for (const el of candidates) {
+    if (el.scrollTop > 0 && isEligible(el)) {
+      container = el;
+      break;
+    }
+  }
+  if (!container) {
+    for (const el of candidates) {
+      if (isEligible(el)) {
+        container = el;
+        break;
+      }
+    }
+  }
+  if (!container) return null;
+
+  const scrollTop = container.scrollTop || 0;
+  const scrollHeight = container.scrollHeight || 0;
+  const clientHeight = container.clientHeight || 0;
+  const wasAtBottom = scrollTop > 0 && scrollHeight - scrollTop - clientHeight <= 24;
+
+  let anchor = null;
+  let anchorOffset = 0;
+  if (scrollTop > 0 && !wasAtBottom && container.getBoundingClientRect) {
+    const isScrollingEl = container === scrollingEl;
+    const containerRect = container.getBoundingClientRect();
+    const vpTop = isScrollingEl ? 0 : containerRect.top;
+    const vpBottom = isScrollingEl ? (view?.innerHeight || clientHeight || containerRect.bottom) : containerRect.bottom;
+    const isHiddenOrFixed = el => {
+      if (el.nodeType !== 1) return true;
+      if (el.hasAttribute?.('hidden') || el.getAttribute?.('aria-hidden') === 'true') return true;
+      if (el.getAttribute?.('data-ab-managed') === 'true') return true;
+      if (el.tagName === 'STYLE' || el.tagName === 'SCRIPT') return true;
+      const st = getStyle(el);
+      if (st && (st.display === 'none' || st.visibility === 'hidden' || st.position === 'fixed' || st.position === 'sticky')) return true;
+      return false;
+    };
+    const findAnchor = parent => {
+      for (const child of parent.children || []) {
+        if (isHiddenOrFixed(child)) continue;
+        const rect = child.getBoundingClientRect?.();
+        if (!rect || rect.width <= 0 || rect.height <= 0) continue;
+        if (rect.bottom <= vpTop + 0.5 || rect.top >= vpBottom - 0.5) continue;
+        if (rect.top < vpTop && child.children?.length) {
+          const deeper = findAnchor(child);
+          if (deeper) return deeper;
+          continue;
+        }
+        return child;
+      }
+      return null;
+    };
+    anchor = findAnchor(container);
+    if (anchor) {
+      anchorOffset = anchor.getBoundingClientRect().top - vpTop;
+    }
+  }
+
+  return { container, scrollTop, scrollHeight, clientHeight, wasAtBottom, anchor, anchorOffset, isScrollingEl: container === scrollingEl };
+}
+
+export function restoreScrollSnapshot(snap) {
+  if (!snap || !snap.container?.isConnected || snap.scrollTop <= 0) return;
+  const { container, scrollTop, wasAtBottom, anchor, anchorOffset, isScrollingEl } = snap;
+  const maxScroll = Math.max(0, (container.scrollHeight || 0) - (container.clientHeight || 0));
+  if (wasAtBottom) {
+    container.scrollTop = maxScroll;
+    return;
+  }
+  if (anchor?.isConnected && anchor.getBoundingClientRect && container.getBoundingClientRect) {
+    const vpTop = isScrollingEl ? 0 : container.getBoundingClientRect().top;
+    const delta = anchor.getBoundingClientRect().top - vpTop - anchorOffset;
+    if (Number.isFinite(delta)) {
+      container.scrollTop = Math.max(0, Math.min(maxScroll, container.scrollTop + delta));
+      return;
+    }
+  }
+  container.scrollTop = Math.max(0, Math.min(maxScroll, scrollTop));
+}
+
 // Host adapters discover DOM nodes. This controller owns only the attributes and
 // decorations it installs, including when the renderer recycles a message node.
 export function attachHostRuntime(config, host, adapter) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  window.__AGENT_BUBBLES__?.destroy?.();
   const root = document.documentElement;
+  let scrollSnapshot = window[SCROLL_SNAPSHOT_KEY];
+  if (scrollSnapshot !== undefined) delete window[SCROLL_SNAPSHOT_KEY];
+  else scrollSnapshot = captureScrollSnapshot(document, adapter?.effectRoot?.(root) ?? document.body ?? root);
+  window.__AGENT_BUBBLES__?.destroy?.();
   const engine = createBubbleEngine(root, { ...config, observe: false, editorSelector: adapter?.editorSelector });
   let recipe = engine.getRecipe();
   const ownedAttrs = new Map();
@@ -211,6 +339,8 @@ export function attachHostRuntime(config, host, adapter) {
   try {
     refresh();
     engine.mount();
+    restoreScrollSnapshot(scrollSnapshot);
+    scrollSnapshot = null;
     observer.observe(root, {
       subtree: true, childList: true, characterData: Boolean(adapter), attributes: true,
       attributeFilter: ['class', 'id', 'hidden', 'style', 'aria-hidden', 'aria-label', 'data-ab-role',

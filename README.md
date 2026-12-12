@@ -2,30 +2,26 @@
 
 <h1>Agent Bubbles</h1>
 
-<p><strong>换一套聊天主题，敲几个字看看效果。喜欢的话，改成自己的版本。</strong></p>
+<p><strong>给 AI 对话换个样子。点一下气泡调颜色，敲几个字试试光标动效。</strong></p>
 
-<h2><a href="https://fly-pluche.github.io/agent-bubbles/market/">浏览 20 套主题</a></h2>
+<h2><a href="https://fly-pluche.github.io/agent-bubbles/market/">立即试玩 20 套主题</a></h2>
 
 <p>
   <a href="https://fly-pluche.github.io/agent-bubbles/themes/starship/?compare=1">深夜航行</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/themes/kyoto-autumn/?compare=1">自然与光</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/themes/sakura/">夜樱物语</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1">三端同屏试玩</a> ·
-  <a href="https://fly-pluche.github.io/agent-bubbles/">打开完整 Studio</a> ·
+  <a href="https://fly-pluche.github.io/agent-bubbles/">打开 Studio</a> ·
   <a href="README.en.md">English</a>
 </p>
-
-<p>在线试玩 20 套主题，无需安装；也能在 Studio 里用「AI 设计主题」生成配方，用在 Antigravity、Codex Desktop、DSH Harness，或从源码构建实验性的 Chrome / Edge 浏览器扩展。</p>
 
 <p>
   <a href="#quick-start">快速开始</a> ·
   <a href="#browser-extension">浏览器扩展</a> ·
-  <a href="#ai-theme-designer">AI 设计主题</a> ·
-  <a href="#agent-setup">交给 AI 安装</a> ·
+  <a href="#ai-theme-designer">快速调节与 AI 主题</a> ·
   <a href="#recipes">主题库</a> ·
-  <a href="#desktop">桌面命令与还原</a> ·
-  <a href="CONTRIBUTING.md">投稿主题</a> ·
-  <a href="#credits">素材与协议</a>
+  <a href="#desktop">桌面命令</a> ·
+  <a href="CONTRIBUTING.md">投稿主题</a>
 </p>
 
 <p>
@@ -39,21 +35,18 @@
 
 </div>
 
-[![主题市场中的六套新主题](docs/theme-market.png)](https://fly-pluche.github.io/agent-bubbles/market/)
-
-**从喜欢的主题开始。** [主题市场](docs/market.md)支持按名称、作者和风格筛选，书签保存在本机。点「改同款」进入工作台。点「生成展示卡」，可在本地下载横版或竖版 PNG，只展示示例对话和内置素材。[查看分享范围](docs/share-cards.md)
-
-https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
-
-![三端主力主题同框：Antigravity 星夜黑曜石、Codex Desktop 夜樱物语、DSH Harness 极地鲸霜](docs/showcase-triptych.png)
-
-## 先在浏览器里试一试
-
-在[三端同屏](https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1)的任意输入框打字，同时看星芒、樱花和融霜。手机上可以切换三个模拟窗口。也可以直接打开[夜樱物语](https://fly-pluche.github.io/agent-bubbles/themes/sakura/)，点「播放演示」看输入和任务状态变化。
-
-试玩页和 Studio 共用一个**主题库**，20 套主题各显示一次。试试夜樱的花枝、星夜的环形星球、极地的雪山极光，或像素街机的落日。预览直接使用 Studio 配方中的头像包和装饰。切换综合、代码审查、代码和表格示例，试试不同模型、任务状态和深浅色。点「编辑同款」把当前配方带入[完整工作台](https://fly-pluche.github.io/agent-bubbles/)，继续修改、撤销或保存。
-
-**分享你的版本。** 编辑后点「复制分享链接」。配方保存在链接的 `#r=v1.…` 部分，拿到链接的人都能读到配方，包括自定义模型名称和匹配规则。分享前请检查敏感信息。链接会省略壁纸和自定义头像，需保留图片设置时请导出 JSON。预览里的示例对话、打字内容和模拟状态不会随链接分享。
+<table>
+  <tr>
+    <td width="63%" align="center" valign="top">
+      <a href="https://fly-pluche.github.io/agent-bubbles/market/"><img src="docs/theme-market.png" width="500" alt="Agent Bubbles 主题市场：20 套主题在线免安装试玩"></a><br>
+      <sub><strong>主题市场 · 20 套免安装试玩</strong><br>点作者看作品，收藏后可分享整套合集 · <a href="https://fly-pluche.github.io/agent-bubbles/market/">打开市场</a> · <a href="docs/market.md">说明</a></sub>
+    </td>
+    <td width="37%" align="center" valign="top">
+      <a href="#browser-extension"><img src="docs/extension-preview.png" width="288" alt="深海鲸落在 Chrome 测试版扩展弹窗中的预览"></a><br>
+      <sub><strong>Chrome / Edge 扩展 · 实验版</strong><br>在当前标签页试用主题，点「移除」即可还原。图中使用模拟对话。<a href="#browser-extension">安装步骤</a> · <a href="docs/extension.md">支持的网站</a></sub>
+    </td>
+  </tr>
+</table>
 
 <a id="quick-start" name="quick-start"></a>
 
@@ -61,10 +54,16 @@ https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
 
 | 想做什么 | 怎么开始 | 说明 |
 | --- | --- | --- |
-| **在网页里试玩** | 打开[主题市场（20 套）](https://fly-pluche.github.io/agent-bubbles/market/)或[在线 Studio](https://fly-pluche.github.io/agent-bubbles/) | 免安装试玩、改编、用「AI 设计主题」生成草稿或导出 `recipe.json` |
-| **用在桌面客户端** | 克隆仓库 → `npm run preview` → 临时应用或运行 `launch` | 支持 Antigravity、Codex Desktop、DSH Harness；[桌面试用说明](docs/setup.md) · [兼容性](docs/desktop-compatibility.md) |
-| **用在 ChatGPT / Gemini 网页** | 从源码运行 `npm run build:extension` → 开发者模式加载 `dist-extension/` | 实验性 Chrome / Edge 扩展，未上架扩展商店；[扩展说明](docs/extension.md) |
-| **用一句话描述风格** | 在 Studio 点击「**AI 设计主题**」 | 复制提示词给外部 AI，粘回受限 JSON 预览后手动应用；[AI 主题说明](docs/ai-themes.md) |
+| **在线试玩 20 套主题** | 打开[主题市场](https://fly-pluche.github.io/agent-bubbles/market/)、[三端同屏](https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1)或[夜樱物语](https://fly-pluche.github.io/agent-bubbles/themes/sakura/) | 共享 20 套主题库，免安装打字、切换示例/模型/深浅色或点「播放演示」，可下载本地 PNG 展示卡（[市场说明](docs/market.md) · [分享范围](docs/share-cards.md)） |
+| **Studio 微调 / AI 生成** | 打开[在线 Studio](https://fly-pluche.github.io/agent-bubbles/)，用「**快速调节**」或「**AI 设计主题**」 | 按用户气泡、助手气泡与输入框分别微调材质并支持撤销，或粘回外部 AI 受限 JSON 预览应用（[AI 主题说明](docs/ai-themes.md)） |
+| **用在网页版 AI 聊天** | `npm run build:extension`（或 `npm run package:extension` 生成 zip）→ 开发者模式加载 `dist-extension/` | 实验性 Chrome / Edge 扩展（未上架商店），支持 ChatGPT / Gemini，Claude / DeepSeek 为实验性支持（[扩展说明](docs/extension.md)） |
+| **用在桌面客户端** | 克隆仓库 → `npm run preview`（或 `setup --backup`）→ 临时应用或备份还原 | 自动检测已装客户端，支持 Antigravity、Codex Desktop、DSH Harness（[桌面试用说明](docs/setup.md) · [兼容性](docs/desktop-compatibility.md) · [交给 AI 安装](#agent-setup)） |
+
+**分享与隐私边界。** 主题市场无登录、无发布后台或统计数据，书签保存在当前浏览器，可随时复制可分享的作者主页或收藏的公开主题合集链接。Studio 的 `#r=v1.…` 分享链接省略壁纸与自定义头像（保留图片请导出 JSON），但包含自定义模型名与匹配规则，分享前请核对；示例对话、打字内容和模拟状态不会随链接或展示卡外传。
+
+https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
+
+![三端主力主题同框：Antigravity 星夜黑曜石、Codex Desktop 夜樱物语、DSH Harness 极地鲸霜](docs/showcase-triptych.png)
 
 ### 桌面客户端：4 步临时试用与还原
 
@@ -82,12 +81,13 @@ npm run preview
 
 打开终端打印的本机地址（默认端口 `4173`，用 `npm run preview -- --port 0` 可自动选择空闲端口）。选好客户端，导入刚才导出的配方、选择「夜樱物语」或点[「AI 设计主题」](#ai-theme-designer)，然后点「保存当前主题」。
 
-**3. 临时应用。** 在本地 Studio 点「用在电脑上」。已有调试窗口时，点「临时应用」，确认有聊天窗口更新。需要还原时点「移除临时主题」。macOS 三个客户端及 Windows 的 Antigravity 支持从默认安装路径「启动并临时应用」。未开启调试的已运行客户端需要先保存工作并手动退出。此操作不安装登录服务。[桌面试用说明](docs/setup.md)
+**3. 临时应用、备份与还原。** 在本地 Studio 点「用在电脑上」。对话框会自动展示本机检测到的桌面客户端，并提供「立即备份」与「恢复最近备份」按钮。已有调试窗口时，点「临时应用」，确认有聊天窗口更新。需要还原时点「移除临时主题」。macOS 三个客户端及 Windows 的 Antigravity 支持从默认安装路径「启动并临时应用」。未开启调试的已运行客户端需要先保存工作并手动退出。此操作不安装登录服务。[桌面试用说明](docs/setup.md)
 
-也可以用命令行。以下示例在另一个终端的仓库目录中运行，使用已保存的 Codex Desktop 主题。第一条命令检查环境，第二条启动或复用客户端并加载已保存的主题。请先保存工作。客户端若已在未启用调试的情况下运行，需要手动完全退出后再启动。
+也可以用命令行。以下示例在另一个终端的仓库目录中运行：`doctor` 检查客户端安装与连接状态，`setup --backup` 自动检测客户端、先备份再应用主题（也可用 `launch` 直接启动或复用客户端）。请先保存工作。客户端若已在未启用调试的情况下运行，需要手动完全退出后再启动。
 
 ```sh
 node bin/cli.mjs doctor --target codex
+node bin/cli.mjs setup --target codex --backup
 node bin/cli.mjs launch --target codex
 ```
 
@@ -99,21 +99,24 @@ node bin/cli.mjs launch --target codex
 
 ### 🧩 Chrome / Edge 浏览器扩展（实验版，从源码安装）
 
-想在网页版 **ChatGPT**（`chatgpt.com`）或 **Gemini**（`gemini.google.com`）聊天标签页里直接试用 20 套本地主题，可从源码构建 Manifest V3 扩展（未上架扩展商店）：
+想在网页版 **ChatGPT**（`chatgpt.com`）、**Gemini**（`gemini.google.com`），以及新增的实验性 **Claude**（`claude.ai`）和 **DeepSeek**（`chat.deepseek.com`）聊天标签页里直接试用 20 套本地主题，可从源码构建 Manifest V3 扩展（未上架扩展商店）：
 
 ```sh
 npm run build:extension
+npm run package:extension   # 可选：生成校验过的 dist/agent-bubbles-extension.zip
 ```
 
-在 Chrome（`chrome://extensions`）或 Edge（`edge://extensions`）开启「开发者模式」，点击「加载已解压的扩展程序」并选择 `dist-extension/`。扩展不申请全站自动权限，仅在你点击操作时对当前 `chatgpt.com` 或 `gemini.google.com` 标签页临时应用或移除主题。详见[浏览器扩展说明](docs/extension.md)。
+在 Chrome（`chrome://extensions`）或 Edge（`edge://extensions`）开启「开发者模式」，点击「加载已解压的扩展程序」并选择 `dist-extension/`。本次扩展适配不申请任何新权限（仍无全站自动权限），仅在你点击操作时对当前支持的标签页临时应用或移除主题。详见[浏览器扩展说明](docs/extension.md)。
 
-> 兼容性说明：桌面端与网页端适配器均在模拟聊天窗口中测试，客户端或网页结构更新可能影响支持情况，详见[桌面兼容性说明](docs/desktop-compatibility.md)。
+> 自动测试使用模拟对话。macOS 上另用 DSH Desktop 0.15.0 验证了临时应用和移除。网页或客户端升级可能影响适配，详见[兼容性检查](docs/desktop-compatibility.md)。
 
 <a id="ai-theme-designer" name="ai-theme-designer"></a>
 
-### ✨ AI 设计主题
+### ✨ Studio 快速调节与 AI 设计主题
 
-在 Studio 中点击「**AI 设计主题**」，用自然语言描述想要的风格，例如：
+- **快速调节**可以分别修改用户气泡、所有助手回复和输入框。局部设置优先于全局值，点「恢复继承」即可重新跟随全局。支持撤销（`↶` / `Ctrl/Cmd+Z`）。
+- **看清透明度**。选「回复」，打开「透底参照」，先把模糊设为 0 px，再拖动底色不透明度。0% 时棋盘格透过气泡，文字和边框仍然可见。调高模糊会让格子变柔和。按住「按住对比」或聚焦后按住空格，可查看上一步的效果。参照纹不会写入配方。
+- **AI 设计主题**：点击「**AI 设计主题**」，用自然语言描述想要的风格，例如：
 
 ```text
 安静的深海，深色薄玻璃，打字时有轻微气泡上浮
@@ -185,12 +188,15 @@ npm run build:extension
 
 ## 🖥️ 桌面端命令行用法
 
-用 `doctor` 检查连接，`launch` 一条命令即可启动或复用桌面客户端，并应用已保存的配方。如果客户端已在未开启调试的情况下运行，请保存工作、退出后再启动。自定义安装位置可用 `--app-path` 指定。
+用 `doctor` 检查本地已安装的客户端与调试连接，`setup --backup` 可一步完成检测、备份并应用主题，`launch` 启动或复用桌面客户端并应用已保存的配方。如果客户端已在未开启调试的情况下运行，请保存工作、退出后再启动。自定义安装位置可用 `--app-path` 指定。
 
 ```sh
 node bin/cli.mjs doctor --target codex
+node bin/cli.mjs setup --backup
 node bin/cli.mjs launch --target codex
 node bin/cli.mjs watch --target codex,dsh
+node bin/cli.mjs backup
+node bin/cli.mjs restore
 ```
 
 **可选的 Antigravity 登录服务。** `install-autostart` 注册后台 watcher，尝试在正常启动、更新重启及 macOS 登录后恢复窗口时加载主题。默认允许在启动初期自动重启客户端。以下命令分别用于安装、检查和卸载，请按需运行。

@@ -11,7 +11,7 @@ node --test tests/desktop-compatibility*.test.mjs
 # 未自动找到浏览器时可指定：CHROME_BINARY=/path/to/chromium node --test tests/desktop-compatibility*.test.mjs
 ```
 
-**说明与局限**：以上检查只在模拟聊天窗口中运行，**没有在真实桌面客户端里做过实机验证**。真实应用升级后若改了页面结构、类名哈希或安全策略，以及毛玻璃性能、中文输入法（IME）和第三方插件共存，都需要你在真机上抽检。
+自动检查使用模拟窗口。另在 macOS 的 DSH Desktop 0.15.0 上，临时应用过星夜、深海和东京雨夜三套配方，查看了长回复、代码块与输入框，试填并清空中英文草稿，最后移除主题并确认原生界面恢复。测试未发送消息，也未覆盖所有输入法、客户端版本或插件组合。
 
 ### 实机手动抽检（仅用隔离测试配置）
 
@@ -37,7 +37,7 @@ node --test tests/desktop-compatibility*.test.mjs
 # Override browser on CI if needed: CHROME_BINARY=/path/to/chromium node --test tests/desktop-compatibility*.test.mjs
 ```
 
-These checks use simulated chat windows. Upstream app updates, CSS-module hash changes, GPU `backdrop-filter` rendering, live IME composition, and third-party extension coexistence still require manual verification.
+Automated checks use simulated windows. A separate manual check on DSH Desktop 0.15.0 for macOS applied starlight, ocean and Tokyo rain recipes to a chat. We inspected a long reply, code and the composer, entered and cleared a bilingual draft, then removed the theme and verified the native layout returned. This check did not send messages or cover every input method, client version or plugin combination.
 
 ### Quick Manual Checklist (Isolated Non-Production Profile)
 

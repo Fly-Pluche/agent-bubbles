@@ -2,30 +2,26 @@
 
 <h1>Agent Bubbles</h1>
 
-<p><strong>Try a chat theme, type a few words, then remix it and share your design.</strong></p>
+<p><strong>Make AI chats your own. Pick a bubble, change its color and type a few words to see the effects.</strong></p>
 
-<h2><a href="https://fly-pluche.github.io/agent-bubbles/market/">Browse 20 live themes</a></h2>
+<h2><a href="https://fly-pluche.github.io/agent-bubbles/market/">Try 20 live themes</a></h2>
 
 <p>
   <a href="https://fly-pluche.github.io/agent-bubbles/themes/starship/?compare=1">Night voyage</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/themes/kyoto-autumn/?compare=1">Light and nature</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/themes/sakura/">Night Sakura</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1">Compare three chats</a> ·
-  <a href="https://fly-pluche.github.io/agent-bubbles/">Open the full Studio</a> ·
+  <a href="https://fly-pluche.github.io/agent-bubbles/">Open Studio</a> ·
   <a href="README.md">简体中文</a>
 </p>
-
-<p>Try 20 themes online with nothing to install, draft new ones in Studio with <strong>AI theme</strong>, apply them to Antigravity, Codex Desktop, or DSH Harness, or build the experimental Chrome &amp; Edge extension from source.</p>
 
 <p>
   <a href="#quick-start">Quickstart</a> ·
   <a href="#browser-extension">Browser extension</a> ·
-  <a href="#ai-theme-designer">AI theme</a> ·
-  <a href="#agent-setup">AI setup</a> ·
+  <a href="#ai-theme-designer">Quick edit &amp; AI theme</a> ·
   <a href="#recipes">Recipes</a> ·
-  <a href="#desktop">CLI and removal</a> ·
-  <a href="CONTRIBUTING.md">Submit a theme</a> ·
-  <a href="#credits">Credits and license</a>
+  <a href="#desktop">CLI &amp; removal</a> ·
+  <a href="CONTRIBUTING.md">Submit a theme</a>
 </p>
 
 <p>
@@ -39,21 +35,18 @@
 
 </div>
 
-[![Six new live themes in the market](docs/theme-market.en.png)](https://fly-pluche.github.io/agent-bubbles/market/)
-
-**Start with a design you like.** In the [theme market](docs/market.md), filter by name, creator or style. Bookmarks stay in this browser. Choose **Remix** to edit a recipe, then **Create card** to download a landscape or portrait PNG with a sample conversation and built-in artwork. [What gets shared](docs/share-cards.md)
-
-https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
-
-![One engine across Antigravity, Codex Desktop and DSH Harness with three distinct themes.](docs/showcase-triptych.png)
-
-## Try it in your browser
-
-[Compare three chats](https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1). Type once to see sparks, petals and melting frost side by side. On mobile, switch between the three simulated windows. Or open [Night Sakura](https://fly-pluche.github.io/agent-bubbles/themes/sakura/) and choose **Play demo** to see typing and task status changes.
-
-Browse all **20 themes** in one library across the previews and Studio. Look for the cherry branch, ringed planet, alpine aurora and pixel sunset. Each preview uses the original Studio recipe, including its portraits and ornaments. Switch between sample conversations, code reviews, snippets and tables, change the model or task status, and compare light and dark modes. Choose **Remix in Studio** to open the same recipe in the [full editor](https://fly-pluche.github.io/agent-bubbles/).
-
-**Share your version.** Choose **Share link** after editing. Anyone with the link can read the recipe in its `#r=v1.…` fragment, including custom model names and matching rules. Check for sensitive details first. Links omit wallpaper and custom portraits. Export JSON to preserve image settings. The sample conversation, text you type in the preview and simulated preview state stay out of the link.
+<table>
+  <tr>
+    <td width="63%" align="center" valign="top">
+      <a href="https://fly-pluche.github.io/agent-bubbles/market/"><img src="docs/theme-market.en.png" width="500" alt="Agent Bubbles theme market showing 20 live themes to try in browser"></a><br>
+      <sub><strong>20-theme market · try online, no install</strong><br>Shareable creator profiles &amp; bookmarked public collections · <a href="https://fly-pluche.github.io/agent-bubbles/market/">Open market</a> · <a href="docs/market.md">Guide</a></sub>
+    </td>
+    <td width="37%" align="center" valign="top">
+      <a href="#browser-extension"><img src="docs/extension-preview.en.png" width="288" alt="Whale Fall preview in the Chrome extension popup"></a><br>
+      <sub><strong>Chrome &amp; Edge extension · experimental</strong><br>Try a theme in the current tab. Click Remove to undo it. Screenshot taken on a simulated chat. <a href="#browser-extension">Setup</a> · <a href="docs/extension.md">Supported sites</a></sub>
+    </td>
+  </tr>
+</table>
 
 <a id="quick-start" name="quick-start"></a>
 
@@ -61,10 +54,16 @@ Browse all **20 themes** in one library across the previews and Studio. Look for
 
 | Goal | Fastest path | Notes |
 | --- | --- | --- |
-| **Try in browser** | Open the [20-theme market](https://fly-pluche.github.io/agent-bubbles/market/) or [Online Studio](https://fly-pluche.github.io/agent-bubbles/) | No install; preview, remix, use **AI theme**, or export `recipe.json` |
-| **Use on desktop** | Clone repo → `npm run preview` → apply temporarily or run `launch` | Supports Antigravity, Codex Desktop, and DSH Harness; [Desktop setup](docs/setup.md) · [Compatibility](docs/desktop-compatibility.md) |
-| **Use on ChatGPT / Gemini web** | Build from source with `npm run build:extension` → load unpacked `dist-extension/` | Experimental Chrome & Edge extension, not listed on any store; [Extension guide](docs/extension.md) |
-| **Describe a theme in plain words** | Click **AI theme** in Studio | Copy a prompt to any external AI, paste back constrained JSON, preview, then apply; [AI theme guide](docs/ai-themes.md) |
+| **Try 20 themes online** | Open the [theme market](https://fly-pluche.github.io/agent-bubbles/market/), [compare three chats](https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1), or [Night Sakura](https://fly-pluche.github.io/agent-bubbles/themes/sakura/) | Shared 20-theme library with live typing, **Play demo**, samples/models/light-dark, and local PNG cards ([Market guide](docs/market.md) · [What gets shared](docs/share-cards.md)) |
+| **Tweak or draft in Studio** | Open [Online Studio](https://fly-pluche.github.io/agent-bubbles/) and use **Quick edit** or **AI theme** | Adjust user, assistant, and composer materials independently with undo, or paste constrained JSON from an external AI to preview and apply ([AI theme guide](docs/ai-themes.md)) |
+| **Use on web AI chats** | `npm run build:extension` (or `npm run package:extension` for zip) → load unpacked `dist-extension/` | Experimental Chrome & Edge extension (not listed on any store); click-to-apply on ChatGPT, Gemini, plus experimental Claude & DeepSeek with no new permissions ([Extension guide](docs/extension.md)) |
+| **Use on desktop** | Clone repo → `npm run preview` (or `setup --backup`) → apply temporarily or backup/restore | Auto-detects installed clients; supports Antigravity, Codex Desktop, and DSH Harness ([Desktop setup](docs/setup.md) · [Compatibility](docs/desktop-compatibility.md) · [AI setup](#agent-setup)) |
+
+**Sharing & privacy scope.** The theme market has no sign-in, publishing backend, or usage stats—bookmarks stay in this browser, and you can share creator profiles or a bookmarked collection of public themes by link. Studio’s `#r=v1.…` share link omits wallpaper and custom portraits (export JSON to keep images) but includes custom model names and matching rules—review before sharing; sample conversations, typed text, and simulated state stay out of links and share cards.
+
+https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
+
+![One engine across Antigravity, Codex Desktop and DSH Harness with three distinct themes.](docs/showcase-triptych.png)
 
 ### Desktop clients: try temporarily and restore in 4 steps
 
@@ -82,12 +81,13 @@ npm run preview
 
 Open the address printed in the terminal. The default port is `4173`. Use `npm run preview -- --port 0` for a free port. Select your desktop app, import your exported recipe, pick Night Sakura Velvet, or click [**AI theme**](#ai-theme-designer), then click **Save theme**.
 
-**3. Try it on desktop.** In local Studio, choose **Use on desktop**. For an open debugging window, choose **Apply temporarily** and check the window receipt. Use **Remove temporary theme** to undo. All three macOS apps and Antigravity on Windows also support **Launch & apply** from their standard locations. If the app is running without debugging, save your work and quit it first. This leaves login services untouched. [Desktop setup guide](docs/setup.md)
+**3. Try it on desktop, back up & restore.** In local Studio, choose **Use on desktop**. The dialog displays desktop apps detected on your machine and provides **Create backup** / **Restore latest** controls. For an open debugging window, choose **Apply temporarily** and check the window receipt. Use **Remove temporary theme** to undo. All three macOS apps and Antigravity on Windows also support **Launch & apply** from their standard locations. If the app is running without debugging, save your work and quit it first. This leaves login services untouched. [Desktop setup guide](docs/setup.md)
 
-For the CLI route, open another terminal in the same checkout. The first command checks your setup. The second starts or reuses Codex Desktop and applies your saved theme. Save your work first. If the app is running without debugging, quit it fully before launching it again.
+For the CLI route, open another terminal in the same checkout. `doctor` checks installed apps and debug ports, while `setup --backup` auto-detects clients, creates a safety snapshot, and applies or launches your theme (or use `launch` directly). Save your work first. If the app is running without debugging, quit it fully before launching it again.
 
 ```sh
 node bin/cli.mjs doctor --target codex
+node bin/cli.mjs setup --target codex --backup
 node bin/cli.mjs launch --target codex
 ```
 
@@ -99,21 +99,24 @@ Replace `codex` with `antigravity` or `dsh` for another app. The launcher suppor
 
 ### 🧩 Chrome & Edge Browser Extension (Experimental, from source)
 
-To try the 20-theme catalog on **ChatGPT** (`chatgpt.com`) and **Gemini** (`gemini.google.com`) tabs, build the Manifest V3 extension from source (not listed on any browser store):
+To try the 20-theme catalog on **ChatGPT** (`chatgpt.com`), **Gemini** (`gemini.google.com`), plus experimental **Claude** (`claude.ai`) and **DeepSeek** (`chat.deepseek.com`) tabs, build the Manifest V3 extension from source (not listed on any browser store):
 
 ```sh
 npm run build:extension
+npm run package:extension   # Optional: emit verified dist/agent-bubbles-extension.zip
 ```
 
-Open `chrome://extensions` in Chrome or `edge://extensions` in Edge, turn on **Developer mode**, choose **Load unpacked**, and select `dist-extension/`. The extension requests no automatic all-sites permission; themes apply and clear transiently only when you click on a supported `chatgpt.com` or `gemini.google.com` tab. See the [browser extension guide](docs/extension.md).
+Open `chrome://extensions` in Chrome or `edge://extensions` in Edge, turn on **Developer mode**, choose **Load unpacked**, and select `dist-extension/`. Adding Claude and DeepSeek requires no new permissions (still no automatic all-sites permission); themes apply and clear transiently only when you click on a supported tab. See the [browser extension guide](docs/extension.md).
 
-> Compatibility note: Desktop and web adapters are tested against simulated chat windows, and changes in apps or sites may affect support. See [desktop compatibility](docs/desktop-compatibility.md).
+> Automated tests use simulated chats. We also verified temporary application and removal on DSH Desktop 0.15.0 for macOS. Changes to an app or website may affect the adapter. See [compatibility checks](docs/desktop-compatibility.md).
 
 <a id="ai-theme-designer" name="ai-theme-designer"></a>
 
-### ✨ AI Theme Designer
+### ✨ Studio Quick Edit & AI Theme Designer
 
-Click **AI theme** in Studio and describe the look you want—for example:
+- **Quick edit** changes user bubbles, all assistant replies or the composer independently. Local overrides take priority. Use **Restore base** to inherit global settings again, or undo with `Ctrl/Cmd+Z`.
+- **See the difference.** Select **Reply**, enable **Show reference** and set blur to 0 px. Drag fill opacity to 0% to reveal the checkerboard through the bubble while preserving text and borders. Raise blur to soften the pattern. Hold **Hold to compare** or focus it and hold Space to see the previous edit. The pattern stays out of exports.
+- **AI theme:** Click **AI theme** in Studio and describe the look you want—for example:
 
 ```text
 Quiet deep sea, dark thin glass, subtle rising bubbles while typing
@@ -185,12 +188,15 @@ Switch to original MIT SVG portraits (`--mascot builtin-svg`) or drop in your ow
 
 ## 🖥️ Desktop CLI Usage
 
-Use `doctor` to check the connection. `launch` starts or reuses the desktop app and applies its saved recipe in one command. If the app is already running without debugging, save your work and quit it before launching. Use `--app-path` for a custom install.
+Use `doctor` to inspect installed apps and debug connections, `setup --backup` to auto-detect, snapshot, and apply in one step, or `launch` to start or reuse the desktop app with its saved recipe. If the app is already running without debugging, save your work and quit it before launching. Use `--app-path` for a custom install.
 
 ```sh
 node bin/cli.mjs doctor --target codex
+node bin/cli.mjs setup --backup
 node bin/cli.mjs launch --target codex
 node bin/cli.mjs watch --target codex,dsh
+node bin/cli.mjs backup
+node bin/cli.mjs restore
 ```
 
 **Optional Antigravity login service.** `install-autostart` registers a watcher that tries to restore your theme on app launches, post-update restarts and windows restored after a macOS reboot. By default the watcher can restart Antigravity shortly after launch. The commands below install, check and remove the service respectively. Run only the one you need.

@@ -186,6 +186,11 @@ code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
   .mast-controls { gap: 6px }
   .studio-links { gap: 10px }
   .heading h1 { white-space: normal }
-  #featured-strip { flex-wrap: nowrap; overflow-x: auto; padding: 4px; scroll-snap-type: x proximity }
-  #featured-strip button { flex-shrink: 0; scroll-snap-align: start }
 }
+#featured-strip {
+  flex-wrap: nowrap; overflow-x: auto; padding: 4px 4px 9px; scroll-snap-type: x proximity;
+  scrollbar-width: thin; scrollbar-color: var(--muted) transparent;
+}
+#featured-strip button { flex-shrink: 0; scroll-snap-align: start }
+#theme-count { margin-right: auto; color: var(--muted) }
+#themes-prev,#themes-next { width: 32px; height: 30px; padding: 0; font: 500 21px/1 system-ui }

@@ -27,8 +27,8 @@ const descriptions = {
   'cyber-neon': 'Try sharp edges, fine neon outlines and a pulse of color as you type.',
 };
 
-// Share the same loader and defaults as Studio. Two featured cards are themselves
-// presets, so both gallery filters should point at the same page and recipe.
+// Studio and the live preview use the same ordered catalog. Keep each recipe
+// once, including presets that already have a curated card and preview model.
 const mixes = new Map(featuredMixes.map(mix => [mix.id, mix]));
 for (const id of Object.keys(BUILTIN_PRESETS)) {
   if (mixes.has(id)) continue;
@@ -43,7 +43,7 @@ export const THEME_PAGES = Array.from(mixes.values(), mix => {
   const title = lang => (featured ? I18N[lang].featuredNames : I18N[lang].options)[id];
   return {
     slug: aliases[id] ?? id, id, title: title('en'), titleZh: title('zh'),
-    description: descriptions[id], featured, preset: Boolean(mix.preset), previewMode, previewPersona,
+    description: descriptions[id], featured, preset: Boolean(mix.preset), host: mix.host, previewMode, previewPersona,
   };
 });
 

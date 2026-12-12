@@ -85,7 +85,7 @@ test('Studio applies and removes through browser controls and invalidates stale 
 test('preview simulation preserves automatic exports across all presets and seven exact featured recipes', browserRequired, async t => {
   const { url } = await startStudio(t);
   const page = await openTestPage(t, url);
-  await page.waitFor('document.querySelectorAll("#featured-strip .swatch").length === 9 && document.querySelector("#command").textContent');
+  await page.waitFor('document.querySelectorAll("#featured-strip .swatch").length === 14 && document.querySelector("#command").textContent');
   // Capture the actual Blob produced by the Export button.
   await page.evaluate(`window.exportRecipe = async () => {
     let blob;
@@ -120,10 +120,12 @@ test('preview simulation preserves automatic exports across all presets and seve
   assert.deepEqual(await simulated(), ['light', 'claude', 'error']);
   for (const [id, mode, persona] of [
     ['qq-chibi', 'dark', 'gemini'], ['paper-journal', 'light', 'claude'],
+    ['imessage', 'light', 'chatgpt'], ['winter-snow', 'dark', 'deepseek'],
+    ['sakura-breeze', 'light', 'claude'], ['pixel-retro', 'dark', 'gemini'], ['cyber-neon', 'dark', 'gemini'],
   ]) {
     await page.evaluate(`document.querySelector('[data-featured="${id}"]').click()`);
     const exported = await assertAuto();
-    assert.equal(exported.basePreset, id);
+    assert.deepEqual(exported, normalizeRecipe({ basePreset: id, policy: { scope: 'bubbles+composer' } }));
     assert.deepEqual(await simulated(), [mode, persona, 'thinking']);
     assert.equal(await page.evaluate(`document.querySelector('#featured-strip [aria-pressed=true]').dataset.featured`), id);
   }

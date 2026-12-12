@@ -39,7 +39,7 @@ a:hover { text-decoration: underline; text-underline-offset: .2em }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 svg { width: 17px; height: 17px; fill: none; stroke-width: 1.8; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round }
 [hidden] { display: none !important }
-.mast,.title-bar,.composer-tools,.input-row,.fineprint,.switch,#try-comparison header { display: flex; align-items: center; gap: 8px }
+.mast,.title-bar,.composer-tools,.input-row,.fineprint,#try-comparison header { display: flex; align-items: center; gap: 8px }
 .mast { padding: 0 24px; min-height: 64px; background: var(--panel); border-bottom: 1px solid var(--edge); gap: 18px }
 .mast a,.mast button,.title-bar button,.title-bar select,#try-play,#try-comparison header button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
@@ -57,21 +57,17 @@ svg { width: 17px; height: 17px; fill: none; stroke-width: 1.8; stroke: currentC
 .inspector { border-left: 1px solid var(--edge); overflow-y: auto }
 h2,h3 { font-size: 16px; font-weight: 670; letter-spacing: -.015em }
 h3 { font-size: 14px; margin-top: 23px; padding-top: 18px; border-top: 1px solid var(--edge) }
-.switch { margin: 14px 0 9px; background: var(--well); border-radius: 11px; padding: 4px; gap: 3px }
-.switch button { flex: 1; min-height: 32px; color: var(--muted); font-size: 13px; font-weight: 600; border-radius: 8px; white-space: nowrap }
-.switch [aria-pressed=true] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 4px #0002, inset 0 0 0 1px var(--edge) }
-.switch small { font: inherit; font-variant-numeric: tabular-nums; color: var(--accent); margin-left: 3px }
 #try-themes,.inspector,#try-transcript { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 40%, transparent) transparent }
 #try-themes { min-height: 0; flex: 1; overflow-y: auto; margin-inline: -6px; padding: 4px 5px }
 #try-themes a {
-  display: flex; align-items: center; gap: 11px; min-height: 55px; padding: 7px; margin-bottom: 4px;
+  display: flex; align-items: center; gap: 11px; min-height: 49px; padding: 5px 8px; margin-bottom: 2px;
   border-radius: 12px; color: var(--muted); font-size: 14px; font-weight: 560; line-height: 1.28;
 }
 #try-themes a:hover,#try-cast button:hover,#try-states button:hover { background: var(--tint); text-decoration: none; color: var(--ink) }
 #try-themes [aria-current],#try-cast [aria-pressed=true],#try-states [aria-pressed=true],#try-zen[aria-pressed=true] {
   color: var(--ink); background: var(--tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 80%, transparent);
 }
-.tile { display: block; position: relative; flex: none; width: 61px; height: 41px; background: linear-gradient(135deg,var(--c0),var(--c3)); border-radius: 8px; border: 1px solid var(--edge) }
+.tile { display: block; position: relative; flex: none; width: 61px; height: 38px; background: linear-gradient(135deg,var(--c0),var(--c3)); border-radius: 8px; border: 1px solid var(--edge) }
 .tile img { position: absolute; bottom: 3px; left: 1px; width: 32px; height: 34px; object-fit: contain; z-index: 1 }
 .tile::before,.tile::after { content: ""; position: absolute; border: 1px solid var(--c2); border-radius: 4px 4px 4px 1px; width: 24px; height: 7px; bottom: 8px; right: 6px; background: var(--c3) }
 .tile::after { width: 17px; right: 4px; top: 7px; border-radius: 4px 4px 1px; background: var(--c1) }
@@ -165,8 +161,6 @@ h1 { flex: 1; min-width: 0; font-size: clamp(16px,1.6vw,23px); line-height: 1.2;
   .mast { padding-inline: 16px; min-height: 54px; gap: 12px }
   .library { padding: 6px 13px; display: flex; gap: 6px; border: 0; border-bottom: 1px solid var(--edge) }
   #try-library-title,.contribute { display: none }
-  .switch { margin: 0; align-self: center; min-width: 230px; padding: 2px }
-  .switch button { min-height: 28px }
   #try-themes { display: flex; margin: 0 -13px; flex: none; overflow-x: auto; padding: 2px 12px; gap: 6px; scrollbar-width: none }
   #try-themes a { flex: none; padding: 5px 10px 5px 5px; min-height: 44px; gap: 8px; font-size: 13px; margin: 0 }
   .tile { width: 46px; height: 32px }
@@ -233,4 +227,27 @@ h1 { flex: 1; min-width: 0; font-size: clamp(16px,1.6vw,23px); line-height: 1.2;
   .mast .brand { font-size: 14px }
   #try-compare { font-size: 0; gap: 0; width: 28px; flex: none }
   #try-compare svg { display: block !important }
+}
+
+#try-library-title { display: flex; align-items: center; justify-content: space-between; margin: 0 6px 12px }
+#try-count { font: 550 13px/1.4 system-ui; color: var(--muted); font-variant-numeric: tabular-nums }
+#try-themes a[aria-current]::after {
+  content: ""; margin: 0 6px 0 auto; width: 6px; height: 6px; flex: none;
+  background: var(--accent); border-radius: 50%; box-shadow: 0 0 9px var(--accent);
+}
+#try-themes .tile { overflow: hidden; background: radial-gradient(ellipse at 16% 96%, var(--c1), transparent 75%), var(--c0) }
+#try-cast [data-model=gemini] { --portrait: #a191ff }
+#try-cast [data-model=claude] { --portrait: #f7a467 }
+#try-cast [data-model=chatgpt] { --portrait: #49caae }
+#try-cast [data-model=deepseek] { --portrait: #5eaaff }
+#try-cast button { background-image: radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--portrait,var(--tone)) 20%, transparent),transparent 70%) }
+#try-cast button[aria-pressed=true] { border-color: var(--portrait, var(--accent)); box-shadow: inset 0 -18px 28px -25px var(--portrait,var(--accent)) }
+:root[data-theme-slug=retro-arcade-pop],:root[data-theme-slug=pixel-retro] { --tone: #ab94ff }
+:root[data-theme-slug=qq-chibi] { --tone: #d2abff }
+@media (min-width: 821px) and (prefers-reduced-motion: no-preference) {
+  #try-cast img,.tile img { transition: transform .22s ease-out }
+  #try-cast button:hover img,.tile:hover img { transform: translateY(-2px) scale(1.07) }
+}
+@media (max-width: 820px) {
+  #try-library-title,#try-themes a[aria-current]::after { display: none }
 }

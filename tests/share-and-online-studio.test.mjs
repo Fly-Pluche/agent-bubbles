@@ -185,7 +185,7 @@ async function serveBuild(t, out, prefix) {
   return { errors, url: 'http://127.0.0.1:' + server.address().port + prefix };
 }
 
-const studioReady = 'document.querySelectorAll("#featured-strip .swatch").length === 9 && document.querySelector("#command").textContent';
+const studioReady = 'document.querySelectorAll("#featured-strip .swatch").length === 14 && document.querySelector("#command").textContent';
 async function displayedRecipe(page) {
   await page.evaluate('document.querySelector("#recipe-source").open = true');
   return JSON.parse(await page.waitFor('document.querySelector("#json").textContent'));
@@ -280,7 +280,8 @@ test('static Online Studio shares and restores editable recipes under a strict P
   }
   assert.match(await page.evaluate('document.querySelector("#launch-command").textContent'), /remote-debugging-port=9223/);
   assert.match(await page.evaluate('document.querySelector("#command").textContent'), /^node bin\/cli.mjs/);
-  assert.equal(await page.evaluate('document.querySelectorAll("#featured-strip button").length'), 9);
+  assert.deepEqual(await page.evaluate('[...document.querySelectorAll("#featured-strip button")].map(el => el.dataset.featured)'),
+    THEME_PAGES.map(item => item.id));
   assert.equal(await page.evaluate('document.querySelector("#preset-strip")'), null);
   await page.evaluate(`document.querySelector('[name=lang][value=en]').click();
     document.querySelector('[data-featured="night-sakura-velvet"]').click();
@@ -467,7 +468,9 @@ test('live theme switching preserves drafts and real companion assets, all scene
     window.set = (id, value) => {el(id).value = value; el(id).dispatchEvent(new Event('change'));};
     window.companion = () => el('form').querySelector('[data-ab-badge] img')?.src.split('/').at(-1);
     el('input').focus();`);
-  assert.equal(await run('el("themes").childElementCount'), 9);
+  assert.equal(await run('el("groups")'), null);
+  assert.equal(await run('el("count").textContent'), String(THEME_PAGES.length));
+  assert.deepEqual(await run('[...el("themes").children].map(el => el.dataset.tryTheme)'), THEME_PAGES.map(item => item.slug));
   assert.equal(await run('companion()'), 'chatgpt-idle.webp');
   assert.deepEqual(await run('[el("scene-body").querySelectorAll("article").length, !!el("scene-body").querySelector("table"), !!el("scene-body").querySelector("pre")]'), [2, true, true]);
   await run('el("play").click()');
@@ -485,9 +488,9 @@ test('live theme switching preserves drafts and real companion assets, all scene
   assert.ok(await run('el("scene-body").querySelector("ins").textContent.includes("??")'));
   await run(`set('scene','code')`);
   assert.equal(await run('el("scene-body").querySelectorAll("pre").length'), 2);
-  await run(`set('scene','table'); document.querySelector('[data-group="preset"]').click()`);
+  await run(`set('scene','table')`);
   assert.equal(await run('el("scene-body").querySelectorAll("table").length'), 2);
-  assert.equal(await run('el("themes").childElementCount'), 7);
+  assert.equal(await run('el("themes").childElementCount'), 14);
   await run('pick("winter-snow")');
   await page.waitFor('location.pathname.endsWith("/winter-snow/")');
   await run('history.back()');
@@ -499,6 +502,13 @@ test('live theme switching preserves drafts and real companion assets, all scene
   const studio = await openTestPage(t, target, { monitor: true });
   await studio.waitFor(studioReady);
   await studio.waitFor('document.getElementById("active-model").value === "qwen"');
+  await studio.waitFor(`(() => {
+    const strip = document.getElementById('featured-strip');
+    const item = strip.querySelector('[data-featured=retro-arcade-pop][aria-pressed=true]');
+    const rect = item?.getBoundingClientRect(), bounds = strip.getBoundingClientRect();
+    return rect && rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
+  })()`);
+  assert.equal(await studio.evaluate('window.scrollY'), 0);
   assert.deepEqual(await displayedRecipe(studio), normalizeRecipe(await readExample('retro-arcade-pop.json')));
   assert.deepEqual([...errors, ...page.errors, ...studio.errors], []);
 });

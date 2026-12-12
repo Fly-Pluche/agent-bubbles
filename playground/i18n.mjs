@@ -16,7 +16,7 @@ export const I18N = {
     unreachable: 'CDP unreachable', themeInstalled: 'Theme installed',
     partialHost: (host, port, n) => `Partially applied to ${host} on port ${port}. Updated ${n} window(s).`,
     zeroHost: (host, port, skipped, failed) => `Recipe saved for ${host}. Port ${port}: 0 updated, ${skipped} skipped, ${failed} failed. Open a chat and check the port.`,
-    featuredTitle: 'Featured themes', previewStatus: 'Preview status', zenMode: 'Zen mode',
+    featuredTitle: 'Theme library', previewStatus: 'Preview status', zenMode: 'Zen mode',
     featuredNames: {
       'obsidian-starlight-cyber': 'Obsidian Starlight', 'night-sakura-velvet': 'Night Sakura Velvet',
       'arctic-frost-whale': 'Arctic Frost Whale', 'qq-chibi': 'QQ Chibi', 'paper-journal': 'Paper Journal',
@@ -65,7 +65,6 @@ export const I18N = {
     myThemesEmpty: 'No saved custom themes yet. Click "Save theme" or "Apply" to keep your mix here.',
     loadedHistoryTheme: name => `Switched to saved theme: ${name}`,
     deleteSavedTitle: 'Remove from history',
-    quickPresets: 'Base presets',
     customBadge: 'Custom',
     livePreview: 'Live preview',
     inspector: 'Inspector',
@@ -230,7 +229,7 @@ export const I18N = {
     unreachable: 'CDP 未连接', themeInstalled: '主题已安装',
     partialHost: (host, port, n) => `部分应用到 ${host}（端口 ${port}），已更新 ${n} 个窗口。`,
     zeroHost: (host, port, skipped, failed) => `配方已保存，但未命中可更新的 ${host} 聊天窗口（端口 ${port}，0 个更新，${skipped} 个跳过，${failed} 个失败）。请打开聊天并检查端口。`,
-    featuredTitle: '精选主题', previewStatus: '预览状态', zenMode: '专注模式',
+    featuredTitle: '主题库', previewStatus: '预览状态', zenMode: '专注模式',
     featuredNames: {
       'obsidian-starlight-cyber': '星夜黑曜石', 'night-sakura-velvet': '夜樱物语',
       'arctic-frost-whale': '极地鲸霜', 'qq-chibi': 'QQ 萌宠', 'paper-journal': '奶油手账',
@@ -279,7 +278,6 @@ export const I18N = {
     myThemesEmpty: '暂无已保存的自定义主题，点击上方「保存当前主题」或「一键应用」后会自动记录在这里。',
     loadedHistoryTheme: name => `已切换到我的主题：${name}`,
     deleteSavedTitle: '移除此历史记录',
-    quickPresets: '基础预设',
     customBadge: '已自定义',
     livePreview: '实时预览',
     inspector: '参数面板',

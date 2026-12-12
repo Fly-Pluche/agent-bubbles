@@ -39,14 +39,30 @@
 }
 [data-ab-particles="sakura-rain"] > i {
   border-radius: 80% 15% 70% 30%;
-  background: linear-gradient(45deg, #e99db2, #ffdae4);
+  width: calc(var(--ab-size) * 1.3);
+  background: radial-gradient(ellipse at 68% 24%, #fff0ec, #ffb6d1 52%, #dc678c);
   box-shadow: none;
+}
+[data-ab-particles="sakura-rain"] > i:nth-child(3n) {
+  border-radius: 15% 85% 15% 70%;
+  background: linear-gradient(125deg, #ea6f94, #ffddbd);
+}
+[data-ab-particles="snowfall"] > i:nth-child(4n) {
+  box-shadow: 0 0 2px 1px #d2eeff, 0 0 6px 2px #88c5ff80;
 }
 [data-ab-particles="starlight"] > i {
   background: color-mix(in srgb, var(--ab-accent) 48%, #fff9bc);
   box-shadow: 0 0 6px currentColor;
   color: var(--ab-accent);
   animation-direction: alternate-reverse;
+}
+/* Use the moving particle as the halo. The glint shares its transform. */
+[data-ab-particles="starlight"] > i:nth-child(5n + 1)::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  background: linear-gradient(45deg, currentColor, #fff, currentColor);
+  clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%);
 }
 @keyframes ab-ambient-fall {
   to { transform: translate3d(var(--ab-drift), calc(100cqh + 24px), 0) rotate(var(--ab-rotate, 0deg)); }

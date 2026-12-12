@@ -20,9 +20,9 @@ Use [Online Studio](https://fly-pluche.github.io/agent-bubbles/) to edit a theme
 | [Theme issue / 主题投稿表单](https://github.com/Fly-Pluche/agent-bubbles/issues/new?template=theme.yml) | Paste the JSON and describe how to see the effect. 粘贴配方，说明预览时如何看到效果。 |
 | Pull request | Add one JSON file in `examples/recipes/`, e.g. `rose-mist.json`. Use lowercase letters, digits and hyphens. No README edits needed. 在示例目录添加一个 JSON 文件，文件名仅使用小写英文字母、数字和连字符，无需改 README。 |
 
-Include the theme name, public credit, source and license in the issue or PR description. Use built-in assets for the shared example. Keep private model names, paths, embedded images, remote image URLs and real conversations out of public submissions. A submitted recipe can be imported without being featured in Studio.
+Include the theme name, public credit, source and license in the issue or PR description. Use built-in assets for the shared example. Keep private model names, paths, embedded images, remote image URLs and real conversations out of public submissions. A submitted recipe can be imported without being listed in Studio.
 
-在 Issue 或 PR 描述里写明主题名、公开署名、来源和许可。分享示例请使用内置素材。请勿提交私有模型名、个人路径、内嵌图片、外部图片链接或真实聊天记录。新配方可以直接导入，工作台精选列表另行维护。
+在 Issue 或 PR 描述里写明主题名、公开署名、来源和许可。分享示例请使用内置素材。请勿提交私有模型名、个人路径、内嵌图片、外部图片链接或真实聊天记录。新配方可以直接导入，工作台主题目录另行维护。
 
 From a source checkout with Node.js 22.13+, run `npm run preview` and open the printed address. Studio supports English and 简体中文. CI checks example JSON on pull requests for strict validation, import, export and sharing. To check a new recipe locally, run the following tests.
 

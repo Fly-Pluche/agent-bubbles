@@ -12,7 +12,7 @@ import { mountComparison } from './try-compare.mjs';
 
 const copy = {
   en: {
-    themes: 'Themes', featured: 'Featured', presets: 'Presets', compare: 'Compare',
+    themes: 'Themes', compare: 'Compare',
     model: 'Preview model', status: 'Task status', scene: 'Sample conversation', cast: 'Companions',
     effects: 'Theme details', typing: 'Typing', backdrop: 'Backdrop', detail: 'Ornaments', shape: 'Shape',
     zen: 'Zen', light: 'Use light mode', dark: 'Use dark mode', share: 'Copy link', close: 'Close',
@@ -28,7 +28,7 @@ const copy = {
     pinned: 'This recipe uses a single companion.',
   },
   zh: {
-    themes: '主题库', featured: '精选', presets: '基础预设', compare: '三端同屏',
+    themes: '主题库', compare: '三端同屏',
     model: '预览模型', status: '任务状态', scene: '对话示例', cast: '模型人偶',
     effects: '主题细节', typing: '打字', backdrop: '背景', detail: '装饰', shape: '形状',
     zen: '专注', light: '切换到浅色', dark: '切换到深色', share: '复制链接', close: '关闭',
@@ -59,7 +59,6 @@ try {
   if (saved === 'zh' || saved === 'en') lang = saved;
 } catch { /* Local storage is optional. */ }
 let page = THEME_PAGES.find(p => p.slug === html.dataset.themeSlug);
-let group = page.featured ? 'featured' : 'preset';
 let mode = page.previewMode;
 let engine, recipe, recipeHash, replyTimer, noteTimer, demoTimer, demoStatus;
 let generation = 0;
@@ -91,10 +90,10 @@ function portrait(id, state = 'idle') {
 }
 
 function showLibrary() {
+  $('count').textContent = THEME_PAGES.length;
   const library = $('themes');
-  for (const button of $('groups').children) choice(button, button.dataset.group === group);
   library.replaceChildren();
-  for (const item of THEME_PAGES.filter(p => p[group])) {
+  for (const item of THEME_PAGES) {
     const link = node('a');
     link.href = themeUrl(item);
     link.dataset.tryTheme = item.slug;
@@ -120,10 +119,6 @@ function markCurrent() {
     } else link.removeAttribute('aria-current');
   }
 }
-for (const button of $('groups').children) button.onclick = () => {
-  group = button.dataset.group;
-  showLibrary();
-};
 $('themes').onclick = event => {
   const link = event.target.closest('a');
   if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
@@ -245,7 +240,6 @@ async function selectTheme(item, navigate) {
     mode = page.previewMode;
     recipe = next;
     recipeHash = hash;
-    if (!page[group]) { group = page.featured ? 'featured' : 'preset'; showLibrary(); }
     markCurrent();
     $('title').textContent = nameOf(page);
     document.title = nameOf(page) + ' · Agent Bubbles';

@@ -10,7 +10,7 @@ import { renderChibiSvg } from '../src/personas/chibi-svg.mjs';
 import { resolveAvatarAsset } from '../src/personas/assets.mjs';
 import { commandFor, sameValues } from './command.mjs';
 import { shareLinkFor } from './share-link.mjs';
-import { featuredMixes, loadFeatured } from './featured.mjs';
+import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
 import { getHost } from '../src/adapters/hosts.mjs';
 import { I18N } from './i18n.mjs';
 
@@ -346,8 +346,37 @@ function pickPreset(id) {
   notify('');
 }
 
+const strip = $('featured-strip');
+$('theme-count').textContent = THEME_PAGES.length;
+function scrollThemes(direction) {
+  strip.scrollBy({ left: direction * strip.clientWidth * .8,
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+}
+$('themes-prev').onclick = () => scrollThemes(-1);
+$('themes-next').onclick = () => scrollThemes(1);
+function refreshArrows() {
+  $('themes-prev').disabled = strip.scrollLeft <= 1;
+  $('themes-next').disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
+}
+strip.addEventListener('scroll', refreshArrows);
+new ResizeObserver(refreshArrows).observe(strip);
+
+// A shared recipe can select a card far beyond the initial viewport. Only move
+// the horizontal strip, leaving the page and the user's editing position intact.
+function markThemeCard(card, active) {
+  if (card.getAttribute('aria-pressed') === String(active)) return;
+  card.setAttribute('aria-pressed', String(active));
+  if (!active) return;
+  requestAnimationFrame(() => {
+    if (card.getAttribute('aria-pressed') !== 'true') return;
+    const bounds = strip.getBoundingClientRect();
+    const item = card.getBoundingClientRect();
+    if (item.left < bounds.left || item.right > bounds.right) strip.scrollLeft += item.left - bounds.left - 4;
+  });
+}
+
 // Load the small catalog once so imported and saved mixes can also be highlighted.
-const featuredCards = featuredMixes.map(mix => {
+const themeCards = THEME_PAGES.map(mix => {
   const name = el('b');
   const tag = el('small');
   const meta = el('span');
@@ -373,10 +402,10 @@ const featuredCards = featuredMixes.map(mix => {
   $('featured-strip').append(card);
   const item = { mix, name, tag, card, recipe: null };
   async function fetchRecipe() {
-    const loaded = await loadFeatured(mix);
+    const loaded = await loadThemePage(mix);
     if (!item.recipe) card.prepend(swatchNodeFor(mix.id, loaded.basePreset));
     item.recipe = loaded;
-    card.setAttribute('aria-pressed', String(sameValues(recipe, loaded)));
+    markThemeCard(card, sameValues(recipe, loaded));
     return loaded;
   }
   fetchRecipe().catch(() => {}); // A click retries an unavailable file.
@@ -766,10 +795,13 @@ function applyLocale() {
     const key = node.dataset.i18n;
     if (typeof t[key] === 'string') node.textContent = t[key];
   }
-  for (const { mix, name, tag } of featuredCards) {
-    name.textContent = t.featuredNames[mix.id];
+  for (const { mix, name, tag } of themeCards) {
+    name.textContent = lang === 'zh' ? mix.titleZh : mix.title;
     tag.textContent = mix.host ? hostLabel(mix.host) : human(mix.previewMode) + ' · ' + matchModel(mix.previewPersona, EXTRA_MODEL_BINDINGS).name;
   }
+  $('themes-prev').setAttribute('aria-label', lang === 'zh' ? '上一组主题' : 'Previous themes');
+  $('themes-next').setAttribute('aria-label', lang === 'zh' ? '下一组主题' : 'More themes');
+  requestAnimationFrame(refreshArrows);
   $('refresh-host-status').setAttribute('aria-label', t.refreshHost);
   $('refresh-host-status').title = t.refreshHost;
   fillSelect($('preview-status'), states);
@@ -828,13 +860,13 @@ function refresh() {
   document.documentElement.dataset.uiMode = mode;
   for (const radio of document.querySelectorAll('[name=mode]')) radio.checked = radio.value === mode;
   const matchesBuiltin = sameValues(recipe, studioPreset(recipe.basePreset));
-  let matchesFeatured = false;
-  for (const { card, recipe: mix } of featuredCards) {
+  let matchesTheme = false;
+  for (const { card, recipe: mix } of themeCards) {
     const active = Boolean(mix && sameValues(recipe, mix));
-    if (active) matchesFeatured = true;
-    card.setAttribute('aria-pressed', String(active));
+    if (active) matchesTheme = true;
+    markThemeCard(card, active);
   }
-  $('custom').hidden = matchesBuiltin || matchesFeatured;
+  $('custom').hidden = matchesBuiltin || matchesTheme;
   renderMyThemes();
   if (recipe.policy.assistantRestraint === 'full') $('progress').dataset.abRole = 'assistant';
   else $('progress').removeAttribute('data-ab-role');

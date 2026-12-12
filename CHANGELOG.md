@@ -2,13 +2,13 @@
 
 ## Unreleased / 待发布
 
-- Preview all nine featured themes and seven presets with their original portraits, multi-turn examples and typing effects. Compare three simulated hosts side by side or remix any recipe in Studio. Local Studio copies a link other devices can open. Self-hosters can set `AGENT_BUBBLES_SHARE_BASE`.
-- 试玩页支持完整九套精选和七套预设、原版人偶、多轮对话与输入演示，支持三端同步打字对比和编辑同款。本地分享链接默认指向在线工作台，自托管可指定分享根地址。
+- Browse one library of 14 distinct themes in Studio and the previews with their original portraits, multi-turn examples and typing effects. Compare three simulated hosts side by side or remix any recipe in Studio. Local Studio copies a link other devices can open. Self-hosters can set `AGENT_BUBBLES_SHARE_BASE`.
+- 试玩页和 Studio 合并为一个含 14 套主题的目录，保留原版人偶、多轮对话与输入演示，支持三端同步打字对比和编辑同款。本地分享链接默认指向在线工作台，自托管可指定分享根地址。
 - Export experimental native colors for Codex Desktop and OpenCode from Studio or `export-native`. Full effects still require Agent Bubbles.
 - Studio 和 `export-native` 提供实验性的 Codex Desktop 与 OpenCode 原生配色导出。完整动效仍需 Agent Bubbles。
 - Submit a theme as a JSON recipe through a GitHub issue or pull request. 主题作者可通过 Issue 或 PR 提交 JSON 配方。
-- Edit nine featured themes with per-host drafts, undo and redo. Share a recipe through Online Studio or keep its images in a JSON export. Zen mode hides dynamic effects while retaining static backgrounds.
-- 工作台提供九套精选主题、分客户端草稿、撤销与重做、在线分享和 JSON 导出。专注模式保留静态背景。
+- Edit themes with per-host drafts, undo and redo. Share a recipe through Online Studio or keep its images in a JSON export. Zen mode hides dynamic effects while retaining static backgrounds.
+- 工作台提供统一主题库、分客户端草稿、撤销与重做、在线分享和 JSON 导出。专注模式保留静态背景。
 - Diagnose and launch desktop clients with `doctor` and `launch`. Restore themes after reload with `watch`, or opt into an Antigravity login service.
 - 新增桌面诊断、启动与刷新后自动恢复，可选安装 Antigravity 登录服务。
 - Build for generic web chat, Antigravity, Codex Desktop or DSH Harness Desktop. Desktop adapters share the role lifecycle and use each renderer’s own message, composer, model and status signals.

@@ -1,0 +1,36 @@
+/* Small static illustrations belong to the particle layer, so Zen, reduced
+   motion and custom wallpaper all keep their existing behavior. */
+[data-ab-layer="backdrop"][data-ab-ambient="none"] > [data-ab-particles]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-position: left top;
+  background-size: clamp(165px, 46%, 510px) auto;
+  pointer-events: none;
+}
+
+/* A flowering branch, two buds and a few drifting petals. */
+[data-ab-layer="backdrop"][data-ab-ambient="none"] > [data-ab-particles="sakura-rain"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 185'%3E%3Cdefs%3E%3Cg id='b'%3E%3Cpath fill='%23ffb4cd' d='M0 0Q-11-11-3-17L0-14 3-17Q12-10 0 0M0 0Q9-14 16-9L15-5 18-4Q16 5 0 0M0 0Q16 3 14 12L10 11 9 15Q0 13 0 0M0 0Q2 14-8 15L-9 11-13 12Q-16 4 0 0M0 0Q-14 6-18-3L-14-5-16-8Q-10-14 0 0'/%3E%3Ccircle fill='%23c45d86' r='4'/%3E%3Ccircle r='2' fill='%23ffe4ab'/%3E%3C/g%3E%3C/defs%3E%3Cpath fill='%23b16e85' d='M0 3Q56 47 145 57L191 48 245 54 194 52 146 63 80 54 106 85 144 94 105 89 69 52 0 28Z'/%3E%3Cpath fill='none' stroke='%23d38798' stroke-width='2' d='M44 36Q101 53 126 27M150 58Q171 73 207 74M185 52L212 30 246 25M73 51Q62 76 28 89M217 52Q259 74 310 51'/%3E%3Cg opacity='.85'%3E%3Cuse href='%23b' transform='translate(47 36) rotate(34)'/%3E%3Cuse href='%23b' transform='translate(72 57) scale(.7)'/%3E%3Cuse href='%23b' transform='translate(102 39) scale(.64)'/%3E%3Cuse href='%23b' transform='translate(119 30) scale(.48)'/%3E%3Cuse href='%23b' transform='translate(114 88) scale(.76)'/%3E%3Cuse href='%23b' transform='translate(134 92) rotate(26) scale(.45)'/%3E%3Cuse href='%23b' transform='translate(36 86) scale(.45)'/%3E%3Cuse href='%23b' transform='translate(165 56) scale(.68)'/%3E%3Cuse href='%23b' transform='translate(188 72) scale(.48)'/%3E%3Cuse href='%23b' transform='translate(227 28) scale(.44)'/%3E%3Cuse href='%23b' transform='translate(264 61) scale(.58)'/%3E%3Cuse href='%23b' transform='translate(281 57) scale(.36)'/%3E%3C/g%3E%3Cpath fill='%23ef84ad' d='M68 103q12 3 5 11-7-2-5-11M185 108q3-10 11-7-3 8-11 7M299 50q5-10 12-5-4 7-12 5M236 77q4-8 8-4-2 6-8 4M135 133q-9 2-10-6 8-1 10 6'/%3E%3C/svg%3E");
+  opacity: .68;
+}
+
+/* A tilted orbital ring, a violet planet and a connected star chart. */
+[data-ab-layer="backdrop"][data-ab-ambient="none"] > [data-ab-particles="starlight"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 410 150'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.28' cy='.1' r='.92'%3E%3Cstop stop-color='%23e1d9ff'/%3E%3Cstop offset='.43' stop-color='%23907cf3'/%3E%3Cstop offset='1' stop-color='%23273372'/%3E%3C/radialGradient%3E%3Cpath id='s' d='M0-7Q1 0 6 0Q0 1 0 7Q-1 0-6 0Q0-1 0-7' fill='%23ffeaff'/%3E%3C/defs%3E%3Cg transform='translate(112 54) rotate(-24)'%3E%3Cellipse rx='69' ry='11' fill='none' stroke='%23c7bcff' stroke-width='2'/%3E%3Ccircle r='31' fill='url(%23g)'/%3E%3Cpath fill='none' stroke='%23cfc1ff' stroke-width='3' d='M-69 0a69 11 0 0 0 138 0'/%3E%3Cellipse rx='82' ry='16' fill='none' stroke='%238ebcff' opacity='.5'/%3E%3C/g%3E%3Cpath fill='none' stroke='%23adbbff' opacity='.48' d='M191 51L227 16 274 43 319 31 359 78 274 43 240 86Z'/%3E%3Cg fill='%23ccdfff'%3E%3Ccircle cx='191' cy='51' r='2'/%3E%3Ccircle cx='274' cy='43' r='3'/%3E%3Ccircle cx='319' cy='31' r='2'/%3E%3Ccircle cx='240' cy='86' r='1.8'/%3E%3C/g%3E%3Cuse href='%23s' x='227' y='16'/%3E%3Cuse href='%23s' x='359' y='78'/%3E%3Cuse href='%23s' x='42' y='32'/%3E%3Cuse href='%23s' x='171' y='88'/%3E%3C/svg%3E");
+  opacity: .77;
+}
+
+/* Aurora above a pair of faceted mountain ridges. */
+[data-ab-layer="backdrop"][data-ab-ambient="none"] > [data-ab-particles="snowfall"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 440 160'%3E%3Cdefs%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop stop-color='%2386baff'/%3E%3Cstop offset='1' stop-color='%23112847' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='182' cy='41' r='20' fill='%23bce9ff' opacity='.72'/%3E%3Cpath fill='url(%23a)' d='M0 75L46 49 72 62 119 22 158 68 191 53 226 80 290 44 342 88 402 104H0Z'/%3E%3Cpath fill='%23d2efff' d='M83 54L119 22 147 55 122 39 126 54 112 39 104 49 108 38ZM256 64L290 44 315 66 290 52 295 60 279 54Z'/%3E%3Cpath fill='url(%23a)' d='M0 44L75 93 100 66 151 91 204 69 276 110 340 133H0Z'/%3E%3Cpath fill='%23bbebff' d='M0 44L52 78 19 65 26 76 0 60ZM78 92L100 66 128 81 103 75 109 84 94 78Z'/%3E%3C/svg%3E"),
+    linear-gradient(158deg, transparent 6%, #5b93ed22 18%, #40efdb2b 25%, transparent 32%, #8882f91c 37%, transparent 46%);
+  background-size: clamp(210px, 51%, 550px) auto, 100% 100%;
+  opacity: .74;
+}
+
+/* The arcade recipe shares the starlight particles but uses an 8-bit horizon. */
+[data-ab-skin="pixel-retro"] [data-ab-layer="backdrop"][data-ab-ambient="none"] > [data-ab-particles="starlight"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 54' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffad83' d='M34 5h12v2h4v3h3v4h2v4H25v-4h2v-4h3V7h4Z'/%3E%3Cpath fill='%23fc749f' d='M25 20h30v3H25zM26 25h28v2H26zM29 29h22v2H29zM32 33h16v1H32z'/%3E%3Cpath fill='%238174ca' d='M0 28h8v-6h5v-3h5v3h5v4h5v4h7v5h9v-5h8v-6h8v-6h6v-5h6v5h5v4h6v5h6v3h9v4h12v3H0Z'/%3E%3Cpath fill='%23353169' d='M0 29h5v-3h8v4h7v3h7v4h25v-4h8v-4h7v-4h9v4h6v4h9v4h17v3h14v3H0Z'/%3E%3Cpath fill='%23c1f6ff' d='M8 6h2v2H8zM19 12h2v2h-2zM88 8h2v6h-2zm-2 2h6v2h-6zM107 23h2v2h-2zM114 5h2v2h-2z'/%3E%3C/svg%3E");
+}

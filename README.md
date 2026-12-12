@@ -20,7 +20,7 @@
 <p>
   <a href="#quick-start">用在我的电脑上</a> ·
   <a href="#agent-setup">交给 AI 安装</a> ·
-  <a href="#recipes">精选配方</a> ·
+  <a href="#recipes">主题库</a> ·
   <a href="#desktop">桌面命令与还原</a> ·
   <a href="CONTRIBUTING.md">投稿主题</a> ·
   <a href="#credits">素材与协议</a>
@@ -45,7 +45,7 @@ https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
 
 在[三端同屏](https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1)的任意输入框打字，同时看星芒、樱花和融霜。手机上可以切换三个模拟窗口。也可以直接打开[夜樱物语](https://fly-pluche.github.io/agent-bubbles/themes/sakura/)，点「播放演示」看输入和任务状态变化。
 
-主题库提供 **9 套精选**和 **7 套基础预设**，QQ 萌宠、奶油手账在两组中共用，共有 14 套不同的主题。预览直接使用 Studio 配方中的头像包和装饰。切换综合、代码审查、代码和表格示例，试试不同模型、任务状态和深浅色。点「编辑同款」把当前配方带入[完整工作台](https://fly-pluche.github.io/agent-bubbles/)，继续修改、撤销或保存。
+试玩页和 Studio 共用一个**主题库**，14 套主题各显示一次。试试夜樱的花枝、星夜的环形星球、极地的雪山极光，或像素街机的落日。预览直接使用 Studio 配方中的头像包和装饰。切换综合、代码审查、代码和表格示例，试试不同模型、任务状态和深浅色。点「编辑同款」把当前配方带入[完整工作台](https://fly-pluche.github.io/agent-bubbles/)，继续修改、撤销或保存。
 
 **分享你的版本。** 编辑后点「复制分享链接」。配方保存在链接的 `#r=v1.…` 部分，拿到链接的人都能读到配方，包括自定义模型名称和匹配规则。分享前请检查敏感信息。链接会省略壁纸和自定义头像，需保留图片设置时请导出 JSON。预览里的示例对话、打字内容和模拟状态不会随链接分享。
 
@@ -99,7 +99,7 @@ node bin/cli.mjs launch --target codex
 
 <a id="recipes" name="recipes"></a>
 
-## 🎨 内置预设与精选配方
+## 🎨 主题库与配方
 
 内置 **7 套风格预设**，每个视觉层（`surface` / `backdrop` / `typingFx` / `ornaments` / `mascot` / `policy`）均可独立开关与自由混搭：
 

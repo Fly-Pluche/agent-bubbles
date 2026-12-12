@@ -11,6 +11,12 @@ const aliases = {
 };
 
 const descriptions = {
+  starship: 'Plot a course through deep space with a luminous cockpit and cool starlight.',
+  'whale-fall': 'Type under the waves as tiny air bubbles rise from the cursor.',
+  'tokyo-rain': 'See the city lights through rainy glass and type in a neon glow.',
+  'kyoto-autumn': 'Try warm paper, falling maple leaves and a quiet autumn palette.',
+  'firefly-forest': 'Write by the glow of fireflies and watch golden sparks follow your words.',
+  'liquid-glass': 'Layer translucent bubbles over soft light with a trail of prism glints.',
   'obsidian-starlight-cyber': 'Switch models and watch your companion react against a sky full of stars.',
   'night-sakura-velvet': 'Type a few words to scatter petals at the cursor under falling cherry blossoms.',
   'arctic-frost-whale': 'Type to melt the frost on snowy glass and meet the DeepSeek companion.',
@@ -27,6 +33,30 @@ const descriptions = {
   'cyber-neon': 'Try sharp edges, fine neon outlines and a pulse of color as you type.',
 };
 
+// Editorial metadata for the public catalog. The source is the recipe's actual base preset.
+const catalog = {
+  starship: ['2026-12-12', 'cyber-neon', 'space', 'neon', 'typing'],
+  'whale-fall': ['2026-12-12', 'imessage', 'nature', 'glass', 'typing'],
+  'tokyo-rain': ['2026-12-12', 'cyber-neon', 'neon', 'glass', 'typing'],
+  'kyoto-autumn': ['2026-12-12', 'paper-journal', 'nature', 'cozy', 'typing'],
+  'firefly-forest': ['2026-12-12', 'imessage', 'nature', 'cozy', 'typing'],
+  'liquid-glass': ['2026-12-12', 'imessage', 'glass', 'minimal', 'typing'],
+  starlight: ['2026-12-07', 'cyber-neon', 'space', 'glass', 'typing'],
+  sakura: ['2026-12-07', 'sakura-breeze', 'nature', 'cozy', 'typing'],
+  frost: ['2026-12-07', 'winter-snow', 'nature', 'glass', 'typing'],
+  'cyber-frosted-snow': ['2026-12-04', 'cyber-neon', 'glass', 'neon', 'typing'],
+  'sakura-glass-caret': ['2026-12-04', 'sakura-breeze', 'nature', 'glass', 'typing'],
+  focus: ['2026-12-04', 'imessage', 'minimal'],
+  'retro-arcade-pop': ['2026-12-04', 'pixel-retro', 'space', 'pixel', 'typing'],
+  imessage: ['2026-12-04', null, 'minimal'],
+  'winter-snow': ['2026-12-04', null, 'nature', 'typing'],
+  'sakura-breeze': ['2026-12-04', null, 'cozy', 'nature', 'typing'],
+  'pixel-retro': ['2026-12-04', null, 'pixel', 'typing'],
+  'cyber-neon': ['2026-12-04', null, 'neon', 'typing'],
+  'qq-chibi': ['2026-12-04', null, 'cozy', 'typing'],
+  'paper-journal': ['2026-12-04', null, 'cozy'],
+};
+
 // Studio and the live preview use the same ordered catalog. Keep each recipe
 // once, including presets that already have a curated card and preview model.
 const mixes = new Map(featuredMixes.map(mix => [mix.id, mix]));
@@ -40,9 +70,12 @@ for (const id of Object.keys(BUILTIN_PRESETS)) {
 export const THEME_PAGES = Array.from(mixes.values(), mix => {
   const { id, previewMode, previewPersona } = mix;
   const featured = featuredMixes.includes(mix);
+  const slug = aliases[id] ?? id;
+  const [published, sourceSlug, ...tags] = catalog[slug];
   const title = lang => (featured ? I18N[lang].featuredNames : I18N[lang].options)[id];
   return {
-    slug: aliases[id] ?? id, id, title: title('en'), titleZh: title('zh'),
+    author: mix.author ?? 'Fly-Pluche', authorUrl: mix.authorUrl ?? 'https://github.com/Fly-Pluche',
+    published, sourceSlug, tags, slug, id, title: title('en'), titleZh: title('zh'),
     description: descriptions[id], featured, preset: Boolean(mix.preset), host: mix.host, previewMode, previewPersona,
   };
 });

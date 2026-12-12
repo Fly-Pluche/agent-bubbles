@@ -12,6 +12,8 @@ const exportedObject = list => bindings(list).map(([name, alias = name]) => alia
 const effectLeaves = new Set([
   'snowfall', 'sakura-rain', 'starlight', 'sparkles', 'sakura-burst', 'frost-melt',
   'pixel-pop', 'neon-pulse', 'corner-frost', 'sakura-twig', 'snow-drift',
+  'starship', 'whale-fall', 'tokyo-rain', 'kyoto-autumn', 'firefly-forest', 'liquid-glass',
+  'bubble-rise', 'maple-fall', 'prism',
 ]);
 
 function omitModule(path, capabilities) {

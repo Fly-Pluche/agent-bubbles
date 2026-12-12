@@ -9,6 +9,12 @@ const materials = {
 };
 
 const featuredSwatches = {
+  starship: ['#0d1025', '#453887', '#a697ff', '#141932'],
+  'whale-fall': ['#021a2a', '#126786', '#46cadd', '#062c40'],
+  'tokyo-rain': ['#18142e', '#84315b', '#ff75b8', '#231830'],
+  'kyoto-autumn': ['#fff7e9', '#efbd94', '#bc4527', '#fff9ee'],
+  'firefly-forest': ['#051d23', '#40694c', '#bcdc67', '#0c2927'],
+  'liquid-glass': ['#dce5ff', '#bacaff', '#6f8aff', '#f2f6ff'],
   'obsidian-starlight-cyber': ['#141524', '#4e3f92', '#8f7cff', '#1c1d30'],
   'night-sakura-velvet': ['#231720', '#5a3649', '#e89bb4', '#31212c'],
   'arctic-frost-whale': ['#131e2c', '#2f5f8f', '#8ec5ff', '#1c2b3e'],

@@ -135,8 +135,9 @@ export function renderScene(container, sceneId, lang, recipe = DEFAULT_RECIPE, p
       [t('Shape', '轮廓'), surface.composer?.shape || surface.shape, t('Message input', '输入区域')],
       [t('Companion', '人偶'), mascot.composerPlacement, t('Message input', '输入区域')],
     ].filter(([, id]) => id && id !== 'none' && id !== 'off').slice(0, 3);
+    const theme = names[surface.palette] && surface.palette === backdrop.effect ? names[surface.palette] : names[recipe.basePreset];
     turn(t('How do I style my chat like this?', '怎么做出这样的聊天气泡？'),
-      element('p', t('Start with ', '选「'), bold(names[recipe.basePreset]), t(' and tune ', '」，调整 '),
+      element('p', t('Start with ', '选「'), bold(theme), t(' and tune ', '」，调整 '),
         inline('surface'), t(' and the typing effect.', ' 和打字特效。')),
       js([`chat.setSurface({ opacity: ${surface.opacity}, blur: ${surface.blur} })`,
         `chat.setTypingFx({ effect: '${typingFx.effect}' })`]));

@@ -15,11 +15,11 @@ const uninstallRoute = '/api/uninstall-codex-theme';
 const infoRoute = '/api/studio-info';
 const tokenTag = /<meta name="ab-studio-token" content="([a-f0-9]{48})">/;
 
-async function studio(t) {
+async function studio(t, options = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'agent-bubbles-preview-'));
   const userDir = join(dir, 'user');
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const server = await preview(0, { userDir });
+  const server = await preview(0, { userDir, ...options });
   t.after(() => new Promise(resolve => server.close(resolve)));
   const { port } = server.address();
   const origin = `http://127.0.0.1:${port}`;
@@ -65,9 +65,9 @@ test('Studio checks the bound Host on every route and protects its token-bearing
   assert.notEqual((await studio(t)).token, s.token);
 });
 
-test('both Studio mutations require the current origin, token and JSON media type before writing', async t => {
+test('Studio mutations require the current origin, token and JSON media type before writing', async t => {
   const s = await studio(t);
-  for (const route of [applyRoute, uninstallRoute]) {
+  for (const route of [applyRoute, uninstallRoute, '/api/temporary-host']) {
     for (const headers of [
       { host: 'foreign.invalid' }, { origin: null }, { origin: 'null' },
       { origin: 'http://localhost:0' }, { origin: s.origin + '/' },
@@ -84,13 +84,13 @@ test('both Studio mutations require the current origin, token and JSON media typ
   assert.equal(existsSync(s.userDir), false);
 });
 
-test('both Studio mutations return 413 on streamed bodies over 10 MiB before changing files', async t => {
+test('Studio mutations return 413 on streamed bodies over 10 MiB before changing files', async t => {
   const s = await studio(t);
   const css = join(s.userDir, 'custom.css');
   assert.equal((await s.post(applyRoute)).status, 200);
   const before = await readFile(css, 'utf8');
   const oversized = Buffer.alloc(10 * 1024 * 1024 + 1, 32);
-  for (const route of [applyRoute, uninstallRoute]) {
+  for (const route of [applyRoute, uninstallRoute, '/api/temporary-host']) {
     const res = await s.post(route, { 'transfer-encoding': 'chunked' }, oversized);
     assert.equal(res.status, 413);
     assert.equal(await readFile(css, 'utf8'), before);
@@ -234,6 +234,10 @@ test('host-status probes discovery only and Apply reports each window on the sel
   const ag = info(await status('antigravity'));
   assert.equal(ag.codexThemeInstalled, false);
   assert.equal(ag.cdp.status, 'no-chat-window');
+  const temporary = async (target, clean = false) => info(await s.post('/api/temporary-host', {},
+    JSON.stringify({ target, port, clean, ...(!clean && { recipe: { basePreset: 'imessage' } }) })));
+  assert.equal((await temporary('antigravity')).ok, false);
+  assert.equal(existsSync(s.userDir), false);
   for (const [target, url, defaultPort] of [['dsh', 'dsh-app://app/', 9224], ['codex', 'app://-/', 9223]]) {
     const page = id => ({ id, url, type: 'page', webSocketDebuggerUrl: 'ws://localhost:' + port + '/devtools/page/' + id });
     pages = [{ ...page('helper'), type: 'worker' }];
@@ -265,8 +269,17 @@ test('host-status probes discovery only and Apply reports each window on the sel
     assert.deepEqual(partial.updated, ['chat']);
     assert.deepEqual(partial.failed, failed.failed);
     assert.equal(partial.port, port);
+    const previewResult = await temporary(target);
+    assert.equal(previewResult.ok, false);
+    assert.equal(previewResult.partial, true);
+    assert.deepEqual(previewResult.updated, ['chat']);
+    assert.deepEqual(previewResult.failed, failed.failed);
+    assert.deepEqual(JSON.parse(await readFile(saved.recipePath)), saved.recipe);
 
     pages = [page('chat')];
+    assert.equal((await temporary(target)).ok, true);
+    assert.equal((await temporary(target, true)).clean, true);
+    assert.deepEqual(JSON.parse(await readFile(saved.recipePath)), saved.recipe);
     const full = info(await post(target));
     assert.ok(full.applied && full.ok && full.saved);
     assert.equal(full.partial, false);
@@ -320,4 +333,38 @@ test('local theme links serve previews without the Studio write token and reject
   assert.equal((await s.http('/themes/missing/')).status, 404);
   assert.equal((await s.http('/playground/try.html')).status, 404);
   await assert.rejects(preview(0, { userDir: s.userDir, shareBase: 'file:///tmp' }), TypeError);
+});
+
+test('only an explicit, validated launch may start a default desktop app from local Studio', async t => {
+  const calls = [];
+  for (const [platform, target, supported] of [
+    ['darwin', 'codex', true], ['darwin', 'dsh', true], ['win32', 'antigravity', true],
+    ['win32', 'codex', false], ['linux', 'antigravity', false],
+  ]) {
+    const s = await studio(t, { platform, launch: async options => {
+      calls.push(options);
+      return { injection: { updated: ['test'], skipped: [], failed: [], port: options.port, clean: false } };
+    } });
+    const post = body => s.post('/api/temporary-host', {}, JSON.stringify(body));
+    const valid = { target, port: 42345, recipe: { basePreset: 'cyber-neon' }, launch: true };
+    const before = calls.length;
+    for (const extra of [
+      { target: 'generic' }, { target: undefined }, { recipe: null }, { recipe: { basePreset: 'unknown' } },
+      { launch: 'true' }, { port: -1 }, { clean: true }, { appPath: '/tmp/foo' }, { platform: 'darwin' },
+      { clean: 1 }, { noInject: true }, { userDir: '/tmp/foo' },
+    ]) assert.equal((await post({ ...valid, ...extra })).status, 400);
+    assert.equal(calls.length, before);
+    const response = await post(valid);
+    assert.equal(response.status, supported ? 200 : 400);
+    assert.equal(calls.length, before + Number(supported));
+    if (supported) {
+      const last = calls.at(-1);
+      assert.deepEqual(Object.keys(last).sort(), ['platform', 'port', 'recipe', 'target']);
+      assert.equal(last.recipe.basePreset, 'cyber-neon');
+      assert.equal(last.target, target);
+      assert.equal(last.platform, platform);
+      assert.equal(JSON.parse(response.body).ok, true);
+    }
+    assert.equal(existsSync(s.userDir), false);
+  }
 });

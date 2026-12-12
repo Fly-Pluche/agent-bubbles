@@ -40,6 +40,14 @@ body:
     validations:
       required: true
   - type: input
+    id: sourceSlug
+    attributes:
+      label: "Original theme ID / 原作主题 ID"
+      description: "If this is a remix, keep the original theme slug from the preview URL. Leave this blank for an original. 改编时请填写试玩页网址中的原作标识，原创可留空。"
+      placeholder: "sakura"
+    validations:
+      required: false
+  - type: input
     id: source
     attributes:
       label: "Source and license / 来源与许可"

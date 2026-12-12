@@ -4,6 +4,12 @@ import { matchModel } from '../modules/mascot/matcher.mjs';
 // Opaque counterparts of the translucent chat materials, plus an accent when
 // there is no active model. A native theme has one global palette.
 const materials = {
+  starship: ['#f2f2ff', '#141932', '#a697ff'],
+  'whale-fall': ['#effbff', '#062c40', '#46cadd'],
+  'tokyo-rain': ['#fff2fa', '#231830', '#ff75b8'],
+  'kyoto-autumn': ['#fff7e9', '#30211a', '#bc4527'],
+  'firefly-forest': ['#f5fbeb', '#0c2927', '#bcdc67'],
+  'liquid-glass': ['#f2f6ff', '#192337', '#6f8aff'],
   default: ['#ffffff', '#171b27', '#4674dd'],
   frost: ['#f3faff', '#142236', '#5da6e3'],
   'pastel-velvet': ['#faf7ff', '#1c1e2c', '#a58cf5'],

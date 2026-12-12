@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
+import { THEME_PAGES } from '../playground/theme-pages.mjs';
 import { preview } from '../bin/preview.mjs';
 import { openTestPage, browserRequired } from './chromium.mjs';
 
@@ -82,10 +83,10 @@ test('Studio applies and removes through browser controls and invalidates stale 
   for (const name of ['custom.css', 'custom.js']) await assert.rejects(readFile(join(userDir, name)), { code: 'ENOENT' });
 });
 
-test('preview simulation preserves automatic exports across all presets and seven exact featured recipes', browserRequired, async t => {
+test('preview simulation preserves automatic exports across all presets and curated recipes', browserRequired, async t => {
   const { url } = await startStudio(t);
   const page = await openTestPage(t, url);
-  await page.waitFor('document.querySelectorAll("#featured-strip .swatch").length === 14 && document.querySelector("#command").textContent');
+  await page.waitFor('document.querySelectorAll("#featured-strip .swatch").length === ' + THEME_PAGES.length + ' && document.querySelector("#command").textContent');
   // Capture the actual Blob produced by the Export button.
   await page.evaluate(`window.exportRecipe = async () => {
     let blob;
@@ -129,12 +130,7 @@ test('preview simulation preserves automatic exports across all presets and seve
     assert.deepEqual(await simulated(), [mode, persona, 'thinking']);
     assert.equal(await page.evaluate(`document.querySelector('#featured-strip [aria-pressed=true]').dataset.featured`), id);
   }
-  for (const [id, mode, persona] of [
-    ['obsidian-starlight-cyber', 'dark', 'gemini'], ['night-sakura-velvet', 'dark', 'chatgpt'],
-    ['arctic-frost-whale', 'dark', 'deepseek'], ['cyber-frosted-snow', 'dark', 'gemini'],
-    ['sakura-glass-caret', 'light', 'gemini'], ['minimal-focus-composer', 'dark', 'claude'],
-    ['retro-arcade-pop', 'dark', 'qwen'],
-  ]) {
+  for (const { id, previewMode: mode, previewPersona: persona } of THEME_PAGES.filter(page => !page.preset)) {
     const expected = normalizeRecipe(JSON.parse(await readFile(new URL('../examples/recipes/' + id + '.json', import.meta.url))), { strict: true });
     await page.evaluate(`document.querySelector('[data-featured="${id}"]').click()`);
     assert.deepEqual(await assertAuto(), expected);

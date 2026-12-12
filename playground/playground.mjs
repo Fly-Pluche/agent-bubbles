@@ -3,7 +3,6 @@ import { createBubbleEngine } from '../src/core/engine.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
 import { encodeShareRecipe, decodeShareRecipe } from '../src/core/share.mjs';
 import { REGISTRY } from '../src/core/registry.mjs';
-import { BUILTIN_PRESETS } from '../src/presets/index.mjs';
 import { BUILTIN_MODEL_BINDINGS, EXTRA_MODEL_BINDINGS, matchModel, validModelId, modelPattern } from '../src/modules/mascot/matcher.mjs';
 import { browserBuiltinAvatars } from '../src/modules/mascot/builtin-assets.mjs';
 import { renderChibiSvg } from '../src/personas/chibi-svg.mjs';
@@ -109,7 +108,9 @@ let editingModel = 'gemini';
 // Theme pages pass only built-in preview settings. Keep them out of any subsequent share.
 let arrivalModel;
 const arrival = new URL(location.href);
-if (arrival.hash.startsWith('#r=') && arrival.searchParams.has('abPreview')) {
+const arrivalSource = THEME_PAGES.find(item => item.slug === arrival.searchParams.get('abSource'));
+arrival.searchParams.delete('abSource');
+if (arrival.hash.startsWith('#r=') && (arrivalSource || arrival.searchParams.has('abPreview'))) {
   const hint = /^(dark|light)\.(gemini|claude|chatgpt|deepseek|qwen|grok)$/.exec(arrival.searchParams.get('abPreview'));
   if (hint) {
     previewState.mode = hint[1];
@@ -271,8 +272,10 @@ function loadSavedForTarget(target, recordEdit = true) {
 }
 
 function applyPatch(patch) {
+  const origin = recipeOrigins.get(patch.recipe || recipe);
   engine.applyRecipe(patch);
   recipe = draft.recipe = engine.getRecipe();
+  if (origin) recipeOrigins.set(recipe, origin);
   if ($('share-url')) notify('');
 }
 
@@ -308,7 +311,7 @@ function updateSavedState(state, saved) {
 function commit(patch, control = null) {
   if (control !== pendingControl) flushGesture();
   if (control && pendingUndoBase === null) {
-    pendingUndoBase = structuredClone(recipe);
+    pendingUndoBase = recipe;
     pendingControl = control;
   }
   const before = recipe;
@@ -333,6 +336,7 @@ $('undo-recipe').addEventListener('click', () => moveHistory(false));
 $('redo-recipe').addEventListener('click', () => moveHistory(true));
 document.addEventListener('keydown', event => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey || event.defaultPrevented || event.isComposing) return;
+  if (document.querySelector('dialog[open]')) return;
   if (document.activeElement?.closest('#message, textarea, input[type=text], input:not([type]), [contenteditable]')) return;
   const key = event.key.toLowerCase();
   if (key !== 'z' && !(key === 'y' && event.ctrlKey && !event.shiftKey)) return;
@@ -347,6 +351,11 @@ function pickPreset(id) {
 }
 
 const strip = $('featured-strip');
+// Keep attribution with in-memory snapshots only. Neither an imported JSON file
+// nor a share link can supply an arbitrary URL or submit the user's recipe.
+const recipeOrigins = new WeakMap();
+const submission = $('submit-theme');
+const submissionURL = submission.href;
 $('theme-count').textContent = THEME_PAGES.length;
 function scrollThemes(direction) {
   strip.scrollBy({ left: direction * strip.clientWidth * .8,
@@ -403,6 +412,7 @@ const themeCards = THEME_PAGES.map(mix => {
   const item = { mix, name, tag, card, recipe: null };
   async function fetchRecipe() {
     const loaded = await loadThemePage(mix);
+    recipeOrigins.set(loaded, mix.slug);
     if (!item.recipe) card.prepend(swatchNodeFor(mix.id, loaded.basePreset));
     item.recipe = loaded;
     markThemeCard(card, sameValues(recipe, loaded));
@@ -453,7 +463,7 @@ select(surface, 'palette', 'surface.palette', REGISTRY.surfaces.palette);
 select(surface, 'colorSource', 'surface.colorSource', REGISTRY.surfaces.colorSource);
 control(surface, 'customColor', 'surface.accent', 'color', { visible: r => r.surface.colorSource === 'custom' });
 range(surface, 'surfaceOpacity', 'surface.opacity', { format: percent });
-range(surface, 'glassBlur', 'surface.blur', { max: 20, step: 1, format: px });
+range(surface, 'glassBlur', 'surface.blur', { max: 24, step: 1, format: px });
 range(surface, 'borderOpacity', 'surface.borderOpacity', { format: percent });
 
 const overrides = nested(surface, 'overrides');
@@ -861,12 +871,17 @@ function refresh() {
   for (const radio of document.querySelectorAll('[name=mode]')) radio.checked = radio.value === mode;
   const matchesBuiltin = sameValues(recipe, studioPreset(recipe.basePreset));
   let matchesTheme = false;
-  for (const { card, recipe: mix } of themeCards) {
-    const active = Boolean(mix && sameValues(recipe, mix));
-    if (active) matchesTheme = true;
+  for (const { card, recipe: loaded, mix } of themeCards) {
+    const active = Boolean(loaded && sameValues(recipe, loaded));
+    if (active) {
+      matchesTheme = true;
+      recipeOrigins.set(recipe, mix.slug);
+    }
     markThemeCard(card, active);
   }
   $('custom').hidden = matchesBuiltin || matchesTheme;
+  const origin = recipeOrigins.get(recipe);
+  submission.href = origin ? submissionURL + '&sourceSlug=' + encodeURIComponent(origin) : submissionURL;
   renderMyThemes();
   if (recipe.policy.assistantRestraint === 'full') $('progress').dataset.abRole = 'assistant';
   else $('progress').removeAttribute('data-ab-role');
@@ -1079,6 +1094,7 @@ async function loadShareHash() {
   try {
     const shared = await decodeShareRecipe(hash);
     if (!stillCurrent()) return;
+    if (arrivalSource && hash === arrival.hash) recipeOrigins.set(shared.recipe, arrivalSource.slug);
     const selected = shared.recipe.persona === 'auto' ? arrivalModel : shared.recipe.persona;
     if (selected && matchModel(selected, shared.recipe.mascot.modelBindings, null)) previewState.persona = editingModel = selected;
     arrivalModel = undefined;
@@ -1089,6 +1105,22 @@ async function loadShareHash() {
   }
 }
 window.addEventListener('hashchange', loadShareHash);
+
+$('desktop-setup').addEventListener('click', async () => {
+  try {
+    const { openSetup } = await import('./setup.mjs');
+    openSetup({ recipe, lang, target: activeTarget(), online: isOnlineStudio, port: targetPort() || '' });
+  } catch { notify(dict().dialogError, 'warning'); }
+});
+$('share-card-open').addEventListener('click', async () => {
+  try {
+    const { openShareCard } = await import('./share-card.mjs');
+    const page = themeCards.find(item => item.recipe && sameValues(item.recipe, recipe))?.mix;
+    const mode = recipe.mode === 'auto' ? previewState.mode : recipe.mode;
+    const persona = recipe.persona === 'auto' ? previewState.persona : recipe.persona;
+    openShareCard({ recipe, lang, page, mode, persona, online: isOnlineStudio });
+  } catch { notify(dict().dialogError, 'warning'); }
+});
 
 function downloadText(text, filename) {
   const type = filename.endsWith('.json') ? 'application/json' : 'text/plain';

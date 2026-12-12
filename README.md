@@ -2,15 +2,15 @@
 
 <h1>Agent Bubbles</h1>
 
-<p><strong>敲几个字，看樱花从光标旁散开。改出自己的主题，分享给朋友。</strong></p>
+<p><strong>换一套聊天主题，敲几个字看看效果。喜欢的话，改成自己的版本。</strong></p>
 
-<h2><a href="https://fly-pluche.github.io/agent-bubbles/themes/sakura/">🌸 试玩夜樱物语 →</a></h2>
+<h2><a href="https://fly-pluche.github.io/agent-bubbles/market/">浏览 20 套主题</a></h2>
 
 <p>
+  <a href="https://fly-pluche.github.io/agent-bubbles/themes/starship/?compare=1">深夜航行</a> ·
+  <a href="https://fly-pluche.github.io/agent-bubbles/themes/kyoto-autumn/?compare=1">自然与光</a> ·
+  <a href="https://fly-pluche.github.io/agent-bubbles/themes/sakura/">夜樱物语</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1">三端同屏试玩</a> ·
-  <a href="https://fly-pluche.github.io/agent-bubbles/themes/frost/">极地鲸霜</a> ·
-  <a href="https://fly-pluche.github.io/agent-bubbles/themes/starlight/">星夜黑曜石</a> ·
-  <a href="https://fly-pluche.github.io/agent-bubbles/themes/focus/">专注输入框</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/">打开完整 Studio</a> ·
   <a href="README.en.md">English</a>
 </p>
@@ -37,6 +37,10 @@
 
 </div>
 
+[![主题市场中的六套新主题](docs/theme-market.png)](https://fly-pluche.github.io/agent-bubbles/market/)
+
+**从喜欢的主题开始。** [主题市场](docs/market.md)支持按名称、作者和风格筛选，书签保存在本机。点「改同款」进入工作台。点「生成展示卡」，可在本地下载横版或竖版 PNG，只展示示例对话和内置素材。[查看分享范围](docs/share-cards.md)
+
 https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
 
 ![三端主力主题同框：Antigravity 星夜黑曜石、Codex Desktop 夜樱物语、DSH Harness 极地鲸霜](docs/showcase-triptych.png)
@@ -45,7 +49,7 @@ https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
 
 在[三端同屏](https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1)的任意输入框打字，同时看星芒、樱花和融霜。手机上可以切换三个模拟窗口。也可以直接打开[夜樱物语](https://fly-pluche.github.io/agent-bubbles/themes/sakura/)，点「播放演示」看输入和任务状态变化。
 
-试玩页和 Studio 共用一个**主题库**，14 套主题各显示一次。试试夜樱的花枝、星夜的环形星球、极地的雪山极光，或像素街机的落日。预览直接使用 Studio 配方中的头像包和装饰。切换综合、代码审查、代码和表格示例，试试不同模型、任务状态和深浅色。点「编辑同款」把当前配方带入[完整工作台](https://fly-pluche.github.io/agent-bubbles/)，继续修改、撤销或保存。
+试玩页和 Studio 共用一个**主题库**，20 套主题各显示一次。试试夜樱的花枝、星夜的环形星球、极地的雪山极光，或像素街机的落日。预览直接使用 Studio 配方中的头像包和装饰。切换综合、代码审查、代码和表格示例，试试不同模型、任务状态和深浅色。点「编辑同款」把当前配方带入[完整工作台](https://fly-pluche.github.io/agent-bubbles/)，继续修改、撤销或保存。
 
 **分享你的版本。** 编辑后点「复制分享链接」。配方保存在链接的 `#r=v1.…` 部分，拿到链接的人都能读到配方，包括自定义模型名称和匹配规则。分享前请检查敏感信息。链接会省略壁纸和自定义头像，需保留图片设置时请导出 JSON。预览里的示例对话、打字内容和模拟状态不会随链接分享。
 
@@ -67,7 +71,9 @@ npm run preview
 
 打开终端打印的本机地址（默认端口 `4173`，用 `npm run preview -- --port 0` 可自动选择空闲端口）。选好客户端，导入刚才导出的配方或选择「夜樱物语」，点「保存当前主题」。
 
-**3. 临时应用。** 在另一个终端进入同一仓库目录，以 Codex Desktop 为例。第一条命令检查环境，第二条启动或复用客户端并加载已保存的主题。请先保存工作。客户端若已在未启用调试的情况下运行，需要手动完全退出后再启动。
+**3. 临时应用。** 在本地 Studio 点「用在电脑上」。已有调试窗口时，点「临时应用」，确认有聊天窗口更新。需要还原时点「移除临时主题」。macOS 三个客户端及 Windows 的 Antigravity 支持从默认安装路径「启动并临时应用」。未开启调试的已运行客户端需要先保存工作并手动退出。此操作不安装登录服务。[桌面试用说明](docs/setup.md)
+
+也可以用命令行。以下示例在另一个终端的仓库目录中运行，使用已保存的 Codex Desktop 主题。第一条命令检查环境，第二条启动或复用客户端并加载已保存的主题。请先保存工作。客户端若已在未启用调试的情况下运行，需要手动完全退出后再启动。
 
 ```sh
 node bin/cli.mjs doctor --target codex
@@ -111,6 +117,12 @@ node bin/cli.mjs launch --target codex
 
 | 精选配方 | 风格亮点 |
 | --- | --- |
+| [深空星舰](https://fly-pluche.github.io/agent-bubbles/themes/starship/) · [JSON](examples/recipes/starship.json) | 星舰穿过轨道，光标留下冰蓝星芒。 |
+| [深海鲸落](https://fly-pluche.github.io/agent-bubbles/themes/whale-fall/) · [JSON](examples/recipes/whale-fall.json) | 鲸鱼穿过光束，打字时气泡从光标向上浮。 |
+| [东京雨夜](https://fly-pluche.github.io/agent-bubbles/themes/tokyo-rain/) · [JSON](examples/recipes/tokyo-rain.json) | 雨丝划过城市天际线，输入时边缘亮起霓虹。 |
+| [京都深秋](https://fly-pluche.github.io/agent-bubbles/themes/kyoto-autumn/) · [JSON](examples/recipes/kyoto-autumn.json) | 鸟居、落日和纸页上的枫叶，打字时红叶回旋。 |
+| [萤火森林](https://fly-pluche.github.io/agent-bubbles/themes/firefly-forest/) · [JSON](examples/recipes/firefly-forest.json) | 月光下的树林与浮动萤火，配上金色打字星光。 |
+| [液态玻璃](https://fly-pluche.github.io/agent-bubbles/themes/liquid-glass/) · [JSON](examples/recipes/liquid-glass.json) | 半透明曲面、棱镜光斑和随输入散开的碎光。 |
 | [星夜黑曜石（Antigravity 同款）](examples/recipes/obsidian-starlight-cyber.json) | 暗夜黑曜石毛玻璃、紫蓝极细流光边、HUD 准星、星尘粒子与 1.25× 立体探头小人。 |
 | [夜樱物语（Codex 同款）](examples/recipes/night-sakura-velvet.json) | 暗夜绯梅丝绒卡片、随主题变色的代码块、飘落樱瓣、枝头樱花与柔润樱粉聚焦光晕。 |
 | [极地鲸霜（DSH 同款）](examples/recipes/arctic-frost-whale.json) | 清透冰霜玻璃、无缝冰晶霜角、自然薄雪脊、暗夜飘雪与可爱 Q 版鲸鱼尾。 |

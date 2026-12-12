@@ -1,13 +1,24 @@
 import { snowfall } from './snowfall.mjs';
 import { sakuraRain } from './sakura-rain.mjs';
 import { starlight } from './starlight.mjs';
+import { starship } from './starship.mjs';
+import { whaleFall } from './whale-fall.mjs';
+import { tokyoRain } from './tokyo-rain.mjs';
+import { kyotoAutumn } from './kyoto-autumn.mjs';
+import { fireflyForest } from './firefly-forest.mjs';
+import { liquidGlass } from './liquid-glass.mjs';
 import { manageLayer } from '../layer.mjs';
 
-const particles = { snowfall, 'sakura-rain': sakuraRain, starlight };
+const particles = {
+  snowfall, 'sakura-rain': sakuraRain, starlight, starship,
+  'whale-fall': whaleFall, 'tokyo-rain': tokyoRain, 'kyoto-autumn': kyotoAutumn,
+  'firefly-forest': fireflyForest, 'liquid-glass': liquidGlass,
+};
 
 export function mountBackdrop(ctx, config) {
   const { host, slots, doc, view } = ctx;
-  const paint = particles[config.effect];
+  const scene = particles[config.effect];
+  const paint = scene?.paint ?? scene;
   if (config.ambient === 'none' && (!paint || !config.intensity)) return;
   const slot = slots.ensureSlot(host, 'backdrop', { layer: 'backdrop', prepend: true });
   slot.setAttribute('data-ab-layer', 'backdrop');
@@ -30,6 +41,13 @@ export function mountBackdrop(ctx, config) {
     const wrapper = doc.createElement('span');
     wrapper.dataset.abManaged = 'true';
     wrapper.dataset.abParticles = config.effect;
+    // Only built-in leaves contain artwork. No markup from a recipe is evaluated.
+    // Keep the illustration with its particle layer so Zen and reduced motion hide both.
+    if (scene.art && config.ambient === 'none') {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 160">' + scene.art + '</svg>';
+      wrapper.style.setProperty('--ab-vista', 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
+      wrapper.dataset.abVista = 'true';
+    }
     slot.append(wrapper);
     offParticles = manageLayer(ctx, wrapper, undefined, { respectQuiet: false });
     const count = Math.ceil(config.intensity * 54);

@@ -11,7 +11,8 @@ import { normalizeRecipe } from '../src/core/recipe.mjs';
 import { installToCodexTheme, uninstallFromCodexTheme } from '../src/adapters/antigravity/codex-theme.mjs';
 import { getHost } from '../src/adapters/hosts.mjs';
 import { injectIntoHost, parsePort, probeHost } from '../src/adapters/cdp.mjs';
-import { studioBase, shareMeta, themePage } from './studio-pages.mjs';
+import { launchHost } from '../src/adapters/launch.mjs';
+import { studioBase, shareMeta, themePage, marketPage } from './studio-pages.mjs';
 import { DEFAULT_SHARE_BASE } from '../playground/share-link.mjs';
 import { THEME_PAGES } from '../playground/theme-pages.mjs';
 
@@ -87,7 +88,8 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
-export async function preview(port = 4173, { userDir = defaultUserDir(), shareBase = process.env.AGENT_BUBBLES_SHARE_BASE } = {}) {
+export async function preview(port = 4173, { userDir = defaultUserDir(), shareBase = process.env.AGENT_BUBBLES_SHARE_BASE,
+  platform = process.platform, launch = launchHost } = {}) {
   const base = studioBase(shareBase) || DEFAULT_SHARE_BASE;
   const studioToken = randomBytes(24).toString('hex');
   const recipePath = join(userDir, 'agent-bubbles.recipe.json');
@@ -124,7 +126,7 @@ export async function preview(port = 4173, { userDir = defaultUserDir(), shareBa
       }
       const mutationRoutes = new Set([
         '/api/apply-codex-theme', '/api/uninstall-codex-theme',
-        '/api/apply-host', '/api/uninstall-host', '/api/save-recipe',
+        '/api/apply-host', '/api/uninstall-host', '/api/save-recipe', '/api/temporary-host',
       ]);
       if (mutationRoutes.has(path) && req.method === 'POST') {
         if (!origins.has(req.headers.origin) || req.headers['x-ab-studio-token'] !== studioToken) {
@@ -137,12 +139,35 @@ export async function preview(port = 4173, { userDir = defaultUserDir(), shareBa
         }
         try {
           const body = await readJsonBody(req);
-          const installed = codexThemeInstalled(userDir);
           const target = body?.target ?? 'antigravity';
           if (!DESKTOP_TARGETS.includes(target)) {
             throw Object.assign(new Error(`Unsupported target host: ${target}`), { statusCode: 400 });
           }
           const port = body?.port == null || body.port === '' ? undefined : parsePort(body.port);
+          // Never forward arbitrary request keys to the launcher. Only a deliberate
+          // launch request can open an app, and only at its standard installation.
+          if (path === '/api/temporary-host') {
+            if (!body?.target || Object.keys(body).some(key => !['target', 'recipe', 'port', 'clean', 'launch'].includes(key)) ||
+                [body.clean, body.launch].some(flag => flag !== undefined && typeof flag !== 'boolean') ||
+                (body.clean && body.launch)) {
+              throw new TypeError('Select a desktop host and a valid action.');
+            }
+            if (body.launch && platform !== 'darwin' && !(platform === 'win32' && target === 'antigravity')) {
+              throw new TypeError('Use the terminal instructions with your application path.');
+            }
+            const clean = body.clean === true;
+            if (!clean && !body.recipe) throw new TypeError('A preview recipe is required.');
+            const recipe = clean ? undefined : normalizeRecipe(body.recipe, { strict: true });
+            const result = body.launch
+              ? (await launch({ target, port, recipe, platform })).injection
+              : await injectIntoHost({ target, port, recipe, clean });
+            const applied = result.updated.length > 0;
+            const ok = result.failed.length === 0 && (clean || applied);
+            sendJson(res, 200, { ok, target, ...result, partial: applied && !ok,
+              ...(!ok && { error: result.failed[0]?.error || 'No matching chat window. Open a chat and check the port.' }) });
+            return;
+          }
+          const installed = codexThemeInstalled(userDir);
           if (path === '/api/uninstall-codex-theme' || (path === '/api/uninstall-host' && target === 'antigravity')) {
             const result = uninstallFromCodexTheme({ userDir, studio: true });
             sendJson(res, 200, { ok: true, target: 'antigravity', codexThemeInstalled: installed, ...result });
@@ -187,12 +212,13 @@ export async function preview(port = 4173, { userDir = defaultUserDir(), shareBa
       }
       const demo = THEME_PAGES.find(page => path === '/themes/' + page.slug ||
         path === '/themes/' + page.slug + '/' || path === '/themes/' + page.slug + '/index.html');
-      if (demo && path === '/themes/' + demo.slug) {
+      if (path === '/market' || (demo && path === '/themes/' + demo.slug)) {
         res.writeHead(308, { Location: path + '/' + url.search }).end();
         return;
       }
-      if (path === '/playground/try.html') throw new Error('Template only');
-      const routePath = demo ? '/playground/try.html' : path === '/' ? '/playground/index.html' : path;
+      const market = path === '/market/' || path === '/market/index.html';
+      if (['/playground/try.html', '/playground/market.html'].includes(path)) throw new Error('Template only');
+      const routePath = market ? '/playground/market.html' : demo ? '/playground/try.html' : path === '/' ? '/playground/index.html' : path;
       const type = types[extname(routePath)];
       const recipeRoute = /^\/examples\/recipes\/[a-z0-9-]+\.json$/.test(routePath);
       if (!type || (!recipeRoute && !/^\/(src|playground|assets)\//.test(routePath))) throw new Error('Missing route');
@@ -205,10 +231,13 @@ export async function preview(port = 4173, { userDir = defaultUserDir(), shareBa
       if (type === types['.html']) {
         headers['Content-Security-Policy'] = "frame-ancestors 'none'";
         headers['X-Frame-Options'] = 'DENY';
-        if (demo) {
+        if (market) {
+          data = marketPage(data.toString('utf8'), base);
+        } else if (demo) {
           data = themePage(data.toString('utf8'), demo, base);
         } else if (routePath === '/playground/index.html') {
-          data = data.toString('utf8').replace('<head>', () => `<head>\n  ${shareMeta(base)}\n  <meta name="ab-studio-token" content="${studioToken}">`);
+          data = data.toString('utf8').replace('<head>', () =>
+            `<head>\n  ${shareMeta(base)}\n  <meta name="ab-platform" content="${platform}">\n  <meta name="ab-studio-token" content="${studioToken}">`);
         }
       }
       res.writeHead(200, headers);

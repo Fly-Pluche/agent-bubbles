@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "basePreset": "imessage",
+  "surface": {
+    "palette": "whale-fall",
+    "shape": "rounded",
+    "border": "hairline",
+    "opacity": 0.88,
+    "blur": 15,
+    "borderOpacity": 0.86,
+    "accent": "#46cadd",
+    "composer": {
+      "radius": 19,
+      "focusGlow": 0.44,
+      "minHeight": 56
+    }
+  },
+  "backdrop": {
+    "effect": "whale-fall",
+    "intensity": 0.44
+  },
+  "typingFx": {
+    "effect": "bubble-rise",
+    "anchor": "caret",
+    "palette": "custom",
+    "accent": "#64e5ff",
+    "intensity": 0.9
+  },
+  "ornaments": {
+    "tail": "persona-chibi",
+    "innerFx": "none",
+    "cornerCharm": "none",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "assetPack": "builtin-chibi",
+    "assistantPlacement": "pop-out",
+    "composerPlacement": "top-right",
+    "scale": 1.2,
+    "nameplate": "minimal"
+  },
+  "policy": {
+    "scope": "bubbles+composer"
+  }
+}

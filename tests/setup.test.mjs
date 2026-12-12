@@ -1,0 +1,191 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { setupCommands } from '../playground/setup.mjs';
+import { normalizeRecipe } from '../src/core/recipe.mjs';
+import { browserRequired, openTestPage } from './chromium.mjs';
+
+test('desktop setup pairs launch and cleanup for every target without running services', () => {
+  for (const target of ['antigravity', 'codex', 'dsh']) {
+    const port = { antigravity: '', codex: ' --port 9223', dsh: ' --port 9224' }[target];
+    const args = '--target ' + target + port;
+    const mac = setupCommands({ target, platform: 'darwin' });
+    assert.equal(mac.apply, 'node bin/cli.mjs launch ' + args + ' --recipe recipe.json');
+    assert.equal(mac.clean, 'node bin/cli.mjs clean-inject ' + args);
+    for (const platform of ['darwin', 'linux', 'win32']) {
+      const options = { target, platform, port: '15133', appPath: platform === 'win32'
+        ? 'C:\\My Apps\\Client.exe' : '/opt/My Apps/Client' };
+      const custom = setupCommands(options);
+      assert.ok(custom.apply.includes(' --port 15133 --recipe recipe.json --app-path "'));
+      assert.equal(custom.clean, 'node bin/cli.mjs clean-inject --target ' + target + ' --port 15133');
+      const connect = setupCommands({ ...options, connect: true });
+      assert.equal(connect.apply, 'node bin/cli.mjs inject --target ' + target + ' --port 15133 --recipe recipe.json');
+      assert.equal(connect.clean, custom.clean);
+    }
+  }
+  for (const platform of ['win32', 'linux']) {
+    const target = 'codex';
+    const missing = setupCommands({ target, platform });
+    assert.equal(missing.error, 'path');
+    assert.equal(missing.apply, '');
+    assert.equal(setupCommands({ target, platform, connect: true }).apply,
+      'node bin/cli.mjs inject --target codex --recipe recipe.json');
+  }
+});
+
+test('setup refuses invalid command input and quotes paths for the chosen shell', () => {
+  const options = { target: 'antigravity', platform: 'linux' };
+  for (const target of ['invalid', 'generic', 'codex; other']) {
+    assert.throws(() => setupCommands({ ...options, target }), TypeError);
+  }
+  assert.throws(() => setupCommands({ ...options, platform: 'unknown' }), TypeError);
+  for (const port of ['0', '65536', '2.2', '42; exit', ' 42', '\n']) {
+    assert.deepEqual(setupCommands({ ...options, port }), { error: 'port' });
+  }
+  for (const appPath of ['--help', 'relative path', '/bad\npath']) {
+    assert.equal(setupCommands({ ...options, appPath }).apply, '');
+  }
+  const win = setupCommands({ ...options, platform: 'win32', appPath: "C:\\A $test\\It's here.exe" });
+  assert.ok(win.apply.endsWith("--app-path 'C:\\A $test\\It''s here.exe'"));
+  if (process.platform !== 'win32') {
+    const appPath = "/opt/Client's Theme !";
+    const command = setupCommands({ ...options, appPath }).apply;
+    const output = execFileSync('/bin/sh', ['-c', command + ' --dry-run'], {
+      cwd: new URL('../', import.meta.url), encoding: 'utf8',
+    });
+    assert.ok(output.includes('--remote-debugging-port=0'));
+  }
+});
+
+async function setupPage(t) {
+  const dir = await mkdtemp(join(tmpdir(), 'ab-setup-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const url = pathToFileURL(join(dir, 'setup.html'));
+  const module = new URL('../playground/setup.mjs', import.meta.url);
+  const style = new URL('../playground/setup.css', import.meta.url);
+  await writeFile(url, `<!doctype html><html lang="en"><link rel="stylesheet" href="${style.href}">
+    <body><script type="module">
+      import { openSetup } from '${module.href}';
+      window.setup = openSetup;
+      window.el = id => document.getElementById('setup-' + id);
+      window.change = (id, value, type = 'change') => {
+        el(id).value = value;
+        el(id).dispatchEvent(new Event(type));
+      };
+    </script></body></html>`);
+  const page = await openTestPage(t, url.href, { monitor: true });
+  await page.waitFor('window.setup !== undefined');
+  return page;
+}
+
+test('online setup keeps the recipe intact and never sends a desktop request', browserRequired, async t => {
+  const page = await setupPage(t);
+  const original = JSON.parse(await readFile(new URL('../examples/recipes/night-sakura-velvet.json', import.meta.url)));
+  await page.evaluate(`window.calls = [];
+    window.fetch = async (...args) => {calls.push(args); throw Error('Unexpected request')};
+    window.current = ${JSON.stringify(original)};
+    window.dialog = setup({recipe:current, target:'codex', online:false});
+    current.surface.opacity = 0;
+    change('platform', 'darwin');
+    Object.defineProperty(navigator,'clipboard',{value:{ writeText: async text => window.copied=text },configurable:true});
+    el('command').nextElementSibling.click();`);
+  assert.equal(await page.waitFor('window.copied'), 'node bin/cli.mjs launch --target codex --port 9223 --recipe recipe.json');
+  assert.equal(await page.evaluate('!!el("apply") || !!el("clean")'), false);
+  await page.evaluate(`change('platform', 'win32');`);
+  assert.equal(await page.evaluate('el("command").parentElement.hidden'), true);
+  await page.evaluate(`change('method', 'inject');
+    Object.defineProperty(navigator,'clipboard',{value:undefined});
+    el('undo').nextElementSibling.click();`);
+  assert.equal(await page.evaluate('getSelection().toString()'), 'node bin/cli.mjs clean-inject --target codex');
+  await page.evaluate(`URL.createObjectURL = blob => { window.data = blob; return 'blob:dummy' };
+    HTMLAnchorElement.prototype.click = function(){ window.downloadName=this.download };
+    el('download').click();`);
+  assert.equal(await page.evaluate('downloadName'), 'recipe.json');
+  assert.deepEqual(await page.evaluate('data.text().then(JSON.parse)'), normalizeRecipe(original));
+  await page.evaluate(`dialog.close();
+    const meta = document.createElement('meta'); meta.name = 'ab-studio-token'; meta.content = 'sample'; document.head.append(meta);
+    setup({recipe:{}, online:true, lang:'zh'});`);
+  assert.equal(await page.evaluate('el("title").textContent'), '在电脑上试用');
+  assert.equal(await page.evaluate('!!el("apply")'), false);
+  assert.deepEqual(await page.evaluate('calls'), []);
+  assert.deepEqual(page.errors, []);
+});
+
+test('local setup applies once with the Studio token, distinguishes receipts, and removes from the actual port', browserRequired, async t => {
+  const page = await setupPage(t);
+  await page.evaluate(`const meta = document.createElement('meta');
+    meta.name = 'ab-studio-token'; meta.content = 'sample'; document.head.append(meta);
+    window.requests = []; window.reply = {ok:true,port:51828, updated:['chat'], skipped:[], failed:[]};
+    window.fetch = async (url, opts) => {
+      requests.push({ url, method:opts.method, token:opts.headers['x-ab-studio-token'], body:JSON.parse(opts.body) });
+      return Response.json(reply);
+    };
+    setup({recipe:{basePreset:'winter-snow'}, online:false, target:'antigravity', lang:'zh'});
+    change('port','65536','input'); el('apply').click();`);
+  assert.deepEqual(await page.evaluate('[el("apply").disabled,el("clean").disabled,requests.length]'), [true, true, 0]);
+  await page.evaluate(`change('port','','input');el('apply').click();el('apply').click();`);
+  await page.waitFor('el("receipt").dataset.state==="success"');
+  const [request] = await page.evaluate('requests');
+  assert.deepEqual(request, { url:'/api/temporary-host',method:'POST', token:'sample',
+    body:{target:'antigravity', recipe:normalizeRecipe({basePreset:'winter-snow'})} });
+  assert.equal(await page.evaluate('el("port").value'), '51828');
+  await page.evaluate(`el('clean').click()`);
+  await page.waitFor('el("receipt").textContent.includes("已移除")');
+  assert.equal(await page.evaluate('requests.length'), 2);
+  assert.deepEqual(await page.evaluate('requests[1].body'), { target:'antigravity',port:51828,clean:true });
+  await page.evaluate(`change('target','dsh');reply={ok:false,updated:[],skipped:['worker'],failed:[]};el('apply').click();`);
+  await page.waitFor('el("receipt").textContent.includes("没有更新")');
+  assert.equal(await page.evaluate('el("receipt").dataset.state'), 'warning');
+  assert.equal(await page.evaluate('el("port").value'), '');
+  await page.evaluate(`reply={ok:false,updated:['chat'],skipped:[],failed:[{error:'closed'}]};el('apply').click();`);
+  await page.waitFor('el("receipt").textContent.includes("closed")');
+  assert.equal(await page.evaluate('el("receipt").dataset.state'), 'warning');
+  await page.evaluate(`reply={ok:false,error:'offline'};el('apply').click();`);
+  await page.waitFor('el("guide").open');
+  assert.match(await page.evaluate('el("receipt").textContent'), /offline/);
+  assert.deepEqual(page.errors, []);
+});
+
+test('launch needs an explicit local action, supported server platform and default app path', browserRequired, async t => {
+  const page = await setupPage(t);
+  await page.evaluate(`for (const [name, value] of [['ab-studio-token','sample'],['ab-platform','linux']]) {
+      const meta = document.createElement('meta');
+      meta.name = name; meta.content = value;
+      document.head.append(meta);
+    }
+    window.calls = [];
+    window.fetch = async (url, opts) => {
+      calls.push([url,JSON.parse(opts.body)]);
+      return Response.json({ok:true,port:51828,updated:['chat'],failed:[],skipped:[]});
+    };
+    window.openFor = (system, online=false) => {
+      document.getElementById('ab-setup')?.close();
+      document.querySelector('meta[name=ab-platform]').content=system;
+      setup({recipe:{basePreset:'imessage'},target:'antigravity',online});
+    };
+    window.canLaunch = () => !!el('launch') && !el('launch').disabled && el('launch').checkVisibility();
+    openFor('linux');`);
+  for (const system of ['linux', 'win32', 'darwin']) {
+    await page.evaluate('openFor(' + JSON.stringify(system) + ')');
+    for (const target of ['antigravity', 'codex', 'dsh']) {
+      assert.equal(await page.evaluate(`change('target','${target}'); canLaunch()`),
+        system === 'darwin' || (system === 'win32' && target === 'antigravity'));
+    }
+  }
+  assert.equal(await page.evaluate("change('path','/other.app','input'); el('launch').click(); canLaunch()"), false);
+  assert.equal(await page.evaluate("change('path','','input');change('platform','win32');canLaunch()"), false);
+  assert.equal(await page.evaluate("change('platform','darwin');change('method','inject');canLaunch()"), false);
+  assert.equal(await page.evaluate("openFor('darwin',true);canLaunch()"), false);
+  assert.equal(await page.evaluate("openFor('darwin');change('port','0','input');el('launch').click();canLaunch()"), false);
+  assert.deepEqual(await page.evaluate('calls'), []);
+  await page.evaluate("change('port','51828','input');el('launch').click();el('launch').click()");
+  await page.waitFor('el("receipt").dataset.state==="success"');
+  assert.deepEqual(await page.evaluate('calls'), [
+    ['/api/temporary-host', {target:'antigravity',launch:true,port:51828,recipe:normalizeRecipe({basePreset:'imessage'})}],
+  ]);
+  assert.deepEqual(page.errors, []);
+});

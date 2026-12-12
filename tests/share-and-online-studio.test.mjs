@@ -185,7 +185,7 @@ async function serveBuild(t, out, prefix) {
   return { errors, url: 'http://127.0.0.1:' + server.address().port + prefix };
 }
 
-const studioReady = 'document.querySelectorAll("#featured-strip .swatch").length === 14 && document.querySelector("#command").textContent';
+const studioReady = 'document.querySelectorAll("#featured-strip .swatch").length === ' + THEME_PAGES.length + ' && document.querySelector("#command").textContent';
 async function displayedRecipe(page) {
   await page.evaluate('document.querySelector("#recipe-source").open = true');
   return JSON.parse(await page.waitFor('document.querySelector("#json").textContent'));
@@ -378,7 +378,7 @@ test('all original theme pages ship with working social images and a configurabl
   const out = await tempDir(t);
   const shareBase = 'https://example.org/lab/studio';
   const { files } = await buildStudio({ out, shareBase });
-  assert.equal(THEME_PAGES.length, 14);
+  assert.ok(THEME_PAGES.length >= 20);
   for (const { slug, id, preset } of THEME_PAGES) {
     const path = 'themes/' + slug + '/';
     const html = await readFile(join(out, path, 'index.html'), 'utf8');
@@ -490,7 +490,7 @@ test('live theme switching preserves drafts and real companion assets, all scene
   assert.equal(await run('el("scene-body").querySelectorAll("pre").length'), 2);
   await run(`set('scene','table')`);
   assert.equal(await run('el("scene-body").querySelectorAll("table").length'), 2);
-  assert.equal(await run('el("themes").childElementCount'), 14);
+  assert.equal(await run('el("themes").childElementCount'), THEME_PAGES.length);
   await run('pick("winter-snow")');
   await page.waitFor('location.pathname.endsWith("/winter-snow/")');
   await run('history.back()');
@@ -533,6 +533,17 @@ test('three simultaneous previews mirror input and submit with independent effec
     ['chatgpt','Preview text','sakura-burst','sakura-rain','chatgpt-idle.webp'],
     ['deepseek','Preview text','frost-melt','snowfall','deepseek-idle.webp'],
   ]);
+  for (const [group, slugs] of [
+    ['night', ['starship', 'tokyo-rain', 'whale-fall']],
+    ['light', ['firefly-forest', 'liquid-glass', 'kyoto-autumn']],
+  ]) {
+    await page.evaluate(`document.querySelector('#try-collection').value='${group}';
+      document.querySelector('#try-collection').dispatchEvent(new Event('change'))`);
+    await page.waitFor('!document.querySelector("#try-collection").disabled');
+    assert.deepEqual(await page.evaluate('[...document.querySelectorAll("[data-compare-theme]")].map(el=>el.dataset.compareTheme)'), slugs);
+    assert.deepEqual(await page.evaluate('[...document.querySelectorAll("[data-compare-input]")].map(el=>el.textContent)'), Array(3).fill('Preview text'));
+    assert.equal(await page.evaluate('document.querySelectorAll("[data-ab-runtime=mounted]").length'), 4);
+  }
   await page.evaluate('document.querySelector("[data-compare-input]").closest("form").requestSubmit()');
   await page.waitFor('document.querySelectorAll("[data-compare-theme][data-ab-status=done]").length === 3');
   await page.evaluate('document.querySelector("dialog").close()');

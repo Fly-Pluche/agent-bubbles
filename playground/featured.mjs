@@ -1,6 +1,12 @@
 import { normalizeRecipe } from '../src/core/recipe.mjs';
 
 export const featuredMixes = [
+  { id: 'starship', previewMode: 'dark', previewPersona: 'gemini' },
+  { id: 'whale-fall', previewMode: 'dark', previewPersona: 'deepseek' },
+  { id: 'tokyo-rain', previewMode: 'dark', previewPersona: 'chatgpt' },
+  { id: 'kyoto-autumn', previewMode: 'light', previewPersona: 'claude' },
+  { id: 'firefly-forest', previewMode: 'dark', previewPersona: 'gemini' },
+  { id: 'liquid-glass', previewMode: 'light', previewPersona: 'chatgpt' },
   { id: 'obsidian-starlight-cyber', previewMode: 'dark', previewPersona: 'gemini', host: 'antigravity' },
   { id: 'night-sakura-velvet', previewMode: 'dark', previewPersona: 'chatgpt', host: 'codex' },
   { id: 'arctic-frost-whale', previewMode: 'dark', previewPersona: 'deepseek', host: 'dsh' },

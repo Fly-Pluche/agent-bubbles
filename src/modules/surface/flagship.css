@@ -1,0 +1,71 @@
+/* Each palette supplies material colors, while per-role opacity, blur, shape,
+   border and custom colors remain under the control of surface.css. */
+@scope ([data-ab-skin]) to ([data-ab-skin]) {
+  [data-ab-surface="active"][data-ab-color-source="follow-model"]:is(
+    [data-ab-palette="starship"], [data-ab-palette="whale-fall"], [data-ab-palette="tokyo-rain"],
+    [data-ab-palette="kyoto-autumn"], [data-ab-palette="firefly-forest"], [data-ab-palette="liquid-glass"]) {
+    --ab-paper: var(--ab-day);
+    --ab-ink: #1d2132;
+    --ab-edge: color-mix(in srgb, var(--ab-rim) 70%, var(--ab-tint));
+    --ab-focus-color: var(--ab-edge);
+    --ab-card-start: color-mix(in srgb, var(--ab-rim) 12%, var(--ab-paper));
+    --ab-card-end: var(--ab-paper);
+    --ab-bubble-start: color-mix(in srgb, var(--ab-rim) 36%, var(--ab-day));
+    --ab-bubble-end: color-mix(in srgb, var(--ab-rim-alt) 21%, var(--ab-day));
+    --ab-bubble-ink: #1d2132;
+    --ab-angle: 124deg;
+  }
+  :scope[data-ab-mode="dark"] [data-ab-surface="active"][data-ab-color-source="follow-model"]:is(
+    [data-ab-palette="starship"], [data-ab-palette="whale-fall"], [data-ab-palette="tokyo-rain"],
+    [data-ab-palette="kyoto-autumn"], [data-ab-palette="firefly-forest"], [data-ab-palette="liquid-glass"]) {
+    --ab-paper: var(--ab-night);
+    --ab-ink: var(--ab-day);
+    --ab-bubble-ink: var(--ab-day);
+    --ab-bubble-start: color-mix(in srgb, var(--ab-rim) 38%, var(--ab-night));
+    --ab-bubble-end: color-mix(in srgb, var(--ab-rim-alt) 17%, var(--ab-night));
+    --ab-card-start: color-mix(in srgb, var(--ab-rim) 15%, var(--ab-night));
+    --ab-card-end: color-mix(in srgb, var(--ab-rim-alt) 6%, var(--ab-night));
+  }
+  [data-ab-palette="starship"] {
+    --ab-day: #f2f2ff; --ab-night: #141932; --ab-rim: #a697ff; --ab-rim-alt: #55dafa;
+  }
+  [data-ab-palette="whale-fall"] {
+    --ab-day: #effbff; --ab-night: #062c40; --ab-rim: #46cadd; --ab-rim-alt: #589aec;
+  }
+  [data-ab-palette="tokyo-rain"] {
+    --ab-day: #fff2fa; --ab-night: #231830; --ab-rim: #ff75b8; --ab-rim-alt: #51e2ff;
+  }
+  [data-ab-palette="kyoto-autumn"] {
+    --ab-day: #fff7e9; --ab-night: #30211a; --ab-rim: #cf572d; --ab-rim-alt: #f4ad45;
+  }
+  [data-ab-palette="firefly-forest"] {
+    --ab-day: #f5fbeb; --ab-night: #0c2927; --ab-rim: #9ccc6a; --ab-rim-alt: #4ec6ae;
+  }
+  [data-ab-palette="liquid-glass"] {
+    --ab-day: #f2f6ff; --ab-night: #192337; --ab-rim: #769afa; --ab-rim-alt: #d79be5;
+  }
+  [data-ab-role][data-ab-surface="active"][data-ab-color-source="follow-model"][data-ab-palette="starship"] {
+    --ab-fill: linear-gradient(118deg, var(--ab-stop1), var(--ab-stop2) 48%, var(--ab-stop1) 49%, var(--ab-stop2));
+  }
+  [data-ab-role][data-ab-surface="active"][data-ab-color-source="follow-model"][data-ab-palette="tokyo-rain"] {
+    --ab-fill: linear-gradient(107deg, var(--ab-stop1), var(--ab-stop2) 85%),
+      linear-gradient(90deg, transparent 60%, rgb(74 205 255 / calc(.35 * var(--ab-fill-alpha))));
+    --ab-shadow: -2px 0 6px rgb(255 66 166 / calc(.25 * var(--ab-edge-alpha))),
+      2px 0 7px rgb(81 226 255 / calc(.22 * var(--ab-edge-alpha))), var(--ab-lift);
+  }
+  [data-ab-surface="active"][data-ab-color-source="follow-model"][data-ab-palette="kyoto-autumn"] {
+    --ab-fill: repeating-linear-gradient(0deg, transparent 0 14px, rgb(180 94 19 / calc(.047 * var(--ab-fill-alpha))) 14px 15px),
+      linear-gradient(155deg, var(--ab-stop1), var(--ab-stop2));
+  }
+  [data-ab-surface="active"][data-ab-color-source="follow-model"][data-ab-palette="whale-fall"],
+  [data-ab-surface="active"][data-ab-color-source="follow-model"][data-ab-palette="firefly-forest"] {
+    --ab-fill: radial-gradient(ellipse 97% 170% at 8% 0%, var(--ab-stop1), var(--ab-stop2));
+  }
+  [data-ab-surface="active"][data-ab-color-source="follow-model"][data-ab-palette="liquid-glass"] {
+    --ab-fill: linear-gradient(133deg, rgb(122 230 255 / calc(.16 * var(--ab-fill-alpha))), transparent 38%,
+      transparent 64%, rgb(243 154 242 / calc(.18 * var(--ab-fill-alpha)))),
+      linear-gradient(120deg, var(--ab-stop1), var(--ab-stop2));
+    --ab-shadow: inset 0 1px 0 rgb(255 255 255 / calc(.72 * var(--ab-fill-alpha))),
+      inset 0 -2px 4px rgb(150 151 239 / calc(.23 * var(--ab-fill-alpha))), 0 8px 20px #26348416;
+  }
+}

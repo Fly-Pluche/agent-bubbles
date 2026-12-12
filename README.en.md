@@ -2,15 +2,15 @@
 
 <h1>Agent Bubbles</h1>
 
-<p><strong>Type to scatter cherry blossoms. Remix the theme and share your version with a friend.</strong></p>
+<p><strong>Try a chat theme, type a few words, then remix it and share your design.</strong></p>
 
-<h2><a href="https://fly-pluche.github.io/agent-bubbles/themes/sakura/">🌸 Try Night Sakura →</a></h2>
+<h2><a href="https://fly-pluche.github.io/agent-bubbles/market/">Browse 20 live themes</a></h2>
 
 <p>
+  <a href="https://fly-pluche.github.io/agent-bubbles/themes/starship/?compare=1">Night voyage</a> ·
+  <a href="https://fly-pluche.github.io/agent-bubbles/themes/kyoto-autumn/?compare=1">Light and nature</a> ·
+  <a href="https://fly-pluche.github.io/agent-bubbles/themes/sakura/">Night Sakura</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1">Compare three chats</a> ·
-  <a href="https://fly-pluche.github.io/agent-bubbles/themes/frost/">Arctic Frost Whale</a> ·
-  <a href="https://fly-pluche.github.io/agent-bubbles/themes/starlight/">Obsidian Starlight</a> ·
-  <a href="https://fly-pluche.github.io/agent-bubbles/themes/focus/">Minimal Focus</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/">Open the full Studio</a> ·
   <a href="README.md">简体中文</a>
 </p>
@@ -37,6 +37,10 @@
 
 </div>
 
+[![Six new live themes in the market](docs/theme-market.en.png)](https://fly-pluche.github.io/agent-bubbles/market/)
+
+**Start with a design you like.** In the [theme market](docs/market.md), filter by name, creator or style. Bookmarks stay in this browser. Choose **Remix** to edit a recipe, then **Create card** to download a landscape or portrait PNG with a sample conversation and built-in artwork. [What gets shared](docs/share-cards.md)
+
 https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
 
 ![One engine across Antigravity, Codex Desktop and DSH Harness with three distinct themes.](docs/showcase-triptych.png)
@@ -45,7 +49,7 @@ https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
 
 [Compare three chats](https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1). Type once to see sparks, petals and melting frost side by side. On mobile, switch between the three simulated windows. Or open [Night Sakura](https://fly-pluche.github.io/agent-bubbles/themes/sakura/) and choose **Play demo** to see typing and task status changes.
 
-Browse all **14 themes** in one library across the previews and Studio. Look for the cherry branch, ringed planet, alpine aurora and pixel sunset. Each preview uses the original Studio recipe, including its portraits and ornaments. Switch between sample conversations, code reviews, snippets and tables, change the model or task status, and compare light and dark modes. Choose **Remix in Studio** to open the same recipe in the [full editor](https://fly-pluche.github.io/agent-bubbles/).
+Browse all **20 themes** in one library across the previews and Studio. Look for the cherry branch, ringed planet, alpine aurora and pixel sunset. Each preview uses the original Studio recipe, including its portraits and ornaments. Switch between sample conversations, code reviews, snippets and tables, change the model or task status, and compare light and dark modes. Choose **Remix in Studio** to open the same recipe in the [full editor](https://fly-pluche.github.io/agent-bubbles/).
 
 **Share your version.** Choose **Share link** after editing. Anyone with the link can read the recipe in its `#r=v1.…` fragment, including custom model names and matching rules. Check for sensitive details first. Links omit wallpaper and custom portraits. Export JSON to preserve image settings. The sample conversation, text you type in the preview and simulated preview state stay out of the link.
 
@@ -67,7 +71,9 @@ npm run preview
 
 Open the address printed in the terminal. The default port is `4173`. Use `npm run preview -- --port 0` for a free port. Select your desktop app, import your exported recipe or select Night Sakura Velvet, then click **Save theme**.
 
-**3. Try it on desktop.** Open another terminal in the same checkout. The first command checks your setup. The second starts or reuses Codex Desktop and applies your saved theme. Save your work first. If the app is running without debugging, quit it fully before launching it again.
+**3. Try it on desktop.** In local Studio, choose **Use on desktop**. For an open debugging window, choose **Apply temporarily** and check the window receipt. Use **Remove temporary theme** to undo. All three macOS apps and Antigravity on Windows also support **Launch & apply** from their standard locations. If the app is running without debugging, save your work and quit it first. This leaves login services untouched. [Desktop setup guide](docs/setup.md)
+
+For the CLI route, open another terminal in the same checkout. The first command checks your setup. The second starts or reuses Codex Desktop and applies your saved theme. Save your work first. If the app is running without debugging, quit it fully before launching it again.
 
 ```sh
 node bin/cli.mjs doctor --target codex
@@ -111,6 +117,12 @@ Import any JSON below in Studio or pass it via `--recipe`:
 
 | Recipe | Highlights |
 | --- | --- |
+| [Deep Space](https://fly-pluche.github.io/agent-bubbles/themes/starship/) · [JSON](examples/recipes/starship.json) | A starship in orbit with blue sparks at the caret. |
+| [Whale Fall](https://fly-pluche.github.io/agent-bubbles/themes/whale-fall/) · [JSON](examples/recipes/whale-fall.json) | A whale in shafts of light and bubbles that rise as you type. |
+| [Tokyo Rain](https://fly-pluche.github.io/agent-bubbles/themes/tokyo-rain/) · [JSON](examples/recipes/tokyo-rain.json) | Neon edges light up as rain falls over the skyline. |
+| [Kyoto Autumn](https://fly-pluche.github.io/agent-bubbles/themes/kyoto-autumn/) · [JSON](examples/recipes/kyoto-autumn.json) | A torii gate at sunset, warm paper and swirling maple leaves. |
+| [Firefly Forest](https://fly-pluche.github.io/agent-bubbles/themes/firefly-forest/) · [JSON](examples/recipes/firefly-forest.json) | A moonlit forest with fireflies and golden typing sparks. |
+| [Liquid Glass](https://fly-pluche.github.io/agent-bubbles/themes/liquid-glass/) · [JSON](examples/recipes/liquid-glass.json) | Translucent surfaces and prismatic glints around the cursor. |
 | [Obsidian Starlight Cyber](examples/recipes/obsidian-starlight-cyber.json) | Antigravity showcase: obsidian frosted glass, violet glow rim, HUD reticles, starlight & 1.25× pop-out chibi. |
 | [Night Sakura Velvet](examples/recipes/night-sakura-velvet.json) | Codex showcase: smoked plum velvet, theme-tinted code blocks, falling petals, cherry twig & rose focus glow. |
 | [Arctic Frost Whale](examples/recipes/arctic-frost-whale.json) | DSH showcase: frosted crystal glass, seamless corner frost, organic snow drift, snowfall & cute whale tail. |

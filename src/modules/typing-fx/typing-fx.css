@@ -13,6 +13,20 @@
   width: 7px; height: 5px; border-radius: 80% 10% 70% 20%;
 }
 [data-ab-typing="frost-melt"] > i { border-radius: 50%; box-shadow: 0 0 3px #a5cbea; }
+[data-ab-typing="bubble-rise"] > i {
+  width: 8px; height: 8px; border: 1px solid currentColor; border-radius: 50%;
+  background: radial-gradient(circle at 30% 22%, white 12%, transparent 26%);
+  box-shadow: inset 0 -2px 2px color-mix(in srgb, currentColor 60%, transparent);
+}
+[data-ab-typing="maple-fall"] > i {
+  width: 12px; height: 12px;
+  clip-path: polygon(50% 0, 57% 37%, 86% 14%, 72% 51%, 100% 43%, 68% 74%, 55% 74%, 57% 100%, 48% 100%, 46% 74%, 28% 70%, 0 42%, 30% 50%, 13% 15%, 43% 37%);
+  background: linear-gradient(45deg, #ffae39, currentColor);
+}
+[data-ab-typing="prism"] > i {
+  width: 10px; height: 14px; clip-path: polygon(50% 0, 100% 54%, 49% 100%, 0 48%);
+  background: conic-gradient(from 25deg, #c6f7ff, currentColor, #efa5ee, white, currentColor);
+}
 [data-ab-typing="neon-pulse"] > i { width: 2px; height: 7px; box-shadow: 0 0 4px currentColor; }
 [data-ab-typing="neon-pulse"] > b {
   position: absolute; inset: -1px; border-radius: inherit;

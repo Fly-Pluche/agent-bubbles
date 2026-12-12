@@ -83,3 +83,18 @@
   .compare-grid .compare-tabs [aria-pressed=true] { color: var(--comparison-canvas); background: var(--comparison-ink) }
   .compare-grid [data-compare-input] { font-size: 16px }
 }
+
+#try-collection { margin-inline-start: auto; min-width: 0; padding: 7px 10px; border: 1px solid var(--edge); border-radius: 9px; background: var(--panel); font-size: 13px }
+.compare-grid [data-preview-mode=light] { --comparison-muted: #465469; background-color: #f4f6fc; color: #212335 }
+.compare-grid [data-preview-mode=dark] { --comparison-muted: #c1cadb; background-color: #131726; color: #f2f4ff }
+.compare-grid [data-compare-theme=whale-fall] { background-color: #041e32 }
+.compare-grid [data-compare-theme=kyoto-autumn] { background-color: #fff3e4 }
+.compare-grid [data-compare-theme=firefly-forest] { background-color: #0b201f }
+.compare-grid [data-compare-theme=tokyo-rain] { background-color: #181225 }
+@media (max-width: 460px) {
+  #try-compare-title { font-size: 14px }
+  #try-collection { padding-inline: 4px; max-width: 42% }
+}
+@container compare (max-width: 370px) {
+  #try-comparison .compare-snippet pre { white-space: pre-wrap; overflow-wrap: anywhere }
+}

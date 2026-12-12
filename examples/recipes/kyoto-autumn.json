@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "basePreset": "paper-journal",
+  "surface": {
+    "palette": "kyoto-autumn",
+    "shape": "paper",
+    "border": "hairline",
+    "opacity": 0.96,
+    "blur": 2,
+    "borderOpacity": 0.86,
+    "accent": "#bc4527",
+    "composer": {
+      "radius": 11,
+      "focusGlow": 0.44,
+      "minHeight": 56
+    }
+  },
+  "backdrop": {
+    "effect": "kyoto-autumn",
+    "intensity": 0.31
+  },
+  "typingFx": {
+    "effect": "maple-fall",
+    "anchor": "caret",
+    "palette": "custom",
+    "accent": "#e3522d",
+    "intensity": 0.9
+  },
+  "ornaments": {
+    "tail": "none",
+    "innerFx": "paper-stitch",
+    "cornerCharm": "washi-tape",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "assetPack": "builtin-chibi",
+    "assistantPlacement": "pop-out",
+    "composerPlacement": "top-right",
+    "scale": 1.2,
+    "nameplate": "stamp"
+  },
+  "policy": {
+    "scope": "bubbles+composer"
+  }
+}

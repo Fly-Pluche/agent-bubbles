@@ -8,6 +8,8 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/playground/theme.css">
   <link rel="stylesheet" href="/playground/playground.css">
+  <link rel="stylesheet" href="/playground/setup.css">
+  <link rel="stylesheet" href="/playground/share-card.css">
 </head>
 <body>
   <aside id="fallback" hidden><h1>Agent Bubbles Studio</h1><p>Run <code>npm run preview</code> in your local checkout and open the address printed in the terminal.</p><p id="load-error"></p></aside>
@@ -16,6 +18,7 @@
       <a class="wordmark" href="#main"><span class="logo" aria-hidden="true"></span>Agent Bubbles</a>
       <div class="mast-controls">
         <nav class="studio-links" aria-label="Agent Bubbles">
+          <a href="/market/" data-i18n="market">Theme market</a>
           <a href="/themes/sakura/" data-i18n="tryThemes">Try themes</a>
           <a href="https://github.com/Fly-Pluche/agent-bubbles" rel="noreferrer" target="_blank">GitHub ↗</a>
         </nav>
@@ -48,7 +51,9 @@
         </span>
         <button type="button" class="primary" data-apply-live data-local-only data-i18n="applyLive">Apply to Antigravity</button>
         <button type="button" id="save-recipe" data-local-only data-i18n="saveRecipe">Save theme</button>
+        <button type="button" id="desktop-setup" aria-haspopup="dialog" data-i18n="desktopSetup">Use on desktop</button>
         <button type="button" id="share-link" data-i18n="shareLink">Share link</button>
+        <button type="button" id="share-card-open" aria-haspopup="dialog" data-i18n="shareCard">Create card</button>
         <button type="button" id="import" data-i18n="importRecipe">Import recipe</button><input type="file" id="recipe-file" accept=".json,application/json" hidden>
         <button type="button" data-export data-i18n="exportRecipe">Export recipe</button>
         <button type="button" id="export-colors" aria-haspopup="dialog" data-i18n="exportColors">Export colors</button>
@@ -90,6 +95,7 @@
         <div class="section-title">
           <h2 id="featured-title" data-i18n="featuredTitle">Theme library</h2>
           <small id="theme-count"></small>
+          <a href="https://github.com/Fly-Pluche/agent-bubbles/issues/new?template=theme.yml" id="submit-theme" data-i18n="submitTheme" target="_blank" rel="noreferrer">Submit theme ↗</a>
           <button id="themes-prev" type="button" aria-controls="featured-strip" aria-label="Previous themes">‹</button>
           <button id="themes-next" type="button" aria-controls="featured-strip" aria-label="More themes">›</button>
         </div>

@@ -11,12 +11,15 @@ export const REGISTRY = freezeCatalog({
   surfaces: {
     shape: ['rounded', 'pill', 'sharp', 'pixel', 'paper'],
     border: ['none', 'hairline', 'double', 'pixel', 'glow-thin'],
-    palette: ['default', 'frost', 'pastel-velvet', 'sakura', 'pixel', 'cyber', 'journal', 'custom'],
+    palette: ['default', 'frost', 'pastel-velvet', 'sakura', 'pixel', 'cyber', 'journal',
+      'starship', 'whale-fall', 'tokyo-rain', 'kyoto-autumn', 'firefly-forest', 'liquid-glass', 'custom'],
     colorSource: ['follow-model', 'custom', 'neutral'],
   },
-  backdrops: ['none', 'snowfall', 'sakura-rain', 'starlight'],
+  backdrops: ['none', 'snowfall', 'sakura-rain', 'starlight',
+    'starship', 'whale-fall', 'tokyo-rain', 'kyoto-autumn', 'firefly-forest', 'liquid-glass'],
   ambient: ['none', 'aurora-glow', 'dot-grid', 'wallpaper'],
-  typingFx: ['none', 'sparkles', 'sakura-burst', 'frost-melt', 'pixel-pop', 'neon-pulse'],
+  typingFx: ['none', 'sparkles', 'sakura-burst', 'frost-melt', 'pixel-pop', 'neon-pulse',
+    'bubble-rise', 'maple-fall', 'prism'],
   anchors: ['composer-rim', 'caret'],
   palettes: ['follow-model', 'native', 'custom'],
   ornaments: {

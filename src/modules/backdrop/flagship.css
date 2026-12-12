@@ -1,0 +1,105 @@
+/* Keep the bright part above the first assistant turn. Each illustration lives
+   in its effect leaf so a lean JS bundle includes only the chosen scene. */
+[data-ab-layer="backdrop"][data-ab-ambient="none"] > [data-ab-vista]::before {
+  background-image: var(--ab-vista);
+  width: clamp(185px, 47%, 488px);
+  background-size: 100% auto;
+  mask-image: linear-gradient(to right, black 0, black 74%, transparent 100%);
+  opacity: .94;
+}
+[data-ab-layer="backdrop"][data-ab-ambient="none"] > [data-ab-vista] {
+  /* Keep all gradients independent of the illustration's intrinsic size. */
+  background-image: var(--ab-scene-light);
+}
+[data-ab-particles="starship"] {
+  --ab-scene-light: radial-gradient(ellipse 85% 38% at 15% 0%, #7657ed45, transparent 75%),
+    linear-gradient(143deg, transparent 32%, #435ddd18 48%, #dd78fb1c 51%, transparent 60%);
+}
+[data-ab-particles="starship"] > i {
+  background: #e3f3ff;
+  box-shadow: 0 0 5px #9abfff;
+  animation-direction: reverse;
+}
+[data-ab-particles="starship"] > i:nth-child(5n) {
+  width: 2px;
+  height: 64px;
+  border-radius: 0;
+  box-shadow: none;
+  background: linear-gradient(transparent, #9683ff88 80%, #bff7ff);
+  animation: ab-comet 7s ease-in var(--ab-delay) infinite;
+}
+@keyframes ab-comet {
+  0%, 72% { transform: translate(48cqw,-70px) rotate(58deg); opacity: 0 }
+  77% { opacity: .95 }
+  88%, 100% { transform: translate(-61cqw,67cqw) rotate(58deg); opacity: 0 }
+}
+[data-ab-particles="whale-fall"] {
+  --ab-scene-light: repeating-linear-gradient(113deg, transparent 15%, #72fffa0a 16%, transparent 23%),
+    radial-gradient(ellipse 90% 75% at 17% -9%, #1accdb5e, transparent 80%),
+    radial-gradient(ellipse at 87% 84%, #227ed329, transparent 59%);
+}
+[data-ab-particles="whale-fall"] > i,
+[data-ab-particles="liquid-glass"] > i {
+  background: radial-gradient(circle at 28% 23%, #fff 6%, transparent 24%), linear-gradient(150deg,#a4edff70,transparent 58%,#99d5fa99);
+  border: 1px solid #b5f5ffae;
+  box-shadow: 0 0 6px #7df2ff44;
+  animation-direction: reverse;
+}
+[data-ab-particles="tokyo-rain"] {
+  --ab-scene-light: radial-gradient(ellipse 72% 46% at 12% 0%, #e83c9652, transparent 75%),
+    radial-gradient(ellipse 32% 73% at 100% 62%, #13c0f238, transparent),
+    linear-gradient(180deg, transparent 65%, #ce28931c);
+}
+[data-ab-particles="tokyo-rain"] > i {
+  width: 1px;
+  height: var(--ab-size);
+  top: -34px;
+  box-shadow: none;
+  border-radius: 0;
+  background: linear-gradient(transparent, #9ed8ff9c);
+  animation-name: ab-rain-streak;
+}
+[data-ab-particles="tokyo-rain"] > i:nth-child(4n) {
+  background: linear-gradient(transparent,#ff99d795);
+}
+@keyframes ab-rain-streak {
+  from { transform: translateX(9cqh) rotate(11deg) }
+  to { transform: translate3d(-11cqh,calc(100cqh + 50px),0) rotate(11deg) }
+}
+[data-ab-particles="kyoto-autumn"] {
+  --ab-scene-light: radial-gradient(ellipse 77% 56% at 6% 0%, #ffb65355, transparent 82%),
+    radial-gradient(ellipse 44% 78% at 100% 79%, #ec624a27, transparent);
+}
+[data-ab-particles="kyoto-autumn"] > i {
+  width: var(--ab-size);
+  height: var(--ab-size);
+  background: linear-gradient(46deg,#ffaf36,#d1432f 60%);
+  clip-path: polygon(50% 0, 57% 37%, 86% 14%, 72% 51%, 100% 43%, 68% 74%, 55% 74%, 57% 100%, 48% 100%, 46% 74%, 28% 70%, 0 42%, 30% 50%, 13% 15%, 43% 37%);
+}
+[data-ab-particles="kyoto-autumn"] > i:nth-child(3n) { background: linear-gradient(50deg,#e66124,#edb042) }
+[data-ab-particles="firefly-forest"] {
+  --ab-scene-light: radial-gradient(ellipse 77% 46% at 14% 3%, #43cda34b, transparent 79%),
+    radial-gradient(ellipse 55% 68% at 93% 87%, #95bd472c, transparent 78%);
+}
+[data-ab-particles="firefly-forest"] > i {
+  background: #feffa1;
+  box-shadow: 0 0 4px 1px #e5fe67, 0 0 13px 4px #dbff3055;
+  animation-name: ab-firefly;
+  animation-timing-function: ease-in-out;
+}
+@keyframes ab-firefly {
+  0%, 100% { transform: translate(0,0); opacity: .18 }
+  32% { transform: translate(var(--ab-drift),-19px) scale(1.12); opacity: .98 }
+  64% { transform: translate(-12px,11px); opacity: .48 }
+  75% { opacity: .82 }
+}
+[data-ab-particles="liquid-glass"] {
+  --ab-scene-light: radial-gradient(ellipse 95% 57% at 28% -5%, #7edaff69, transparent 75%),
+    radial-gradient(ellipse at 80% 90%,#ad8df64d,transparent 59%),
+    linear-gradient(136deg,transparent 38%,#f69dd63a 59%,transparent 73%);
+}
+[data-ab-particles="liquid-glass"] > i {
+  background: radial-gradient(circle at 30% 20%,#fff 6%,transparent 24%), linear-gradient(132deg,#b9f2ff94,transparent 55%,#dd8afe94);
+  border-color: #8e97ffbb;
+  box-shadow: inset 1px 1px 2px #ffffff72, 0 3px 8px #758eda30;
+}

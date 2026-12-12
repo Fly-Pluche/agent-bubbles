@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "basePreset": "imessage",
+  "surface": {
+    "palette": "firefly-forest",
+    "shape": "rounded",
+    "border": "hairline",
+    "opacity": 0.9,
+    "blur": 8,
+    "borderOpacity": 0.86,
+    "accent": "#bcdc67",
+    "composer": {
+      "radius": 19,
+      "focusGlow": 0.44,
+      "minHeight": 56
+    }
+  },
+  "backdrop": {
+    "effect": "firefly-forest",
+    "intensity": 0.52
+  },
+  "typingFx": {
+    "effect": "sparkles",
+    "anchor": "caret",
+    "palette": "custom",
+    "accent": "#e4ed79",
+    "intensity": 0.9
+  },
+  "ornaments": {
+    "tail": "persona-chibi",
+    "innerFx": "none",
+    "cornerCharm": "none",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "assetPack": "builtin-chibi",
+    "assistantPlacement": "pop-out",
+    "composerPlacement": "top-right",
+    "scale": 1.2,
+    "nameplate": "pill"
+  },
+  "policy": {
+    "scope": "bubbles+composer"
+  }
+}

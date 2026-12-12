@@ -15,11 +15,23 @@ export function shareMeta(base) {
 
 // Social crawlers need a complete document before any JavaScript runs.
 export function themePage(template, page, base) {
+  if (!template.includes('__SLUG__')) throw new Error('Invalid theme preview template');
+  return renderPage(template.replaceAll('__SLUG__', page.slug), page, 'themes/' + page.slug + '/', base);
+}
+
+export function marketPage(template, base) {
+  return renderPage(template, {
+    title: 'Theme market', slug: 'starship',
+    description: 'Explore live chat themes. Save your favorites, remix a recipe and share your own design.',
+  }, 'market/', base);
+}
+
+function renderPage(template, page, path, base) {
   const root = base || DEFAULT_SHARE_BASE;
   const title = escape(page.title + ' · Agent Bubbles');
   const description = escape(page.description);
   const image = escape(new URL('playground/covers/' + page.slug + '.png', root).href);
-  const permalink = escape(new URL('themes/' + page.slug + '/', root).href);
+  const permalink = escape(new URL(path, root).href);
   const meta = [
     '<meta http-equiv="Content-Security-Policy" content="' + studioCsp + '">',
     shareMeta(base),
@@ -34,8 +46,8 @@ export function themePage(template, page, base) {
     '<meta property="og:image:alt" content="' + title + '">',
     '<meta name="twitter:card" content="summary_large_image">',
   ];
-  if (!template.includes('<!-- PAGE_META -->') || !template.includes('__SLUG__')) {
+  if (!template.includes('<!-- PAGE_META -->')) {
     throw new Error('Invalid theme preview template');
   }
-  return template.replaceAll('__SLUG__', page.slug).replace('<!-- PAGE_META -->', () => meta.join('\n  '));
+  return template.replace('<!-- PAGE_META -->', () => meta.join('\n  '));
 }

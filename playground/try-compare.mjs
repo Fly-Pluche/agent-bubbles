@@ -2,7 +2,7 @@ import { createBubbleEngine } from '../src/core/engine.mjs';
 import { getPersona } from '../src/personas/assets.mjs';
 import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
 
-const clients = [
+const classic = [
   { slug: 'starlight', app: 'Antigravity',
     en: ['Give my chat a night sky.', 'Frosted glass, violet outlines and a little starlight. Type to scatter sparks.'],
     zh: ['给对话框添一片星空。', '深色毛玻璃配上细细的紫色描边。敲几个字，看看星光从光标旁散开。'] },
@@ -14,8 +14,33 @@ const clients = [
     zh: ['想要积雪和一条小鲸鱼尾巴。', '雪落在输入框上沿，打字时积雪会轻轻晃动，角落里的冰霜也会融化。'] },
 ];
 
-export async function mountComparison(container, { lang = 'en', mode = 'dark' } = {}) {
+const sets = {
+  classic,
+  night: [
+    { slug: 'starship', en: ['Plot a course for us.', 'The engines are ready. Type to leave a trail of starlight.'],
+      zh: ['下一站飞去哪儿？', '星舰已就位。试试打字，让光标划出一条星轨。'] },
+    { slug: 'tokyo-rain', en: ['Is it still raining?', 'Rain slides down the window. Type to light up the neon rim.'],
+      zh: ['东京还在下雨吗？', '窗上挂着雨丝。敲几个字，看看窗沿的霓虹光晕。'] },
+    { slug: 'whale-fall', en: ['Can you hear the whales?', 'Follow the shoal. Watch the bubbles rise as you type.'],
+      zh: ['听见深海里的鲸鸣了吗？', '跟着鱼群往前游。敲下一个字，气泡就会慢慢升起。'] },
+  ],
+  light: [
+    { slug: 'firefly-forest', en: ['Where is the path?', 'Through the trees, where the fireflies glow.'],
+      zh: ['林间小路在哪里？', '沿着月光走，树丛间亮起的萤火会为你带路。'] },
+    { slug: 'liquid-glass', en: ['What happens to the light?', 'The glass bends it into colorful shards around your cursor.'],
+      zh: ['光穿过玻璃会变成什么？', '一点彩色的折光，落在你写下的每一个字旁。'] },
+    { slug: 'kyoto-autumn', en: ['What is on the page?', 'A few lines of ink and a maple leaf from Kyoto.'],
+      zh: ['翻开手账，里面有什么？', '几行墨迹，还有一片从京都带回来的红叶。'] },
+  ],
+};
+
+export function comparisonFor(slug) {
+  return Object.keys(sets).find(key => sets[key].some(item => item.slug === slug)) ?? 'classic';
+}
+
+export async function mountComparison(container, { lang = 'en', mode = 'dark', group = 'classic', draft = '' } = {}) {
   const zh = lang.startsWith('zh');
+  const clients = sets[group];
   const entries = clients.map(client => THEME_PAGES.find(page => page.slug === client.slug));
   const recipes = await Promise.all(entries.map(loadThemePage));
   const panes = [];
@@ -70,7 +95,8 @@ export async function mountComparison(container, { lang = 'en', mode = 'dark' } 
     container.replaceChildren(note, tabs, columns);
 
     for (const [index, page] of entries.entries()) {
-      const { app, slug, en, zh: cn } = clients[index];
+      const { slug, en, zh: cn } = clients[index];
+      const app = classic[index].app;
       const persona = getPersona(page.previewPersona);
       const [question, answer] = zh ? cn : en;
       const recipe = recipes[index];
@@ -124,7 +150,10 @@ export async function mountComparison(container, { lang = 'en', mode = 'dark' } 
       };
       if (!index) tab.onclick();
       else tab.setAttribute('aria-pressed', 'false');
-      engine.refresh({ persona: page.previewPersona, mode }).mount();
+      root.dataset.previewMode = group === 'classic' ? mode : page.previewMode;
+      engine.refresh({ persona: page.previewPersona, mode: root.dataset.previewMode }).mount();
+      input.textContent = draft;
+      send.disabled = !draft.trim();
       form.oninput = () => mirror(input);
       input.onkeydown = event => {
         if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;

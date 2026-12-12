@@ -2,6 +2,12 @@
 
 ## Share a theme / 投稿主题
 
+[Explore the theme market / 浏览主题市场](https://fly-pluche.github.io/agent-bubbles/market/)
+
+Choose **Remix** on a theme to open its recipe in Studio. If your submission adapts that theme, include its original ID from the preview URL (for example, `sakura` in `themes/sakura/`). Review the public issue form before posting. Maintainers verify the recipe, credits, permissions and preview before including an entry in the market.
+
+在主题下点击「改同款」打开工作台。如果投稿是改编作品，请注明试玩地址中的原作 ID，例如 `themes/sakura/` 中的 `sakura`。提交前请检查公开表单。维护者核实配方、署名、授权和预览效果后再决定是否收录。
+
 Use [Online Studio](https://fly-pluche.github.io/agent-bubbles/) to edit a theme and export its JSON. No desktop setup is needed. Import the file again, type in the sample chat and check the result. To start from a file, try [Sakura Glass Caret](examples/recipes/sakura-glass-caret.json) or this small recipe.
 
 打开[在线工作台](https://fly-pluche.github.io/agent-bubbles/)，调整主题后导出 JSON。把文件重新导入，用示例对话试打几行，确认效果。无需安装桌面主题。也可从[樱花光标](examples/recipes/sakura-glass-caret.json)或以下配方开始。

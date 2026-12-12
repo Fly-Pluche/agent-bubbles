@@ -1,3 +1,13 @@
+const collectionZH = {
+  starship: '深空星舰', 'whale-fall': '深海鲸落', 'tokyo-rain': '东京雨夜',
+  'kyoto-autumn': '京都深秋', 'firefly-forest': '萤火森林', 'liquid-glass': '液态玻璃',
+};
+
+const collectionEN = {
+  starship: 'Deep Space', 'whale-fall': 'Whale Fall', 'tokyo-rain': 'Tokyo Rain',
+  'kyoto-autumn': 'Kyoto Autumn', 'firefly-forest': 'Firefly Forest', 'liquid-glass': 'Liquid Glass',
+};
+
 export const I18N = {
   en: {
     pageTitle: 'Customizer Studio · Agent Bubbles',
@@ -18,6 +28,7 @@ export const I18N = {
     zeroHost: (host, port, skipped, failed) => `Recipe saved for ${host}. Port ${port}: 0 updated, ${skipped} skipped, ${failed} failed. Open a chat and check the port.`,
     featuredTitle: 'Theme library', previewStatus: 'Preview status', zenMode: 'Zen mode',
     featuredNames: {
+      ...collectionEN,
       'obsidian-starlight-cyber': 'Obsidian Starlight', 'night-sakura-velvet': 'Night Sakura Velvet',
       'arctic-frost-whale': 'Arctic Frost Whale', 'qq-chibi': 'QQ Chibi', 'paper-journal': 'Paper Journal',
       'cyber-frosted-snow': 'Cyber Frosted Snow', 'sakura-glass-caret': 'Sakura Glass Caret',
@@ -49,6 +60,8 @@ export const I18N = {
     removedLocal: 'Cleared the Agent Bubbles theme blocks from the local theme files.',
     importRecipe: 'Import recipe',
     exportRecipe: 'Export recipe',
+    dialogError: 'This tool could not load. Reload Studio and try again.',
+    market: 'Theme market', desktopSetup: 'Use on desktop', shareCard: 'Create card', submitTheme: 'Submit theme ↗',
     tryThemes: 'Try themes', exportColors: 'Export colors', closeDialog: 'Close',
     colorApp: 'App', colorMode: 'Appearance', darkColors: 'Dark', lightColors: 'Light',
     colorDescription: 'Experimental. Export the current palette without bubbles, animations, or images. Save your previous colors before importing.',
@@ -171,6 +184,8 @@ export const I18N = {
       colorMode: 'Host color mode', liveStatus: 'Host status',
     },
     options: {
+      ...collectionEN,
+      'bubble-rise': 'Bubble rise', 'maple-fall': 'Maple swirl', prism: 'Prism glints',
       'imessage': 'iMessage', 'qq-chibi': 'QQ Chibi', 'sakura-breeze': 'Sakura Breeze',
       'winter-snow': 'Winter Snow', 'pixel-retro': 'Pixel Retro', 'cyber-neon': 'Cyber Neon', 'paper-journal': 'Paper Journal',
       'user': 'User', 'assistant': 'Assistant', 'composer': 'Composer',
@@ -231,6 +246,7 @@ export const I18N = {
     zeroHost: (host, port, skipped, failed) => `配方已保存，但未命中可更新的 ${host} 聊天窗口（端口 ${port}，0 个更新，${skipped} 个跳过，${failed} 个失败）。请打开聊天并检查端口。`,
     featuredTitle: '主题库', previewStatus: '预览状态', zenMode: '专注模式',
     featuredNames: {
+      ...collectionZH,
       'obsidian-starlight-cyber': '星夜黑曜石', 'night-sakura-velvet': '夜樱物语',
       'arctic-frost-whale': '极地鲸霜', 'qq-chibi': 'QQ 萌宠', 'paper-journal': '奶油手账',
       'cyber-frosted-snow': '霓虹雪夜', 'sakura-glass-caret': '樱花光标',
@@ -262,6 +278,8 @@ export const I18N = {
     removedLocal: '已清除本地主题文件中的 Agent Bubbles 配置块。',
     importRecipe: '导入配方',
     exportRecipe: '导出配方',
+    dialogError: '工具加载失败，请刷新工作台再试。',
+    market: '主题市场', desktopSetup: '用在电脑上', shareCard: '生成展示卡', submitTheme: '投稿主题 ↗',
     tryThemes: '试玩主题', exportColors: '导出配色', closeDialog: '关闭',
     colorApp: '应用', colorMode: '外观', darkColors: '深色', lightColors: '浅色',
     colorDescription: '实验功能。只导出当前配色，不含气泡、动效和图片。导入前请先保存原来的配色。',
@@ -384,6 +402,8 @@ export const I18N = {
       colorMode: '宿主配色模式', liveStatus: '宿主运行状态',
     },
     options: {
+      ...collectionZH,
+      'bubble-rise': '泡沫上浮', 'maple-fall': '红叶回旋', prism: '棱镜碎光',
       'imessage': 'iMessage 极简', 'qq-chibi': 'QQ 萌宠', 'sakura-breeze': '春樱飘落',
       'winter-snow': '冬日积雪', 'pixel-retro': '复古像素', 'cyber-neon': '赛博霓虹', 'paper-journal': '奶油手账',
       'user': '用户气泡', 'assistant': 'AI 回复卡片', 'composer': '底部输入框',

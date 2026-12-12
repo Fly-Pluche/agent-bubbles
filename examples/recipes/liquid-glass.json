@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "basePreset": "imessage",
+  "surface": {
+    "palette": "liquid-glass",
+    "shape": "rounded",
+    "border": "hairline",
+    "opacity": 0.76,
+    "blur": 22,
+    "borderOpacity": 0.86,
+    "accent": "#6f8aff",
+    "composer": {
+      "radius": 32,
+      "focusGlow": 0.44,
+      "minHeight": 56
+    }
+  },
+  "backdrop": {
+    "effect": "liquid-glass",
+    "intensity": 0.31
+  },
+  "typingFx": {
+    "effect": "prism",
+    "anchor": "caret",
+    "palette": "custom",
+    "accent": "#8cbcff",
+    "intensity": 0.9
+  },
+  "ornaments": {
+    "tail": "none",
+    "innerFx": "none",
+    "cornerCharm": "none",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "assetPack": "builtin-chibi",
+    "assistantPlacement": "pop-out",
+    "composerPlacement": "top-right",
+    "scale": 1.2,
+    "nameplate": "minimal"
+  },
+  "policy": {
+    "scope": "bubbles+composer"
+  }
+}

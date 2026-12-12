@@ -194,3 +194,13 @@ code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
 #featured-strip button { flex-shrink: 0; scroll-snap-align: start }
 #theme-count { margin-right: auto; color: var(--muted) }
 #themes-prev,#themes-next { width: 32px; height: 30px; padding: 0; font: 500 21px/1 system-ui }
+
+#submit-theme { font-size: 13px; color: var(--active); text-underline-offset: 3px }
+#desktop-setup { color: var(--paper); background: var(--active); border-color: var(--active) }
+#share-card-open { background: var(--tint); color: var(--active) }
+.studio-links { flex-wrap: wrap }
+@media (max-width: 480px) {
+  .presets .section-title { gap: 6px }
+  .studio-links { width: 100%; justify-content: space-between; margin-inline-end: 0 }
+  .mast-controls { width: 100%; justify-content: space-between }
+}

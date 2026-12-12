@@ -2,7 +2,7 @@ import { cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, wri
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compileThemeCss } from '../src/core/compile.mjs';
-import { studioCsp, studioBase, shareMeta, themePage } from '../bin/studio-pages.mjs';
+import { studioCsp, studioBase, shareMeta, themePage, marketPage } from '../bin/studio-pages.mjs';
 import { THEME_PAGES } from '../playground/theme-pages.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -47,6 +47,7 @@ function onlineIndex(template, assetDir, base) {
     .replace('<meta charset="utf-8">', () => '<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="' + studioCsp + '">\n  ' + shareMeta(base))
     .replaceAll('href="/playground/', 'href="' + assetDir)
     .replaceAll('href="/themes/', assetDir === './' ? 'href="../themes/' : 'href="./themes/')
+    .replaceAll('href="/market/', assetDir === './' ? 'href="../market/' : 'href="./market/')
     .replace(/<script>[\s\S]*?<\/script>/, '<script type="module" src="' + assetDir + 'boot.mjs"></script>');
 }
 
@@ -74,6 +75,10 @@ export async function buildStudio({ out = 'dist-studio', shareBase = process.env
       await writeFile(join(dir, 'index.html'), themePage(demo, page, base));
     }
     await rm(join(stage, 'playground/try.html'));
+    const marketTemplate = join(stage, 'playground/market.html');
+    await mkdir(join(stage, 'market'));
+    await writeFile(join(stage, 'market/index.html'), marketPage(await readFile(marketTemplate, 'utf8'), base));
+    await rm(marketTemplate);
     await writeFile(join(stage, '.nojekyll'), '');
     const entries = await readdir(stage, { recursive: true, withFileTypes: true });
     const files = entries.filter(entry => entry.isFile()).map(entry => relative(stage, join(entry.parentPath, entry.name))).sort();

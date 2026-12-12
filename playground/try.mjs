@@ -8,16 +8,17 @@ import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
 import { normalizeShareBase } from './share-link.mjs';
 import { swatchColors } from './swatches.mjs';
 import { SCENES, renderScene } from './try-scenes.mjs';
-import { mountComparison } from './try-compare.mjs';
+import { mountComparison, comparisonFor } from './try-compare.mjs';
 
 const copy = {
   en: {
-    themes: 'Themes', compare: 'Compare',
+    themes: 'Themes', compare: 'Compare', market: 'Theme market', card: 'Create card',
+    classic: 'Original trio', night: 'Night voyage', lightSeries: 'Light and nature',
     model: 'Preview model', status: 'Task status', scene: 'Sample conversation', cast: 'Companions',
     effects: 'Theme details', typing: 'Typing', backdrop: 'Backdrop', detail: 'Ornaments', shape: 'Shape',
     zen: 'Zen', light: 'Use light mode', dark: 'Use dark mode', share: 'Copy link', close: 'Close',
     placeholder: 'Type a message to try this theme…', send: 'Send a preview message',
-    local: 'Simulated chat · Your text stays here', install: 'Use on desktop ↗',
+    local: 'Simulated chat · Your text stays here', install: 'Use on desktop',
     remix: 'Remix in Studio', contribute: 'Contribute a theme ↗', play: 'Play demo', stop: 'Stop demo',
     copied: 'Theme link copied.', manual: 'Copy this theme link manually.',
     failed: 'Could not load this preview. Try another theme or open Studio.', open: 'Open Studio',
@@ -28,12 +29,13 @@ const copy = {
     pinned: 'This recipe uses a single companion.',
   },
   zh: {
-    themes: '主题库', compare: '三端同屏',
+    themes: '主题库', compare: '三端同屏', market: '主题市场', card: '生成展示卡',
+    classic: '经典三款', night: '深夜航行', lightSeries: '自然与光',
     model: '预览模型', status: '任务状态', scene: '对话示例', cast: '模型人偶',
     effects: '主题细节', typing: '打字', backdrop: '背景', detail: '装饰', shape: '形状',
     zen: '专注', light: '切换到浅色', dark: '切换到深色', share: '复制链接', close: '关闭',
     placeholder: '输入一段文字，试试这套主题…', send: '发送预览消息',
-    local: '模拟对话 · 内容仅保留在本页', install: '用在电脑上 ↗',
+    local: '模拟对话 · 内容仅保留在本页', install: '用在电脑上',
     remix: '编辑同款', contribute: '投稿主题 ↗', play: '播放演示', stop: '停止演示',
     copied: '已复制主题链接。', manual: '请手动复制下方的主题链接。',
     failed: '预览加载失败。请试试其他主题或打开 Studio。', open: '打开 Studio',
@@ -189,7 +191,7 @@ function refresh() {
     }
   }
   for (const button of $('states').children) choice(button, status.value === button.dataset.state);
-  if (recipeHash) $('remix').href = '../../?abPreview=' + mode + '.' + model.value + recipeHash;
+  if (recipeHash) $('remix').href = '../../?abPreview=' + mode + '.' + model.value + '&abSource=' + page.slug + recipeHash;
 }
 
 function displayScene() {
@@ -209,10 +211,13 @@ function translate() {
   $('lang').textContent = lang === 'en' ? '中文' : 'EN';
   $('lang').lang = lang === 'en' ? 'zh' : 'en';
   for (const element of document.querySelectorAll('[data-text]')) element.textContent = t(element.dataset.text);
-  for (const key of ['themes', 'status', 'model', 'share', 'scene', 'send']) $(key).setAttribute('aria-label', t(key));
+  for (const key of ['themes', 'status', 'model', 'share', 'scene', 'send', 'card', 'market', 'compare']) {
+    $(key).setAttribute('aria-label', t(key));
+  }
   $('dismiss').setAttribute('aria-label', t('close'));
   $('transcript').setAttribute('aria-label', t('scene'));
-  $('install').href = 'https://github.com/Fly-Pluche/agent-bubbles' + (lang === 'en' ? '/blob/main/README.en.md' : '') + '#quick-start';
+  $('card').title = t('card');
+  $('market').title = t('market');
   input.dataset.placeholder = t(motion.matches ? 'reduced' : 'placeholder');
   $('title').textContent = nameOf(page);
   document.title = nameOf(page) + ' · Agent Bubbles';
@@ -251,6 +256,7 @@ async function selectTheme(item, navigate) {
     model.value = item.previewPersona;
     displayScene();
     engine.mount();
+    $('card').disabled = $('install').disabled = false;
   } catch {
     if (ticket !== generation) return;
     notice('failed');
@@ -286,19 +292,45 @@ $('share').onclick = async () => {
   catch { notice('manual', url); }
 };
 
+// A public preview never has a Studio write token, even when served on localhost.
+$('install').onclick = async () => {
+  stopDemo();
+  try {
+    const { openSetup } = await import('./setup.mjs');
+    openSetup({ recipe, lang, target: page.host, online: true });
+  } catch { notice('failed'); }
+};
+$('card').onclick = async () => {
+  stopDemo();
+  try {
+    const { openShareCard } = await import('./share-card.mjs');
+    openShareCard({ recipe, page, lang, mode, persona: model.value, online: true });
+  } catch { notice('failed'); }
+};
+
 const comparison = $('comparison');
 let comparisonHandle;
-$('compare').onclick = async () => {
-  stopDemo();
-  comparison.showModal();
+async function renderComparison() {
+  const draft = comparison.querySelector('[data-compare-input]')?.textContent || '';
+  comparisonHandle?.destroy();
+  comparisonHandle = null;
+  $('collection').disabled = true;
   const grid = node('div');
   grid.className = 'compare-grid';
   comparison.querySelector('.compare-grid').replaceWith(grid);
   try {
-    const handle = await mountComparison(grid, { lang, mode });
+    const handle = await mountComparison(grid, { lang, mode, group: $('collection').value, draft });
     if (!comparison.open || !grid.isConnected) handle.destroy();
     else comparisonHandle = handle;
   } catch { grid.textContent = t('failed'); }
+  finally { if (grid.isConnected) $('collection').disabled = false; }
+}
+$('collection').onchange = renderComparison;
+$('compare').onclick = () => {
+  stopDemo();
+  $('collection').value = comparisonFor(page.slug);
+  comparison.showModal();
+  renderComparison();
 };
 comparison.onclose = () => { comparisonHandle?.destroy(); comparisonHandle = null; };
 
@@ -350,6 +382,7 @@ function demo(automatic = false) {
     if (layer && recipe.typingFx.anchor === 'caret') {
       const end = ghost.getBoundingClientRect(), box = $('form').getBoundingClientRect();
       for (let mote = layer.lastChild; mote && mote !== previous; mote = mote.previousSibling) {
+        if (mote.localName !== 'i') continue;
         mote.style.left = end.right - box.left + 'px';
         mote.style.top = end.top - box.top + 6 + 'px';
       }

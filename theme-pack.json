@@ -361,6 +361,12 @@
       "pixel",
       "cyber",
       "journal",
+      "starship",
+      "whale-fall",
+      "tokyo-rain",
+      "kyoto-autumn",
+      "firefly-forest",
+      "liquid-glass",
       "custom"
     ]
   },
@@ -369,7 +375,13 @@
       "none",
       "snowfall",
       "sakura-rain",
-      "starlight"
+      "starlight",
+      "starship",
+      "whale-fall",
+      "tokyo-rain",
+      "kyoto-autumn",
+      "firefly-forest",
+      "liquid-glass"
     ],
     "ambient": [
       "none",
@@ -385,7 +397,10 @@
       "sakura-burst",
       "frost-melt",
       "pixel-pop",
-      "neon-pulse"
+      "neon-pulse",
+      "bubble-rise",
+      "maple-fall",
+      "prism"
     ],
     "anchors": [
       "composer-rim",

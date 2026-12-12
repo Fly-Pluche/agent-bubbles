@@ -57,3 +57,23 @@ test('preview, original recipe and Studio remix have the same settings, assets a
     assert.deepEqual((await decodeShareRecipe(hash)).recipe, expected, page.id);
   }
 });
+
+test('market entries have public author metadata, searchable tags and traceable source recipes', async () => {
+  const allowed = new Set(['space', 'nature', 'glass', 'neon', 'cozy', 'minimal', 'pixel', 'typing']);
+  for (const entry of THEME_PAGES) {
+    assert.match(entry.author, /\S/);
+    assert.match(entry.authorUrl, /^https:\/\/github\.com\/[a-zA-Z0-9-]+$/);
+    assert.equal(new Date(entry.published).toISOString().slice(0, 10), entry.published);
+    assert.ok(entry.tags.length && entry.tags.every(tag => allowed.has(tag)), entry.id);
+    if (!entry.sourceSlug) continue;
+    const parent = THEME_PAGES.find(p => p.slug === entry.sourceSlug);
+    assert.ok(parent && parent !== entry, entry.slug);
+    const ancestors = new Set([entry.slug]);
+    for (let item = parent; item; item = THEME_PAGES.find(p => p.slug === item.sourceSlug)) {
+      assert.ok(!ancestors.has(item.slug), entry.slug);
+      ancestors.add(item.slug);
+    }
+    const input = JSON.parse(await readFile(new URL(entry.id + '.json', examples), 'utf8'));
+    if (parent.preset) assert.equal(input.basePreset, parent.id);
+  }
+});

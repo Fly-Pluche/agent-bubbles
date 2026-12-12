@@ -4,8 +4,14 @@ import { sakuraBurst } from './sakura-burst.mjs';
 import { frostMelt, publishMelt } from './frost-melt.mjs';
 import { pixelPop } from './pixel-pop.mjs';
 import { neonPulse } from './neon-pulse.mjs';
+import { bubbleRise } from './bubble-rise.mjs';
+import { mapleFall } from './maple-fall.mjs';
+import { prism } from './prism.mjs';
 
-const bursts = { sparkles, 'sakura-burst': sakuraBurst, 'frost-melt': frostMelt, 'pixel-pop': pixelPop, 'neon-pulse': neonPulse };
+const bursts = {
+  sparkles, 'sakura-burst': sakuraBurst, 'frost-melt': frostMelt, 'pixel-pop': pixelPop, 'neon-pulse': neonPulse,
+  'bubble-rise': bubbleRise, 'maple-fall': mapleFall, prism,
+};
 
 export function mountTypingFx(ctx, config) {
   const { host, slots, doc, signals } = ctx;

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "basePreset": "cyber-neon",
+  "surface": {
+    "palette": "starship",
+    "shape": "sharp",
+    "border": "glow-thin",
+    "opacity": 0.93,
+    "blur": 12,
+    "borderOpacity": 0.86,
+    "accent": "#a697ff",
+    "composer": {
+      "radius": 9,
+      "focusGlow": 0.44,
+      "minHeight": 56
+    }
+  },
+  "backdrop": {
+    "effect": "starship",
+    "intensity": 0.49
+  },
+  "typingFx": {
+    "effect": "sparkles",
+    "anchor": "caret",
+    "palette": "custom",
+    "accent": "#8ff6ff",
+    "intensity": 0.9
+  },
+  "ornaments": {
+    "tail": "none",
+    "innerFx": "hud-reticle",
+    "cornerCharm": "none",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "assetPack": "builtin-chibi",
+    "assistantPlacement": "pop-out",
+    "composerPlacement": "top-right",
+    "scale": 1.2,
+    "nameplate": "pill"
+  },
+  "policy": {
+    "scope": "bubbles+composer"
+  }
+}

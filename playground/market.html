@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- PAGE_META -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../playground/theme.css">
+  <link rel="stylesheet" href="../playground/market.css">
+  <script type="module" src="../playground/market.mjs"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap mast">
+      <a href="../" class="brand"><i aria-hidden="true"></i>Agent Bubbles</a>
+      <a href="../" data-label="studio">Studio</a>
+      <button id="market-language" type="button">中文</button>
+      <button id="market-appearance" type="button" aria-label="Switch appearance">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.8A9 9 0 0 1 9.2 3.5a9 9 0 1 0 11.3 11.3Z"/></svg>
+      </button>
+      <button id="market-submit" class="primary" type="button" aria-haspopup="dialog"><span aria-hidden="true">＋</span> <span data-label="submit">Submit a theme</span></button>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <h1 data-label="title">Theme market</h1>
+        <p data-label="intro">Try a conversation, save your favorites or remix a theme in Studio.</p>
+      </div>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input id="market-search" type="search" maxlength="100" autocomplete="off" aria-label="Search themes">
+      </label>
+    </div>
+    <nav id="market-style" aria-label="Style"></nav>
+    <div class="toolbar">
+      <button type="button" id="market-saved" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-5-7 5Z"/></svg>
+        <span data-label="saved">Saved</span> <span id="market-total"></span>
+      </button>
+      <span id="market-count" role="status"></span>
+      <select id="market-mode" aria-label="Theme appearance">
+        <option value="" data-label="either">Light &amp; dark</option>
+        <option value="dark" data-label="dark">Dark</option>
+        <option value="light" data-label="light">Light</option>
+      </select>
+      <select id="market-sort" aria-label="Sort themes">
+        <option value="curated" data-label="curated">Recommended</option>
+        <option value="latest" data-label="latest">Newest</option>
+      </select>
+    </div>
+    <div id="market-context" hidden>
+      <strong id="market-facet"></strong>
+      <a id="market-origin" target="_blank" rel="noopener noreferrer" hidden></a>
+      <button id="market-clear" type="button" data-label="clear">Clear filters</button>
+    </div>
+    <p id="market-notice" role="status"></p>
+    <div id="market-grid"></div>
+    <div id="market-empty" hidden>
+      <h2></h2>
+      <p></p>
+      <button type="button" class="primary" id="market-reset" data-label="reset">View all themes</button>
+    </div>
+    <noscript>Enable JavaScript to browse live themes. 请启用 JavaScript 浏览实时主题。</noscript>
+  </main>
+  <footer class="wrap">
+    <span data-label="local">Saved themes stay in this browser.</span>
+    <a href="https://github.com/Fly-Pluche/agent-bubbles" rel="noreferrer">GitHub ↗</a>
+    <a href="https://github.com/Fly-Pluche/agent-bubbles/blob/main/CONTRIBUTING.md" data-label="guide" rel="noreferrer">Contributor guide ↗</a>
+  </footer>
+  <dialog id="market-dialog" aria-labelledby="market-dialog-title">
+    <form method="dialog"><h2 id="market-dialog-title" data-label="submit">Submit a theme</h2>
+      <button type="submit" data-label="close">Close</button>
+    </form>
+    <ol><li data-label="make"></li><li data-label="review"></li><li data-label="publish"></li></ol>
+    <p data-label="privacy"></p>
+    <div class="links">
+      <a href="../" data-label="studio">Studio</a>
+      <a href="https://github.com/Fly-Pluche/agent-bubbles/issues/new?template=theme.yml" class="primary" data-label="form" rel="noreferrer" target="_blank">Open GitHub form ↗</a>
+    </div>
+  </dialog>
+  <template id="market-item">
+    <article>
+      <a class="preview">
+        <div class="sample" aria-hidden="true">
+          <div data-ab-role="user"></div>
+          <div data-ab-role="assistant" data-ab-live-turn="true"><span></span></div>
+        </div>
+        <div class="action"><span></span> ↗</div>
+      </a>
+      <div class="summary">
+        <div class="credit"><h2><a></a></h2><a class="creator"></a></div>
+        <button type="button" class="bookmark" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-5-7 5Z"/></svg></button>
+        <button class="remix" type="button"></button>
+      </div>
+      <div class="origin"></div>
+    </article>
+  </template>
+</body>
+</html>

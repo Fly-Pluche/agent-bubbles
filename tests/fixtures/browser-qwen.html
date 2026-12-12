@@ -1,0 +1,89 @@
+<!doctype html>
+<html data-theme="dark" lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Qwen Chat Fixture</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #14151a; color: #edf0f7; }
+    aside { width: 220px; padding: 12px; }
+    header { height: 48px; padding: 8px 16px; display: flex; align-items: center; }
+    main { max-width: 780px; margin: 0 auto; padding: 16px; }
+    .user-message-content { padding: 10px 14px; border-radius: 16px; }
+    .response-message-content { padding: 8px 0; }
+    .chat-input-container { margin-top: 16px; padding: 12px; border: 1px solid #35384a; border-radius: 18px; }
+    #qwen-chat-input { width: 100%; min-height: 36px; resize: none; background: transparent; color: inherit; border: 0; outline: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  </style>
+</head>
+<body>
+  <aside aria-label="Conversations">
+    <a href="/c/older-chat">Previous Qwen chat</a>
+    <div class="chat-user" id="qwen-nav-user"><div class="user-message-content">Sidebar preview query</div></div>
+    <div class="chat-assistant" id="qwen-nav-assistant">
+      <div class="response-message-content" id="qwen-nav-md"><p>Sidebar preview reply</p></div>
+    </div>
+  </aside>
+
+  <header>
+    <button type="button" data-testid="qwen-model-selector" aria-label="Model selector, Qwen3-235B-A22B">Qwen3-235B-A22B</button>
+  </header>
+
+  <main id="qwen-main">
+    <div id="qwen-thread">
+      <div class="chat-user" data-testid="qwen-user-message" id="qwen-user-turn-1">
+        <div class="user-message-content" id="qwen-user-1">Explain Mixture-of-Experts routing in Qwen3.</div>
+      </div>
+
+      <div class="chat-assistant" data-testid="qwen-assistant-message" data-qwen-model="qwen3-235b" id="qwen-assistant-turn-1">
+        <div class="thinking-block" data-testid="thinking-toggle" id="qwen-thinking">
+          <details open>
+            <summary>深度思考 · Thinking</summary>
+            <div class="response-message-content" id="qwen-thinking-md"><p>Internal Qwen3 reasoning trace that must not become a bubble.</p></div>
+          </details>
+        </div>
+        <div data-testid="web-search-sources" id="qwen-sources">
+          <a href="https://qwenlm.github.io">Qwen Technical Report</a>
+          <div class="qwen-markdown" id="qwen-sources-md"><p>Search citation block that must not be tagged.</p></div>
+        </div>
+        <div class="response-message-content qwen-markdown" id="qwen-assistant-1">
+          <p>Sparse Mixture-of-Experts activates only the top-k expert MLPs per token, scaling total parameter capacity while keeping inference FLOPs compact.</p>
+          <div class="qwen-markdown" id="qwen-nested-md"><p>Nested markdown block inside Qwen reply.</p></div>
+          <div class="qwen-code-block" data-testid="code-block" id="qwen-code-widget">
+            <pre><code>top_k_probs, top_k_idx = torch.topk(router_logits.softmax(-1), k=8)</code></pre>
+          </div>
+        </div>
+        <div class="message-actions" data-testid="message-actions" id="qwen-feedback">
+          <button type="button" data-testid="copy-button">Copy</button>
+          <button type="button" data-testid="regenerate-button">Regenerate</button>
+          <button type="button" data-testid="thumbs-up-button">Good</button>
+        </div>
+      </div>
+
+      <div class="chat-assistant" style="display: none" id="qwen-hidden-turn">
+        <div class="response-message-content" id="qwen-hidden-md"><p>Hidden Qwen response.</p></div>
+      </div>
+    </div>
+
+    <div role="alert" class="sr-only" id="qwen-sr-alert">Hidden accessibility alert</div>
+
+    <div class="chat-input-container qwen-chat-input" data-testid="qwen-composer" id="qwen-composer">
+      <div class="qwen-editor-wrap">
+        <textarea id="qwen-chat-input" data-testid="qwen-chat-input" rows="2" aria-label="Message Qwen"></textarea>
+      </div>
+      <div class="composer-actions">
+        <button type="button" data-testid="thinking-mode-toggle" aria-label="Thinking">Thinking</button>
+        <button type="button" data-testid="send-button" aria-label="Send">Send</button>
+      </div>
+    </div>
+  </main>
+
+  <div role="dialog" aria-modal="true" id="qwen-dialog" hidden>
+    <div class="chat-assistant" id="qwen-dialog-msg">
+      <div class="response-message-content" id="qwen-dialog-md"><p>Settings dialog preview message.</p></div>
+    </div>
+    <div class="chat-input-container qwen-chat-input" id="qwen-dialog-composer">
+      <textarea data-testid="qwen-chat-input" id="qwen-dialog-editor" aria-label="Dialog Qwen input"></textarea>
+    </div>
+  </div>
+</body>
+</html>

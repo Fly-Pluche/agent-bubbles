@@ -1,0 +1,94 @@
+<!doctype html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Grok Fixture</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #0f1115; color: #eceff4; }
+    aside { width: 220px; padding: 12px; }
+    header { height: 48px; padding: 8px 16px; display: flex; align-items: center; }
+    main { max-width: 780px; margin: 0 auto; padding: 16px; }
+    .message-bubble { padding: 10px 14px; border-radius: 18px; }
+    .response-content-markdown { padding: 8px 0; }
+    .query-bar { margin-top: 16px; padding: 12px; border: 1px solid #303642; border-radius: 20px; }
+    #grok-editor { width: 100%; min-height: 36px; resize: none; background: transparent; color: inherit; border: 0; outline: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  </style>
+</head>
+<body>
+  <aside aria-label="Chat history">
+    <a href="/chat/older-thread">Previous Grok chat</a>
+    <div data-testid="grok-user-message" id="grok-nav-user"><div class="message-bubble">Sidebar preview user</div></div>
+    <div data-testid="grok-assistant-message" id="grok-nav-assistant">
+      <div class="response-content-markdown" id="grok-nav-md"><p>Sidebar preview reply</p></div>
+    </div>
+  </aside>
+
+  <header>
+    <button type="button" data-testid="grok-model-selector" aria-label="Model selector, Grok 3">Grok 3</button>
+  </header>
+
+  <main id="grok-main">
+    <div id="grok-thread">
+      <div id="response-user-1" class="items-end" data-testid="grok-user-message">
+        <div class="message-bubble" id="grok-user-1">How does speculative decoding speed up LLM inference?</div>
+      </div>
+
+      <div id="response-assistant-1" class="items-start" data-testid="grok-assistant-message" data-grok-model="grok-3">
+        <div class="thinking-container" data-testid="thinking-block" id="grok-thinking">
+          <details open>
+            <summary>Thought for 4s</summary>
+            <div class="response-content-markdown" id="grok-thinking-md"><p>Internal Grok Think reasoning notes that must not become a bubble.</p></div>
+          </details>
+        </div>
+        <div data-testid="deepsearch-sources" id="grok-sources">
+          <a href="https://x.ai">xAI Research Note</a>
+          <div class="response-content-markdown" id="grok-sources-md"><p>DeepSearch citation snippet that must not be tagged.</p></div>
+        </div>
+        <div class="message-bubble" id="grok-assistant-bubble-1">
+          <div class="response-content-markdown" id="grok-assistant-1">
+            <p>Speculative decoding uses a fast draft model to propose several tokens that the target model verifies in parallel in one forward pass.</p>
+            <div class="response-content-markdown" id="grok-nested-md"><p>Nested markdown container inside Grok reply.</p></div>
+            <div class="code-block" data-testid="code-block" id="grok-code-widget">
+              <pre><code>draft_tokens = draft_model.generate(prompt, max_new_tokens=4)</code></pre>
+            </div>
+          </div>
+        </div>
+        <div class="action-buttons" data-testid="message-actions" id="grok-feedback">
+          <button type="button" data-testid="copy-button">Copy</button>
+          <button type="button" data-testid="regenerate-button">Regenerate</button>
+          <button type="button" data-testid="thumbs-up-button">Good</button>
+        </div>
+      </div>
+
+      <div id="response-hidden" data-testid="grok-assistant-message" hidden>
+        <div class="response-content-markdown" id="grok-hidden-md"><p>Hidden Grok response.</p></div>
+      </div>
+    </div>
+
+    <div role="alert" class="sr-only" id="grok-sr-alert">Hidden accessibility alert</div>
+
+    <form id="grok-form">
+      <div class="query-bar" data-testid="grok-composer" id="grok-composer">
+        <div class="composer-editor-wrap">
+          <textarea id="grok-editor" data-testid="grok-input" rows="2" aria-label="Ask Grok anything"></textarea>
+        </div>
+        <div class="composer-actions">
+          <button type="submit" data-testid="send-button" aria-label="Submit">Send</button>
+        </div>
+      </div>
+    </form>
+  </main>
+
+  <div role="dialog" aria-modal="true" id="grok-dialog" hidden>
+    <div data-testid="grok-assistant-message" id="grok-dialog-msg">
+      <div class="response-content-markdown" id="grok-dialog-md"><p>Dialog preview reply.</p></div>
+    </div>
+    <form id="grok-dialog-form">
+      <div class="query-bar" id="grok-dialog-composer">
+        <textarea data-testid="grok-input" id="grok-dialog-editor" aria-label="Ask Grok in dialog"></textarea>
+      </div>
+    </form>
+  </div>
+</body>
+</html>

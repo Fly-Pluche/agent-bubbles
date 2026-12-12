@@ -4,6 +4,8 @@ export const SUPPORTED_ORIGINS = Object.freeze([
   'https://claude.ai',
   'https://chat.deepseek.com',
   'https://www.perplexity.ai',
+  'https://grok.com',
+  'https://chat.qwen.ai',
 ]);
 
 export const HOST_LABELS = Object.freeze({
@@ -12,6 +14,8 @@ export const HOST_LABELS = Object.freeze({
   'https://claude.ai': 'Claude',
   'https://chat.deepseek.com': 'DeepSeek',
   'https://www.perplexity.ai': 'Perplexity',
+  'https://grok.com': 'Grok',
+  'https://chat.qwen.ai': 'Qwen',
 });
 
 export const VALID_MODES = Object.freeze(['auto', 'dark', 'light']);

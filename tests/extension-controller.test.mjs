@@ -136,6 +136,8 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     'https://claude.ai',
     'https://chat.deepseek.com',
     'https://www.perplexity.ai',
+    'https://grok.com',
+    'https://chat.qwen.ai',
   ]);
 
   assert.deepEqual(classifyTabUrl('https://chatgpt.com/c/abc?model=gpt-5'), {
@@ -183,6 +185,26 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     origin: 'https://www.perplexity.ai',
     hostLabel: 'Perplexity',
   });
+  assert.deepEqual(classifyTabUrl('https://grok.com/chat/demo-123'), {
+    supported: true,
+    origin: 'https://grok.com',
+    hostLabel: 'Grok',
+  });
+  assert.deepEqual(classifyTabUrl('https://grok.com:443/'), {
+    supported: true,
+    origin: 'https://grok.com',
+    hostLabel: 'Grok',
+  });
+  assert.deepEqual(classifyTabUrl('https://chat.qwen.ai/c/demo-123'), {
+    supported: true,
+    origin: 'https://chat.qwen.ai',
+    hostLabel: 'Qwen',
+  });
+  assert.deepEqual(classifyTabUrl('https://chat.qwen.ai:443/'), {
+    supported: true,
+    origin: 'https://chat.qwen.ai',
+    hostLabel: 'Qwen',
+  });
 
   for (const rejected of [
     'http://chatgpt.com/',
@@ -190,6 +212,8 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     'http://claude.ai/',
     'http://chat.deepseek.com/',
     'http://www.perplexity.ai/',
+    'http://grok.com/',
+    'http://chat.qwen.ai/',
     'https://sub.chatgpt.com/',
     'https://chatgpt.com.evil.com/',
     'https://chatgpt.com:8443/',
@@ -211,6 +235,24 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     'https://www.perplexity.ai:8443/search/1',
     'https://www.perplexity.ai.evil.com/',
     'https://user:pass@www.perplexity.ai/',
+    'https://www.grok.com/',
+    'https://api.grok.com/',
+    'https://docs.grok.com/',
+    'https://grok.x.ai/',
+    'https://x.ai/',
+    'https://grok.com:8443/chat/1',
+    'https://grok.com.evil.com/',
+    'https://evil-grok.com/',
+    'https://user:pass@grok.com/',
+    'https://qwen.ai/',
+    'https://www.qwen.ai/',
+    'https://sub.chat.qwen.ai/',
+    'https://qwenlm.ai/',
+    'https://chat.qwenlm.ai/',
+    'https://chat.qwen.ai:8443/c/1',
+    'https://chat.qwen.ai.evil.com/',
+    'https://evil-chat.qwen.ai/',
+    'https://user:pass@chat.qwen.ai/',
     'chrome://extensions/',
     'edge://extensions/',
     'about:blank',
@@ -225,7 +267,7 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
 
   for (const lang of ['zh', 'en']) {
     const copy = getCopy(lang);
-    for (const host of ['chatgpt.com', 'gemini.google.com', 'claude.ai', 'chat.deepseek.com', 'www.perplexity.ai']) {
+    for (const host of ['chatgpt.com', 'gemini.google.com', 'claude.ai', 'chat.deepseek.com', 'www.perplexity.ai', 'grok.com', 'chat.qwen.ai']) {
       assert.ok(copy.statusUnsupported.includes(host), `Expected ${host} in ${lang} statusUnsupported`);
     }
   }
@@ -291,11 +333,13 @@ test('apply, reapply, reload detection and remove avoid duplicate CSS/observers 
   assert.equal(removedAgain.status, 'already-clean');
   assert.equal(removedAgain.hadRuntime, false);
 
-  // Apply, reload detection, and clean removal on Claude, DeepSeek, and Perplexity tabs.
+  // Apply, reload detection, and clean removal on Claude, DeepSeek, Perplexity, Grok, and Qwen tabs.
   for (const [id, url, label] of [
     [51, 'https://claude.ai/chat/demo', 'Claude'],
     [52, 'https://chat.deepseek.com/a/chat/s/demo', 'DeepSeek'],
     [53, 'https://www.perplexity.ai/search/demo', 'Perplexity'],
+    [54, 'https://grok.com/chat/demo', 'Grok'],
+    [55, 'https://chat.qwen.ai/c/demo', 'Qwen'],
   ]) {
     const siteTab = { id, url, status: 'complete' };
     const ready = await probeTabState(mock.chromeApi, siteTab, await loadState(mock.chromeApi));

@@ -13,6 +13,8 @@ const geminiFixtureUrl = new URL('./fixtures/browser-gemini.html', import.meta.u
 const claudeFixtureUrl = new URL('./fixtures/browser-claude.html', import.meta.url).href;
 const deepSeekFixtureUrl = new URL('./fixtures/browser-deepseek.html', import.meta.url).href;
 const perplexityFixtureUrl = new URL('./fixtures/browser-perplexity.html', import.meta.url).href;
+const grokFixtureUrl = new URL('./fixtures/browser-grok.html', import.meta.url).href;
+const qwenFixtureUrl = new URL('./fixtures/browser-qwen.html', import.meta.url).href;
 
 const testRecipe = {
   basePreset: 'qq-chibi',
@@ -101,6 +103,8 @@ test('inline-bundle emits strict classic browser extension fragment without addi
   assert.ok(browserBundle.includes('https://claude.ai'));
   assert.ok(browserBundle.includes('https://chat.deepseek.com'));
   assert.ok(browserBundle.includes('https://www.perplexity.ai'));
+  assert.ok(browserBundle.includes('https://grok.com'));
+  assert.ok(browserBundle.includes('https://chat.qwen.ai'));
   assert.ok(browserBundle.includes('canAttach'));
 
   const defaultGeneric = bundleRuntime({ target: 'generic', bundleAllModules: true });
@@ -108,6 +112,8 @@ test('inline-bundle emits strict classic browser extension fragment without addi
   assert.equal(defaultGeneric.includes('https://claude.ai'), false);
   assert.equal(defaultGeneric.includes('https://chat.deepseek.com'), false);
   assert.equal(defaultGeneric.includes('https://www.perplexity.ai'), false);
+  assert.equal(defaultGeneric.includes('https://grok.com'), false);
+  assert.equal(defaultGeneric.includes('https://chat.qwen.ai'), false);
   assert.match(defaultGeneric, /\nconst attachRuntime = abModule\d+\.attachRuntime;$/);
 
   assert.doesNotThrow(() => new Function(`
@@ -164,11 +170,15 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
     'http://claude.ai/',
     'http://chat.deepseek.com/',
     'http://www.perplexity.ai/',
+    'http://grok.com/',
+    'http://chat.qwen.ai/',
     'https://chatgpt.com:8443/',
     'https://gemini.google.com:8443/',
     'https://claude.ai:8443/',
     'https://chat.deepseek.com:8443/',
     'https://www.perplexity.ai:8443/',
+    'https://grok.com:8443/',
+    'https://chat.qwen.ai:8443/',
     'https://sub.chatgpt.com/',
     'https://docs.claude.ai/',
     'https://deepseek.com/',
@@ -177,10 +187,24 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
     'https://labs.perplexity.ai/',
     'https://docs.perplexity.ai/',
     'https://sub.www.perplexity.ai/',
+    'https://www.grok.com/',
+    'https://api.grok.com/',
+    'https://docs.grok.com/',
+    'https://grok.x.ai/',
+    'https://x.ai/',
+    'https://qwen.ai/',
+    'https://www.qwen.ai/',
+    'https://sub.chat.qwen.ai/',
+    'https://qwenlm.ai/',
+    'https://chat.qwenlm.ai/',
     'https://chatgpt.com.evil.com/',
     'https://claude.ai.evil.com/',
     'https://chat.deepseek.com.evil.com/',
     'https://www.perplexity.ai.evil.com/',
+    'https://grok.com.evil.com/',
+    'https://evil-grok.com/',
+    'https://chat.qwen.ai.evil.com/',
+    'https://evil-chat.qwen.ai/',
     'https://evil-chatgpt.com/',
     'https://chat.openai.com/',
     'https://aistudio.google.com/',
@@ -189,6 +213,8 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
     'https://user:pass@claude.ai/',
     'https://user:pass@chat.deepseek.com/',
     'https://user:pass@www.perplexity.ai/',
+    'https://user:pass@grok.com/',
+    'https://user:pass@chat.qwen.ai/',
     'https://example.com/',
     'file:///tmp/chatgpt.html',
     'about:blank',
@@ -231,6 +257,8 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
       claudeOriginOnChatGptDom: checkWith('https://claude.ai/chat/123'),
       deepSeekOriginOnChatGptDom: checkWith('https://chat.deepseek.com/a/chat/s/123'),
       perplexityOriginOnChatGptDom: checkWith('https://www.perplexity.ai/search/123'),
+      grokOriginOnChatGptDom: checkWith('https://grok.com/chat/123'),
+      qwenOriginOnChatGptDom: checkWith('https://chat.qwen.ai/c/123'),
       rejected: Object.fromEntries(origins.map(o => [o, checkWith(o)])),
     };
   })(${JSON.stringify(rejectedOrigins)}, ${JSON.stringify(browserBundle)})`);
@@ -241,6 +269,8 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
   assert.equal(matrix.claudeOriginOnChatGptDom, false);
   assert.equal(matrix.deepSeekOriginOnChatGptDom, false);
   assert.equal(matrix.perplexityOriginOnChatGptDom, false);
+  assert.equal(matrix.grokOriginOnChatGptDom, false);
+  assert.equal(matrix.qwenOriginOnChatGptDom, false);
   for (const origin of rejectedOrigins) {
     assert.equal(matrix.rejected[origin], false, 'Expected origin rejection for ' + origin);
   }
@@ -298,6 +328,19 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
       perplexityAboutProse: testDom('https://www.perplexity.ai/about', '<main><div class="prose"><h1>About Perplexity</h1><p>Marketing copy</p></div></main>'),
       perplexityBareAskInput: testDom('https://www.perplexity.ai/settings', '<main><textarea id="ask-input" style="height:40px"></textarea></main>'),
       perplexitySidebarOnly: testDom('https://www.perplexity.ai/search/1', '<aside><div data-testid="answer-section"><div class="prose"><p>Sidebar snippet</p></div></div></aside>'),
+      grokLoginPage: testDom('https://grok.com/sign-in', '<main><form><input type="email"><input type="password"><button>Sign in</button></form></main>'),
+      grokAuthQueryBar: testDom('https://grok.com/sign-in', '<main><div class="query-bar"><input type="password"><textarea data-testid="grok-input" style="height:40px"></textarea></div></main>'),
+      grokAuthParentFormQueryBar: testDom('https://grok.com/sign-in', '<main><form><input type="password"><div class="query-bar"><textarea data-testid="grok-input" style="height:40px"></textarea></div></form></main>'),
+      grokAboutProse: testDom('https://grok.com/about', '<main><div class="prose"><h1>About Grok</h1><p>Marketing copy</p></div></main>'),
+      grokStrayBubbleNotice: testDom('https://grok.com/sign-in', '<main><div class="message-bubble">Please sign in to continue</div></main>'),
+      grokBareInput: testDom('https://grok.com/settings', '<main><textarea data-testid="grok-input" style="height:40px"></textarea></main>'),
+      grokSidebarOnly: testDom('https://grok.com/chat/1', '<aside><div data-testid="grok-assistant-message"><div class="response-content-markdown"><p>Sidebar snippet</p></div></div></aside>'),
+      qwenLoginPage: testDom('https://chat.qwen.ai/auth', '<main><form><input type="email"><input type="password"><button>Sign in</button></form></main>'),
+      qwenAuthComposer: testDom('https://chat.qwen.ai/auth', '<main><div class="chat-input-container"><input type="password"><textarea data-testid="qwen-chat-input" style="height:40px"></textarea></div></main>'),
+      qwenAuthParentFormComposer: testDom('https://chat.qwen.ai/auth', '<main><form><input type="password"><div class="chat-input-container"><textarea data-testid="qwen-chat-input" style="height:40px"></textarea></div></form></main>'),
+      qwenAboutProse: testDom('https://chat.qwen.ai/about', '<main><div class="prose"><h1>About Qwen</h1><p>Landing copy</p></div></main>'),
+      qwenBareInput: testDom('https://chat.qwen.ai/settings', '<main><textarea data-testid="qwen-chat-input" style="height:40px"></textarea></main>'),
+      qwenSidebarOnly: testDom('https://chat.qwen.ai/c/1', '<aside><div class="chat-assistant"><div class="response-message-content"><p>Sidebar snippet</p></div></div></aside>'),
     };
   })(${JSON.stringify(browserBundle)})`);
 
@@ -480,16 +523,18 @@ test('Gemini adapter tags wrappers safely, reacts to SPA mutations, preserves ty
     check(subMount.mounted === false, 'Subframe mount on gemini.google.com must be refused');
     check(!window.__AGENT_BUBBLES__, 'Subframe refusal must not set window.__AGENT_BUBBLES__');
 
-    // Cross-host mismatch: chatgpt.com origin on Gemini DOM must be refused.
-    const crossHost = ${mountHelper}(
-      'https://chatgpt.com/',
-      false,
-      ${JSON.stringify(genericCss)},
-      ${JSON.stringify(browserBundle)},
-      ${JSON.stringify(testRecipe)},
-      ${JSON.stringify(builtinAvatars)}
-    );
-    check(crossHost.mounted === false, 'Cross-host origin on Gemini DOM must be refused');
+    // Cross-host mismatch: foreign origins on Gemini DOM must be refused.
+    for (const foreignUrl of ['https://chatgpt.com/', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1']) {
+      const crossHost = ${mountHelper}(
+        foreignUrl,
+        false,
+        ${JSON.stringify(genericCss)},
+        ${JSON.stringify(browserBundle)},
+        ${JSON.stringify(testRecipe)},
+        ${JSON.stringify(builtinAvatars)}
+      );
+      check(crossHost.mounted === false, 'Cross-host origin on Gemini DOM must be refused: ' + foreignUrl);
+    }
 
     // Top-frame Gemini mount.
     const mount = ${mountHelper}(
@@ -636,15 +681,17 @@ test('Claude adapter tags wrappers safely, reacts to SPA mutations, preserves ty
     );
     check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on claude.ai must be refused');
 
-    const crossHost = ${mountHelper}(
-      'https://chat.deepseek.com/a/chat/s/1',
-      false,
-      ${JSON.stringify(genericCss)},
-      ${JSON.stringify(browserBundle)},
-      ${JSON.stringify(testRecipe)},
-      ${JSON.stringify(builtinAvatars)}
-    );
-    check(crossHost.mounted === false, 'DeepSeek origin on Claude DOM must be refused');
+    for (const foreignUrl of ['https://chat.deepseek.com/a/chat/s/1', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1']) {
+      const crossHost = ${mountHelper}(
+        foreignUrl,
+        false,
+        ${JSON.stringify(genericCss)},
+        ${JSON.stringify(browserBundle)},
+        ${JSON.stringify(testRecipe)},
+        ${JSON.stringify(builtinAvatars)}
+      );
+      check(crossHost.mounted === false, 'Foreign origin on Claude DOM must be refused: ' + foreignUrl);
+    }
 
     const mount = ${mountHelper}(
       'https://claude.ai/chat/test-1',
@@ -771,15 +818,17 @@ test('DeepSeek adapter tags wrappers safely, reacts to SPA mutations, preserves 
     );
     check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on chat.deepseek.com must be refused');
 
-    const crossHost = ${mountHelper}(
-      'https://claude.ai/chat/1',
-      false,
-      ${JSON.stringify(genericCss)},
-      ${JSON.stringify(browserBundle)},
-      ${JSON.stringify(testRecipe)},
-      ${JSON.stringify(builtinAvatars)}
-    );
-    check(crossHost.mounted === false, 'Claude origin on DeepSeek DOM must be refused');
+    for (const foreignUrl of ['https://claude.ai/chat/1', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1']) {
+      const crossHost = ${mountHelper}(
+        foreignUrl,
+        false,
+        ${JSON.stringify(genericCss)},
+        ${JSON.stringify(browserBundle)},
+        ${JSON.stringify(testRecipe)},
+        ${JSON.stringify(builtinAvatars)}
+      );
+      check(crossHost.mounted === false, 'Foreign origin on DeepSeek DOM must be refused: ' + foreignUrl);
+    }
 
     const mount = ${mountHelper}(
       'https://chat.deepseek.com/a/chat/s/test-1',
@@ -935,15 +984,17 @@ test('Perplexity adapter tags wrappers safely, reacts to SPA mutations, preserve
     );
     check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on www.perplexity.ai must be refused');
 
-    const crossHost = ${mountHelper}(
-      'https://chatgpt.com/c/1',
-      false,
-      ${JSON.stringify(genericCss)},
-      ${JSON.stringify(browserBundle)},
-      ${JSON.stringify(testRecipe)},
-      ${JSON.stringify(builtinAvatars)}
-    );
-    check(crossHost.mounted === false, 'ChatGPT origin on Perplexity DOM must be refused');
+    for (const foreignUrl of ['https://chatgpt.com/c/1', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1']) {
+      const crossHost = ${mountHelper}(
+        foreignUrl,
+        false,
+        ${JSON.stringify(genericCss)},
+        ${JSON.stringify(browserBundle)},
+        ${JSON.stringify(testRecipe)},
+        ${JSON.stringify(builtinAvatars)}
+      );
+      check(crossHost.mounted === false, 'Foreign origin on Perplexity DOM must be refused: ' + foreignUrl);
+    }
 
     const bareHost = ${mountHelper}(
       'https://perplexity.ai/search/http3-tail-latency',
@@ -1103,5 +1154,440 @@ test('Perplexity locates Lexical contenteditable composer safely without touchin
     return [...state, editor.textContent, card.hasAttribute('data-ab-role')];
   })()`);
   assert.deepEqual(result, [true, 'composer', false, false, 'Draft lexical query', false]);
+  assert.deepEqual(errors, []);
+});
+
+test('Grok adapter tags wrappers safely, reacts to SPA mutations, preserves typing, cleans up and reapplies', {
+  ...browserRequired,
+  timeout: 60_000,
+}, async t => {
+  const { evaluate, errors } = await openTestPage(t, grokFixtureUrl);
+  const mountHelper = buildExtensionMountHelper('https://grok.com', '/chat/demo-1');
+
+  const result = await evaluate(`(async () => {
+    const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+    const wait = async (pred, msg) => {
+      for (let i = 0; i < 80; i++) {
+        if (pred()) return;
+        await new Promise(r => setTimeout(r, 25));
+      }
+      throw new Error(msg);
+    };
+
+    const subMount = ${mountHelper}(
+      'https://grok.com/chat/demo-1',
+      true,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on grok.com must be refused');
+
+    for (const foreignUrl of [
+      'https://chatgpt.com/c/1',
+      'https://gemini.google.com/app/1',
+      'https://claude.ai/chat/1',
+      'https://chat.deepseek.com/a/chat/s/1',
+      'https://www.perplexity.ai/search/1',
+      'https://chat.qwen.ai/c/1',
+      'https://www.grok.com/chat/demo-1',
+      'https://grok.com:8443/chat/demo-1',
+      'https://grok.com.evil.com/chat/demo-1',
+    ]) {
+      const foreign = ${mountHelper}(
+        foreignUrl,
+        false,
+        ${JSON.stringify(genericCss)},
+        ${JSON.stringify(browserBundle)},
+        ${JSON.stringify(testRecipe)},
+        ${JSON.stringify(builtinAvatars)}
+      );
+      check(foreign.mounted === false, 'Origin must be refused on Grok DOM: ' + foreignUrl);
+    }
+
+    const mount = ${mountHelper}(
+      'https://grok.com/chat/demo-1',
+      false,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(mount.mounted === true && Boolean(window.__AGENT_BUBBLES__), 'Expected Grok mount to succeed');
+
+    const root = document.documentElement;
+    const composer = document.getElementById('grok-composer');
+    const editor = document.getElementById('grok-editor');
+    const userBubble = document.getElementById('grok-user-1');
+    const assistantMd = document.getElementById('grok-assistant-1');
+
+    check(composer.dataset.abRole === 'composer', 'Expected Grok composer wrapper to be tagged');
+    check(!editor.dataset.abRole, 'Grok textarea must never be tagged directly');
+    check(!editor.querySelector('[data-ab-managed]'), 'Grok editor must never receive managed children');
+    check(userBubble.dataset.abRole === 'user', 'Expected Grok user bubble to be tagged');
+    check(assistantMd.dataset.abRole === 'assistant' && assistantMd.dataset.abLiveTurn === 'true', 'Expected Grok assistant markdown to be tagged and live');
+    check(document.querySelectorAll('[data-ab-role="user"]').length === 1, 'Expected 1 Grok user role');
+    check(document.querySelectorAll('[data-ab-role="assistant"]').length === 1, 'Expected 1 Grok assistant role');
+    check(document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Expected 1 Grok composer role');
+
+    for (const id of [
+      'grok-nav-user', 'grok-nav-assistant', 'grok-nav-md',
+      'grok-thinking', 'grok-thinking-md', 'grok-sources', 'grok-sources-md',
+      'grok-nested-md', 'grok-code-widget', 'grok-feedback',
+      'grok-hidden-md', 'grok-dialog-msg', 'grok-dialog-md', 'grok-dialog-composer',
+    ]) {
+      check(!document.getElementById(id).dataset.abRole, 'Excluded Grok node must not be tagged: ' + id);
+    }
+
+    check(root.dataset.abPersona === 'gemini', 'Expected fallback gemini persona without grok binding, got ' + root.dataset.abPersona);
+    check(root.dataset.abMode === 'dark', 'Expected dark mode from html.dark, got ' + root.dataset.abMode);
+    check(root.dataset.abStatus === 'idle', 'Expected initial idle status (sr-only alert ignored), got ' + root.dataset.abStatus);
+    const mascotImg = composer.querySelector(':scope > [data-ab-slot="mascot"] img');
+    check(mascotImg && mascotImg.src.startsWith('data:image/'), 'Expected builtin avatar in Grok composer mascot');
+
+    // Enabling grok modelBinding resolves the native Grok persona and chibi portrait.
+    const withGrokPersona = mount.mountWith({
+      ...${JSON.stringify(testRecipe)},
+      mascot: { ...${JSON.stringify(testRecipe.mascot)}, modelBindings: ['grok'] },
+    });
+    check(withGrokPersona === true && root.dataset.abPersona === 'grok', 'Expected grok persona with modelBindings, got ' + root.dataset.abPersona);
+    const grokMascot = composer.querySelector(':scope > [data-ab-slot="mascot"]');
+    check(grokMascot?.getAttribute('data-ab-character') === 'grok', 'Expected grok character badge');
+    check(grokMascot?.querySelector('img')?.src.startsWith('data:image/svg+xml'), 'Expected built-in Grok SVG chibi portrait');
+
+    // Typing safety: editor text untouched, typing FX fires cleanly.
+    editor.value = 'Compare speculative decoding with Medusa heads';
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, data: 's' }));
+    check(editor.value === 'Compare speculative decoding with Medusa heads', 'Grok editor disrupted during typing');
+    check(Boolean(composer.querySelector(':scope > [data-ab-slot="typing-fx"] i')), 'Expected Grok typing FX particles');
+
+    // Inline message edit inside user turn untags user bubble without adding a composer.
+    const editBox = document.createElement('textarea');
+    editBox.style.width = '200px';
+    editBox.style.height = '40px';
+    document.getElementById('response-user-1').append(editBox);
+    await wait(() => !userBubble.dataset.abRole && document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Grok inline edit should untag user bubble without adding composer');
+    editBox.remove();
+    await wait(() => userBubble.dataset.abRole === 'user', 'Exiting Grok inline edit should re-tag user bubble');
+
+    // SPA mutation: structural user bubble + streaming assistant turn.
+    const thread = document.getElementById('grok-thread');
+    const user2 = document.createElement('div');
+    user2.id = 'response-user-2';
+    user2.className = 'items-end';
+    user2.innerHTML = '<div class="message-bubble" id="grok-user-2">What acceptance rate is typical?</div>';
+    const assistant2 = document.createElement('div');
+    assistant2.id = 'response-assistant-2';
+    assistant2.className = 'items-start';
+    assistant2.setAttribute('data-is-streaming', 'true');
+    assistant2.setAttribute('data-grok-model', 'grok-3-mini');
+    assistant2.innerHTML = '<div class="message-bubble"><div class="response-content-markdown" id="grok-assistant-2"><p>Acceptance rates typically range from 65% to 85% depending on domain alignment between draft and target models.</p></div></div>';
+    thread.append(user2, assistant2);
+    await wait(() => document.getElementById('grok-user-2')?.dataset.abRole === 'user'
+      && document.getElementById('grok-assistant-2')?.dataset.abRole === 'assistant'
+      && document.getElementById('grok-assistant-2')?.dataset.abLiveTurn === 'true'
+      && document.getElementById('grok-assistant-2')?.dataset.abTurnPersona === 'grok'
+      && !assistantMd.dataset.abLiveTurn
+      && root.dataset.abStatus === 'thinking', 'Grok SPA streaming turn did not tag, route persona, or set thinking');
+
+    assistant2.setAttribute('data-is-streaming', 'false');
+    await wait(() => root.dataset.abStatus === 'done', 'Clearing Grok data-is-streaming did not set done');
+
+    // Stop button triggers thinking -> done.
+    const stopBtn = document.createElement('button');
+    stopBtn.type = 'button';
+    stopBtn.setAttribute('aria-label', 'Stop model response');
+    stopBtn.textContent = 'Stop';
+    document.querySelector('#grok-composer .composer-actions').append(stopBtn);
+    await wait(() => root.dataset.abStatus === 'thinking', 'Grok stop button did not set thinking');
+    stopBtn.remove();
+    await wait(() => root.dataset.abStatus === 'done', 'Removing Grok stop button did not set done');
+
+    // Error banner triggers error -> idle recovery.
+    const errBanner = document.createElement('div');
+    errBanner.className = 'grok-error';
+    errBanner.textContent = 'Rate limit reached';
+    document.getElementById('grok-main').append(errBanner);
+    await wait(() => root.dataset.abStatus === 'error', 'Grok error banner did not set error');
+    errBanner.remove();
+    await wait(() => root.dataset.abStatus === 'idle', 'Removing Grok error banner did not recover');
+
+    // Open dialog quiets composer and excludes dialog nodes.
+    const dlg = document.getElementById('grok-dialog');
+    dlg.hidden = false;
+    await wait(() => composer.dataset.abComposerQuiet === 'true' && !composer.querySelector(':scope > [data-ab-slot="mascot"]'), 'Open Grok dialog did not quiet composer');
+    check(!document.getElementById('grok-dialog-md').dataset.abRole && !document.getElementById('grok-dialog-composer').dataset.abRole, 'Open Grok dialog nodes must not be tagged');
+    dlg.hidden = true;
+    await wait(() => Boolean(composer.querySelector(':scope > [data-ab-slot="mascot"]')), 'Closing Grok dialog did not restore mascot');
+
+    // Theme mode toggle: html.dark -> html.light, and explicit mode override.
+    root.classList.remove('dark');
+    root.classList.add('light');
+    await wait(() => root.dataset.abMode === 'light', 'Did not follow Grok light class toggle');
+
+    const remounted = mount.mountWith({ ...${JSON.stringify(testRecipe)}, basePreset: 'cyber-neon', mode: 'dark' });
+    check(remounted === true && root.dataset.abSkin === 'cyber-neon' && root.dataset.abMode === 'dark', 'Grok reapply with explicit dark mode failed');
+    check(composer.querySelectorAll(':scope > [data-ab-slot="mascot"]').length === 1, 'Grok reapply duplicated mascot');
+
+    // Destroy cleanup & reapply after destroy.
+    window.__AGENT_BUBBLES__.destroy();
+    check(window.__AGENT_BUBBLES__ === undefined, 'Grok destroy() did not delete handle');
+    check(document.querySelectorAll('[data-ab-managed="true"], [data-ab-role], [data-ab-skin]').length === 0, 'Grok destroy() left artifacts');
+    check(editor.value === 'Compare speculative decoding with Medusa heads', 'Grok destroy() altered editor value');
+
+    check(mount.mountWith(${JSON.stringify(testRecipe)}) === true, 'Grok reapply after destroy failed');
+    window.__AGENT_BUBBLES__.destroy();
+    return { ok: true };
+  })()`);
+
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(errors, []);
+});
+
+test('Grok locates TipTap contenteditable composer safely without touching editor DOM or colliding with Claude', browserRequired, async t => {
+  const { evaluate, errors } = await openTestPage(t, grokFixtureUrl);
+  const result = await evaluate(`(() => {
+    document.body.innerHTML = '<main><form><div class="query-bar" id="tiptap-bar">' +
+      '<div class="tiptap ProseMirror" contenteditable="true" aria-label="Ask Grok anything" id="grok-tiptap" style="min-height:36px"><p>Draft TipTap prompt</p></div>' +
+      '<div><button type="submit" aria-label="Submit">Send</button></div></div></form></main>';
+    const claudeAttempt = ${buildExtensionMountHelper('https://claude.ai')}(
+      'https://claude.ai/chat/1', false, ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)}, ${JSON.stringify(testRecipe)}, {}
+    );
+    const mount = ${buildExtensionMountHelper('https://grok.com')}(
+      'https://grok.com/', false, ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)}, ${JSON.stringify(testRecipe)}, {}
+    );
+    const bar = document.getElementById('tiptap-bar');
+    const editor = document.getElementById('grok-tiptap');
+    const state = [
+      claudeAttempt.mounted,
+      mount.mounted,
+      bar.dataset.abRole,
+      editor.hasAttribute('data-ab-role'),
+      Boolean(editor.querySelector('[data-ab-managed]')),
+    ];
+    window.__AGENT_BUBBLES__.destroy();
+    return [...state, editor.textContent, bar.hasAttribute('data-ab-role')];
+  })()`);
+  assert.deepEqual(result, [false, true, 'composer', false, false, 'Draft TipTap prompt', false]);
+  assert.deepEqual(errors, []);
+});
+
+test('Qwen adapter tags wrappers safely, reacts to SPA mutations, preserves typing, cleans up and reapplies', {
+  ...browserRequired,
+  timeout: 60_000,
+}, async t => {
+  const { evaluate, errors } = await openTestPage(t, qwenFixtureUrl);
+  const mountHelper = buildExtensionMountHelper('https://chat.qwen.ai', '/c/demo-1');
+
+  const result = await evaluate(`(async () => {
+    const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+    const wait = async (pred, msg) => {
+      for (let i = 0; i < 80; i++) {
+        if (pred()) return;
+        await new Promise(r => setTimeout(r, 25));
+      }
+      throw new Error(msg);
+    };
+
+    const subMount = ${mountHelper}(
+      'https://chat.qwen.ai/c/demo-1',
+      true,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on chat.qwen.ai must be refused');
+
+    for (const foreignUrl of [
+      'https://chatgpt.com/c/1',
+      'https://gemini.google.com/app/1',
+      'https://claude.ai/chat/1',
+      'https://chat.deepseek.com/a/chat/s/1',
+      'https://www.perplexity.ai/search/1',
+      'https://grok.com/chat/1',
+      'https://qwen.ai/c/demo-1',
+      'https://chat.qwen.ai:8443/c/demo-1',
+      'https://chat.qwen.ai.evil.com/c/demo-1',
+    ]) {
+      const foreign = ${mountHelper}(
+        foreignUrl,
+        false,
+        ${JSON.stringify(genericCss)},
+        ${JSON.stringify(browserBundle)},
+        ${JSON.stringify(testRecipe)},
+        ${JSON.stringify(builtinAvatars)}
+      );
+      check(foreign.mounted === false, 'Origin must be refused on Qwen DOM: ' + foreignUrl);
+    }
+
+    const mount = ${mountHelper}(
+      'https://chat.qwen.ai/c/demo-1',
+      false,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(mount.mounted === true && Boolean(window.__AGENT_BUBBLES__), 'Expected Qwen mount to succeed');
+
+    const root = document.documentElement;
+    const composer = document.getElementById('qwen-composer');
+    const editor = document.getElementById('qwen-chat-input');
+    const userBubble = document.getElementById('qwen-user-1');
+    const assistantMd = document.getElementById('qwen-assistant-1');
+
+    check(composer.dataset.abRole === 'composer', 'Expected Qwen composer wrapper to be tagged');
+    check(!editor.dataset.abRole, 'Qwen textarea must never be tagged directly');
+    check(!editor.querySelector('[data-ab-managed]'), 'Qwen editor must never receive managed children');
+    check(userBubble.dataset.abRole === 'user', 'Expected Qwen user bubble to be tagged');
+    check(assistantMd.dataset.abRole === 'assistant' && assistantMd.dataset.abLiveTurn === 'true', 'Expected Qwen assistant markdown to be tagged and live');
+    check(document.querySelectorAll('[data-ab-role="user"]').length === 1, 'Expected 1 Qwen user role');
+    check(document.querySelectorAll('[data-ab-role="assistant"]').length === 1, 'Expected 1 Qwen assistant role');
+    check(document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Expected 1 Qwen composer role');
+
+    for (const id of [
+      'qwen-nav-user', 'qwen-nav-assistant', 'qwen-nav-md',
+      'qwen-thinking', 'qwen-thinking-md', 'qwen-sources', 'qwen-sources-md',
+      'qwen-nested-md', 'qwen-code-widget', 'qwen-feedback',
+      'qwen-hidden-turn', 'qwen-hidden-md',
+      'qwen-dialog-msg', 'qwen-dialog-md', 'qwen-dialog-composer',
+    ]) {
+      check(!document.getElementById(id).dataset.abRole, 'Excluded Qwen node must not be tagged: ' + id);
+    }
+
+    check(root.dataset.abPersona === 'gemini', 'Expected fallback gemini persona without qwen binding, got ' + root.dataset.abPersona);
+    check(root.dataset.abMode === 'dark', 'Expected dark mode from data-theme, got ' + root.dataset.abMode);
+    check(root.dataset.abStatus === 'idle', 'Expected initial idle status (sr-only alert ignored), got ' + root.dataset.abStatus);
+    const mascotImg = composer.querySelector(':scope > [data-ab-slot="mascot"] img');
+    check(mascotImg && mascotImg.src.startsWith('data:image/'), 'Expected builtin avatar in Qwen composer mascot');
+
+    // Enabling qwen modelBinding resolves the native Qwen persona and chibi portrait.
+    const withQwenPersona = mount.mountWith({
+      ...${JSON.stringify(testRecipe)},
+      mascot: { ...${JSON.stringify(testRecipe.mascot)}, modelBindings: ['qwen'] },
+    });
+    check(withQwenPersona === true && root.dataset.abPersona === 'qwen', 'Expected qwen persona with modelBindings, got ' + root.dataset.abPersona);
+    const qwenMascot = composer.querySelector(':scope > [data-ab-slot="mascot"]');
+    check(qwenMascot?.getAttribute('data-ab-character') === 'qwen', 'Expected qwen character badge');
+    check(qwenMascot?.querySelector('img')?.src.startsWith('data:image/svg+xml'), 'Expected built-in Qwen SVG chibi portrait');
+
+    // Typing safety: editor text untouched, typing FX fires cleanly.
+    editor.value = '帮我对比 Qwen3 的混合思考模式';
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, data: '式' }));
+    check(editor.value === '帮我对比 Qwen3 的混合思考模式', 'Qwen editor disrupted during typing');
+    check(Boolean(composer.querySelector(':scope > [data-ab-slot="typing-fx"] i')), 'Expected Qwen typing FX particles');
+
+    // Inline message edit inside user turn untags user bubble without adding a composer.
+    const editBox = document.createElement('textarea');
+    editBox.style.width = '200px';
+    editBox.style.height = '40px';
+    document.getElementById('qwen-user-turn-1').append(editBox);
+    await wait(() => !userBubble.dataset.abRole && document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Qwen inline edit should untag user bubble without adding composer');
+    editBox.remove();
+    await wait(() => userBubble.dataset.abRole === 'user', 'Exiting Qwen inline edit should re-tag user bubble');
+
+    // SPA mutation: follow-up turn with QwQ reasoning model and streaming state.
+    const thread = document.getElementById('qwen-thread');
+    const user2 = document.createElement('div');
+    user2.className = 'chat-user';
+    user2.innerHTML = '<div class="user-message-content" id="qwen-user-2">How does hybrid thinking mode switch dynamically?</div>';
+    const assistant2 = document.createElement('div');
+    assistant2.className = 'chat-assistant';
+    assistant2.setAttribute('aria-busy', 'true');
+    assistant2.setAttribute('data-qwen-model', 'qwq-32b');
+    assistant2.id = 'qwen-assistant-turn-2';
+    assistant2.innerHTML = '<div class="response-message-content" id="qwen-assistant-2"><p>Qwen3 toggles between fast non-thinking replies and deep chain-of-thought reasoning via a prompt-level thinking budget.</p></div>';
+    thread.append(user2, assistant2);
+    await wait(() => document.getElementById('qwen-user-2')?.dataset.abRole === 'user'
+      && document.getElementById('qwen-assistant-2')?.dataset.abRole === 'assistant'
+      && document.getElementById('qwen-assistant-2')?.dataset.abLiveTurn === 'true'
+      && document.getElementById('qwen-assistant-2')?.dataset.abTurnPersona === 'qwen'
+      && !assistantMd.dataset.abLiveTurn
+      && root.dataset.abStatus === 'thinking', 'Qwen SPA streaming turn did not tag, route persona, or set thinking');
+
+    assistant2.removeAttribute('aria-busy');
+    await wait(() => root.dataset.abStatus === 'done', 'Clearing Qwen aria-busy did not set done');
+
+    // Chinese stop button triggers thinking -> done.
+    const stopBtn = document.createElement('button');
+    stopBtn.type = 'button';
+    stopBtn.setAttribute('aria-label', '停止生成');
+    stopBtn.textContent = '停止';
+    document.querySelector('#qwen-composer .composer-actions').append(stopBtn);
+    await wait(() => root.dataset.abStatus === 'thinking', 'Qwen stop button did not set thinking');
+    stopBtn.remove();
+    await wait(() => root.dataset.abStatus === 'done', 'Removing Qwen stop button did not set done');
+
+    // Error banner triggers error -> idle recovery.
+    const errBanner = document.createElement('div');
+    errBanner.className = 'qwen-error';
+    errBanner.textContent = 'Service temporarily unavailable';
+    document.getElementById('qwen-main').append(errBanner);
+    await wait(() => root.dataset.abStatus === 'error', 'Qwen error banner did not set error');
+    errBanner.remove();
+    await wait(() => root.dataset.abStatus === 'idle', 'Removing Qwen error banner did not recover');
+
+    // Open settings dialog quiets composer and excludes dialog nodes.
+    const dlg = document.getElementById('qwen-dialog');
+    dlg.hidden = false;
+    await wait(() => composer.dataset.abComposerQuiet === 'true' && !composer.querySelector(':scope > [data-ab-slot="mascot"]'), 'Open Qwen dialog did not quiet composer');
+    check(!document.getElementById('qwen-dialog-md').dataset.abRole && !document.getElementById('qwen-dialog-composer').dataset.abRole, 'Open Qwen dialog nodes must not be tagged');
+    dlg.hidden = true;
+    await wait(() => Boolean(composer.querySelector(':scope > [data-ab-slot="mascot"]')), 'Closing Qwen dialog did not restore mascot');
+
+    // Theme mode toggle: data-theme dark -> light, and explicit mode override.
+    root.setAttribute('data-theme', 'light');
+    await wait(() => root.dataset.abMode === 'light', 'Did not follow Qwen light data-theme toggle');
+
+    const remounted = mount.mountWith({ ...${JSON.stringify(testRecipe)}, basePreset: 'paper-journal', mode: 'dark' });
+    check(remounted === true && root.dataset.abSkin === 'paper-journal' && root.dataset.abMode === 'dark', 'Qwen reapply with explicit dark mode failed');
+    check(composer.querySelectorAll(':scope > [data-ab-slot="mascot"]').length === 1, 'Qwen reapply duplicated mascot');
+
+    // Destroy cleanup & reapply after destroy.
+    window.__AGENT_BUBBLES__.destroy();
+    check(window.__AGENT_BUBBLES__ === undefined, 'Qwen destroy() did not delete handle');
+    check(document.querySelectorAll('[data-ab-managed="true"], [data-ab-role], [data-ab-skin]').length === 0, 'Qwen destroy() left artifacts');
+    check(editor.value === '帮我对比 Qwen3 的混合思考模式', 'Qwen destroy() altered editor value');
+
+    check(mount.mountWith(${JSON.stringify(testRecipe)}) === true, 'Qwen reapply after destroy failed');
+    window.__AGENT_BUBBLES__.destroy();
+    return { ok: true };
+  })()`);
+
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(errors, []);
+});
+
+test('Qwen locates contenteditable and #chat-input composers safely without colliding with DeepSeek', browserRequired, async t => {
+  const { evaluate, errors } = await openTestPage(t, qwenFixtureUrl);
+  const result = await evaluate(`(() => {
+    document.body.innerHTML = '<main><div class="qwen-chat-input" id="qwen-ce-card">' +
+      '<div id="chat-input" contenteditable="true" aria-label="Message Qwen" style="min-height:36px">Draft Qwen contenteditable</div>' +
+      '<div><button type="button" aria-label="Send">Send</button></div></div></main>';
+    const deepSeekAttempt = ${buildExtensionMountHelper('https://chat.deepseek.com')}(
+      'https://chat.deepseek.com/a/chat/s/1', false, ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)}, ${JSON.stringify(testRecipe)}, {}
+    );
+    const mount = ${buildExtensionMountHelper('https://chat.qwen.ai')}(
+      'https://chat.qwen.ai/', false, ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)}, ${JSON.stringify(testRecipe)}, {}
+    );
+    const card = document.getElementById('qwen-ce-card');
+    const editor = document.getElementById('chat-input');
+    const state = [
+      deepSeekAttempt.mounted,
+      mount.mounted,
+      card.dataset.abRole,
+      editor.hasAttribute('data-ab-role'),
+      Boolean(editor.querySelector('[data-ab-managed]')),
+    ];
+    window.__AGENT_BUBBLES__.destroy();
+    return [...state, editor.textContent, card.hasAttribute('data-ab-role')];
+  })()`);
+  assert.deepEqual(result, [false, true, 'composer', false, false, 'Draft Qwen contenteditable', false]);
   assert.deepEqual(errors, []);
 });

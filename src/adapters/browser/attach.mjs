@@ -7,9 +7,11 @@ const ALLOWED_ORIGINS = Object.freeze({
   'https://claude.ai': 'claude',
   'https://chat.deepseek.com': 'deepseek',
   'https://www.perplexity.ai': 'perplexity',
+  'https://grok.com': 'grok',
+  'https://chat.qwen.ai': 'qwen',
 });
 
-const STOP_LABEL_RE = /^(?:stop|stop response|stop generating|stop generation|stop streaming|停止|停止回答|停止生成)$/i;
+const STOP_LABEL_RE = /^(?:stop|stop response|stop model response|stop generating|stop generation|stop streaming|停止|停止回答|停止生成)$/i;
 const AUTH_INPUT_SEL = 'input[type="password"], input[type="email"]';
 
 const HIDDEN_SEL = '[hidden], [aria-hidden="true"], [inert], .sr-only, .visually-hidden';
@@ -147,6 +149,118 @@ const PERPLEXITY_COMPOSER_WRAPPERS = [
   'form',
 ];
 const PERPLEXITY_MSG_SEL = `${PERPLEXITY_USER_SEL}, ${PERPLEXITY_ANSWER_ROOT_SEL}`;
+
+const GROK_USER_MARKER_SEL = [
+  '[data-testid="grok-user-message"]',
+  '[data-grok-role="user"]',
+  '.grok-user-message',
+].join(', ');
+const GROK_ASSISTANT_MARKER_SEL = [
+  '[data-testid="grok-assistant-message"]',
+  '[data-grok-role="assistant"]',
+  '.grok-assistant-message',
+].join(', ');
+const GROK_MARKDOWN_SEL = [
+  '.response-content-markdown',
+  '.grok-markdown',
+].join(', ');
+const GROK_EXCLUDED_ASSISTANT_ANCESTOR = [
+  EXCLUDED_MESSAGE_ANCESTOR, 'form', GROK_USER_MARKER_SEL,
+  '.thinking-container', '.grok-thinking',
+  '[data-testid*="think"]', '[data-testid*="thought"]', '[data-testid*="reasoning"]',
+  '[data-testid*="deepsearch"]', '[data-testid*="search-steps"]',
+  '[data-testid*="source"]', '[data-testid*="citation"]',
+  '.action-buttons', '[data-testid="message-actions"]', '[data-testid*="feedback"]',
+  '[data-testid*="action"]', '[data-testid*="copy"]', '[data-testid*="share"]',
+  '[data-testid*="regenerate"]', '[data-testid*="thumbs"]',
+  '[data-testid*="code-block"]', '.code-block',
+].join(', ');
+const GROK_COMPOSER_WRAPPERS = [
+  '.query-bar',
+  '[data-testid="query-bar"]',
+  '[data-testid="grok-composer"]',
+  '.grok-composer',
+  'form',
+];
+const GROK_EDITOR_SEL = [
+  '[data-testid="grok-input"]',
+  '.query-bar textarea',
+  '.query-bar [contenteditable]:not([contenteditable="false"])',
+  '[data-testid="query-bar"] textarea',
+  '[data-testid="query-bar"] [contenteditable]:not([contenteditable="false"])',
+  '[data-testid="grok-composer"] textarea',
+  '[data-testid="grok-composer"] [contenteditable]:not([contenteditable="false"])',
+  '.grok-composer textarea',
+  '.grok-composer [contenteditable]:not([contenteditable="false"])',
+  'textarea[aria-label*="Grok" i]',
+  '[contenteditable]:not([contenteditable="false"])[aria-label*="Grok" i]',
+  '.tiptap.ProseMirror[contenteditable]:not([contenteditable="false"])',
+].join(', ');
+const GROK_MSG_SEL = `${GROK_USER_MARKER_SEL}, ${GROK_ASSISTANT_MARKER_SEL}, .message-bubble, ${GROK_MARKDOWN_SEL}`;
+const GROK_NON_USER_DESCENDANT_SEL = [
+  GROK_MARKDOWN_SEL, '.thinking-container', '.grok-thinking', 'details',
+  '[role="progressbar"]', '[data-testid*="think"]', '[data-testid*="thought"]',
+  '[data-testid*="reasoning"]', '[data-testid*="deepsearch"]', '[data-testid*="search-steps"]',
+].join(', ');
+
+const QWEN_USER_MARKER_SEL = [
+  '[data-testid="qwen-user-message"]',
+  '[data-qwen-role="user"]',
+  '.chat-user',
+  '.qwen-chat-message-user',
+  '.user-message',
+].join(', ');
+const QWEN_ASSISTANT_MARKER_SEL = [
+  '[data-testid="qwen-assistant-message"]',
+  '[data-qwen-role="assistant"]',
+  '.chat-assistant',
+  '.qwen-chat-message-assistant',
+  '.response-message',
+].join(', ');
+const QWEN_MARKDOWN_SEL = [
+  '.response-message-content',
+  '.qwen-markdown',
+  '.markdown-prose',
+  '#response-content-container',
+].join(', ');
+const QWEN_EXCLUDED_ASSISTANT_ANCESTOR = [
+  EXCLUDED_MESSAGE_ANCESTOR, 'form', QWEN_USER_MARKER_SEL,
+  '.thinking-block', '.thinking-content', '.reasoning-content', '.qwen-thinking',
+  '[data-testid*="think"]', '[data-testid*="thought"]', '[data-testid*="reasoning"]',
+  '[data-testid*="search"]', '[data-testid*="source"]', '[data-testid*="citation"]',
+  '.message-actions', '.response-actions', '.qwen-message-actions',
+  '[data-testid="message-actions"]', '[data-testid*="feedback"]',
+  '[data-testid*="action"]', '[data-testid*="copy"]', '[data-testid*="share"]',
+  '[data-testid*="regenerate"]', '[data-testid*="thumbs"]',
+  '[data-testid*="code-block"]', '.code-block', '.qwen-code-block',
+].join(', ');
+const QWEN_COMPOSER_WRAPPERS = [
+  '[data-testid="qwen-composer"]',
+  '.qwen-chat-input',
+  '.chat-input-container',
+  '.message-input-container',
+  '.chat-input-box',
+  'form',
+];
+const QWEN_EDITOR_SEL = [
+  '[data-testid="qwen-chat-input"]',
+  '#qwen-chat-input',
+  '#chat-input-textarea',
+  '.qwen-chat-input textarea',
+  '.qwen-chat-input [contenteditable]:not([contenteditable="false"])',
+  '.chat-input-container textarea',
+  '.chat-input-container [contenteditable]:not([contenteditable="false"])',
+  '.message-input-container textarea',
+  '.message-input-container [contenteditable]:not([contenteditable="false"])',
+  '.chat-input-box textarea',
+  '.chat-input-box [contenteditable]:not([contenteditable="false"])',
+  'textarea[aria-label*="Qwen" i]',
+  'textarea[aria-label*="千问"]',
+  '[contenteditable]:not([contenteditable="false"])[aria-label*="Qwen" i]',
+  '[contenteditable]:not([contenteditable="false"])[aria-label*="千问"]',
+  '#chat-input:not(.ds-scroll-area)',
+].join(', ');
+const QWEN_MSG_SEL = `${QWEN_USER_MARKER_SEL}, ${QWEN_ASSISTANT_MARKER_SEL}, ${QWEN_MARKDOWN_SEL}`;
 
 function isTopFrame(doc) {
   const view = doc?.defaultView;
@@ -286,7 +400,7 @@ function isSafeWrapper(el, editor, root, inScope, visible, excludedAncestor, mes
   if (!inScope(el) || !visible(el)) return false;
   if (el.closest(excludedAncestor)) return false;
   if (messageSel && (el.closest(messageSel) || el.querySelector(messageSel))) return false;
-  if (el.querySelector(AUTH_INPUT_SEL)) return false;
+  if (el.querySelector(AUTH_INPUT_SEL) || el.closest('form')?.querySelector(AUTH_INPUT_SEL)) return false;
   return true;
 }
 
@@ -654,20 +768,28 @@ function createSiteSyncRoles({ findComposers, findUsers, findAssistants, assista
     for (const node of composers) composer(node, quiet);
 
     let users;
-    let groups;
+    let assistantResult;
     if (assistantFirst) {
-      groups = findAssistants(root, inScope, check, composers);
+      assistantResult = findAssistants(root, inScope, check, composers);
+      const groups = assistantResult instanceof Map ? assistantResult : assistantResult.groups;
       users = findUsers(root, inScope, check, composers, groups);
     } else {
       users = findUsers(root, inScope, check, composers);
-      groups = findAssistants(root, inScope, check, composers, users);
+      assistantResult = findAssistants(root, inScope, check, composers, users);
     }
     for (const node of users) user(node);
 
+    const groups = assistantResult instanceof Map ? assistantResult : assistantResult.groups;
+    const labels = assistantResult instanceof Map ? null : assistantResult.labels;
     const newest = Array.from(groups.keys()).at(-1);
     for (const [turn, nodes] of groups) {
       const selected = filterAssistantNodes(dedupeTopLevel(nodes), recipe, substantial);
-      if (selected.length) assistantTurn(selected, { live: turn === newest });
+      if (selected.length) {
+        assistantTurn(selected, {
+          label: labels && recipe.persona === 'auto' ? labels.get(turn) : undefined,
+          live: turn === newest,
+        });
+      }
     }
   };
 }
@@ -699,7 +821,7 @@ function findClaudeComposers(root, inScope, visible) {
   for (const editor of root.querySelectorAll(CLAUDE_EDITOR_SEL)) {
     if (!inScope(editor) || !visible(editor)) continue;
     if (editor.closest(EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(CLAUDE_MSG_SEL)) continue;
-    if (editor.closest('[data-message-author-role], [data-type="unified-composer"]')) continue;
+    if (editor.closest('[data-message-author-role], [data-type="unified-composer"], .query-bar, [data-testid="grok-composer"], .grok-composer, .qwen-chat-input, [data-testid="qwen-composer"]')) continue;
     for (const sel of CLAUDE_COMPOSER_WRAPPERS) {
       const candidate = editor.closest(sel);
       if (isSafeWrapper(candidate, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, CLAUDE_MSG_SEL)) {
@@ -798,6 +920,7 @@ function findDeepSeekComposers(root, inScope, visible) {
   for (const editor of root.querySelectorAll(DEEPSEEK_EDITOR_SEL)) {
     if (!inScope(editor) || !visible(editor)) continue;
     if (editor.closest(EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(DEEPSEEK_MSG_SEL)) continue;
+    if (editor.closest('.qwen-chat-input, .chat-input-container, .message-input-container, [data-testid="qwen-composer"], .query-bar, [data-testid="grok-composer"], .grok-composer')) continue;
     let target = null;
     for (const sel of DEEPSEEK_COMPOSER_WRAPPERS) {
       const candidate = editor.closest(sel);
@@ -1052,12 +1175,336 @@ const perplexityAdapter = {
   effectRoot: root => defaultEffectRoot(root, 'main'),
 };
 
+function findGrokComposers(root, inScope, visible) {
+  const candidates = [];
+  const otherHostComposerAncestor = [
+    '[data-message-author-role]', '[data-type="unified-composer"]', 'rich-textarea',
+    '[data-testid="chat-input-container"]', '[data-testid="chat-input-ssr"]',
+    '.ds-chat-input', '.ds-composer', '[data-testid="follow-up-composer"]',
+    '.qwen-chat-input', '.chat-input-container', '.message-input-container', '[data-testid="qwen-composer"]',
+  ].join(', ');
+  for (const editor of root.querySelectorAll(GROK_EDITOR_SEL)) {
+    if (!inScope(editor) || !visible(editor)) continue;
+    if (!editor.matches('textarea, [contenteditable]:not([contenteditable="false"])')) continue;
+    if (editor.closest(EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(GROK_MSG_SEL) || editor.closest('[id^="response-"]')) continue;
+    if (editor.closest(otherHostComposerAncestor)) continue;
+    let target = null;
+    for (const sel of GROK_COMPOSER_WRAPPERS) {
+      const candidate = editor.closest(sel);
+      if (isSafeWrapper(candidate, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, GROK_MSG_SEL)
+        && !candidate.closest('[id^="response-"]') && !candidate.querySelector('[id^="response-"]')) {
+        target = candidate;
+        break;
+      }
+    }
+    if (!target && editor.matches('[data-testid="grok-input"], .tiptap.ProseMirror, [aria-label*="Grok" i]')) {
+      for (let depth = 0, cur = editor.parentElement; depth < 3 && cur; depth++, cur = cur.parentElement) {
+        if (!isSafeWrapper(cur, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, GROK_MSG_SEL)
+          || cur.closest('[id^="response-"]') || cur.querySelector('[id^="response-"]')) break;
+        if (cur.querySelector('button, [role="button"]')) {
+          target = cur;
+          break;
+        }
+      }
+    }
+    if (target) candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function findGrokAssistantTurns(root, inScope, visible, composers) {
+  const groups = new Map();
+  const labels = new Map();
+  const rootSel = `${GROK_ASSISTANT_MARKER_SEL}, [id^="response-"]`;
+  const cleanDisallowSel = [
+    'details', '.thinking-container', '.grok-thinking',
+    '[data-testid*="think"]', '[data-testid*="thought"]', '[data-testid*="reasoning"]',
+    '[data-testid*="deepsearch"]', '[data-testid*="search-steps"]',
+    '[data-testid*="source"]', '[data-testid*="citation"]',
+    '.action-buttons', '[data-testid="message-actions"]', '[data-testid*="feedback"]', '[data-testid*="action"]',
+  ].join(', ');
+
+  for (const turnRoot of root.querySelectorAll(rootSel)) {
+    if (!inScope(turnRoot) || turnRoot.closest(GROK_EXCLUDED_ASSISTANT_ANCESTOR)) continue;
+    if (turnRoot.parentElement?.closest(rootSel) || containsVisibleEditor(turnRoot, visible)) continue;
+
+    let targets = findTopLevelTargets(turnRoot, GROK_MARKDOWN_SEL, inScope, visible, GROK_EXCLUDED_ASSISTANT_ANCESTOR);
+    if (!targets.length && turnRoot.matches(GROK_ASSISTANT_MARKER_SEL)) {
+      const bubble = Array.from(turnRoot.querySelectorAll('.message-bubble')).find(el =>
+        inScope(el) && visible(el) && !el.matches(EDITOR_NODE_SEL)
+        && !el.closest(GROK_EXCLUDED_ASSISTANT_ANCESTOR)
+        && !el.querySelector(cleanDisallowSel)
+        && hasVisibleContent(el)
+      );
+      if (bubble) {
+        targets = [bubble];
+      } else if (visible(turnRoot) && !turnRoot.matches(EDITOR_NODE_SEL)
+        && !turnRoot.querySelector(cleanDisallowSel) && hasVisibleContent(turnRoot)) {
+        targets = [turnRoot];
+      }
+    }
+    targets = targets.filter(target => !overlapsAny(target, composers));
+    if (!targets.length) continue;
+
+    if (!groups.has(turnRoot)) groups.set(turnRoot, []);
+    groups.get(turnRoot).push(...targets);
+    const model = turnRoot.getAttribute('data-grok-model') || turnRoot.getAttribute('data-model');
+    if (model) labels.set(turnRoot, model);
+  }
+
+  for (const md of root.querySelectorAll(GROK_MARKDOWN_SEL)) {
+    if (md.closest(rootSel) || !inScope(md) || !visible(md) || md.matches(EDITOR_NODE_SEL)) continue;
+    if (md.closest(GROK_EXCLUDED_ASSISTANT_ANCESTOR) || md.parentElement?.closest(GROK_MARKDOWN_SEL)) continue;
+    if (containsVisibleEditor(md, visible) || !hasVisibleContent(md) || overlapsAny(md, composers)) continue;
+    const turn = md.closest('.message-bubble, article') || md;
+    if (!groups.has(turn)) groups.set(turn, []);
+    groups.get(turn).push(md);
+    const model = turn.getAttribute('data-grok-model') || turn.getAttribute('data-model')
+      || md.getAttribute('data-grok-model') || md.getAttribute('data-model');
+    if (model) labels.set(turn, model);
+  }
+  return { groups, labels };
+}
+
+function findGrokUsers(root, inScope, visible, composers, assistantGroups) {
+  const candidates = [];
+  const hasChatContext = composers.length > 0 || assistantGroups.size > 0;
+  const assistantNodes = Array.from(assistantGroups.values()).flat();
+  const assistantRoots = Array.from(assistantGroups.keys());
+  const userSel = `${GROK_USER_MARKER_SEL}, .message-bubble`;
+
+  for (const msg of root.querySelectorAll(userSel)) {
+    const explicitUser = msg.matches(GROK_USER_MARKER_SEL);
+    if (!explicitUser && !hasChatContext) continue;
+    if (!inScope(msg) || msg.closest(EXCLUDED_MESSAGE_ANCESTOR) || msg.closest('form')) continue;
+    if (msg.closest(GROK_ASSISTANT_MARKER_SEL) || msg.parentElement?.closest(GROK_USER_MARKER_SEL)) continue;
+    if (!explicitUser && msg.parentElement?.closest('.message-bubble')) continue;
+    const turnRow = msg.closest('[id^="response-"]');
+    if (containsVisibleEditor(msg, visible) || (turnRow && containsVisibleEditor(turnRow, visible))) continue;
+    if (!explicitUser && (
+      assistantGroups.has(msg)
+      || assistantRoots.some(r => r === msg || r.contains(msg) || msg.contains(r))
+      || msg.querySelector(GROK_ASSISTANT_MARKER_SEL)
+      || msg.querySelector(GROK_NON_USER_DESCENDANT_SEL)
+      || msg.getAttribute('aria-busy') === 'true'
+      || msg.getAttribute('data-is-streaming') === 'true'
+      || msg.getAttribute('data-streaming') === 'true'
+      || Boolean(msg.closest('[aria-busy="true"], [data-is-streaming="true"], [data-streaming="true"]'))
+      || Boolean(turnRow && (turnRow.matches(GROK_ASSISTANT_MARKER_SEL) || turnRow.querySelector(GROK_NON_USER_DESCENDANT_SEL)))
+    )) continue;
+
+    const bubble = explicitUser
+      ? Array.from(msg.querySelectorAll('.message-bubble'))
+        .find(el => inScope(el) && visible(el) && !el.closest(EXCLUDED_MESSAGE_ANCESTOR) && !el.matches(EDITOR_NODE_SEL))
+      : null;
+    const target = bubble || (visible(msg) && !msg.matches(EDITOR_NODE_SEL) ? msg : null);
+    if (!target || !hasVisibleContent(target)) continue;
+    if (overlapsAny(target, composers) || overlapsAny(target, assistantNodes)) continue;
+    candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+const grokAdapter = {
+  defaultPersona: 'grok',
+  editorSelector: GROK_EDITOR_SEL,
+  attributes: [
+    'data-theme', 'data-mode', 'data-color-scheme', 'data-testid', 'data-grok-role',
+    'data-grok-model', 'data-model', 'data-streaming', 'data-is-streaming', 'role',
+    'open', 'inert', 'disabled', 'aria-disabled', 'aria-busy', 'contenteditable',
+  ],
+  syncRoles: createSiteSyncRoles({
+    findComposers: findGrokComposers,
+    findUsers: findGrokUsers,
+    findAssistants: findGrokAssistantTurns,
+    assistantFirst: true,
+  }),
+  personaSources(root) {
+    const sources = readPickerPersona(
+      root,
+      '[data-testid="grok-model-selector"], [data-testid="model-selector"], [data-testid="model-switcher"]',
+      `${GROK_MSG_SEL}, [id^="response-"], form, .query-bar, [data-testid="grok-composer"], .grok-composer, nav, aside`,
+    );
+    const latest = Array.from(root.querySelectorAll(
+      `${GROK_ASSISTANT_MARKER_SEL}[data-grok-model], ${GROK_ASSISTANT_MARKER_SEL}[data-model], [id^="response-"][data-grok-model], [id^="response-"][data-model]`
+    ))
+      .filter(el => inDocumentScope(root, el) && !el.closest(GROK_EXCLUDED_ASSISTANT_ANCESTOR))
+      .at(-1);
+    if (latest) sources.push(latest.getAttribute('data-grok-model') || latest.getAttribute('data-model'));
+    return sources;
+  },
+  status: (root, visible) => detectSiteStatus(root, visible, {
+    findComposers: findGrokComposers,
+    lastTurn: (r, inScope) => Array.from(r.querySelectorAll(`${GROK_ASSISTANT_MARKER_SEL}, [id^="response-"]`))
+      .filter(el => inScope(el) && !el.closest(GROK_EXCLUDED_ASSISTANT_ANCESTOR) && (
+        el.matches(GROK_ASSISTANT_MARKER_SEL)
+        || el.getAttribute('aria-busy') === 'true'
+        || el.getAttribute('data-is-streaming') === 'true'
+        || el.getAttribute('data-streaming') === 'true'
+        || Boolean(el.querySelector(`${GROK_MARKDOWN_SEL}, .thinking-container, .grok-thinking, [role="progressbar"], [data-streaming="true"], [data-is-streaming="true"]`))
+      )).at(-1),
+    errorSel: '[data-testid="error-message"], [data-testid="grok-error"], [data-testid="chat-error"], .grok-error',
+    stopBtnSel: 'button:not(:disabled), [role="button"]:not([aria-disabled="true"])',
+    stopTestIds: ['stop-button', 'stop-generating-button', 'stop-response-button'],
+    isStreaming: (r, inScope, check, turn) => Boolean(turn && (
+      ((turn.getAttribute('aria-busy') === 'true' || turn.getAttribute('data-is-streaming') === 'true'
+        || turn.getAttribute('data-streaming') === 'true') && inScope(turn) && isElementShown(turn))
+      || Array.from(turn.querySelectorAll('.response-streaming, [data-streaming="true"], [data-is-streaming="true"], [role="progressbar"]')).some(check)
+    )),
+  }),
+  mode: readThemeMode,
+  conversationKey,
+  effectRoot: root => defaultEffectRoot(root, 'main'),
+};
+
+function findQwenComposers(root, inScope, visible) {
+  const candidates = [];
+  const otherHostComposerAncestor = [
+    '[data-message-author-role]', '[data-type="unified-composer"]', 'rich-textarea',
+    '[data-testid="chat-input-container"]', '[data-testid="chat-input-ssr"]',
+    '.ds-chat-input', '.ds-composer', '[data-testid="follow-up-composer"]',
+    '.query-bar', '[data-testid="grok-composer"]', '.grok-composer',
+  ].join(', ');
+  for (const editor of root.querySelectorAll(QWEN_EDITOR_SEL)) {
+    if (!inScope(editor) || !visible(editor)) continue;
+    if (!editor.matches('textarea, [contenteditable]:not([contenteditable="false"])')) continue;
+    if (editor.closest(EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(QWEN_MSG_SEL)) continue;
+    if (editor.closest(otherHostComposerAncestor)) continue;
+    let target = null;
+    for (const sel of QWEN_COMPOSER_WRAPPERS) {
+      const candidate = editor.closest(sel);
+      if (isSafeWrapper(candidate, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, QWEN_MSG_SEL)) {
+        target = candidate;
+        break;
+      }
+    }
+    if (!target && editor.matches('[data-testid="qwen-chat-input"], #qwen-chat-input, #chat-input-textarea, [aria-label*="Qwen" i], [aria-label*="千问"], #chat-input')) {
+      for (let depth = 0, cur = editor.parentElement; depth < 3 && cur; depth++, cur = cur.parentElement) {
+        if (!isSafeWrapper(cur, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, QWEN_MSG_SEL)) break;
+        if (cur.querySelector('button, [role="button"]')) {
+          target = cur;
+          break;
+        }
+      }
+    }
+    if (target) candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function findQwenUsers(root, inScope, visible, composers) {
+  const candidates = [];
+  for (const msg of root.querySelectorAll(QWEN_USER_MARKER_SEL)) {
+    if (!inScope(msg) || msg.closest(EXCLUDED_MESSAGE_ANCESTOR) || msg.closest('form') || msg.closest(QWEN_ASSISTANT_MARKER_SEL)) continue;
+    if (msg.parentElement?.closest(QWEN_USER_MARKER_SEL)) continue;
+    if (containsVisibleEditor(msg, visible)) continue;
+    const inner = Array.from(msg.querySelectorAll('.user-message-content, .chat-user-message, .qwen-user-bubble, .message-content'))
+      .find(el => inScope(el) && visible(el) && !el.closest(EXCLUDED_MESSAGE_ANCESTOR) && !el.matches(EDITOR_NODE_SEL));
+    const target = inner || (visible(msg) && !msg.matches(EDITOR_NODE_SEL) ? msg : null);
+    if (!target || !hasVisibleContent(target)) continue;
+    if (overlapsAny(target, composers)) continue;
+    candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function findQwenAssistantTurns(root, inScope, visible, composers, users) {
+  const groups = new Map();
+  const labels = new Map();
+  const cleanDisallowSel = [
+    'details', '.thinking-block', '.thinking-content', '.reasoning-content', '.qwen-thinking',
+    '[data-testid*="think"]', '[data-testid*="thought"]', '[data-testid*="reasoning"]',
+    '[data-testid*="search"]', '[data-testid*="source"]', '[data-testid*="citation"]',
+    '.message-actions', '.response-actions', '.qwen-message-actions',
+    '[data-testid="message-actions"]', '[data-testid*="feedback"]', '[data-testid*="action"]',
+  ].join(', ');
+
+  for (const turnRoot of root.querySelectorAll(QWEN_ASSISTANT_MARKER_SEL)) {
+    if (!inScope(turnRoot) || turnRoot.closest(QWEN_EXCLUDED_ASSISTANT_ANCESTOR)) continue;
+    if (turnRoot.parentElement?.closest(QWEN_ASSISTANT_MARKER_SEL) || containsVisibleEditor(turnRoot, visible)) continue;
+
+    let targets = findTopLevelTargets(turnRoot, QWEN_MARKDOWN_SEL, inScope, visible, QWEN_EXCLUDED_ASSISTANT_ANCESTOR);
+    if (!targets.length && visible(turnRoot) && !turnRoot.matches(EDITOR_NODE_SEL)
+      && (turnRoot.matches(QWEN_MARKDOWN_SEL) || !turnRoot.querySelector(cleanDisallowSel))
+      && hasVisibleContent(turnRoot)) {
+      targets = [turnRoot];
+    }
+    targets = targets.filter(target => !overlapsAny(target, composers) && !overlapsAny(target, users));
+    if (!targets.length) continue;
+
+    const turn = turnRoot.closest('[data-testid^="qwen-turn"], article') || turnRoot;
+    if (!groups.has(turn)) groups.set(turn, []);
+    groups.get(turn).push(...targets);
+    const model = turnRoot.getAttribute('data-qwen-model') || turnRoot.getAttribute('data-model');
+    if (model) labels.set(turn, model);
+  }
+
+  for (const md of root.querySelectorAll(QWEN_MARKDOWN_SEL)) {
+    if (md.closest(QWEN_ASSISTANT_MARKER_SEL) || !inScope(md) || !visible(md) || md.matches(EDITOR_NODE_SEL)) continue;
+    if (md.closest(QWEN_EXCLUDED_ASSISTANT_ANCESTOR) || md.parentElement?.closest(QWEN_MARKDOWN_SEL)) continue;
+    if (containsVisibleEditor(md, visible) || !hasVisibleContent(md)) continue;
+    if (overlapsAny(md, composers) || overlapsAny(md, users)) continue;
+    const turn = md.closest('[data-testid^="qwen-turn"], article') || md;
+    if (!groups.has(turn)) groups.set(turn, []);
+    groups.get(turn).push(md);
+    const model = turn.getAttribute('data-qwen-model') || turn.getAttribute('data-model')
+      || md.getAttribute('data-qwen-model') || md.getAttribute('data-model');
+    if (model) labels.set(turn, model);
+  }
+  return { groups, labels };
+}
+
+const qwenAdapter = {
+  defaultPersona: 'qwen',
+  editorSelector: QWEN_EDITOR_SEL,
+  attributes: [
+    'data-theme', 'data-mode', 'data-color-scheme', 'data-testid', 'data-qwen-role',
+    'data-qwen-model', 'data-model', 'data-streaming', 'data-is-streaming', 'role',
+    'open', 'inert', 'disabled', 'aria-disabled', 'aria-busy', 'contenteditable',
+  ],
+  syncRoles: createSiteSyncRoles({
+    findComposers: findQwenComposers,
+    findUsers: findQwenUsers,
+    findAssistants: findQwenAssistantTurns,
+  }),
+  personaSources(root) {
+    const sources = readPickerPersona(
+      root,
+      '[data-testid="qwen-model-selector"], [data-testid="model-selector"], [data-testid="model-switcher"], .model-selector-btn',
+      `${QWEN_MSG_SEL}, form, .qwen-chat-input, .chat-input-container, .message-input-container, [data-testid="qwen-composer"], nav, aside`,
+    );
+    const latest = Array.from(root.querySelectorAll(`${QWEN_ASSISTANT_MARKER_SEL}[data-qwen-model], ${QWEN_ASSISTANT_MARKER_SEL}[data-model]`))
+      .filter(el => inDocumentScope(root, el) && !el.closest(QWEN_EXCLUDED_ASSISTANT_ANCESTOR))
+      .at(-1);
+    if (latest) sources.push(latest.getAttribute('data-qwen-model') || latest.getAttribute('data-model'));
+    return sources;
+  },
+  status: (root, visible) => detectSiteStatus(root, visible, {
+    findComposers: findQwenComposers,
+    lastTurn: (r, inScope) => Array.from(r.querySelectorAll(QWEN_ASSISTANT_MARKER_SEL))
+      .filter(el => inScope(el) && !el.closest(QWEN_EXCLUDED_ASSISTANT_ANCESTOR)).at(-1),
+    errorSel: '[data-testid="error-message"], [data-testid="qwen-error"], [data-testid="chat-error"], .qwen-error, .response-error',
+    stopBtnSel: 'button:not(:disabled), [role="button"]:not([aria-disabled="true"])',
+    stopTestIds: ['stop-button', 'stop-generating-button', 'stop-response-button'],
+    isStreaming: (r, inScope, check, turn) => Boolean(turn && (
+      ((turn.getAttribute('aria-busy') === 'true' || turn.getAttribute('data-is-streaming') === 'true'
+        || turn.getAttribute('data-streaming') === 'true') && inScope(turn) && isElementShown(turn))
+      || Array.from(turn.querySelectorAll('.qwen-streaming, .response-streaming, [data-streaming="true"], [data-is-streaming="true"], [role="progressbar"]')).some(check)
+    )),
+  }),
+  mode: readThemeMode,
+  conversationKey,
+  effectRoot: root => defaultEffectRoot(root, 'main'),
+};
+
 const ADAPTERS = Object.freeze({
   chatgpt: chatGptAdapter,
   gemini: geminiAdapter,
   claude: claudeAdapter,
   deepseek: deepSeekAdapter,
   perplexity: perplexityAdapter,
+  grok: grokAdapter,
+  qwen: qwenAdapter,
 });
 
 export function canAttach(doc = typeof document !== 'undefined' ? document : null) {
@@ -1101,6 +1548,20 @@ export function canAttach(doc = typeof document !== 'undefined' ? document : nul
     const users = findPerplexityUsers(root, inScope, isVisible, composers);
     if (users.length > 0) return true;
     return findPerplexityAssistantTurns(root, inScope, isVisible, composers, users).groups.size > 0;
+  }
+  if (host === 'grok') {
+    const composers = findGrokComposers(root, inScope, isVisible);
+    if (composers.length > 0) return true;
+    const { groups } = findGrokAssistantTurns(root, inScope, isVisible, composers);
+    if (groups.size > 0) return true;
+    return findGrokUsers(root, inScope, isVisible, composers, groups).length > 0;
+  }
+  if (host === 'qwen') {
+    const composers = findQwenComposers(root, inScope, isVisible);
+    if (composers.length > 0) return true;
+    const users = findQwenUsers(root, inScope, isVisible, composers);
+    if (users.length > 0) return true;
+    return findQwenAssistantTurns(root, inScope, isVisible, composers, users).groups.size > 0;
   }
   return false;
 }

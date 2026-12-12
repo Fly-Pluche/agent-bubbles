@@ -59,6 +59,7 @@ test('buildExtension creates a self-contained MV3 package with strict manifest, 
     'assets/avatars/chatgpt-idle.webp',
     'assets/avatars/deepseek-idle.webp',
     'assets/avatars/qwen-idle.svg',
+    'assets/avatars/grok-idle.svg',
     'assets/scenes/starship.svg',
     'assets/scenes/whale-fall.svg',
     'assets/scenes/tokyo-rain.svg',
@@ -78,8 +79,12 @@ test('buildExtension creates a self-contained MV3 package with strict manifest, 
   const manifest = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.version, pkg.version);
+  assert.ok(manifest.description.length <= 132, 'Manifest description should stay within store limit');
+  for (const platform of ['ChatGPT', 'Gemini', 'Claude', 'DeepSeek', 'Perplexity', 'Grok', 'Qwen']) {
+    assert.ok(manifest.description.includes(platform), `Expected ${platform} in manifest description`);
+  }
   const allowedPerms = new Set(['activeTab', 'scripting', 'storage']);
-  assert.ok(Array.isArray(manifest.permissions) && manifest.permissions.length >= 2);
+  assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'scripting', 'storage']);
   for (const perm of manifest.permissions) {
     assert.ok(allowedPerms.has(perm), 'Disallowed manifest permission: ' + perm);
   }
@@ -131,6 +136,17 @@ test('built runtime bundle follows the integration contract, deduplicates avatar
   assert.match(runtimeJs, /MIT License/);
   assert.match(runtimeJs, /ATTRIBUTION\.md/);
   assert.match(runtimeJs, /globalThis\.__AB_EXT_MOUNT__\s*=/);
+  for (const origin of [
+    'https://chatgpt.com',
+    'https://gemini.google.com',
+    'https://claude.ai',
+    'https://chat.deepseek.com',
+    'https://www.perplexity.ai',
+    'https://grok.com',
+    'https://chat.qwen.ai',
+  ]) {
+    assert.ok(runtimeJs.includes(origin), 'Missing supported origin in built runtime.js: ' + origin);
+  }
 
   // Verify embedded WebP portraits are deduplicated once in the images array.
   const webpMatches = runtimeJs.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) ?? [];
@@ -230,6 +246,29 @@ test('built popup has no remote code, eval or inline scripts and generates all 2
     assert.deepEqual(item.swatches, swatchColors(page.id, expected.basePreset), page.id);
   }
   assert.ok(themedScenesCount >= 14, 'Expected local scene artwork for flagship and scenic themes');
+
+  // Verify built controller & i18n export all 7 supported origins cleanly.
+  const builtController = await import(pathToFileURL(join(out, 'popup/controller.mjs')).href);
+  assert.deepEqual(builtController.SUPPORTED_ORIGINS, [
+    'https://chatgpt.com',
+    'https://gemini.google.com',
+    'https://claude.ai',
+    'https://chat.deepseek.com',
+    'https://www.perplexity.ai',
+    'https://grok.com',
+    'https://chat.qwen.ai',
+  ]);
+  assert.equal(builtController.classifyTabUrl('https://grok.com/chat/1').hostLabel, 'Grok');
+  assert.equal(builtController.classifyTabUrl('https://chat.qwen.ai/c/1').hostLabel, 'Qwen');
+  assert.equal(builtController.classifyTabUrl('https://www.grok.com/').supported, false);
+  assert.equal(builtController.classifyTabUrl('https://qwen.ai/').supported, false);
+
+  const builtI18n = await import(pathToFileURL(join(out, 'popup/i18n.mjs')).href);
+  for (const lang of ['zh', 'en']) {
+    for (const host of ['chatgpt.com', 'gemini.google.com', 'claude.ai', 'chat.deepseek.com', 'www.perplexity.ai', 'grok.com', 'chat.qwen.ai']) {
+      assert.ok(builtI18n.getCopy(lang).statusUnsupported.includes(host), `Built ${lang} i18n missing ${host}`);
+    }
+  }
 
   // Verify built recipe-import.mjs resolves its self-contained ../src/core/recipe.mjs cleanly.
   const { parseImportedRecipe } = await import(pathToFileURL(join(out, 'popup/recipe-import.mjs')).href);

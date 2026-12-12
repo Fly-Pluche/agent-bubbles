@@ -19,13 +19,14 @@ import { matchModel } from '../src/modules/mascot/matcher.mjs';
 import { installToCodexTheme, uninstallFromCodexTheme } from '../src/adapters/antigravity/codex-theme.mjs';
 import { assertOutsideAppBundle, atomicWrite } from '../src/adapters/atomic-write.mjs';
 import { createBackup, listBackups, restoreBackup } from '../src/adapters/backup.mjs';
+import { exportDesktopBundle, importDesktopBundle } from '../src/adapters/export-bundle.mjs';
 import { injectIntoHost } from '../src/adapters/cdp.mjs';
 import { defaultUserDir, desktopHost } from '../src/adapters/desktop-files.mjs';
 import { getHost, HOSTS, TARGETS } from '../src/adapters/hosts.mjs';
 import { moduleFlags, optionsFromFlags } from '../src/core/cli-flags.mjs';
 import { runDoctor, formatDoctorReport } from '../src/adapters/doctor.mjs';
 import { launchHost, resolveLaunchCommand } from '../src/adapters/launch.mjs';
-import { installAutostart, uninstallAutostart } from '../src/adapters/autostart.mjs';
+import { getAutostartStatus, installAutostart, uninstallAutostart } from '../src/adapters/autostart.mjs';
 import { watchHost } from '../src/adapters/watch.mjs';
 import { preview } from './preview.mjs';
 
@@ -40,11 +41,14 @@ const commands = {
   setup: [...themeFlags, ...bundleFlags, 'target', 'user-dir', 'backup', 'app-path', 'dry-run', 'json'],
   backup: ['user-dir', 'out', 'json'],
   restore: ['from', 'user-dir', 'dry-run', 'json'],
+  'export-bundle': ['user-dir', 'target', 'include-inline-assets', 'out', 'force', 'json'],
+  'import-bundle': ['user-dir', 'target', 'no-backup', 'dry-run', 'json'],
   launch: [...themeFlags, ...bundleFlags, 'target', 'port', 'app-path', 'user-dir', 'wait', 'no-inject', 'dry-run'],
   watch: [...themeFlags, ...bundleFlags, 'target', 'port', 'port-file', 'user-dir', 'interval', 'clean-on-stop', 'auto-relaunch', 'defer-codex-theme', 'app-path'],
   'install-autostart': [...themeFlags, ...bundleFlags, 'target', 'user-dir', 'interval', 'app-path',
     'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'dry-run', 'json'],
   'uninstall-autostart': ['user-dir', 'json'],
+  'autostart-status': ['target', 'user-dir', 'json'],
   validate: ['strict', 'json', 'all', 'dir'],
   audit: ['mode', 'min-ratio', 'fix', 'out', 'json'],
   diff: ['markdown', 'json', 'exit-code'],
@@ -72,6 +76,10 @@ function help() {
     '\n    Supports --preset, --recipe, --user-dir, --app-path, --dry-run and --json.' +
     '\n  backup [--user-dir <dir>] [--out <dir>] [--json]  Create a SHA-256 verified backup snapshot.' +
     '\n  restore [--from <dir>] [--user-dir <dir>] [--dry-run] [--json]  Restore a backup snapshot (latest if --from omitted).' +
+    '\n  export-bundle [--user-dir <dir>] [--target <csv>] [--include-inline-assets] [--out <file>] [--force] [--json]' +
+    '\n    Export saved desktop host recipes into a privacy-sanitized, SHA-256 verified portable JSON bundle.' +
+    '\n  import-bundle <file> [--user-dir <dir>] [--target <csv>] [--no-backup] [--dry-run] [--json]' +
+    '\n    Verify SHA-256 + schema, preview per-host diffs (--dry-run), back up automatically and import a desktop bundle.' +
     '\n  launch [--target <host>]             Reuse or start a desktop host and apply its theme.' +
     '\n    --dry-run prints the command. --no-inject only connects. --wait <ms> defaults to 15000.' +
     '\n    Use --app-path <executable> for a custom desktop install.' +
@@ -81,6 +89,7 @@ function help() {
     '\n  install-autostart [--dry-run] [--json]  Install the login watcher with both options enabled.' +
     '\n    --no-auto-relaunch, --no-defer-codex-theme and --no-start override the defaults.' +
     '\n  uninstall-autostart [--user-dir <dir>] [--json]  Remove the watcher and keep saved recipes.' +
+    '\n  autostart-status [--target <host>] [--user-dir <dir>] [--json]  Read-only cross-platform autostart health inspection.' +
     '\n  validate <recipe.json> [--strict] [--json]       Validate a theme recipe JSON and audit its contrast.' +
     '\n  validate --all [--strict] [--dir <dir>] [--json] Validate every *.json recipe in examples/recipes (or --dir).' +
     '\n  audit <recipe.json> [--mode dark|light|both] [--min-ratio 4.5] [--fix] [--out <file>] [--json]' +
@@ -120,10 +129,11 @@ function wallpaperSource(value) {
   return 'data:image/' + type + ';base64,' + readFileSync(value).toString('base64');
 }
 
-const positionalCommands = new Set(['validate', 'audit', 'diff', 'init-theme', 'import-theme']);
+const positionalCommands = new Set(['validate', 'audit', 'diff', 'init-theme', 'import-theme', 'import-bundle']);
 const booleanFlags = new Set([
   'clean', 'clean-on-stop', 'json', 'markdown', 'exit-code', 'no-inject', 'dry-run', 'auto-relaunch', 'defer-codex-theme',
-  'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'backup', 'strict', 'fix', 'fix-hint', 'force', 'all',
+  'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'backup', 'no-backup', 'include-inline-assets',
+  'strict', 'fix', 'fix-hint', 'force', 'all',
   ...bundleFlags,
 ]);
 const PACKAGE_ROOT = resolve(fileURLToPath(new URL('../', import.meta.url)));
@@ -449,6 +459,104 @@ function formatImportThemeSummary({ result, outPath, schemaRef }) {
   lines.push('Next steps:');
   lines.push(`  agent-bubbles validate ${outPath} --strict`);
   lines.push(`  agent-bubbles audit ${outPath}`);
+  return lines.join('\n');
+}
+
+function emitBundleError(error, asJson) {
+  const errors = Array.isArray(error?.errors) ? error.errors : null;
+  if (asJson) {
+    console.log(JSON.stringify({
+      ok: false,
+      error: error.message,
+      ...(errors && { errors }),
+    }, null, 2));
+  } else {
+    console.error('agent-bubbles: ' + error.message);
+    if (errors?.length) {
+      for (const e of errors) console.error(`  - [${e.code}] ${e.path}: ${e.message}`);
+    }
+  }
+}
+
+function formatExportBundleSummary(result) {
+  const exportedLabel = result.targets.length ? result.targets.join(', ') : 'none';
+  const lines = [
+    `Exported desktop bundle: ${result.out}`,
+    `Hosts exported: ${exportedLabel}${result.missingTargets.length ? ` (missing: ${result.missingTargets.join(', ')})` : ''}`,
+    `SHA-256: ${result.sha256}`,
+    result.includeInlineAssets
+      ? 'Inline assets: included'
+      : `Inline assets: stripped (${result.omittedAssets.length} omitted)`,
+  ];
+  if (result.omittedAssets.length) {
+    for (const asset of result.omittedAssets) {
+      lines.push(`  - [${asset.kind}] ${asset.target}: ${asset.path}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+function formatImportBundleSummary(result, { noBackup = false } = {}) {
+  const lines = [
+    result.dryRun
+      ? `Dry-run desktop bundle import into ${result.userDir} (${result.plannedCount} host(s) planned)`
+      : `Imported desktop bundle into ${result.userDir} (${result.appliedCount} host(s) applied)`,
+    `SHA-256: ${result.sha256}`,
+  ];
+  if (result.dryRun) {
+    lines.push(`Backup: ${result.backupPlanned ? 'planned (pass --no-backup to skip)' : (noBackup ? 'disabled (--no-backup)' : 'none')}`);
+  } else if (result.backup) {
+    lines.push(`Backup created: ${result.backup.path} (${result.backup.fileCount} file(s))`);
+  } else if (noBackup) {
+    lines.push('Backup: skipped (--no-backup)');
+  }
+  if (!result.targets.length) {
+    lines.push('No matching hosts in bundle to import.');
+  } else {
+    for (const target of result.targets) {
+      const entry = result.hosts[target];
+      lines.push(`  - ${target} (${getHost(target).name}): ${entry.action} — ${entry.diff.summary} (${entry.path})`);
+      if (entry.previousError) {
+        lines.push(`    previous recipe invalid: ${entry.previousError}`);
+      }
+      if (result.dryRun && entry.diff.count > 0) {
+        const diffLines = formatRecipeDiffText(entry.diff, { format: 'terminal' }).split('\n').slice(1);
+        for (const line of diffLines) lines.push(`    ${line}`);
+      }
+    }
+  }
+  if (result.skippedTargets.length) {
+    lines.push(`Skipped (not in bundle): ${result.skippedTargets.join(', ')}`);
+  }
+  return lines.join('\n');
+}
+
+function formatAutostartStatus(status) {
+  const icon = status.healthy ? '✔' : (status.error ? '✖' : '!');
+  const state = status.error
+    ? `error (${status.error})`
+    : !status.installed
+      ? 'not installed'
+      : status.running
+        ? 'running'
+        : 'stopped';
+  const recipe = !status.recipeExists
+    ? 'missing'
+    : status.recipeValid
+      ? 'valid'
+      : `invalid (${status.recipeError})`;
+  const lines = [
+    `${icon} Autostart (${status.target} · ${status.platform}): ${state}${status.healthy ? ' [healthy]' : ''}`,
+    `  Summary: ${status.summary}`,
+    `  Service: ${status.label} (${status.servicePath})`,
+    `  Recipe:  ${recipe} (${status.recipePath})`,
+  ];
+  if (status.installed && status.targets.length) {
+    lines.push(`  Targets: ${status.targets.join(', ')}${status.matchesTarget ? '' : ` (does not include ${status.target})`}`);
+  }
+  if (status.installed && !status.matchesUserDir) {
+    lines.push('  UserDir: mismatch with configured watcher --user-dir');
+  }
   return lines.join('\n');
 }
 
@@ -1163,6 +1271,58 @@ async function main([command, ...args]) {
       else console.log(`Restored ${result.restoredCount} file(s) from ${result.from}${result.dryRun ? ' (dry-run)' : ''}.`);
       break;
     }
+    case 'export-bundle': {
+      const asJson = Boolean(options.json);
+      try {
+        const result = exportDesktopBundle({
+          ...(options.userDir !== undefined && { userDir: options.userDir }),
+          ...(options.target !== undefined && { targets: options.target }),
+          includeInlineAssets: Boolean(options.includeInlineAssets),
+          ...(options.out !== undefined && { out: options.out }),
+          force: Boolean(options.force),
+        });
+        if (asJson) {
+          const { json: _rawJson, ...payload } = result;
+          console.log(JSON.stringify(payload, null, 2));
+        } else if (result.written) {
+          console.log(formatExportBundleSummary(result));
+        } else {
+          process.stdout.write(result.json);
+        }
+      } catch (error) {
+        emitBundleError(error, asJson);
+        process.exitCode = 1;
+      }
+      break;
+    }
+    case 'import-bundle': {
+      const fileArg = requireSinglePositional(
+        options._,
+        'agent-bubbles import-bundle <file> [--user-dir <dir>] [--target <csv>] [--no-backup] [--dry-run] [--json]',
+      );
+      const asJson = Boolean(options.json);
+      try {
+        if (CONTROL_CHARS_RE.test(fileArg)) {
+          throw new Error('Bundle file path contains invalid control characters.');
+        }
+        const bundleFilePath = resolve(fileArg);
+        const result = importDesktopBundle(bundleFilePath, {
+          ...(options.userDir !== undefined && { userDir: options.userDir }),
+          ...(options.target !== undefined && { targets: options.target }),
+          backup: !options.noBackup,
+          dryRun: Boolean(options.dryRun),
+        });
+        if (asJson) {
+          console.log(JSON.stringify(result, null, 2));
+        } else {
+          console.log(formatImportBundleSummary(result, { noBackup: Boolean(options.noBackup) }));
+        }
+      } catch (error) {
+        emitBundleError(error, asJson);
+        process.exitCode = 1;
+      }
+      break;
+    }
     case 'setup': {
       const { target: requestedTarget, userDir = defaultUserDir(), backup = false, appPath, dryRun = false, json = false, ...themeOptions } = options;
       if (requestedTarget != null) desktopHost(requestedTarget);
@@ -1275,6 +1435,21 @@ async function main([command, ...args]) {
       else {
         console.log(`Autostart ${result.action}: ${result.servicePath}`);
         if (result.content) console.log(result.content);
+      }
+      break;
+    }
+    case 'autostart-status': {
+      if (options.userDir !== undefined && (!options.userDir.trim() || CONTROL_CHARS_RE.test(options.userDir))) {
+        throw new TypeError('Expected a non-empty directory path for --user-dir.');
+      }
+      const status = getAutostartStatus({
+        ...(options.target !== undefined && { target: options.target }),
+        ...(options.userDir !== undefined && { userDir: options.userDir }),
+      });
+      if (options.json) {
+        console.log(JSON.stringify(status, null, 2));
+      } else {
+        console.log(formatAutostartStatus(status));
       }
       break;
     }

@@ -1201,6 +1201,136 @@ export interface RestoreBackupResult {
   dryRun: boolean;
 }
 
+export interface DesktopBundleLimits {
+  readonly maxBundleBytes: number;
+  readonly maxJsonDepth: number;
+}
+
+export interface DesktopBundle {
+  schemaVersion: 1;
+  createdAt: string;
+  generator: 'agent-bubbles';
+  hosts: Partial<Record<DesktopTarget, Recipe>>;
+  sha256: string;
+}
+
+export type OmittedBundleAssetKind = 'wallpaper' | 'custom-avatar' | 'model-avatar';
+
+export interface OmittedBundleAsset {
+  target: DesktopTarget;
+  path: string;
+  kind: OmittedBundleAssetKind;
+}
+
+export type DesktopBundleTargetsInput =
+  | DesktopTarget
+  | (string & {})
+  | readonly DesktopTarget[]
+  | readonly string[];
+
+export interface ExportDesktopBundleOptions {
+  userDir?: string;
+  targets?: DesktopBundleTargetsInput | null;
+  includeInlineAssets?: boolean;
+  out?: string | null;
+  force?: boolean;
+  platform?: HostPlatform;
+  now?: Date | number | string;
+}
+
+export interface ExportDesktopBundleResult {
+  ok: true;
+  bundle: DesktopBundle;
+  json: string;
+  userDir: string;
+  platform: HostPlatform;
+  out: string | null;
+  written: boolean;
+  targets: DesktopTarget[];
+  missingTargets: DesktopTarget[];
+  includeInlineAssets: boolean;
+  omittedAssets: OmittedBundleAsset[];
+  sha256: string;
+}
+
+export type DesktopBundleIssueCode =
+  | ValidationIssueCode
+  | 'OVERSIZED_BUNDLE'
+  | 'INVALID_JSON'
+  | 'INVALID_TIMESTAMP'
+  | 'INVALID_GENERATOR'
+  | 'INVALID_DIGEST'
+  | 'UNKNOWN_HOST'
+  | 'DIGEST_MISMATCH';
+
+export interface DesktopBundleIssue {
+  path: string;
+  code: DesktopBundleIssueCode;
+  message: string;
+}
+
+export interface VerifyDesktopBundleValidResult {
+  valid: true;
+  errors: [];
+  warnings: DesktopBundleIssue[];
+  bundle: DesktopBundle;
+  normalizedHosts: Partial<Record<DesktopTarget, Recipe>>;
+  targets: DesktopTarget[];
+  sha256: string;
+}
+
+export interface VerifyDesktopBundleInvalidResult {
+  valid: false;
+  errors: DesktopBundleIssue[];
+  warnings: DesktopBundleIssue[];
+  bundle: null;
+  normalizedHosts: null;
+  targets: [];
+  sha256: null;
+}
+
+export type VerifyDesktopBundleResult =
+  | VerifyDesktopBundleValidResult
+  | VerifyDesktopBundleInvalidResult;
+
+export type ImportBundleHostAction = 'create' | 'update' | 'unchanged' | 'replace-invalid';
+
+export interface ImportDesktopBundleHostReport {
+  target: DesktopTarget;
+  path: string;
+  action: ImportBundleHostAction;
+  existed: boolean;
+  changed: boolean;
+  previousError?: string;
+  diff: RecipeDiffSummary;
+}
+
+export interface ImportDesktopBundleOptions {
+  userDir?: string;
+  targets?: DesktopBundleTargetsInput | null;
+  backup?: boolean;
+  dryRun?: boolean;
+  platform?: HostPlatform;
+  writeFileAtomic?: (destPath: string, data: Uint8Array | string, mode?: number) => void;
+}
+
+export interface ImportDesktopBundleResult {
+  ok: true;
+  dryRun: boolean;
+  userDir: string;
+  platform: HostPlatform;
+  targets: DesktopTarget[];
+  skippedTargets: DesktopTarget[];
+  backup: CreateBackupResult | null;
+  backupPlanned: boolean;
+  hosts: Partial<Record<DesktopTarget, ImportDesktopBundleHostReport>>;
+  diffs: Partial<Record<DesktopTarget, RecipeDiffSummary>>;
+  files: string[];
+  appliedCount: number;
+  plannedCount: number;
+  sha256: string;
+}
+
 export interface AutostartIds {
   readonly macLabel: string;
   readonly linuxUnit: string;
@@ -1308,6 +1438,36 @@ export interface AutostartUninstallResult {
   platform: HostPlatform;
   servicePath: string;
   removed: boolean;
+}
+
+export interface AutostartStatusOptions {
+  target?: DesktopTarget;
+  userDir?: string;
+  platform?: HostPlatform;
+  homeDir?: string;
+  appData?: string;
+  uid?: number;
+  run?: (command: string, args: string[], options?: Record<string, unknown>) => unknown;
+  execFileSyncImpl?: (command: string, args: string[], options?: Record<string, unknown>) => unknown;
+}
+
+export interface AutostartStatusResult {
+  target: DesktopTarget;
+  platform: HostPlatform;
+  installed: boolean;
+  running: boolean;
+  servicePath: string;
+  recipePath: string;
+  recipeExists: boolean;
+  recipeValid: boolean;
+  recipeError: string | null;
+  label: string;
+  healthy: boolean;
+  error: string | null;
+  targets: DesktopTarget[];
+  matchesUserDir: boolean;
+  matchesTarget: boolean;
+  summary: string;
 }
 
 export interface AntigravityProcessInfo {
@@ -1918,6 +2078,19 @@ export interface BackupSubpathModule {
   restoreBackup(options: RestoreBackupOptions): RestoreBackupResult;
 }
 
+/** Module contract for `agent-bubbles/adapters/export-bundle` (`./src/adapters/export-bundle.mjs`). */
+export interface ExportBundleSubpathModule {
+  readonly BUNDLE_SCHEMA_VERSION: 1;
+  readonly DESKTOP_TARGETS: readonly DesktopTarget[];
+  readonly BUNDLE_LIMITS: DesktopBundleLimits;
+  exportDesktopBundle(options?: ExportDesktopBundleOptions): ExportDesktopBundleResult;
+  verifyDesktopBundle(bundleOrJson: unknown): VerifyDesktopBundleResult;
+  importDesktopBundle(
+    bundleOrPath: string | DesktopBundle | Record<string, unknown>,
+    options?: ImportDesktopBundleOptions,
+  ): ImportDesktopBundleResult;
+}
+
 /** Module contract for `agent-bubbles/adapters/cdp`. */
 export interface CdpSubpathModule {
   getPortFileCandidates(target?: DesktopTarget, appPath?: string): string[];
@@ -1947,6 +2120,7 @@ export interface AutostartSubpathModule {
   installAutostart: typeof installAutostart;
   inspectAutostart: typeof inspectAutostart;
   uninstallAutostart: typeof uninstallAutostart;
+  getAutostartStatus(options?: AutostartStatusOptions): AutostartStatusResult;
 }
 
 /** Module contract for `agent-bubbles/adapters/relaunch`. */
@@ -2012,6 +2186,7 @@ export interface PackageSubpathExports {
   './adapters/doctor': DoctorSubpathModule;
   './adapters/launch': LaunchSubpathModule;
   './adapters/backup': BackupSubpathModule;
+  './adapters/export-bundle': ExportBundleSubpathModule;
   './adapters/cdp': CdpSubpathModule;
   './adapters/standalone-cdp': StandaloneCdpSubpathModule;
   './adapters/autostart': AutostartSubpathModule;

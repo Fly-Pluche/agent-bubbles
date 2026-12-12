@@ -71,6 +71,7 @@
     "./adapters/doctor": "./src/adapters/doctor.mjs",
     "./adapters/launch": "./src/adapters/launch.mjs",
     "./adapters/backup": "./src/adapters/backup.mjs",
+    "./adapters/export-bundle": "./src/adapters/export-bundle.mjs",
     "./adapters/cdp": "./src/adapters/cdp.mjs",
     "./adapters/standalone-cdp": "./src/adapters/antigravity/standalone-cdp.mjs",
     "./adapters/autostart": "./src/adapters/autostart.mjs",

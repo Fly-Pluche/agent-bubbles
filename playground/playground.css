@@ -179,9 +179,9 @@ code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
 .studio-links a:hover { text-decoration: underline }
 #share-url { display: block; width: 100%; padding: 10px 12px; border-radius: 9px; color: var(--ink); background: var(--wash); border: 1px solid var(--line); font: .85rem/1.55 ui-monospace, monospace; margin-bottom: 16px }
 #color-dialog {
-  width: min(660px, calc(100% - 24px));
+  width: min(720px, calc(100% - 24px));
   max-width: calc(100% - 20px);
-  max-height: min(92dvh, 840px);
+  max-height: min(92dvh, 860px);
   overflow-y: auto;
   overflow-x: hidden;
   border-radius: 16px;
@@ -202,10 +202,10 @@ code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
   white-space: nowrap;
 }
 #color-dialog #color-description { margin: 10px 0 12px; font-size: .84rem; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere }
-.color-format-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px }
+.color-format-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px }
 .color-format-tabs [role="tab"] {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-  min-width: 0; padding: 7px 10px; border-radius: 10px;
+  min-width: 0; padding: 7px 9px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--wash); color: var(--ink);
   text-align: left; line-height: 1.24;
   transition: border-color .12s, background-color .12s;
@@ -277,11 +277,13 @@ code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
 #color-dialog #color-notice[data-tone="success"] { color: light-dark(#21693c, #8edca5) }
 #color-dialog #color-notice[data-tone="warning"] { color: light-dark(#845309, #ffd58a) }
 #color-dialog #color-notice:empty { margin: 0 }
+@media (max-width: 680px) {
+  .color-format-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px }
+}
 @media (max-width: 540px) {
   #color-dialog { width: calc(100% - 16px); max-width: calc(100% - 16px); padding: 14px; border-radius: 14px }
   .color-format-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px }
   .color-format-tabs [role="tab"] { padding: 7px 8px }
-  .color-format-tabs [role="tab"]:last-child:nth-child(odd) { grid-column: 1 / -1 }
   .color-tab-name { font-size: .76rem }
   .color-tab-sub { font-size: .66rem }
   .color-actions button { flex: 1 1 auto }

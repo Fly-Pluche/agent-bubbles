@@ -12,7 +12,7 @@ const COPY = {
     groupActions: 'Quick actions',
     groupThemes: 'Themes',
     emptyTitle: 'No matching commands or themes',
-    emptyHint: 'Try a theme name (Sakura, Starship, Catppuccin, 鲸落) or action (VS Code, Zed, Ghostty, Alacritty, Dark, Remix).',
+    emptyHint: 'Try a theme name (Sakura, Starship, Catppuccin, 鲸落) or action (VS Code, Zed, Ghostty, WezTerm, Kitty, Warp, Dark, Remix).',
     navHint: 'Navigate',
     selectHint: 'Run',
     closeHint: 'Close',
@@ -28,7 +28,7 @@ const COPY = {
     groupActions: '快捷操作',
     groupThemes: '全部主题',
     emptyTitle: '没有找到匹配的命令或主题',
-    emptyHint: '可输入主题中英文名（樱花、Starship、Catppuccin、鲸落）或操作（VS Code、Zed、Ghostty、Alacritty、深色、导出）。',
+    emptyHint: '可输入主题中英文名（樱花、Starship、Catppuccin、鲸落）或操作（VS Code、Zed、Ghostty、WezTerm、Kitty、Warp、深色、导出）。',
     navHint: '选择',
     selectHint: '执行',
     closeHint: '关闭',
@@ -197,6 +197,39 @@ export const NATIVE_EXPORT_SHORTCUTS = Object.freeze([
     keywords: ['export', 'colors', 'color', 'native', 'theme', 'alacritty', 'terminal', 'ansi', 'toml', 'shell', '导出', '配色', '终端'],
   },
   {
+    id: 'action-export-wezterm',
+    format: 'wezterm',
+    icon: 'terminal',
+    badge: 'TOML',
+    titleEn: 'Export Colors: WezTerm Terminal',
+    titleZh: '导出配色：WezTerm 终端',
+    subEn: 'WezTerm TOML color scheme for ~/.config/wezterm/colors/',
+    subZh: 'WezTerm TOML 终端配色（放入 ~/.config/wezterm/colors/）',
+    keywords: ['export', 'colors', 'color', 'native', 'theme', 'wezterm', 'terminal', 'ansi', 'toml', 'shell', '导出', '配色', '终端'],
+  },
+  {
+    id: 'action-export-kitty',
+    format: 'kitty',
+    icon: 'terminal',
+    badge: 'CONF',
+    titleEn: 'Export Colors: Kitty Terminal',
+    titleZh: '导出配色：Kitty 终端',
+    subEn: 'Kitty .conf terminal & tab theme for ~/.config/kitty/themes/',
+    subZh: 'Kitty .conf 终端与标签配色（放入 ~/.config/kitty/themes/）',
+    keywords: ['export', 'colors', 'color', 'native', 'theme', 'kitty', 'terminal', 'ansi', 'conf', 'shell', '导出', '配色', '终端'],
+  },
+  {
+    id: 'action-export-warp',
+    format: 'warp',
+    icon: 'terminal',
+    badge: 'YAML',
+    titleEn: 'Export Colors: Warp Terminal',
+    titleZh: '导出配色：Warp 终端',
+    subEn: 'Warp YAML terminal theme for ~/.warp/themes/',
+    subZh: 'Warp YAML 终端配色（放入 ~/.warp/themes/）',
+    keywords: ['export', 'colors', 'color', 'native', 'theme', 'warp', 'terminal', 'ansi', 'yaml', 'yml', 'shell', '导出', '配色', '终端'],
+  },
+  {
     id: 'action-export-base16',
     format: 'base16',
     icon: 'code',
@@ -205,13 +238,13 @@ export const NATIVE_EXPORT_SHORTCUTS = Object.freeze([
     titleZh: '导出配色：Base16 YAML',
     subEn: 'Universal Base16 YAML scheme (base00–base0F) for tinted-theming & editors',
     subZh: '通用 Base16 YAML 色板（base00–base0F，兼容 tinted-theming 与多款编辑器）',
-    keywords: ['export', 'colors', 'color', 'native', 'theme', 'base16-yaml', 'base16 yaml', 'yaml', 'yml', 'scheme', 'tinted', 'tinted-theming', 'neovim', 'helix', 'wezterm', '导出', '配色', '通用'],
+    keywords: ['export', 'colors', 'color', 'native', 'theme', 'base16-yaml', 'base16 yaml', 'yaml', 'yml', 'scheme', 'tinted', 'tinted-theming', 'neovim', 'helix', 'tmux', '导出', '配色', '通用'],
   },
 ]);
 
 /**
  * Build Command Palette quick actions that jump straight to each of the
- * 9 native ecosystem export formats inside Studio's Export Colors dialog.
+ * 12 native ecosystem export formats inside Studio's Export Colors dialog.
  */
 export function buildNativeExportPaletteItems({ lang = 'en', onSelect } = {}) {
   const zh = lang === 'zh';
@@ -282,20 +315,21 @@ export const IMPORT_IDE_PALETTE_SHORTCUTS = Object.freeze([
     icon: 'upload',
     badgeEn: 'Import',
     badgeZh: '导入',
-    titleEn: 'Import VS Code / Zed / Base16 / CSS theme',
-    titleZh: '导入编辑器主题 (VS Code / Zed / Base16 / CSS)',
-    subEn: 'Drop or paste VS Code, Cursor, Zed, Base16 YAML, or Tailwind @theme for 1-click WCAG conversion',
-    subZh: '拖入或粘贴 VS Code、Cursor、Zed、Base16 YAML 或 Tailwind @theme，一键转换为 WCAG 合规主题',
+    titleEn: 'Import IDE / Terminal theme (7 formats)',
+    titleZh: '导入编辑器 / 终端主题 (7 种格式)',
+    subEn: 'Drop or paste VS Code, Zed, Base16, CSS / Tailwind, Ghostty, Kitty, or Alacritty for 1-click WCAG conversion',
+    subZh: '拖入或粘贴 VS Code、Zed、Base16、CSS / Tailwind、Ghostty、Kitty 或 Alacritty 主题，一键转换为 WCAG 合规主题',
     keywords: [
-      'import', 'ide', 'editor', 'theme', 'vscode', 'vs code', 'cursor', 'zed',
-      'base16', 'base24', 'yml', 'jsonc', 'css', 'css-vars', 'tailwind', '@theme', 'paste', 'drop',
-      '导入', '编辑器', '主题', '导入主题', '导入编辑器', '导入编辑器主题', '粘贴', '拖放',
+      'import', 'ide', 'editor', 'terminal', 'shell', 'theme', 'vscode', 'vs code', 'cursor', 'zed',
+      'base16', 'base24', 'yml', 'jsonc', 'css', 'css-vars', 'tailwind', '@theme',
+      'ghostty', 'kitty', 'alacritty', 'toml', 'conf', 'paste', 'drop',
+      '导入', '编辑器', '终端', '主题', '导入主题', '导入编辑器', '导入编辑器主题', '导入终端', '粘贴', '拖放',
     ],
   },
 ]);
 
 /**
- * Build Command Palette quick action that launches Studio's IDE Theme Importer modal.
+ * Build Command Palette quick action that launches Studio's IDE / Terminal Theme Importer modal.
  */
 export function buildImportIdePaletteItems({ lang = 'en', onOpen } = {}) {
   const zh = lang === 'zh';

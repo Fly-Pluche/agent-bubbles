@@ -74,7 +74,7 @@
         <button type="button" id="open-mixer" aria-haspopup="dialog" data-i18n="mixAndDiff">Mix &amp; Diff</button>
         <button type="button" id="surprise-remix" data-i18n="surpriseMe">Surprise me</button>
         <button type="button" id="import" data-i18n="importRecipe">Import recipe</button><input type="file" id="recipe-file" accept=".json,application/json" hidden>
-        <button type="button" id="open-import-ide" aria-haspopup="dialog" data-i18n="importIde">Import IDE Theme</button>
+        <button type="button" id="open-import-ide" aria-haspopup="dialog" data-i18n="importIde">Import IDE / Terminal</button>
         <button type="button" data-export data-i18n="exportRecipe">Export recipe</button>
         <button type="button" id="export-colors" aria-haspopup="dialog" data-i18n="exportColors">Export colors</button>
         <button type="button" id="reset" data-i18n="reset" title="Restore the selected preset">Reset</button>
@@ -84,7 +84,7 @@
         <div class="section-title color-dialog-head">
           <div class="color-title-group">
             <h2 id="color-title" data-i18n="exportColors">Export colors</h2>
-            <span class="color-wcag-badge" data-i18n="colorWcagBadge">WCAG AA · 9 formats</span>
+            <span class="color-wcag-badge" data-i18n="colorWcagBadge">WCAG AA · 12 formats</span>
           </div>
           <form method="dialog"><button type="submit" id="color-close" data-i18n="closeDialog">Close</button></form>
         </div>
@@ -122,6 +122,18 @@
             <span class="color-tab-name" data-i18n="colorFmtAlacritty">Alacritty</span>
             <small class="color-tab-sub" data-i18n="colorFmtAlacrittySub">Terminal · TOML</small>
           </button>
+          <button type="button" role="tab" id="color-tab-wezterm" aria-selected="false" aria-controls="color-panel" tabindex="-1" data-color-format="wezterm">
+            <span class="color-tab-name" data-i18n="colorFmtWezterm">WezTerm</span>
+            <small class="color-tab-sub" data-i18n="colorFmtWeztermSub">Terminal · TOML</small>
+          </button>
+          <button type="button" role="tab" id="color-tab-kitty" aria-selected="false" aria-controls="color-panel" tabindex="-1" data-color-format="kitty">
+            <span class="color-tab-name" data-i18n="colorFmtKitty">Kitty</span>
+            <small class="color-tab-sub" data-i18n="colorFmtKittySub">Terminal · CONF</small>
+          </button>
+          <button type="button" role="tab" id="color-tab-warp" aria-selected="false" aria-controls="color-panel" tabindex="-1" data-color-format="warp">
+            <span class="color-tab-name" data-i18n="colorFmtWarp">Warp</span>
+            <small class="color-tab-sub" data-i18n="colorFmtWarpSub">Terminal · YAML</small>
+          </button>
           <button type="button" role="tab" id="color-tab-base16" aria-selected="false" aria-controls="color-panel" tabindex="-1" data-color-format="base16">
             <span class="color-tab-name" data-i18n="colorFmtBase16">Base16 YAML</span>
             <small class="color-tab-sub" data-i18n="colorFmtBase16Sub">Tinted · YAML</small>
@@ -137,6 +149,9 @@
             <option value="opencode">OpenCode</option>
             <option value="ghostty">Ghostty</option>
             <option value="alacritty">Alacritty</option>
+            <option value="wezterm">WezTerm</option>
+            <option value="kitty">Kitty</option>
+            <option value="warp">Warp</option>
             <option value="base16">Base16 YAML</option>
           </select></label>
           <label><span data-i18n="colorMode">Appearance</span><select id="color-mode" tabindex="-1">

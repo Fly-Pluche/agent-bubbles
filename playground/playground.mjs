@@ -1435,6 +1435,9 @@ const COLOR_FORMATS = Object.freeze({
   opencode: { hintKey: 'opencodeHint', badge: 'JSON', rows: 9 },
   ghostty: { hintKey: 'ghosttyHint', badge: 'CONF', rows: 9 },
   alacritty: { hintKey: 'alacrittyHint', badge: 'TOML', rows: 9 },
+  wezterm: { hintKey: 'weztermHint', badge: 'TOML', rows: 9 },
+  kitty: { hintKey: 'kittyHint', badge: 'CONF', rows: 9 },
+  warp: { hintKey: 'warpHint', badge: 'YAML', rows: 9 },
   base16: { hintKey: 'base16Hint', badge: 'YAML', rows: 9 },
 });
 const COLOR_SWATCH_KEYS = Object.freeze(['paper', 'ink', 'accent', 'added', 'removed', 'warning', 'info', 'skill']);

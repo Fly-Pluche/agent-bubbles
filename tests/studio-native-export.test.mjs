@@ -17,7 +17,20 @@ import {
 } from '../playground/command-palette.mjs';
 import { openTestPage, browserRequired } from './chromium.mjs';
 
-const ALL_FORMATS = ['vscode', 'zed', 'tailwind', 'css-vars', 'codex', 'opencode', 'ghostty', 'alacritty', 'base16'];
+const ALL_FORMATS = [
+  'vscode',
+  'zed',
+  'tailwind',
+  'css-vars',
+  'codex',
+  'opencode',
+  'ghostty',
+  'alacritty',
+  'wezterm',
+  'kitty',
+  'warp',
+  'base16',
+];
 const EXPECTED_BADGES = Object.freeze({
   vscode: 'JSON',
   zed: 'JSON',
@@ -27,6 +40,9 @@ const EXPECTED_BADGES = Object.freeze({
   opencode: 'JSON',
   ghostty: 'CONF',
   alacritty: 'TOML',
+  wezterm: 'TOML',
+  kitty: 'CONF',
+  warp: 'YAML',
   base16: 'YAML',
 });
 
@@ -35,6 +51,7 @@ const MIME = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
@@ -122,6 +139,34 @@ function assertValidFormatOutput(format, mode, text) {
     assert.match(text, /^foreground = "#[0-9a-f]{6}"$/m);
     assert.match(text, /^cursor = "#[0-9a-f]{6}"$/m);
     assert.match(text, /^magenta = "#[0-9a-f]{6}"$/m);
+  } else if (format === 'wezterm') {
+    assert.match(text, new RegExp(`^# Agent Bubbles .*\\(${mode}\\) · WezTerm Color Scheme`));
+    assert.ok(text.includes('[colors]'));
+    assert.ok(text.includes('[metadata]'));
+    assert.match(text, /^foreground = "#[0-9a-f]{6}"$/m);
+    assert.match(text, /^background = "#[0-9a-f]{6}"$/m);
+    assert.match(text, /^cursor_bg = "#[0-9a-f]{6}"$/m);
+    assert.match(text, /^selection_bg = "#[0-9a-f]{6}"$/m);
+    assert.ok(text.includes('ansi = ['));
+    assert.ok(text.includes('brights = ['));
+  } else if (format === 'kitty') {
+    assert.match(text, new RegExp(`^# Agent Bubbles .*\\(${mode}\\) · Kitty Theme`));
+    for (const key of ['foreground', 'background', 'selection_foreground', 'selection_background', 'cursor', 'cursor_text_color', 'active_tab_background']) {
+      assert.match(text, new RegExp(`^${key} #[0-9a-f]{6}$`, 'm'), `kitty missing ${key}`);
+    }
+    for (let i = 0; i < 16; i++) {
+      assert.match(text, new RegExp(`^color${i} #[0-9a-f]{6}$`, 'm'), `kitty missing color${i}`);
+    }
+  } else if (format === 'warp') {
+    assert.match(text, new RegExp(`^# Agent Bubbles .*\\(${mode}\\) · Warp Theme`));
+    assert.match(text, /^name: "Agent Bubbles — .+"$/m);
+    assert.match(text, /^accent: "#[0-9a-f]{6}"$/m);
+    assert.match(text, /^background: "#[0-9a-f]{6}"$/m);
+    assert.match(text, /^foreground: "#[0-9a-f]{6}"$/m);
+    assert.match(text, new RegExp(`^details: ${mode === 'dark' ? 'darker' : 'lighter'}$`, 'm'));
+    assert.ok(text.includes('terminal_colors:'));
+    assert.ok(text.includes('  normal:'));
+    assert.ok(text.includes('  bright:'));
   } else if (format === 'base16') {
     assert.match(text, /^system: "base16"$/m);
     assert.match(text, new RegExp(`^variant: "${mode}"$`, 'm'));
@@ -134,7 +179,7 @@ function assertValidFormatOutput(format, mode, text) {
   }
 }
 
-test('types/index.d.ts, exportNativeTheme.formats, and command-palette shortcuts cover all 9 native export formats cleanly and remain browser-safe', async () => {
+test('types/index.d.ts, exportNativeTheme.formats, and command-palette shortcuts cover all 12 native export formats cleanly and remain browser-safe', async () => {
   const dts = await readFile(resolve('types/index.d.ts'), 'utf8');
   assert.doesNotThrow(() => stripTypeScriptTypes(dts));
   assert.match(
@@ -145,15 +190,15 @@ test('types/index.d.ts, exportNativeTheme.formats, and command-palette shortcuts
   assert.match(dts, /export\s+interface\s+NativeThemeExport\s*\{[\s\S]*?format:\s*NativeThemeTarget;[\s\S]*?mime:\s*string;/);
   assert.match(dts, /readonly\s+formats:\s*readonly\s+NativeThemeTarget\[\];/);
 
-  assert.equal(exportNativeTheme.formats.length, 9);
+  assert.equal(exportNativeTheme.formats.length, 12);
   assert.deepEqual([...exportNativeTheme.formats].sort(), [...ALL_FORMATS].sort());
 
-  // Command palette exports all 9 formats in both EN and ZH without clashing with Import IDE
+  // Command palette exports all 12 formats in both EN and ZH without clashing with Import IDE / Terminal
   assert.deepEqual(NATIVE_EXPORT_SHORTCUTS.map(s => s.format), ALL_FORMATS);
   for (const lang of ['en', 'zh']) {
     const selected = [];
     const items = buildNativeExportPaletteItems({ lang, onSelect: fmt => selected.push(fmt) });
-    assert.equal(items.length, 9);
+    assert.equal(items.length, 12);
     for (const item of items) {
       assert.equal(item.group, 'actions');
       assert.equal(item.keepFocusAfter, true);
@@ -166,7 +211,7 @@ test('types/index.d.ts, exportNativeTheme.formats, and command-palette shortcuts
       ...buildImportIdePaletteItems({ lang, onOpen: () => {} }),
     ];
 
-    // Search discovery checks across all 9 formats + Import IDE isolation
+    // Search discovery checks across all 12 formats + Import IDE / Terminal isolation
     assert.equal(filterPaletteItems(combined, 'vscode')[0].item.id, 'action-export-vscode');
     assert.equal(filterPaletteItems(combined, 'cursor')[0].item.id, 'action-export-vscode');
     assert.equal(filterPaletteItems(combined, 'windsurf')[0].item.id, 'action-export-vscode');
@@ -177,14 +222,26 @@ test('types/index.d.ts, exportNativeTheme.formats, and command-palette shortcuts
     assert.equal(filterPaletteItems(combined, 'opencode')[0].item.id, 'action-export-opencode');
     assert.equal(filterPaletteItems(combined, 'ghostty')[0].item.id, 'action-export-ghostty');
     assert.equal(filterPaletteItems(combined, 'alacritty')[0].item.id, 'action-export-alacritty');
+    assert.equal(filterPaletteItems(combined, 'wezterm')[0].item.id, 'action-export-wezterm');
+    assert.equal(filterPaletteItems(combined, 'kitty')[0].item.id, 'action-export-kitty');
+    assert.equal(filterPaletteItems(combined, 'warp')[0].item.id, 'action-export-warp');
     assert.equal(filterPaletteItems(combined, 'toml')[0].item.id, 'action-export-alacritty');
     assert.equal(filterPaletteItems(combined, 'base16 yaml')[0].item.id, 'action-export-base16');
     assert.equal(filterPaletteItems(combined, 'base16-yaml')[0].item.id, 'action-export-base16');
     assert.equal(filterPaletteItems(combined, 'export base16')[0].item.id, 'action-export-base16');
     assert.equal(filterPaletteItems(combined, 'tinted')[0].item.id, 'action-export-base16');
-    // Plain "base16" & "import ide" keep Import IDE ranked #1 (zero regression)
+    // Terminal search surfaces all 5 terminal exports + terminal importer
+    const terminalHits = filterPaletteItems(combined, 'terminal').map(r => r.item.id);
+    for (const expectedId of ['action-export-ghostty', 'action-export-alacritty', 'action-export-wezterm', 'action-export-kitty', 'action-export-warp', 'action-import-ide']) {
+      assert.ok(terminalHits.includes(expectedId), `Expected "terminal" query (${lang}) to include ${expectedId}`);
+    }
+    // Plain "base16", "import ide", and "import <terminal>" keep Import IDE / Terminal ranked #1
     assert.equal(filterPaletteItems(combined, 'base16')[0].item.id, 'action-import-ide');
     assert.equal(filterPaletteItems(combined, 'import ide')[0].item.id, 'action-import-ide');
+    assert.equal(filterPaletteItems(combined, 'import ghostty')[0].item.id, 'action-import-ide');
+    assert.equal(filterPaletteItems(combined, 'import kitty')[0].item.id, 'action-import-ide');
+    assert.equal(filterPaletteItems(combined, 'import alacritty')[0].item.id, 'action-import-ide');
+    assert.equal(filterPaletteItems(combined, 'import terminal')[0].item.id, 'action-import-ide');
   }
 
   // Zero node:* imports and zero innerHTML assignments in owned browser modules
@@ -195,7 +252,7 @@ test('types/index.d.ts, exportNativeTheme.formats, and command-palette shortcuts
   }
 });
 
-test('Studio Export Colors dialog supports all 9 formats, dark/light live updates, Copy + Download, and ⌘K launch', browserRequired, async t => {
+test('Studio Export Colors dialog supports all 12 formats, dark/light live updates, Copy + Download, and ⌘K launch', browserRequired, async t => {
   const baseUrl = await startLocalStudio(t);
   const page = await openTestPage(t, baseUrl + '/', { monitor: true });
   await page.waitFor('document.querySelectorAll("#featured-strip .swatch").length === ' + THEME_PAGES.length + ' && document.querySelector("#command").textContent');
@@ -217,12 +274,12 @@ test('Studio Export Colors dialog supports all 9 formats, dark/light live update
     return parsed;
   })()`);
 
-  // 1. Open Export Colors dialog and inspect initial 9-tab ARIA state + WCAG 9-format badge
+  // 1. Open Export Colors dialog and inspect initial 12-tab ARIA state + WCAG 12-format badge
   await page.evaluate('document.getElementById("export-colors").click()');
   await page.waitFor('document.getElementById("color-dialog").open');
 
   const wcagBadgeEn = await page.evaluate('document.querySelector("#color-dialog .color-wcag-badge").textContent');
-  assert.match(wcagBadgeEn, /9 formats/);
+  assert.match(wcagBadgeEn, /12 formats/);
 
   const tabMeta = await page.evaluate(`(() => {
     const tabs = [...document.querySelectorAll('#color-format-tabs [role="tab"]')];
@@ -235,7 +292,7 @@ test('Studio Export Colors dialog supports all 9 formats, dark/light live update
     }));
   })()`);
   assert.deepEqual(tabMeta.map(t => t.format), ALL_FORMATS);
-  assert.equal(tabMeta.length, 9);
+  assert.equal(tabMeta.length, 12);
   assert.equal(tabMeta[0].selected, 'true');
   assert.equal(tabMeta[0].tabIndex, 0);
   for (const tab of tabMeta.slice(1)) {
@@ -244,13 +301,13 @@ test('Studio Export Colors dialog supports all 9 formats, dark/light live update
     assert.equal(tab.controls, 'color-panel');
   }
 
-  // 2. Test full keyboard navigation across all 9 format tabs (ArrowRight walk + wrap, End, ArrowLeft, ArrowUp, ArrowDown, Home)
+  // 2. Test full keyboard navigation across all 12 format tabs (ArrowRight walk + wrap, End, ArrowLeft, ArrowUp, ArrowDown, Home)
   const keyboardNav = await page.evaluate(`(() => {
     const list = document.getElementById('color-format-tabs');
     const first = document.getElementById('color-tab-vscode');
     first.focus();
     const walkRight = [document.activeElement.dataset.colorFormat];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 12; i++) {
       list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
       walkRight.push(document.activeElement.dataset.colorFormat);
     }
@@ -269,13 +326,13 @@ test('Studio Export Colors dialog supports all 9 formats, dark/light live update
   assert.deepEqual(keyboardNav, {
     walkRight: [...ALL_FORMATS, 'vscode'],
     afterEnd: 'base16',
-    afterLeft: 'alacritty',
-    afterUp: 'ghostty',
-    afterDown: 'alacritty',
+    afterLeft: 'warp',
+    afterUp: 'kitty',
+    afterDown: 'warp',
     afterHome: 'vscode',
   });
 
-  // 3. Switch across all 9 formats × dark/light modes and verify exact output, filename, badge, hint, swatches, and sample preview
+  // 3. Switch across all 12 formats × dark/light modes and verify exact output, filename, badge, hint, swatches, and sample preview
   const seenHintsEn = new Set();
   const hintsByFormatEn = {};
   for (const format of ALL_FORMATS) {
@@ -315,13 +372,16 @@ test('Studio Export Colors dialog supports all 9 formats, dark/light live update
     seenHintsEn.add(byMode.dark.hint);
     hintsByFormatEn[format] = byMode.dark.hint;
   }
-  assert.equal(seenHintsEn.size, 9, 'Each of the 9 formats must show a distinct 1-line usage hint');
+  assert.equal(seenHintsEn.size, 12, 'Each of the 12 formats must show a distinct usage hint');
   assert.ok(hintsByFormatEn.ghostty.includes('~/.config/ghostty/themes/'));
   assert.ok(hintsByFormatEn.alacritty.includes('~/.config/alacritty/themes/'));
+  assert.ok(hintsByFormatEn.wezterm.includes('~/.config/wezterm/colors/<slug>.toml'));
+  assert.ok(hintsByFormatEn.kitty.includes('~/.config/kitty/themes/<slug>.conf'));
+  assert.ok(hintsByFormatEn.warp.includes('~/.warp/themes/<slug>.yaml'));
   assert.ok(hintsByFormatEn.base16.includes('Base16 YAML'));
 
-  // 4. Verify Copy + Download (with exact result.filename & MIME type across core + all 3 new formats)
-  const downloadTargets = ['vscode', 'tailwind', 'codex', 'ghostty', 'alacritty', 'base16'];
+  // 4. Verify Copy + Download (with exact result.filename & MIME type across core + all terminal/universal formats)
+  const downloadTargets = ['vscode', 'tailwind', 'codex', 'ghostty', 'alacritty', 'wezterm', 'kitty', 'warp', 'base16'];
   const copyDownload = await page.evaluate(`(async () => {
     const copies = [];
     Object.defineProperty(navigator, 'clipboard', {
@@ -371,6 +431,9 @@ test('Studio Export Colors dialog supports all 9 formats, dark/light live update
     assert.match(dl.copyNotice, /copied/i);
     assert.ok(dl.dlNotice.includes(expected.filename));
   }
+  assert.ok(copyDownload.downloads.find(d => d.fmt === 'wezterm').download.endsWith('.wezterm.toml'));
+  assert.ok(copyDownload.downloads.find(d => d.fmt === 'kitty').download.endsWith('.kitty.conf'));
+  assert.ok(copyDownload.downloads.find(d => d.fmt === 'warp').download.endsWith('.warp.yaml'));
 
   // Close dialog and verify ZH localization works inside Export Colors
   await page.evaluate(`(() => {
@@ -378,9 +441,9 @@ test('Studio Export Colors dialog supports all 9 formats, dark/light live update
     document.querySelector('[name=lang][value=zh]').click();
   })()`);
   const wcagBadgeZh = await page.evaluate('document.querySelector("#color-dialog .color-wcag-badge").textContent');
-  assert.match(wcagBadgeZh, /9 种格式/);
+  assert.match(wcagBadgeZh, /12 种格式/);
 
-  // 5. Verify ⌘K Command Palette launches Export Colors directly to each of the 9 formats
+  // 5. Verify ⌘K Command Palette launches Export Colors directly to each of the 12 formats
   const cmdkQueries = [
     ['vscode', 'vscode'],
     ['zed', 'zed'],
@@ -390,6 +453,9 @@ test('Studio Export Colors dialog supports all 9 formats, dark/light live update
     ['opencode', 'opencode'],
     ['ghostty', 'ghostty'],
     ['alacritty', 'alacritty'],
+    ['wezterm', 'wezterm'],
+    ['kitty', 'kitty'],
+    ['warp', 'warp'],
     ['base16 yaml', 'base16'],
   ];
   for (const [query, expectedFormat] of cmdkQueries) {
@@ -415,6 +481,9 @@ test('Studio Export Colors dialog supports all 9 formats, dark/light live update
     assert.ok(/[\u4e00-\u9fff]/.test(launched.hint), `Expected ZH hint for ${expectedFormat}, got: ${launched.hint}`);
     if (expectedFormat === 'ghostty') assert.ok(launched.hint.includes('~/.config/ghostty/themes/'));
     if (expectedFormat === 'alacritty') assert.ok(launched.hint.includes('~/.config/alacritty/themes/'));
+    if (expectedFormat === 'wezterm') assert.ok(launched.hint.includes('~/.config/wezterm/colors/<slug>.toml'));
+    if (expectedFormat === 'kitty') assert.ok(launched.hint.includes('~/.config/kitty/themes/<slug>.conf'));
+    if (expectedFormat === 'warp') assert.ok(launched.hint.includes('~/.warp/themes/<slug>.yaml'));
     if (expectedFormat === 'base16') assert.ok(launched.hint.includes('Base16 YAML'));
     const mode = await page.evaluate('document.getElementById("color-mode").value');
     const expected = exportNativeTheme(expectedRecipe, { target: expectedFormat, mode });
@@ -426,7 +495,7 @@ test('Studio Export Colors dialog supports all 9 formats, dark/light live update
   assert.deepEqual(page.errors, []);
 });
 
-test('Online Studio build:studio passes strict CSP and Export Colors dialog has zero horizontal overflow across 320/390/1280/1440 in dark & light', browserRequired, async t => {
+test('Online Studio build:studio passes strict CSP and 12-format Export Colors dialog has zero horizontal overflow across 320/390/1280/1440 in EN/ZH dark & light', browserRequired, async t => {
   const out = await tempDir(t, 'ab-native-online-');
   const { files } = await buildStudio({ out, shareBase: '' });
   assert.ok(files.includes('src/core/native-theme.mjs'));
@@ -437,7 +506,7 @@ test('Online Studio build:studio passes strict CSP and Export Colors dialog has 
   const host = await openTestPage(t, url, { monitor: true });
   await host.waitFor('document.querySelector("#export-colors") && document.querySelector("#ab-cmdk-dialog")');
 
-  // Verify Online Studio Export Colors works under strict CSP across all 9 formats
+  // Verify Online Studio Export Colors works under strict CSP across all 12 formats
   await host.evaluate('document.getElementById("export-colors").click()');
   await host.waitFor('document.getElementById("color-dialog").open');
   const onlineFormats = await host.evaluate(`(() => {
@@ -460,76 +529,94 @@ test('Online Studio build:studio passes strict CSP and Export Colors dialog has 
   }
   assert.ok(onlineFormats.ghostty.filename.endsWith('.ghostty'));
   assert.ok(onlineFormats.alacritty.filename.endsWith('.alacritty.toml'));
+  assert.ok(onlineFormats.wezterm.filename.endsWith('.wezterm.toml'));
+  assert.ok(onlineFormats.kitty.filename.endsWith('.kitty.conf'));
+  assert.ok(onlineFormats.warp.filename.endsWith('.warp.yaml'));
   assert.ok(onlineFormats.base16.filename.endsWith('.base16.yaml'));
 
-  // Responsive viewport matrix: 320, 390, 1280, 1440 × dark/light with 9-format Export Colors dialog open
+  // Responsive viewport matrix: 320, 390, 1280, 1440 × EN/ZH × dark/light with 12-format Export Colors dialog open
   const studioPath = new URL(url).pathname;
   const matrix = [];
   for (const width of [320, 390, 1280, 1440]) {
     for (const mode of ['dark', 'light']) {
-      const row = await host.evaluate(`(async () => {
-        const frame = document.createElement('iframe');
-        frame.style.cssText = 'position:fixed;left:0;top:0;height:860px;border:0;width:${width}px';
-        frame.src = ${JSON.stringify(studioPath)};
-        document.body.append(frame);
-        await new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
-        const doc = frame.contentDocument;
-        for (let i = 0; i < 200 && !doc.getElementById('ab-cmdk-dialog'); i++) {
-          await new Promise(r => setTimeout(r, 25));
-        }
-        doc.querySelector('[name=mode][value=${mode}]').click();
-        doc.getElementById('export-colors').click();
-        for (let i = 0; i < 120 && !doc.getElementById('color-dialog').open; i++) {
-          await new Promise(r => setTimeout(r, 25));
-        }
-        const dlg = doc.getElementById('color-dialog');
-        const open = dlg.open;
-        const rect = dlg.getBoundingClientRect();
-        const pageOverflow = doc.documentElement.scrollWidth - doc.documentElement.clientWidth;
-        const dialogOverflow = dlg.scrollWidth - dlg.clientWidth;
-        const tabs = [...doc.querySelectorAll('#color-format-tabs [role="tab"]')];
-        const rowBuckets = [];
-        for (const t of tabs) {
-          const top = Math.round(t.getBoundingClientRect().top);
-          const bucket = rowBuckets.find(b => Math.abs(b.top - top) <= 3);
-          if (bucket) bucket.count++;
-          else rowBuckets.push({ top, count: 1 });
-        }
-        // Check Codex single-line payload + all 3 new terminal/universal tabs don't cause horizontal overflow
-        const tabOverflows = {};
-        for (const fmt of ['codex', 'ghostty', 'alacritty', 'base16']) {
-          doc.getElementById('color-tab-' + fmt).click();
-          tabOverflows[fmt] = dlg.scrollWidth - dlg.clientWidth;
-        }
-        frame.remove();
-        return {
-          width: ${width},
-          mode: ${JSON.stringify(mode)},
-          open,
-          pageOverflow,
-          dialogOverflow,
-          tabOverflows,
-          tabsVisible: tabs.length,
-          rowCounts: rowBuckets.map(b => b.count),
-          fitsViewport: rect.width > 0 && rect.width <= ${width} && rect.left >= -1 && rect.right <= ${width} + 1,
-        };
-      })()`);
-      matrix.push(row);
+      for (const lang of ['en', 'zh']) {
+        const row = await host.evaluate(`(async () => {
+          const frame = document.createElement('iframe');
+          frame.style.cssText = 'position:fixed;left:0;top:0;height:860px;border:0;width:${width}px';
+          frame.src = ${JSON.stringify(studioPath)};
+          document.body.append(frame);
+          await new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+          const doc = frame.contentDocument;
+          for (let i = 0; i < 200 && !doc.getElementById('ab-cmdk-dialog'); i++) {
+            await new Promise(r => setTimeout(r, 25));
+          }
+          doc.querySelector('[name=lang][value=${lang}]').click();
+          doc.querySelector('[name=mode][value=${mode}]').click();
+          doc.getElementById('export-colors').click();
+          for (let i = 0; i < 120 && !doc.getElementById('color-dialog').open; i++) {
+            await new Promise(r => setTimeout(r, 25));
+          }
+          const dlg = doc.getElementById('color-dialog');
+          const tablist = doc.getElementById('color-format-tabs');
+          const open = dlg.open;
+          const rect = dlg.getBoundingClientRect();
+          const tablistRect = tablist.getBoundingClientRect();
+          const pageOverflow = doc.documentElement.scrollWidth - doc.documentElement.clientWidth;
+          const dialogOverflow = dlg.scrollWidth - dlg.clientWidth;
+          const tabs = [...doc.querySelectorAll('#color-format-tabs [role="tab"]')];
+          const rowBuckets = [];
+          let anyTabClipped = false;
+          for (const t of tabs) {
+            const tr = t.getBoundingClientRect();
+            if (tr.left < tablistRect.left - 1 || tr.right > tablistRect.right + 1 || tr.width <= 0) {
+              anyTabClipped = true;
+            }
+            const top = Math.round(tr.top);
+            const bucket = rowBuckets.find(b => Math.abs(b.top - top) <= 3);
+            if (bucket) bucket.count++;
+            else rowBuckets.push({ top, count: 1 });
+          }
+          // Check Codex single-line payload + terminal/universal tabs don't cause horizontal overflow
+          const tabOverflows = {};
+          for (const fmt of ['codex', 'ghostty', 'alacritty', 'wezterm', 'kitty', 'warp', 'base16']) {
+            doc.getElementById('color-tab-' + fmt).click();
+            tabOverflows[fmt] = dlg.scrollWidth - dlg.clientWidth;
+          }
+          frame.remove();
+          return {
+            width: ${width},
+            mode: ${JSON.stringify(mode)},
+            lang: ${JSON.stringify(lang)},
+            open,
+            pageOverflow,
+            dialogOverflow,
+            tabOverflows,
+            tabsVisible: tabs.length,
+            anyTabClipped,
+            rowCounts: rowBuckets.map(b => b.count),
+            fitsViewport: rect.width > 0 && rect.width <= ${width} && rect.left >= -1 && rect.right <= ${width} + 1,
+          };
+        })()`);
+        matrix.push(row);
+      }
     }
   }
 
   for (const row of matrix) {
-    assert.equal(row.open, true, `Export Colors dialog did not open at ${row.width}px ${row.mode}`);
-    assert.equal(row.tabsVisible, 9);
+    assert.equal(row.open, true, `Export Colors dialog did not open at ${row.width}px ${row.lang} ${row.mode}`);
+    assert.equal(row.tabsVisible, 12);
+    assert.equal(row.anyTabClipped, false, `Clipped tab at ${row.width}px ${row.lang} ${row.mode}`);
     if (row.width >= 1280) {
-      assert.deepEqual(row.rowCounts, [3, 3, 3], `Expected crisp 3x3 grid at ${row.width}px ${row.mode}, got ${JSON.stringify(row.rowCounts)}`);
+      assert.deepEqual(row.rowCounts, [4, 4, 4], `Expected crisp 4x3 grid at ${row.width}px ${row.lang} ${row.mode}, got ${JSON.stringify(row.rowCounts)}`);
+    } else if (row.width <= 390) {
+      assert.deepEqual(row.rowCounts, [2, 2, 2, 2, 2, 2], `Expected crisp 2x6 grid at ${row.width}px ${row.lang} ${row.mode}, got ${JSON.stringify(row.rowCounts)}`);
     }
-    assert.ok(row.pageOverflow <= 1, `Page horizontal overflow at ${row.width}px ${row.mode}: +${row.pageOverflow}px`);
-    assert.ok(row.dialogOverflow <= 1, `Dialog horizontal overflow at ${row.width}px ${row.mode}: +${row.dialogOverflow}px`);
+    assert.ok(row.pageOverflow <= 1, `Page horizontal overflow at ${row.width}px ${row.lang} ${row.mode}: +${row.pageOverflow}px`);
+    assert.ok(row.dialogOverflow <= 1, `Dialog horizontal overflow at ${row.width}px ${row.lang} ${row.mode}: +${row.dialogOverflow}px`);
     for (const [fmt, ov] of Object.entries(row.tabOverflows)) {
-      assert.ok(ov <= 1, `${fmt} tab horizontal overflow at ${row.width}px ${row.mode}: +${ov}px`);
+      assert.ok(ov <= 1, `${fmt} tab horizontal overflow at ${row.width}px ${row.lang} ${row.mode}: +${ov}px`);
     }
-    assert.equal(row.fitsViewport, true, `Export Colors dialog exceeded viewport at ${row.width}px ${row.mode}`);
+    assert.equal(row.fitsViewport, true, `Export Colors dialog exceeded viewport at ${row.width}px ${row.lang} ${row.mode}`);
   }
 
   assert.deepEqual([...host.errors, ...httpErrors], []);

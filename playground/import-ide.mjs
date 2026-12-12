@@ -7,8 +7,21 @@ import { parseHexColor } from '../src/core/contrast.mjs';
 import { I18N } from './i18n.mjs';
 
 export const MAX_IDE_IMPORT_BYTES = 524288; // 512 KiB
-export const IDE_ACCEPT_EXTENSIONS = Object.freeze(['.json', '.jsonc', '.yaml', '.yml', '.css']);
-const ALLOWED_EXT_RE = /\.(?:jsonc?|ya?ml|css)$/i;
+export const IDE_ACCEPT_EXTENSIONS = Object.freeze([
+  '.json',
+  '.jsonc',
+  '.yaml',
+  '.yml',
+  '.css',
+  '.toml',
+  '.conf',
+  '.txt',
+]);
+export const SUPPORTED_IMPORT_FORMATS = Object.freeze(
+  IMPORT_THEME_FORMATS.filter(fmt => fmt !== 'auto'),
+);
+const ALLOWED_EXT_RE = /\.(?:jsonc?|ya?ml|css|toml|conf|txt|ghostty)$/i;
+const SINGLE_VARIANT_FORMATS = new Set(['base16', 'ghostty', 'kitty', 'alacritty']);
 const MAX_VARIANT_PROBE = 24;
 
 export const IDE_SAMPLE_SNIPPETS = Object.freeze([
@@ -81,6 +94,85 @@ palette:
   --blur-chat: 12px;
 }`,
   }),
+  Object.freeze({
+    id: 'ghostty-conf',
+    buttonId: 'import-ide-sample-ghostty',
+    format: 'ghostty',
+    filename: 'catppuccin-mocha.ghostty',
+    labelEn: 'Sample Ghostty',
+    labelZh: '示例：Ghostty',
+    content: `# Theme: Catppuccin Mocha · Ghostty Terminal
+background = #1e1e2e
+foreground = #cdd6f4
+cursor-color = #cba6f7
+cursor-text = #1e1e2e
+selection-background = #45475a
+selection-foreground = #cdd6f4
+palette = 0=#45475a
+palette = 1=#f38ba8
+palette = 2=#a6e3a1
+palette = 3=#f9e2af
+palette = 4=#89b4fa
+palette = 5=#cba6f7
+palette = 6=#94e2d5
+palette = 7=#bac2de`,
+  }),
+  Object.freeze({
+    id: 'kitty-conf',
+    buttonId: 'import-ide-sample-kitty',
+    format: 'kitty',
+    filename: 'nord-frost.kitty.conf',
+    labelEn: 'Sample Kitty',
+    labelZh: '示例：Kitty',
+    content: `# Theme: Nord Frost · Kitty Terminal
+background #2e3440
+foreground #eceff4
+selection_background #434c5e
+selection_foreground #eceff4
+cursor #88c0d0
+cursor_text_color #2e3440
+active_tab_foreground #2e3440
+active_tab_background #88c0d0
+inactive_tab_foreground #d8dee9
+inactive_tab_background #3b4252
+color0 #3b4252
+color1 #bf616a
+color2 #a3be8c
+color4 #81a1c1
+color5 #b48ead
+color6 #88c0d0
+color7 #e5e9f0`,
+  }),
+  Object.freeze({
+    id: 'alacritty-toml',
+    buttonId: 'import-ide-sample-alacritty',
+    format: 'alacritty',
+    filename: 'dracula-orbit.alacritty.toml',
+    labelEn: 'Sample Alacritty',
+    labelZh: '示例：Alacritty',
+    content: `# Theme: Dracula Orbit · Alacritty TOML
+[colors.primary]
+background = "#282a36"
+foreground = "#f8f8f2"
+
+[colors.cursor]
+text = "#282a36"
+cursor = "#bd93f9"
+
+[colors.selection]
+text = "#f8f8f2"
+background = "#44475a"
+
+[colors.normal]
+black = "#21222c"
+red = "#ff5555"
+green = "#50fa7b"
+yellow = "#f1fa8c"
+blue = "#bd93f9"
+magenta = "#ff79c6"
+cyan = "#8be9fd"
+white = "#f8f8f2"`,
+  }),
 ]);
 
 const SWATCH_ORDER = Object.freeze([
@@ -96,38 +188,47 @@ const SWATCH_ORDER = Object.freeze([
 
 const COPY = Object.freeze({
   en: {
-    dialogTitle: 'Import IDE Theme',
-    dialogSubtitle: 'Drop or paste a VS Code, Cursor, Zed, Base16, or CSS / Tailwind v4 theme and turn it into a WCAG-verified Agent Bubbles recipe in 1 second.',
+    dialogTitle: 'Import IDE / Terminal Theme',
+    dialogSubtitle: 'Drop or paste any of 7 formats (VS Code, Zed, Base16, CSS / Tailwind, Ghostty, Kitty, Alacritty) and turn it into a WCAG-verified Agent Bubbles recipe in 1 second.',
     close: 'Close',
     dropTitle: 'Drop a theme file here or browse',
-    dropHint: '.json · .jsonc · .yaml · .yml · .css · max 512 KiB',
+    dropHint: '.json · .jsonc · .yaml · .yml · .css · .toml · .conf · .txt · max 512 KiB',
     pickFile: 'Choose file',
+    formatsBarLabel: '7 formats:',
+    formatsGroupLabel: 'Supported import formats',
+    formatChipTip: name => `Filter or force ${name} parser (click again for Auto-detect)`,
     samplesLabel: 'Try a sample:',
     clear: 'Clear',
-    pasteLabel: 'Theme source (JSON, JSONC, Base16 YAML, or CSS)',
-    pastePlaceholder: 'Paste VS Code colors / workbench.colorCustomizations, Zed theme family JSON, Base16 YAML, or CSS :root / Tailwind @theme…',
+    pasteLabel: 'Theme source (7 formats supported)',
+    pastePlaceholder: 'Paste VS Code JSONC, Zed theme JSON, Base16 YAML, CSS / Tailwind @theme, Ghostty config, Kitty .conf, or Alacritty TOML…',
     formatLabel: 'Format',
     formatAuto: 'Auto-detect',
     formatNames: {
       vscode: 'VS Code',
       zed: 'Zed',
       base16: 'Base16',
-      'css-vars': 'CSS Vars',
+      'css-vars': 'CSS / Tailwind',
+      ghostty: 'Ghostty',
+      kitty: 'Kitty',
+      alacritty: 'Alacritty',
       unknown: 'Unrecognized',
       empty: 'Waiting for input',
     },
     formatOptions: {
-      auto: 'Auto-detect',
+      auto: 'Auto-detect (7 formats)',
       vscode: 'VS Code / Cursor',
       zed: 'Zed Theme Family',
       base16: 'Base16 / Base24',
-      'css-vars': 'CSS Vars / Tailwind',
+      'css-vars': 'CSS / Tailwind v4',
+      ghostty: 'Ghostty Terminal',
+      kitty: 'Kitty Terminal',
+      alacritty: 'Alacritty TOML',
     },
     themeIndexLabel: 'Theme variant',
     themeIndexCount: n => `${n} themes`,
     previewHeading: 'Live Conversion Preview',
-    emptyTitle: 'Ready to convert your editor theme',
-    emptyDesc: 'Paste a theme above, drop a .json/.jsonc/.yaml/.css file, or click one of the 3 sample snippets.',
+    emptyTitle: 'Ready to convert your editor or terminal theme',
+    emptyDesc: 'Paste a theme above, drop a .json/.yaml/.css/.toml/.conf/.txt file, or click one of the 1-click sample buttons.',
     modeDark: '☾ Dark',
     modeLight: '☼ Light',
     wcagBadge: (grade, ratio) => `WCAG ${grade} · ${ratio}:1`,
@@ -146,50 +247,59 @@ const COPY = Object.freeze({
       border: 'Border',
     },
     warningsHeading: 'Auto-adjustments & notes',
-    sampleUser: 'Imported directly from my editor palette.',
+    sampleUser: 'Imported directly from my editor or terminal palette.',
     sampleAssistant: 'Surfaces, contrast, and accent tokens are WCAG-verified and ready to undo anytime.',
     cancel: 'Cancel',
     apply: 'Apply to Studio',
     loadedFileStatus: (name, bytes) => `Loaded ${name} (${Math.max(1, Math.round(bytes / 1024))} KiB).`,
     fileTooLarge: sizeKiB => `File is ${sizeKiB} KiB, exceeding the 512 KiB browser safety limit.`,
-    unsupportedFile: name => `Unsupported file "${name}". Drop or pick a .json, .jsonc, .yaml, .yml, or .css file.`,
+    unsupportedFile: name => `Unsupported file "${name}". Drop or pick a .json, .jsonc, .yaml, .yml, .css, .toml, .conf, or .txt file.`,
     fileReadError: 'Could not read the selected file.',
     readyStatus: (name, format, ratio) => `Ready: "${name}" (${format}) · min contrast ${ratio}:1`,
     materialMeta: (palette, shape, border) => `${palette} · ${shape} · ${border}`,
   },
   zh: {
-    dialogTitle: '导入编辑器主题',
-    dialogSubtitle: '拖入或粘贴 VS Code、Cursor、Zed、Base16 或 CSS / Tailwind v4 主题，1 秒转换为 WCAG 合规的 Agent Bubbles 配方。',
+    dialogTitle: '导入编辑器 / 终端主题',
+    dialogSubtitle: '拖入或粘贴 7 大格式（VS Code、Zed、Base16、CSS / Tailwind、Ghostty、Kitty、Alacritty），1 秒转换为 WCAG 合规的 Agent Bubbles 配方。',
     close: '关闭',
     dropTitle: '拖拽主题文件到此处，或点击选择文件',
-    dropHint: '支持 .json · .jsonc · .yaml · .yml · .css（最大 512 KiB）',
+    dropHint: '支持 .json · .jsonc · .yaml · .yml · .css · .toml · .conf · .txt（最大 512 KiB）',
     pickFile: '选择文件',
+    formatsBarLabel: '7 种格式：',
+    formatsGroupLabel: '支持的导入格式',
+    formatChipTip: name => `指定按 ${name} 格式解析（再次点击恢复自动识别）`,
     samplesLabel: '一键体验示例：',
     clear: '清空',
-    pasteLabel: '主题源码（JSON、JSONC、Base16 YAML 或 CSS）',
-    pastePlaceholder: '粘贴 VS Code 主题 / workbench.colorCustomizations、Zed Theme Family JSON、Base16 YAML 或 CSS :root / Tailwind @theme…',
+    pasteLabel: '主题源码（支持 7 种格式）',
+    pastePlaceholder: '粘贴 VS Code JSONC、Zed 主题 JSON、Base16 YAML、CSS / Tailwind @theme、Ghostty 配置、Kitty .conf 或 Alacritty TOML…',
     formatLabel: '解析格式',
     formatAuto: '自动识别',
     formatNames: {
       vscode: 'VS Code',
       zed: 'Zed',
       base16: 'Base16',
-      'css-vars': 'CSS 变量',
+      'css-vars': 'CSS / Tailwind',
+      ghostty: 'Ghostty',
+      kitty: 'Kitty',
+      alacritty: 'Alacritty',
       unknown: '未识别',
       empty: '等待输入',
     },
     formatOptions: {
-      auto: '自动识别',
+      auto: '自动识别（7 种格式）',
       vscode: 'VS Code / Cursor',
       zed: 'Zed 主题家族',
       base16: 'Base16 / Base24',
-      'css-vars': 'CSS 变量 / Tailwind',
+      'css-vars': 'CSS / Tailwind v4',
+      ghostty: 'Ghostty 终端',
+      kitty: 'Kitty 终端',
+      alacritty: 'Alacritty TOML',
     },
     themeIndexLabel: '选择子主题',
     themeIndexCount: n => `共 ${n} 套`,
     previewHeading: '实时转换预览',
-    emptyTitle: '随时将编辑器配色转换为气泡主题',
-    emptyDesc: '在上方粘贴主题源码、拖入 .json/.jsonc/.yaml/.css 文件，或直接点击 3 个内置示例。',
+    emptyTitle: '随时将编辑器或终端配色转换为气泡主题',
+    emptyDesc: '在上方粘贴主题源码、拖入 .json/.yaml/.css/.toml/.conf/.txt 文件，或直接点击一键示例。',
     modeDark: '☾ 深色',
     modeLight: '☼ 浅色',
     wcagBadge: (grade, ratio) => `WCAG ${grade} · ${ratio}:1`,
@@ -208,13 +318,13 @@ const COPY = Object.freeze({
       border: '边框',
     },
     warningsHeading: '自动对比度优化与提示',
-    sampleUser: '从我常用的编辑器配色一键导入。',
+    sampleUser: '从我常用的编辑器或终端配色一键导入。',
     sampleAssistant: '气泡材质、强调色与文字对比度已完成 WCAG 校验，应用后支持随时撤销。',
     cancel: '取消',
     apply: '应用到工作台',
     loadedFileStatus: (name, bytes) => `已载入 ${name}（${Math.max(1, Math.round(bytes / 1024))} KiB）。`,
     fileTooLarge: sizeKiB => `文件大小为 ${sizeKiB} KiB，超过 512 KiB 浏览器安全上限。`,
-    unsupportedFile: name => `不支持的文件「${name}」，请选择 .json、.jsonc、.yaml、.yml 或 .css 文件。`,
+    unsupportedFile: name => `不支持的文件「${name}」，请选择 .json、.jsonc、.yaml、.yml、.css、.toml、.conf 或 .txt 文件。`,
     fileReadError: '无法读取所选文件。',
     readyStatus: (name, format, ratio) => `已就绪：「${name}」（${format}）· 最低对比度 ${ratio}:1`,
     materialMeta: (palette, shape, border) => `${palette} · ${shape} · ${border}`,
@@ -260,7 +370,7 @@ export function isSupportedIdeFilename(filename) {
 export function inspectThemeVariants(text, format = 'auto') {
   if (typeof text !== 'string' || !text.trim()) return [];
   const effectiveFormat = format === 'auto' ? detectImportFormat(text) : format;
-  if (!effectiveFormat || effectiveFormat === 'base16') return [];
+  if (!effectiveFormat || SINGLE_VARIANT_FORMATS.has(effectiveFormat)) return [];
 
   const first = importExternalTheme(text, { format: effectiveFormat, themeIndex: 0 });
   if (!first.ok) return [];
@@ -463,7 +573,7 @@ export function openImportIdeDialog(options = {}) {
   const fileInput = el('input', undefined, 'im-sr');
   fileInput.id = 'import-ide-file';
   fileInput.type = 'file';
-  fileInput.accept = IDE_ACCEPT_EXTENSIONS.join(',');
+  fileInput.accept = [...IDE_ACCEPT_EXTENSIONS, '.ghostty'].join(',');
 
   const dropMain = el('div', undefined, 'im-drop-main');
   const dropTitleEl = el('strong', '', 'im-drop-title');
@@ -480,6 +590,23 @@ export function openImportIdeDialog(options = {}) {
   dropActions.append(filenameBadge, pickFileBtn);
 
   dropzone.append(fileInput, dropMain, dropActions);
+
+  // 1b. Supported 7-format quick selector / status pills
+  const formatsBar = el('div', undefined, 'im-formats-bar');
+  const formatsLabelEl = el('span', '', 'im-formats-label');
+  const formatPillsWrap = el('div', undefined, 'im-format-pills');
+  formatPillsWrap.id = 'import-ide-format-pills';
+  formatPillsWrap.setAttribute('role', 'group');
+  const formatChipButtons = SUPPORTED_IMPORT_FORMATS.map(fmt => {
+    const btn = el('button', '', 'im-format-chip');
+    btn.id = `import-ide-fmt-${fmt}`;
+    btn.type = 'button';
+    btn.dataset.importFormat = fmt;
+    btn.setAttribute('aria-pressed', 'false');
+    return { format: fmt, btn };
+  });
+  formatPillsWrap.append(...formatChipButtons.map(item => item.btn));
+  formatsBar.append(formatsLabelEl, formatPillsWrap);
 
   // 2. Built-in 1-click Sample Snippets bar
   const samplesBar = el('div', undefined, 'im-samples-bar');
@@ -610,7 +737,7 @@ export function openImportIdeDialog(options = {}) {
   resultBox.append(identityRow, swatchSection, miniStage, warningsBox);
   previewCard.append(previewHeadingRow, emptyBox, errorBox, resultBox);
 
-  body.append(dropzone, samplesBar, inputSection, previewCard);
+  body.append(dropzone, formatsBar, samplesBar, inputSection, previewCard);
 
   // Footer
   const footer = el('footer', undefined, 'im-footer');
@@ -668,6 +795,15 @@ export function openImportIdeDialog(options = {}) {
     themeIndexSelect.value = String(activeIndex);
   }
 
+  function syncFormatChips(detectedFormat = null) {
+    for (const { format, btn } of formatChipButtons) {
+      const explicit = selectedFormat === format;
+      const detected = selectedFormat === 'auto' && detectedFormat === format;
+      btn.setAttribute('aria-pressed', String(explicit));
+      btn.dataset.detected = String(detected);
+    }
+  }
+
   function applyStaticCopy() {
     const lang = currentOpts.getLang();
     const t = getCopy(lang);
@@ -678,6 +814,13 @@ export function openImportIdeDialog(options = {}) {
     dropTitleEl.textContent = t.dropTitle;
     dropHintEl.textContent = t.dropHint;
     pickFileBtn.textContent = t.pickFile;
+    formatsLabelEl.textContent = t.formatsBarLabel;
+    formatPillsWrap.setAttribute('aria-label', t.formatsGroupLabel);
+    for (const { format, btn } of formatChipButtons) {
+      const label = formatDisplayName(format, lang);
+      btn.textContent = label;
+      btn.title = t.formatChipTip(label);
+    }
     samplesLabelEl.textContent = t.samplesLabel;
     for (const { sample, btn } of sampleButtons) {
       btn.textContent = lang === 'zh' ? sample.labelZh : sample.labelEn;
@@ -704,6 +847,7 @@ export function openImportIdeDialog(options = {}) {
     latestAnalysis = null;
     formatPill.dataset.format = 'unknown';
     formatPill.textContent = getCopy(currentOpts.getLang()).formatNames.unknown;
+    syncFormatChips(null);
     themeIndexWrap.hidden = true;
     wcagBadge.hidden = true;
     emptyBox.hidden = true;
@@ -748,6 +892,7 @@ export function openImportIdeDialog(options = {}) {
     if (analysis.empty) {
       formatPill.dataset.format = 'empty';
       formatPill.textContent = t.formatNames.empty;
+      syncFormatChips(null);
       populateThemeVariants([], 0);
       wcagBadge.hidden = true;
       emptyBox.hidden = false;
@@ -758,10 +903,12 @@ export function openImportIdeDialog(options = {}) {
       return;
     }
 
-    // Update live auto-detected format pill
-    const pillKey = analysis.detectedFormat || 'unknown';
+    // Update live auto-detected format pill & 7-format chips
+    const resolvedPillFormat = analysis.detectedFormat || (analysis.result?.ok ? analysis.result.format : null);
+    const pillKey = resolvedPillFormat || 'unknown';
     formatPill.dataset.format = pillKey;
-    formatPill.textContent = formatDisplayName(analysis.detectedFormat, lang);
+    formatPill.textContent = formatDisplayName(resolvedPillFormat, lang);
+    syncFormatChips(resolvedPillFormat);
 
     populateThemeVariants(analysis.variants, analysis.themeIndex);
 
@@ -941,6 +1088,16 @@ export function openImportIdeDialog(options = {}) {
     const file = event.dataTransfer?.files?.[0];
     if (file) handleFile(file);
   });
+
+  for (const { format, btn } of formatChipButtons) {
+    btn.addEventListener('click', () => {
+      fileError = null;
+      selectedFormat = selectedFormat === format ? 'auto' : format;
+      selectedThemeIndex = 0;
+      formatSelect.value = selectedFormat;
+      renderPreview();
+    });
+  }
 
   for (const { sample, btn } of sampleButtons) {
     btn.addEventListener('click', () => {

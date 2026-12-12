@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
 import { writeFile } from 'node:fs/promises';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync,
+} from 'node:fs';
 import { release as osRelease } from 'node:os';
 import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildArtifacts, compileThemeCss, getThemePackManifest, resolveCompileRecipe } from '../src/core/compile.mjs';
 import { auditRecipeContrast, contrastRatio, parseHexColor, suggestReadableAccent } from '../src/core/contrast.mjs';
 import { diffRecipes, formatRecipeDiffText, summarizeRecipeDiff } from '../src/core/diff.mjs';
+import { IMPORT_THEME_FORMATS, importExternalTheme } from '../src/core/import-theme.mjs';
 import { exportNativeTheme } from '../src/core/native-theme.mjs';
 import { BUILTIN_PRESETS, normalizeRecipe } from '../src/core/recipe.mjs';
 import { validateRecipe } from '../src/core/validate.mjs';
@@ -46,6 +49,7 @@ const commands = {
   audit: ['mode', 'min-ratio', 'fix', 'out', 'json'],
   diff: ['markdown', 'json', 'exit-code'],
   'init-theme': ['from', 'name', 'author', 'out', 'force', 'json'],
+  'import-theme': ['format', 'theme-index', 'name', 'out', 'force', 'json'],
   build: [...themeFlags, ...bundleFlags, 'out', 'target'],
   'export-css': [...themeFlags, ...bundleFlags, 'target', 'out'],
   'export-recipe': [...themeFlags, 'out'],
@@ -85,6 +89,8 @@ function help() {
     '\n    Compare two recipes, built-in presets, or catalog themes layer-by-layer (--exit-code exits 1 when different).' +
     '\n  init-theme <id> [--from <preset>] [--name <title>] [--author <name>] [--out <path>] [--force] [--json]' +
     '\n    Scaffold a schema-linked community theme JSON ready for validate --strict and audit.' +
+    '\n  import-theme <file> [--format ' + IMPORT_THEME_FORMATS.join('|') + '] [--theme-index <n>] [--name <title>] [--out <file>] [--force] [--json]' +
+    '\n    Import a VS Code/Cursor, Zed, Base16/Base24, or CSS/Tailwind theme into a schema-linked, WCAG-compliant recipe.' +
     '\n  export-css [--preset <id>] [--recipe <file>] [--mode dark|light] [--out <file>] [--lean] [--mascot <mode>]' +
     '\n    Export standalone compiled CSS to stdout or safely to --out (add --mascot builtin-svg --lean for pure SVG).' +
     '\n  export-native [--format|--target ' + exportNativeTheme.formats.join('|') + '] [--mode dark|light] [--preset <id>] [--recipe <file>] [--out <file>] [--json]' +
@@ -114,7 +120,7 @@ function wallpaperSource(value) {
   return 'data:image/' + type + ';base64,' + readFileSync(value).toString('base64');
 }
 
-const positionalCommands = new Set(['validate', 'audit', 'diff', 'init-theme']);
+const positionalCommands = new Set(['validate', 'audit', 'diff', 'init-theme', 'import-theme']);
 const booleanFlags = new Set([
   'clean', 'clean-on-stop', 'json', 'markdown', 'exit-code', 'no-inject', 'dry-run', 'auto-relaunch', 'defer-codex-theme',
   'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'backup', 'strict', 'fix', 'fix-hint', 'force', 'all',
@@ -125,6 +131,13 @@ const DEFAULT_RECIPES_DIR = join(PACKAGE_ROOT, 'examples', 'recipes');
 const SLUG_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const FORBIDDEN_IDS = new Set(['__proto__', 'constructor', 'prototype']);
 const CONTROL_CHARS_RE = /[\x00-\x1f\x7f]/;
+const IMPORT_THEME_MAX_BYTES = 512 * 1024;
+const IMPORT_FORMAT_LABELS = Object.freeze({
+  vscode: 'VS Code',
+  zed: 'Zed',
+  base16: 'Base16',
+  'css-vars': 'CSS variables',
+});
 
 function parseOptions(command, args) {
   const schema = Object.fromEntries(commands[command].map(key => [key,
@@ -292,6 +305,151 @@ function readRecipeJsonFile(filePath) {
   } catch (error) {
     return { ok: false, file: resolved, code: 'JSON_PARSE_ERROR', message: `Invalid JSON in ${filePath}: ${error.message}` };
   }
+}
+
+function readExternalThemeFile(filePath, maxBytes = IMPORT_THEME_MAX_BYTES) {
+  const resolved = resolve(filePath);
+  let fd;
+  try {
+    const preStat = statSync(resolved);
+    if (preStat.isDirectory()) {
+      return {
+        ok: false,
+        file: resolved,
+        code: 'IS_DIRECTORY',
+        error: `Cannot import theme because path is a directory: ${filePath}`,
+      };
+    }
+    if (!preStat.isFile()) {
+      return {
+        ok: false,
+        file: resolved,
+        code: 'INVALID_INPUT',
+        error: `Cannot import theme because path is not a regular file: ${filePath}`,
+      };
+    }
+    if (preStat.size > maxBytes) {
+      return {
+        ok: false,
+        file: resolved,
+        code: 'INPUT_TOO_LARGE',
+        error: `Theme file ${filePath} (${preStat.size} bytes) exceeds maximum size of ${maxBytes} bytes (512 KiB).`,
+      };
+    }
+
+    fd = openSync(resolved, 'r');
+    const st = fstatSync(fd);
+    if (st.isDirectory()) {
+      return {
+        ok: false,
+        file: resolved,
+        code: 'IS_DIRECTORY',
+        error: `Cannot import theme because path is a directory: ${filePath}`,
+      };
+    }
+    if (!st.isFile()) {
+      return {
+        ok: false,
+        file: resolved,
+        code: 'INVALID_INPUT',
+        error: `Cannot import theme because path is not a regular file: ${filePath}`,
+      };
+    }
+    if (st.size > maxBytes) {
+      return {
+        ok: false,
+        file: resolved,
+        code: 'INPUT_TOO_LARGE',
+        error: `Theme file ${filePath} (${st.size} bytes) exceeds maximum size of ${maxBytes} bytes (512 KiB).`,
+      };
+    }
+
+    const chunks = [];
+    let totalBytes = 0;
+    const buf = Buffer.allocUnsafe(Math.min(65536, maxBytes + 1));
+    while (true) {
+      const remaining = (maxBytes + 1) - totalBytes;
+      const bytesRead = readSync(fd, buf, 0, Math.min(buf.length, remaining), null);
+      if (bytesRead === 0) break;
+      totalBytes += bytesRead;
+      if (totalBytes > maxBytes) {
+        return {
+          ok: false,
+          file: resolved,
+          code: 'INPUT_TOO_LARGE',
+          error: `Theme file ${filePath} exceeds maximum size of ${maxBytes} bytes (512 KiB).`,
+        };
+      }
+      chunks.push(Buffer.from(buf.subarray(0, bytesRead)));
+    }
+    return { ok: true, file: resolved, text: Buffer.concat(chunks, totalBytes).toString('utf8') };
+  } catch (error) {
+    if (error?.code === 'EISDIR') {
+      return {
+        ok: false,
+        file: resolved,
+        code: 'IS_DIRECTORY',
+        error: `Cannot import theme because path is a directory: ${filePath}`,
+      };
+    }
+    return {
+      ok: false,
+      file: resolved,
+      code: 'READ_ERROR',
+      error: `Failed to read ${filePath}: ${error.message}`,
+    };
+  } finally {
+    if (fd !== undefined) {
+      try { closeSync(fd); } catch {}
+    }
+  }
+}
+
+function slugFromThemeName(name, fallback = 'imported-theme') {
+  const slug = String(name ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64)
+    .replace(/-+$/g, '');
+  if (!slug || !SLUG_ID_RE.test(slug) || FORBIDDEN_IDS.has(slug)) {
+    return fallback;
+  }
+  return slug;
+}
+
+function emitImportThemeError(failure, asJson) {
+  const warnings = Array.isArray(failure.warnings) ? failure.warnings : [];
+  if (asJson) {
+    console.log(JSON.stringify({
+      ok: false,
+      code: failure.code ?? 'IMPORT_ERROR',
+      error: failure.error,
+      ...(failure.file !== undefined && { file: failure.file }),
+      warnings,
+    }, null, 2));
+  } else {
+    console.error('agent-bubbles: ' + failure.error);
+  }
+}
+
+function formatImportThemeSummary({ result, outPath, schemaRef }) {
+  const lines = [
+    `Imported theme recipe: ${outPath}`,
+    `Source: ${result.format} · Name: ${result.name} · Mode: ${result.mode} · Palette: ${result.recipe.surface.palette} · Accent: ${result.recipe.surface.accent}`,
+    `Schema: ${schemaRef}`,
+    `Contrast: ${result.contrast.grade} · min ${result.contrast.minRatio.toFixed(2)}:1 (${result.contrast.ok ? 'PASS' : 'FAIL'})`,
+  ];
+  if (result.warnings.length) {
+    lines.push('Warnings:');
+    for (const warning of result.warnings) lines.push(`  - ${warning}`);
+  }
+  lines.push('Next steps:');
+  lines.push(`  agent-bubbles validate ${outPath} --strict`);
+  lines.push(`  agent-bubbles audit ${outPath}`);
+  return lines.join('\n');
 }
 
 function writeTextSafely(targetPath, text, { overwrite = true } = {}) {
@@ -1387,6 +1545,109 @@ async function main([command, ...args]) {
         console.log('Next steps:');
         console.log(`  agent-bubbles validate ${written.path} --strict`);
         console.log(`  agent-bubbles audit ${written.path}`);
+      }
+      break;
+    }
+    case 'import-theme': {
+      const fileArg = requireSinglePositional(
+        options._,
+        'agent-bubbles import-theme <file> [--format auto|vscode|zed|base16|css-vars] [--theme-index <n>] [--name <title>] [--out <file>] [--force] [--json]',
+      );
+      const asJson = Boolean(options.json);
+      const format = options.format ?? 'auto';
+      if (!IMPORT_THEME_FORMATS.includes(format)) {
+        emitImportThemeError({
+          code: 'UNSUPPORTED_FORMAT',
+          error: `Invalid --format "${format}". Expected one of: ${IMPORT_THEME_FORMATS.join(', ')}.`,
+        }, asJson);
+        process.exitCode = 1;
+        break;
+      }
+
+      let themeIndex = 0;
+      if (options.themeIndex !== undefined) {
+        const rawIndex = options.themeIndex.trim();
+        if (!/^\d+$/.test(rawIndex) || !Number.isSafeInteger(Number(rawIndex))) {
+          emitImportThemeError({
+            code: 'INVALID_OPTIONS',
+            error: `Invalid --theme-index "${options.themeIndex}". Expected a non-negative integer.`,
+          }, asJson);
+          process.exitCode = 1;
+          break;
+        }
+        themeIndex = Number(rawIndex);
+      }
+
+      const loaded = readExternalThemeFile(fileArg, IMPORT_THEME_MAX_BYTES);
+      if (!loaded.ok) {
+        emitImportThemeError(loaded, asJson);
+        process.exitCode = 1;
+        break;
+      }
+
+      const result = importExternalTheme(loaded.text, {
+        format,
+        themeIndex,
+        ...(options.name !== undefined && { name: options.name }),
+        maxBytes: IMPORT_THEME_MAX_BYTES,
+      });
+      if (!result.ok) {
+        emitImportThemeError({ ...result, file: loaded.file }, asJson);
+        process.exitCode = 1;
+        break;
+      }
+
+      const themeId = slugFromThemeName(result.name);
+      const schemaTargetPath = options.out !== undefined && options.out.trim()
+        ? resolve(options.out)
+        : resolve(`${themeId}.json`);
+      const schemaRef = resolveSchemaRef(schemaTargetPath);
+      const description = `Imported from ${IMPORT_FORMAT_LABELS[result.format] ?? result.format} (${result.mode} mode) via agent-bubbles import-theme.`;
+      const { schemaVersion, ...restRecipe } = result.recipe;
+      const recipe = {
+        $schema: schemaRef,
+        schemaVersion,
+        meta: {
+          id: themeId,
+          name: result.name,
+          description,
+        },
+        ...restRecipe,
+      };
+      const recipeText = JSON.stringify(recipe, null, 2) + '\n';
+
+      let written = null;
+      if (options.out !== undefined) {
+        try {
+          written = writeTextSafely(options.out, recipeText, { overwrite: Boolean(options.force) });
+        } catch (error) {
+          emitImportThemeError({
+            code: 'WRITE_ERROR',
+            error: error.message,
+            file: loaded.file,
+            warnings: result.warnings,
+          }, asJson);
+          process.exitCode = 1;
+          break;
+        }
+      }
+
+      if (asJson) {
+        console.log(JSON.stringify({
+          ok: true,
+          format: result.format,
+          name: result.name,
+          mode: result.mode,
+          out: written ? written.path : null,
+          recipe,
+          extractedColors: result.extractedColors,
+          contrast: result.contrast,
+          warnings: result.warnings,
+        }, null, 2));
+      } else if (written) {
+        console.log(formatImportThemeSummary({ result, outPath: written.path, schemaRef }));
+      } else {
+        process.stdout.write(recipeText);
       }
       break;
     }

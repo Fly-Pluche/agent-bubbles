@@ -590,6 +590,71 @@ export interface FormatRecipeDiffTextOptions {
 }
 
 // ---------------------------------------------------------------------------
+// External Theme Importer Types (`agent-bubbles/import-theme`)
+// ---------------------------------------------------------------------------
+
+export type DetectedImportThemeFormat = 'vscode' | 'zed' | 'base16' | 'css-vars';
+export type ImportThemeFormat = 'auto' | DetectedImportThemeFormat;
+
+export type ImportThemeErrorCode =
+  | 'INVALID_INPUT'
+  | 'INVALID_OPTIONS'
+  | 'UNSUPPORTED_FORMAT'
+  | 'UNKNOWN_FORMAT'
+  | 'INPUT_TOO_LARGE'
+  | 'PROTOTYPE_POLLUTION'
+  | 'PARSE_ERROR'
+  | 'INVALID_THEME_INDEX'
+  | 'NO_COLORS_FOUND'
+  | 'VALIDATION_FAILED';
+
+export interface ImportExternalThemeOptions {
+  /** Source theme format, or `'auto'` to auto-detect. Defaults to `'auto'`. */
+  format?: ImportThemeFormat;
+  /** Zero-based index for multi-theme bundles (Zed theme families, scoped VS Code customizations, multi-block CSS). Defaults to `0`. */
+  themeIndex?: number;
+  /** Optional display name override (sanitized against HTML/CSS injection). */
+  name?: string;
+  /** Minimum WCAG 2.1 contrast ratio enforced on the synthesized recipe (`1`..`21`). Defaults to `4.5`. */
+  minRatio?: number;
+  /** Maximum input byte budget before failing with `INPUT_TOO_LARGE`. Defaults to `524288` (512 KiB). */
+  maxBytes?: number;
+}
+
+export interface ImportedThemeColors {
+  canvas: string | null;
+  surface: string | null;
+  userBg: string | null;
+  assistantBg: string | null;
+  composerBg: string | null;
+  accent: string | null;
+  foreground: string | null;
+  border: string | null;
+}
+
+export interface ImportExternalThemeSuccess {
+  ok: true;
+  format: DetectedImportThemeFormat;
+  name: string;
+  mode: ResolvedColorMode;
+  recipe: Recipe;
+  extractedColors: ImportedThemeColors;
+  contrast: ContrastAuditReport;
+  warnings: string[];
+}
+
+export interface ImportExternalThemeFailure {
+  ok: false;
+  error: string;
+  code: ImportThemeErrorCode;
+  warnings: string[];
+}
+
+export type ImportExternalThemeResult =
+  | ImportExternalThemeSuccess
+  | ImportExternalThemeFailure;
+
+// ---------------------------------------------------------------------------
 // Registry, Manifest, Skins & Personas
 // ---------------------------------------------------------------------------
 
@@ -1616,6 +1681,14 @@ export declare function formatRecipeDiffText(
   options?: FormatRecipeDiffTextOptions,
 ): string;
 
+// External theme importer
+export declare const IMPORT_THEME_FORMATS: readonly ImportThemeFormat[];
+export declare function detectImportFormat(input: unknown): DetectedImportThemeFormat | null;
+export declare function importExternalTheme(
+  input: string | Record<string, unknown>,
+  options?: ImportExternalThemeOptions,
+): ImportExternalThemeResult;
+
 // Signals & slots
 export declare function createSignalHub(root: Element | Document, options?: SignalHubOptions): SignalHub;
 export declare function isManagedNode(node: Node | null | undefined): boolean;
@@ -1679,6 +1752,13 @@ export interface DiffSubpathModule {
   summarizeRecipeDiff: typeof summarizeRecipeDiff;
   applyRecipeDiff: typeof applyRecipeDiff;
   formatRecipeDiffText: typeof formatRecipeDiffText;
+}
+
+/** Module contract for `agent-bubbles/import-theme` (`./src/core/import-theme.mjs`). */
+export interface ImportThemeSubpathModule {
+  readonly IMPORT_THEME_FORMATS: typeof IMPORT_THEME_FORMATS;
+  detectImportFormat: typeof detectImportFormat;
+  importExternalTheme: typeof importExternalTheme;
 }
 
 /** Module contract for `agent-bubbles/share` (`./src/core/share.mjs`). */
@@ -1944,6 +2024,7 @@ export interface PackageSubpathExports {
   './validate': ValidateSubpathModule;
   './contrast': ContrastSubpathModule;
   './diff': DiffSubpathModule;
+  './import-theme': ImportThemeSubpathModule;
   './presets': PresetsSubpathModule;
   './registry': RegistrySubpathModule;
   './signals': SignalsSubpathModule;

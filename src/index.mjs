@@ -24,6 +24,11 @@ export {
   applyRecipeDiff,
   formatRecipeDiffText,
 } from './core/diff.mjs';
+export {
+  IMPORT_THEME_FORMATS,
+  detectImportFormat,
+  importExternalTheme,
+} from './core/import-theme.mjs';
 export * from './core/registry.mjs';
 export * from './core/signals.mjs';
 export * from './core/slots.mjs';

@@ -84,6 +84,7 @@
     "./validate": "./src/core/validate.mjs",
     "./contrast": "./src/core/contrast.mjs",
     "./diff": "./src/core/diff.mjs",
+    "./import-theme": "./src/core/import-theme.mjs",
     "./presets": "./src/presets/index.mjs",
     "./registry": "./src/core/registry.mjs",
     "./signals": "./src/core/signals.mjs",

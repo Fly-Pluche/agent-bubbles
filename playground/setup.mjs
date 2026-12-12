@@ -80,15 +80,22 @@ function detectPlatform() {
   return /mac/i.test(os) ? 'darwin' : /win/i.test(os) ? 'win32' : 'linux';
 }
 
-function downloadRecipe(recipe) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(recipe, null, 2) + '\n'], { type: 'application/json' }));
+const MAX_BUNDLE_UPLOAD_BYTES = 512 * 1024;
+const BUNDLE_DOWNLOAD_NAME = 'agent-bubbles-desktop.ab-bundle.json';
+
+function downloadJsonFile(payload, filename) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2) + '\n'], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'recipe.json';
+  a.download = filename;
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function downloadRecipe(recipe) {
+  downloadJsonFile(recipe, 'recipe.json');
 }
 
 export function openSetup({ recipe, lang = 'en', target, online = true, port = '', studioInfo } = {}) {
@@ -99,11 +106,12 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
   const installedApps = local && studioInfo?.installedApps && typeof studioInfo.installedApps === 'object'
     ? studioInfo.installedApps
     : null;
-  const savedRecipes = local && studioInfo?.savedRecipes && typeof studioInfo.savedRecipes === 'object'
+  let savedRecipes = local && studioInfo?.savedRecipes && typeof studioInfo.savedRecipes === 'object'
     ? studioInfo.savedRecipes
     : null;
   let backups = local && Array.isArray(studioInfo?.backups) ? [...studioInfo.backups] : [];
   let selectedBackupId = backups[0]?.id ?? '';
+  let pendingImportBundle = null;
   const zh = lang.startsWith('zh');
   const t = (en, cn) => zh ? cn : en;
   const previous = document.getElementById('ab-setup');
@@ -157,6 +165,22 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
         <button type="button" id="setup-backup">${t('Create backup', '立即备份')}</button>
         <button type="button" id="setup-restore" disabled>${t('Restore snapshot', '恢复所选备份')}</button>
       </div>
+    </section>
+    <section id="setup-bundle-panel" class="setup-bundle">
+      <div class="setup-bundle-head">
+        <span id="setup-bundle-title" class="setup-bundle-title">${t('Portable setup bundle', '跨机迁移包')}</span>
+        <span id="setup-bundle-note">${t('Privacy-first · strips inline images by default.', '默认剥离内联图片，含 SHA-256 完整性校验。')}</span>
+      </div>
+      <div class="setup-row">
+        <button type="button" id="setup-export-bundle">${t('Export Setup Bundle', '导出跨机迁移包')}</button>
+        <label id="setup-import-label" class="setup-file-btn">
+          <span class="setup-file-label">${t('Import Bundle', '导入迁移包')}</span>
+          <input type="file" id="setup-import-bundle" class="setup-file-input" accept=".ab-bundle.json,.json,application/json">
+        </label>
+        <button type="button" id="setup-confirm-import" class="setup-primary" disabled>${t('Confirm Import (Auto-Backup)', '确认导入（自动备份）')}</button>
+      </div>
+      <div id="setup-bundle-preview" class="setup-bundle-preview" hidden aria-live="polite"></div>
+      <p id="setup-bundle-receipt" role="status" hidden></p>
     </section>
     <section id="setup-doctor-panel" class="setup-doctor">
       <div class="setup-row setup-doctor-bar">
@@ -395,6 +419,11 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
       $('backup').disabled = busy;
       $('backup-select').disabled = busy || !backups.length;
       $('restore').disabled = busy || !backups.length;
+      $('export-bundle').disabled = busy;
+      $('import-bundle').disabled = busy;
+      $('confirm-import').disabled = busy || !pendingImportBundle;
+      const cancelImport = $('cancel-import');
+      if (cancelImport) cancelImport.disabled = busy;
       $('diagnose').disabled = busy || diagnosing;
       $('backup-info').textContent = backups.length
         ? t(`${backups.length} backup${backups.length === 1 ? '' : 's'} · latest ${backups[0].id}`,
@@ -548,6 +577,355 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
     }
   }
 
+  function setDialogLocked(locked) {
+    hosts.disabled = ports.disabled = path.disabled = platform.disabled = $('method').disabled = $('close').disabled = locked;
+  }
+
+  function clearPendingImport(hideReceipt = false) {
+    pendingImportBundle = null;
+    const preview = $('bundle-preview');
+    if (preview) {
+      preview.hidden = true;
+      preview.replaceChildren();
+    }
+    if (hideReceipt) {
+      const receipt = $('bundle-receipt');
+      if (receipt) receipt.hidden = true;
+    }
+  }
+
+  function renderBundlePreview(data, filename) {
+    const preview = $('bundle-preview');
+    preview.replaceChildren();
+    const importedHosts = Array.isArray(data.importedHosts) ? data.importedHosts : [];
+    const diffs = data.diffs && typeof data.diffs === 'object' ? data.diffs : {};
+    const actions = data.actions && typeof data.actions === 'object' ? data.actions : {};
+
+    const head = document.createElement('div');
+    head.className = 'setup-bundle-preview-head';
+
+    const headLeft = document.createElement('div');
+    headLeft.className = 'setup-bundle-preview-meta';
+
+    const badge = document.createElement('span');
+    badge.className = 'setup-bundle-badge';
+    badge.textContent = t('Dry-run diff preview', '预演变更预览');
+
+    const summary = document.createElement('span');
+    summary.className = 'setup-bundle-preview-summary';
+    summary.textContent = filename
+      ? t(
+          `${filename} · ${importedHosts.length} ${importedHosts.length === 1 ? 'host' : 'hosts'}`,
+          `${filename} · 共 ${importedHosts.length} 个客户端`,
+        )
+      : t(
+          `${importedHosts.length} ${importedHosts.length === 1 ? 'host' : 'hosts'} ready`,
+          `共 ${importedHosts.length} 个客户端待导入`,
+        );
+
+    headLeft.append(badge, summary);
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.id = 'setup-cancel-import';
+    cancelBtn.className = 'setup-bundle-cancel';
+    cancelBtn.textContent = t('Cancel', '取消');
+    cancelBtn.onclick = () => {
+      if (busy) return;
+      clearPendingImport(true);
+      render();
+    };
+
+    head.append(headLeft, cancelBtn);
+    preview.append(head);
+
+    if (!importedHosts.length) {
+      const empty = document.createElement('p');
+      empty.className = 'setup-bundle-empty';
+      empty.textContent = t('No desktop host recipes found in this bundle.', '此迁移包中未包含任何桌面客户端配方。');
+      preview.append(empty);
+      preview.hidden = false;
+      return;
+    }
+
+    const list = document.createElement('ul');
+    list.className = 'setup-bundle-host-list';
+
+    for (const hostId of importedHosts) {
+      const li = document.createElement('li');
+      li.className = 'setup-bundle-host-item';
+      li.dataset.host = hostId;
+
+      const hostDiff = diffs[hostId];
+      const equal = Boolean(hostDiff?.equal);
+      const action = typeof actions[hostId] === 'string'
+        ? actions[hostId]
+        : equal ? 'unchanged' : 'update';
+      li.dataset.action = action;
+
+      const rowHead = document.createElement('div');
+      rowHead.className = 'setup-bundle-host-head';
+
+      const nameNode = document.createElement('strong');
+      nameNode.className = 'setup-bundle-host-name';
+      nameNode.textContent = desktops.includes(hostId) ? getHost(hostId).name : String(hostId);
+
+      const actionChip = document.createElement('span');
+      actionChip.className = 'setup-bundle-action';
+      actionChip.dataset.action = action;
+      actionChip.textContent = action === 'create'
+        ? t('New', '新增')
+        : action === 'unchanged'
+          ? t('Unchanged', '无变更')
+          : action === 'replace-invalid'
+            ? t('Replace invalid', '替换损坏配方')
+            : t('Update', '更新');
+
+      const detail = document.createElement('span');
+      detail.className = 'setup-bundle-host-summary';
+      const layers = Array.isArray(hostDiff?.layersChanged) ? hostDiff.layersChanged : [];
+      const layerLabels = layers.map(layer => {
+        const entry = DIFF_LAYER_LABELS[layer];
+        return entry ? t(entry[0], entry[1]) : layer;
+      });
+      const count = Number.isFinite(hostDiff?.count) ? hostDiff.count : 0;
+      if (equal || count === 0) {
+        detail.textContent = t('No changes from saved recipe', '与已保存配方一致');
+      } else {
+        detail.textContent = layerLabels.length
+          ? t(
+              `${count} ${count === 1 ? 'change' : 'changes'} across ${layerLabels.join(', ')}`,
+              `${count} 项变更 · ${layerLabels.join('、')}`,
+            )
+          : t(`${count} ${count === 1 ? 'change' : 'changes'}`, `${count} 项变更`);
+      }
+
+      rowHead.append(nameNode, actionChip, detail);
+      li.append(rowHead);
+
+      const changes = Array.isArray(hostDiff?.changes) ? hostDiff.changes : [];
+      if (changes.length) {
+        const paths = document.createElement('div');
+        paths.className = 'setup-bundle-paths';
+        const maxPaths = 6;
+        for (const change of changes.slice(0, maxPaths)) {
+          const chip = document.createElement('code');
+          chip.className = 'setup-bundle-path-chip';
+          chip.dir = 'ltr';
+          chip.textContent = String(change.path ?? '');
+          paths.append(chip);
+        }
+        if (changes.length > maxPaths) {
+          const more = document.createElement('span');
+          more.className = 'setup-bundle-paths-more';
+          more.textContent = t(`+${changes.length - maxPaths} more`, `另有 ${changes.length - maxPaths} 项`);
+          paths.append(more);
+        }
+        li.append(paths);
+      }
+
+      list.append(li);
+    }
+
+    preview.append(list);
+    preview.hidden = false;
+  }
+
+  async function runExportBundle() {
+    if (!local || busy) return;
+    const receipt = $('bundle-receipt');
+    busy = true;
+    setDialogLocked(true);
+    render();
+    receipt.hidden = false;
+    receipt.dataset.state = 'busy';
+    receipt.textContent = t('Exporting portable setup bundle…', '正在导出跨机迁移包…');
+    try {
+      const response = await fetch('/api/export-bundle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-ab-studio-token': token },
+        body: JSON.stringify({ includeInlineAssets: false }),
+        signal: AbortSignal.timeout(45000),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok || !data.bundle) {
+        throw new Error(data.error || `HTTP ${response.status}`);
+      }
+      const filename = typeof data.filename === 'string' && data.filename
+        ? data.filename
+        : BUNDLE_DOWNLOAD_NAME;
+      downloadJsonFile(data.bundle, filename);
+      const hostCount = Number.isFinite(data.hostCount)
+        ? data.hostCount
+        : Object.keys(data.bundle.hosts || {}).length;
+      const omittedCount = Array.isArray(data.omittedAssets) ? data.omittedAssets.length : 0;
+      receipt.dataset.state = 'success';
+      receipt.textContent = omittedCount > 0
+        ? t(
+            `Exported ${filename} (${hostCount} ${hostCount === 1 ? 'host' : 'hosts'} · ${omittedCount} inline image${omittedCount === 1 ? '' : 's'} stripped for privacy).`,
+            `已导出 ${filename}（共 ${hostCount} 个桌面客户端 · 出于隐私已剥离 ${omittedCount} 项内联图片）。`,
+          )
+        : t(
+            `Exported ${filename} (${hostCount} ${hostCount === 1 ? 'host' : 'hosts'} · inline images stripped for privacy).`,
+            `已导出 ${filename}（共 ${hostCount} 个桌面客户端 · 已剥离内联图片以保护隐私）。`,
+          );
+    } catch (error) {
+      receipt.dataset.state = 'warning';
+      receipt.textContent = t('Bundle export failed. ', '迁移包导出失败：') + error.message;
+    } finally {
+      busy = false;
+      setDialogLocked(false);
+      render();
+    }
+  }
+
+  async function handleImportBundleFile(event) {
+    if (!local || busy) return;
+    const input = event.target;
+    const file = input?.files?.[0];
+    if (input) input.value = '';
+    if (!file) return;
+    const receipt = $('bundle-receipt');
+    clearPendingImport(false);
+    if (file.size > MAX_BUNDLE_UPLOAD_BYTES) {
+      receipt.hidden = false;
+      receipt.dataset.state = 'warning';
+      receipt.textContent = t(
+        'Bundle file exceeds the 512 KiB limit.',
+        '迁移包文件超过 512 KiB 大小限制。',
+      );
+      render();
+      return;
+    }
+    let parsed;
+    try {
+      const rawText = await file.text();
+      parsed = JSON.parse(rawText);
+    } catch {
+      receipt.hidden = false;
+      receipt.dataset.state = 'warning';
+      receipt.textContent = t(
+        'Invalid bundle JSON file.',
+        '无效的迁移包 JSON 文件。',
+      );
+      render();
+      return;
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      receipt.hidden = false;
+      receipt.dataset.state = 'warning';
+      receipt.textContent = t(
+        'Bundle file must contain a JSON object.',
+        '迁移包文件必须是 JSON 对象。',
+      );
+      render();
+      return;
+    }
+
+    busy = true;
+    setDialogLocked(true);
+    render();
+    receipt.hidden = false;
+    receipt.dataset.state = 'busy';
+    receipt.textContent = t('Verifying bundle & computing diff preview…', '正在校验迁移包并生成变更预览…');
+    try {
+      const response = await fetch('/api/import-bundle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-ab-studio-token': token },
+        body: JSON.stringify({ bundle: parsed, dryRun: true }),
+        signal: AbortSignal.timeout(45000),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || `HTTP ${response.status}`);
+      }
+      const importedHosts = Array.isArray(data.importedHosts) ? data.importedHosts : [];
+      renderBundlePreview(data, file.name || BUNDLE_DOWNLOAD_NAME);
+      if (importedHosts.length > 0) {
+        pendingImportBundle = parsed;
+        receipt.dataset.state = 'info';
+        receipt.textContent = t(
+          `Dry-run verified (${importedHosts.length} ${importedHosts.length === 1 ? 'host' : 'hosts'}). Review changes above, then click Confirm Import.`,
+          `迁移包校验通过（共 ${importedHosts.length} 个客户端）。请核对上方变更预览后点击确认导入。`,
+        );
+      } else {
+        pendingImportBundle = null;
+        receipt.dataset.state = 'warning';
+        receipt.textContent = t(
+          'Bundle verified, but it contains 0 desktop host recipes.',
+          '迁移包校验通过，但其中不包含任何桌面客户端配方。',
+        );
+      }
+    } catch (error) {
+      clearPendingImport(false);
+      receipt.dataset.state = 'warning';
+      receipt.textContent = t('Bundle verification failed. ', '迁移包校验失败：') + error.message;
+    } finally {
+      busy = false;
+      setDialogLocked(false);
+      render();
+    }
+  }
+
+  async function runConfirmImportBundle() {
+    if (!local || busy || !pendingImportBundle) return;
+    const receipt = $('bundle-receipt');
+    const bundleToImport = pendingImportBundle;
+    busy = true;
+    setDialogLocked(true);
+    render();
+    receipt.hidden = false;
+    receipt.dataset.state = 'busy';
+    receipt.textContent = t('Creating auto-backup and importing bundle…', '正在自动备份当前配置并导入迁移包…');
+    try {
+      const response = await fetch('/api/import-bundle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-ab-studio-token': token },
+        body: JSON.stringify({ bundle: bundleToImport, dryRun: false }),
+        signal: AbortSignal.timeout(45000),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || `HTTP ${response.status}`);
+      }
+      if (Array.isArray(data.backups)) {
+        backups = [...data.backups];
+      } else if (data.backup && typeof data.backup === 'object' && typeof data.backup.id === 'string') {
+        backups = [data.backup, ...backups.filter(item => item?.id !== data.backup.id)];
+      }
+      selectedBackupId = backups[0]?.id ?? '';
+      syncBackupSelect();
+      if (studioInfo && typeof studioInfo === 'object') studioInfo.backups = backups;
+
+      if (data.savedRecipes && typeof data.savedRecipes === 'object') {
+        savedRecipes = { ...data.savedRecipes };
+        if (studioInfo && typeof studioInfo === 'object') studioInfo.savedRecipes = savedRecipes;
+        lastDiffTarget = null;
+      }
+
+      clearPendingImport(false);
+      const hostCount = Array.isArray(data.importedHosts) ? data.importedHosts.length : 0;
+      const backupId = typeof data.backup?.id === 'string' ? data.backup.id : '';
+      receipt.dataset.state = 'success';
+      receipt.textContent = backupId
+        ? t(
+            `Imported ${hostCount} ${hostCount === 1 ? 'host' : 'hosts'} · Auto-backup ${backupId} created.`,
+            `已导入 ${hostCount} 个桌面客户端 · 已自动创建备份 ${backupId}。`,
+          )
+        : t(
+            `Imported ${hostCount} ${hostCount === 1 ? 'host' : 'hosts'}.`,
+            `已导入 ${hostCount} 个桌面客户端。`,
+          );
+    } catch (error) {
+      receipt.dataset.state = 'warning';
+      receipt.textContent = t('Bundle import failed. ', '迁移包导入失败：') + error.message;
+    } finally {
+      busy = false;
+      setDialogLocked(false);
+      render();
+    }
+  }
+
   async function runDiagnose() {
     if (!local || busy || diagnosing) return;
     const targetId = hosts.value;
@@ -590,6 +968,7 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
         pill.textContent = text;
         if (title) pill.title = title;
         pills.append(pill);
+        return pill;
       }
 
       if (osLabel) addPill(osLabel, 'neutral');
@@ -619,6 +998,33 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
           hostInfo.savedRecipe.valid ? 'ok' : hostInfo.savedRecipe.exists ? 'error' : 'neutral',
           hostInfo.savedRecipe.path || '',
         );
+      }
+      if (hostInfo.autostart && typeof hostInfo.autostart === 'object') {
+        const auto = hostInfo.autostart;
+        let autoText;
+        let autoTone;
+        let autoState;
+        if (auto.error) {
+          autoText = t('Autostart: Service issue', '自启守护：服务异常');
+          autoTone = 'error';
+          autoState = 'error';
+        } else if (auto.installed && auto.running) {
+          autoText = t('Autostart: Installed · Running', '自启守护：已安装 · 运行中');
+          autoTone = 'ok';
+          autoState = 'running';
+        } else if (auto.installed) {
+          autoText = t('Autostart: Installed · Stopped', '自启守护：已安装 · 已停止');
+          autoTone = 'warn';
+          autoState = 'stopped';
+        } else {
+          autoText = t('Autostart: Not installed', '自启守护：未安装');
+          autoTone = 'neutral';
+          autoState = 'not-installed';
+        }
+        const autoPill = addPill(autoText, autoTone, auto.summary || auto.servicePath || '');
+        autoPill.id = 'setup-autostart-badge';
+        autoPill.classList.add('setup-autostart-badge');
+        autoPill.dataset.autostartState = autoState;
       }
       if (data.node && !data.node.ok) {
         addPill(
@@ -737,6 +1143,9 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
       selectedBackupId = $('backup-select').value;
       render();
     };
+    $('export-bundle').onclick = () => runExportBundle();
+    $('import-bundle').onchange = event => handleImportBundleFile(event);
+    $('confirm-import').onclick = () => runConfirmImportBundle();
     $('diagnose').onclick = () => runDiagnose();
     syncBackupSelect();
   }

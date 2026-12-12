@@ -122,6 +122,86 @@
 #ab-setup .setup-backup-head label { display: inline }
 #ab-setup .setup-backup .setup-row { margin-block: 8px 6px }
 #setup-backup-info { font-size: 12px; color: var(--muted); overflow-wrap: anywhere }
+#ab-setup .setup-bundle { border-top: 1px solid var(--setup-border); margin-top: 8px; padding-top: 8px }
+#ab-setup .setup-bundle-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 4px 12px; margin-bottom: 6px;
+}
+#ab-setup .setup-bundle-title { font-size: 13px; font-weight: 600; color: var(--ink) }
+#setup-bundle-note { font-size: 12px; color: var(--muted); overflow-wrap: anywhere }
+#ab-setup .setup-bundle .setup-row { margin-block: 6px }
+#ab-setup label.setup-file-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  min-height: 35px; padding: 6px 10px; gap: 0;
+  border: 1px solid var(--setup-border); border-radius: 9px;
+  background: var(--setup-panel); color: var(--ink);
+  font-size: 13px; font-weight: 600; cursor: pointer;
+}
+#ab-setup label.setup-file-btn:hover { border-color: var(--setup-action) }
+#ab-setup label.setup-file-btn:focus-within {
+  outline: 2px solid var(--setup-action); outline-offset: 2px; border-color: var(--setup-action);
+}
+#ab-setup label.setup-file-btn:has(input:disabled) {
+  opacity: .55; cursor: wait; pointer-events: none;
+}
+#ab-setup .setup-file-label { flex: none; color: inherit; font-size: inherit }
+#ab-setup .setup-file-input {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); border: 0; white-space: nowrap;
+}
+#ab-setup .setup-bundle-preview {
+  margin: 8px 0; padding: 10px 12px;
+  border: 1px solid var(--setup-border); border-inline-start: 3px solid var(--setup-action);
+  border-radius: 11px; background: var(--setup-code);
+  display: grid; gap: 8px;
+}
+#ab-setup .setup-bundle-preview-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px;
+}
+#ab-setup .setup-bundle-preview-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0;
+}
+#ab-setup .setup-bundle-badge {
+  display: inline-flex; align-items: center; padding: 2px 8px;
+  border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: var(--setup-tint); border: 1px solid var(--setup-action); color: var(--setup-action);
+}
+#ab-setup .setup-bundle-preview-summary {
+  font-size: 12px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere;
+}
+#ab-setup .setup-bundle-cancel { min-height: 28px; padding: 3px 9px; font-size: 12px }
+#ab-setup .setup-bundle-empty { margin: 0; font-size: 12px; color: var(--muted) }
+#ab-setup .setup-bundle-host-list {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 6px;
+}
+#ab-setup .setup-bundle-host-item {
+  padding: 7px 9px; border-radius: 8px;
+  border: 1px solid var(--setup-border); background: var(--setup-panel);
+  display: grid; gap: 5px;
+}
+#ab-setup .setup-bundle-host-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+}
+#ab-setup .setup-bundle-host-name { font-size: 12px; color: var(--ink) }
+#ab-setup .setup-bundle-action {
+  display: inline-flex; align-items: center; padding: 1px 7px;
+  border-radius: 999px; font-size: 11px; font-weight: 700;
+  border: 1px solid var(--setup-border); background: var(--setup-code); color: var(--ink);
+}
+#ab-setup .setup-bundle-action[data-action="create"],
+#ab-setup .setup-bundle-action[data-action="unchanged"] { border-color: #3ba281; color: #2b7f64 }
+#ab-setup .setup-bundle-action[data-action="update"] {
+  background: var(--setup-tint); border-color: var(--setup-action); color: var(--setup-action);
+}
+#ab-setup .setup-bundle-action[data-action="replace-invalid"] { border-color: #df8c45; color: #9c5617 }
+#ab-setup .setup-bundle-host-summary { font-size: 12px; color: var(--muted); overflow-wrap: anywhere }
+#ab-setup .setup-bundle-paths { display: flex; flex-wrap: wrap; align-items: center; gap: 4px }
+#ab-setup .setup-bundle-path-chip {
+  padding: 1px 6px; border-radius: 6px;
+  border: 1px solid var(--setup-border); background: var(--setup-code);
+  font: 11px/1.4 ui-monospace, monospace; color: var(--ink); user-select: text;
+}
+#ab-setup .setup-bundle-paths-more { font-size: 11px; color: var(--muted) }
 #ab-setup .setup-doctor { border-top: 1px solid var(--setup-border); margin-top: 8px; padding-top: 4px }
 #ab-setup .setup-doctor-bar { margin-block: 6px }
 #ab-setup .setup-doctor-details {
@@ -138,6 +218,10 @@
 #ab-setup .setup-doctor-pill[data-tone="ok"] { border-color: #3ba281; color: #2b7f64 }
 #ab-setup .setup-doctor-pill[data-tone="warn"] { border-color: #df8c45; color: #9c5617 }
 #ab-setup .setup-doctor-pill[data-tone="error"] { border-color: #d65a5a; color: #b13838 }
+#ab-setup .setup-autostart-badge::before {
+  content: ''; width: 6px; height: 6px; border-radius: 999px;
+  background: currentColor; margin-inline-end: 6px; flex: none;
+}
 #ab-setup .setup-doctor-ok { margin: 0; font-size: 13px; color: #2b7f64; font-weight: 600 }
 #ab-setup .setup-doctor-warn { margin: 0; font-size: 13px }
 #ab-setup .setup-hint-list { display: grid; gap: 8px }
@@ -165,8 +249,11 @@
 #ab-setup .setup-hint-copy { min-height: 30px; padding: 4px 9px; font-size: 12px }
 :root[data-ui-mode="dark"] #ab-setup .setup-diff[data-state="clean"] .setup-diff-badge,
 :root[data-ui-mode="dark"] #ab-setup .setup-diff-item[data-kind="added"] .setup-diff-kind,
+:root[data-ui-mode="dark"] #ab-setup .setup-bundle-action[data-action="create"],
+:root[data-ui-mode="dark"] #ab-setup .setup-bundle-action[data-action="unchanged"],
 :root[data-ui-mode="dark"] #ab-setup .setup-doctor-pill[data-tone="ok"],
 :root[data-ui-mode="dark"] #ab-setup .setup-doctor-ok { color: #7ae2bf }
+:root[data-ui-mode="dark"] #ab-setup .setup-bundle-action[data-action="replace-invalid"],
 :root[data-ui-mode="dark"] #ab-setup .setup-doctor-pill[data-tone="warn"],
 :root[data-ui-mode="dark"] #ab-setup .setup-hint-card[data-severity="warn"] .setup-hint-sev { color: #f6ba7d }
 :root[data-ui-mode="dark"] #ab-setup .setup-diff-item[data-kind="removed"] .setup-diff-kind,

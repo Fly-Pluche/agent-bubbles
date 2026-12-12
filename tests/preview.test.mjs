@@ -7,6 +7,7 @@ import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { probeHost } from '../src/adapters/cdp.mjs';
+import { exportDesktopBundle } from '../src/adapters/export-bundle.mjs';
 import { preview } from '../bin/preview.mjs';
 import { featuredMixes } from '../playground/featured.mjs';
 
@@ -67,7 +68,7 @@ test('Studio checks the bound Host on every route and protects its token-bearing
 
 test('Studio mutations require the current origin, token and JSON media type before writing', async t => {
   const s = await studio(t);
-  for (const route of [applyRoute, uninstallRoute, '/api/temporary-host', '/api/backup-host', '/api/restore-host']) {
+  for (const route of [applyRoute, uninstallRoute, '/api/temporary-host', '/api/backup-host', '/api/restore-host', '/api/export-bundle', '/api/import-bundle']) {
     for (const headers of [
       { host: 'foreign.invalid' }, { origin: null }, { origin: 'null' },
       { origin: 'http://localhost:0' }, { origin: s.origin + '/' },
@@ -90,7 +91,7 @@ test('Studio mutations return 413 on streamed bodies over 10 MiB before changing
   assert.equal((await s.post(applyRoute)).status, 200);
   const before = await readFile(css, 'utf8');
   const oversized = Buffer.alloc(10 * 1024 * 1024 + 1, 32);
-  for (const route of [applyRoute, uninstallRoute, '/api/temporary-host', '/api/backup-host', '/api/restore-host']) {
+  for (const route of [applyRoute, uninstallRoute, '/api/temporary-host', '/api/backup-host', '/api/restore-host', '/api/export-bundle', '/api/import-bundle']) {
     const res = await s.post(route, { 'transfer-encoding': 'chunked' }, oversized);
     assert.equal(res.status, 413);
     assert.equal(await readFile(css, 'utf8'), before);
@@ -450,6 +451,60 @@ test('studio-info reports injected app detection and backup-host/restore-host ro
 
 test('doctor-hints validates targets, enforces Host protection, and returns concise deterministic diagnostics', async t => {
   const doctorCalls = [];
+  const autostartCalls = [];
+  const sampleAutostart = {
+    antigravity: {
+      target: 'antigravity',
+      platform: 'darwin',
+      installed: true,
+      running: true,
+      healthy: true,
+      label: 'com.agent-bubbles.watch',
+      servicePath: '/Users/test/Library/LaunchAgents/com.agent-bubbles.watch.plist',
+      recipeExists: true,
+      recipeValid: true,
+      recipeError: null,
+      matchesTarget: true,
+      matchesUserDir: true,
+      targets: ['antigravity'],
+      error: null,
+      summary: 'Autostart for antigravity on darwin (com.agent-bubbles.watch) is installed and running; saved recipe is valid.',
+    },
+    codex: {
+      target: 'codex',
+      platform: 'darwin',
+      installed: true,
+      running: false,
+      healthy: false,
+      label: 'com.agent-bubbles.watch',
+      servicePath: '/Users/test/Library/LaunchAgents/com.agent-bubbles.watch.plist',
+      recipeExists: true,
+      recipeValid: true,
+      recipeError: null,
+      matchesTarget: true,
+      matchesUserDir: true,
+      targets: ['codex'],
+      error: null,
+      summary: 'Autostart for codex on darwin (com.agent-bubbles.watch) is installed but stopped; saved recipe is valid.',
+    },
+    dsh: {
+      target: 'dsh',
+      platform: 'darwin',
+      installed: false,
+      running: false,
+      healthy: false,
+      label: 'com.agent-bubbles.watch',
+      servicePath: '/Users/test/Library/LaunchAgents/com.agent-bubbles.watch.plist',
+      recipeExists: false,
+      recipeValid: false,
+      recipeError: null,
+      matchesTarget: true,
+      matchesUserDir: true,
+      targets: [],
+      error: null,
+      summary: 'Autostart for dsh on darwin (com.agent-bubbles.watch) is not installed; saved recipe is missing.',
+    },
+  };
   const sampleHosts = {
     antigravity: {
       target: 'antigravity',
@@ -508,6 +563,7 @@ test('doctor-hints validates targets, enforces Host protection, and returns conc
   };
 
   let failNext = false;
+  let failAutostart = false;
   const s = await studio(t, {
     platform: 'darwin',
     doctor: async options => {
@@ -524,6 +580,14 @@ test('doctor-hints validates targets, enforces Host protection, and returns conc
         fixHints: [],
         hosts: ids.map(id => sampleHosts[id]),
       };
+    },
+    autostartStatus: options => {
+      autostartCalls.push(options);
+      if (failAutostart) {
+        failAutostart = false;
+        throw new Error('Simulated autostart probe failure');
+      }
+      return sampleAutostart[options.target];
     },
   });
 
@@ -559,12 +623,20 @@ test('doctor-hints validates targets, enforces Host protection, and returns conc
   assert.deepEqual(allData.node, { ok: true, current: '22.14.0', required: '22.13.0' });
   assert.deepEqual(allData.hosts.map(h => h.id), ['antigravity', 'codex', 'dsh']);
   assert.deepEqual(Object.keys(allData.hosts[0]).sort(), [
-    'appPath', 'hints', 'id', 'installed', 'name', 'port', 'reachable', 'savedRecipe',
+    'appPath', 'autostart', 'hints', 'id', 'installed', 'name', 'port', 'reachable', 'savedRecipe',
   ]);
   assert.equal(allData.hosts[0].reachable, true);
   assert.equal(allData.hosts[0].port, 9222);
+  assert.deepEqual(allData.hosts[0].autostart, sampleAutostart.antigravity);
+  assert.deepEqual(allData.hosts[1].autostart, sampleAutostart.codex);
+  assert.deepEqual(allData.hosts[2].autostart, sampleAutostart.dsh);
   assert.equal(allData.hosts[2].installed, false);
   assert.equal(allData.hosts[2].appPath, null);
+  assert.deepEqual(autostartCalls, [
+    { target: 'antigravity', userDir: s.userDir, platform: 'darwin' },
+    { target: 'codex', userDir: s.userDir, platform: 'darwin' },
+    { target: 'dsh', userDir: s.userDir, platform: 'darwin' },
+  ]);
 
   // Single valid target
   const codexRes = await s.http('/api/doctor-hints?target=codex');
@@ -585,12 +657,189 @@ test('doctor-hints validates targets, enforces Host protection, and returns conc
     reachable: false,
     port: null,
     savedRecipe: { path: '/tmp/user/agent-bubbles.codex.recipe.json', exists: true, valid: true, error: null },
+    autostart: sampleAutostart.codex,
     hints: sampleHosts.codex.fixHints,
   });
+
+  // Autostart probe errors degrade gracefully without failing diagnostics
+  failAutostart = true;
+  const degradedRes = await s.http('/api/doctor-hints?target=antigravity');
+  assert.equal(degradedRes.status, 200);
+  const degradedData = JSON.parse(degradedRes.body);
+  assert.equal(degradedData.hosts[0].autostart.installed, false);
+  assert.equal(degradedData.hosts[0].autostart.running, false);
+  assert.match(degradedData.hosts[0].autostart.error, /Simulated autostart probe failure/);
 
   // Error propagation
   failNext = true;
   const errRes = await s.http('/api/doctor-hints?target=dsh');
   assert.equal(errRes.status, 400);
   assert.match(JSON.parse(errRes.body).error, /Simulated doctor failure/);
+  assert.equal(existsSync(s.userDir), false);
+});
+
+test('export-bundle and import-bundle enforce strict validation, 512 KiB cap, SHA-256 verification, dry-run diff, and auto-backup', async t => {
+  const s = await studio(t, { platform: 'darwin' });
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6ioAAAAASUVORK5CYII=';
+
+  // Empty userDir exports cleanly without creating disk directories
+  const emptyExportRes = await s.post('/api/export-bundle', {}, '{}');
+  assert.equal(emptyExportRes.status, 200);
+  const emptyExport = JSON.parse(emptyExportRes.body);
+  assert.equal(emptyExport.ok, true);
+  assert.equal(emptyExport.filename, 'agent-bubbles-desktop.ab-bundle.json');
+  assert.equal(emptyExport.hostCount, 0);
+  assert.deepEqual(emptyExport.omittedAssets, []);
+  assert.deepEqual(emptyExport.bundle.hosts, {});
+  assert.equal(existsSync(s.userDir), false);
+
+  // Strict body validation on /api/export-bundle
+  for (const bad of [
+    '{"userDir":"/tmp/evil"}',
+    '{"out":"/tmp/evil.json"}',
+    '{"platform":"linux"}',
+    '{"targets":["codex"]}',
+    '{"includeInlineAssets":"false"}',
+    '{"includeInlineAssets":1}',
+    '{"__proto__":{}}',
+    '[]',
+    'null',
+  ]) {
+    const res = await s.post('/api/export-bundle', {}, bad);
+    assert.equal(res.status, 400, 'Expected 400 for export body: ' + bad);
+  }
+
+  // Save recipes (one with inline data-URI wallpaper) and export stripped vs inline
+  await mkdir(s.userDir, { recursive: true });
+  const agRecipePath = join(s.userDir, 'agent-bubbles.recipe.json');
+  const codexRecipePath = join(s.userDir, 'agent-bubbles.codex.recipe.json');
+  await writeFile(agRecipePath, JSON.stringify({
+    basePreset: 'winter-snow',
+    surface: { opacity: 0.9, blur: 12 },
+    backdrop: { ambient: 'wallpaper', wallpaper: png },
+  }, null, 2) + '\n', 'utf8');
+  await writeFile(codexRecipePath, JSON.stringify({
+    basePreset: 'cyber-neon',
+    typingFx: { effect: 'sparkles' },
+  }, null, 2) + '\n', 'utf8');
+
+  const strippedRes = await s.post('/api/export-bundle', {}, '{}');
+  assert.equal(strippedRes.status, 200);
+  const stripped = JSON.parse(strippedRes.body);
+  assert.equal(stripped.ok, true);
+  assert.equal(stripped.filename, 'agent-bubbles-desktop.ab-bundle.json');
+  assert.equal(stripped.hostCount, 2);
+  assert.equal(stripped.omittedAssets.length, 1);
+  assert.equal(stripped.omittedAssets[0].path, 'backdrop.wallpaper');
+  assert.equal(stripped.bundle.hosts.antigravity.backdrop.wallpaper, '');
+  assert.equal(stripped.bundle.hosts.antigravity.backdrop.ambient, 'none');
+
+  const inlineRes = await s.post('/api/export-bundle', {}, JSON.stringify({ includeInlineAssets: true }));
+  assert.equal(inlineRes.status, 200);
+  const withInline = JSON.parse(inlineRes.body);
+  assert.equal(withInline.hostCount, 2);
+  assert.deepEqual(withInline.omittedAssets, []);
+  assert.equal(withInline.bundle.hosts.antigravity.backdrop.wallpaper, png);
+
+  // Build an incoming bundle from a separate source userDir (updates antigravity, creates dsh)
+  const srcDir = join(s.dir, 'source-machine');
+  await mkdir(srcDir, { recursive: true });
+  await writeFile(join(srcDir, 'agent-bubbles.recipe.json'), JSON.stringify({
+    basePreset: 'winter-snow',
+    surface: { opacity: 0.78, blur: 18 },
+    typingFx: { effect: 'sakura-burst' },
+  }, null, 2) + '\n', 'utf8');
+  await writeFile(join(srcDir, 'agent-bubbles.dsh.recipe.json'), JSON.stringify({
+    basePreset: 'paper-journal',
+    mode: 'dark',
+  }, null, 2) + '\n', 'utf8');
+  const incomingBundle = exportDesktopBundle({ userDir: srcDir, platform: 'darwin' }).bundle;
+  const externalBundleFile = join(s.dir, 'external.ab-bundle.json');
+  await writeFile(externalBundleFile, JSON.stringify(incomingBundle), 'utf8');
+
+  const beforeAg = await readFile(agRecipePath, 'utf8');
+  const beforeCodex = await readFile(codexRecipePath, 'utf8');
+
+  // Strict validation on /api/import-bundle (unknown keys, bad types, file-path oracle)
+  for (const bad of [
+    JSON.stringify({ bundle: incomingBundle, userDir: '/tmp/evil' }),
+    JSON.stringify({ bundle: incomingBundle, backup: false }),
+    JSON.stringify({ bundle: incomingBundle, platform: 'linux' }),
+    JSON.stringify({ bundle: incomingBundle, targets: ['antigravity'] }),
+    JSON.stringify({ bundle: incomingBundle, dryRun: 'true' }),
+    JSON.stringify({ dryRun: true }),
+    JSON.stringify({ bundle: null }),
+    JSON.stringify({ bundle: [] }),
+    JSON.stringify({ bundle: externalBundleFile, dryRun: true }),
+    JSON.stringify({ bundle: '/etc/passwd', dryRun: true }),
+    '{"__proto__":{},"bundle":{}}',
+    '[]',
+    'null',
+  ]) {
+    const res = await s.post('/api/import-bundle', {}, bad);
+    assert.equal(res.status, 400, 'Expected 400 for import body: ' + bad);
+  }
+
+  // Oversized payload > 512 KiB returns 413 without touching disk
+  const over512k = Buffer.alloc(512 * 1024 + 1, 32);
+  const oversizedRes = await s.post('/api/import-bundle', { 'transfer-encoding': 'chunked' }, over512k);
+  assert.equal(oversizedRes.status, 413);
+
+  // Tampered SHA-256 returns 400 with zero disk mutation
+  const tampered = structuredClone(incomingBundle);
+  tampered.hosts.antigravity.surface.blur = 24;
+  const tamperRes = await s.post('/api/import-bundle', {}, JSON.stringify({ bundle: tampered, dryRun: false }));
+  assert.equal(tamperRes.status, 400);
+  assert.match(JSON.parse(tamperRes.body).error, /SHA-256|digest/i);
+
+  // Invalid recipe inside bundle returns 400 with zero disk mutation
+  const invalidBundle = structuredClone(incomingBundle);
+  invalidBundle.hosts.antigravity.basePreset = 'not-a-real-preset';
+  const invalidRes = await s.post('/api/import-bundle', {}, JSON.stringify({ bundle: invalidBundle, dryRun: false }));
+  assert.equal(invalidRes.status, 400);
+
+  // Dry-run returns accurate diffs and leaves disk & backups untouched
+  const dryRes = await s.post('/api/import-bundle', {}, JSON.stringify({ bundle: incomingBundle, dryRun: true }));
+  assert.equal(dryRes.status, 200);
+  const dryData = JSON.parse(dryRes.body);
+  assert.equal(dryData.ok, true);
+  assert.equal(dryData.dryRun, true);
+  assert.deepEqual(dryData.importedHosts, ['antigravity', 'dsh']);
+  assert.equal(dryData.backup, null);
+  assert.deepEqual(dryData.backups, []);
+  assert.equal(dryData.actions.antigravity, 'update');
+  assert.equal(dryData.actions.dsh, 'create');
+  assert.equal(dryData.diffs.antigravity.equal, false);
+  assert.ok(dryData.diffs.antigravity.layersChanged.includes('surface'));
+  assert.ok(dryData.diffs.antigravity.layersChanged.includes('typingFx'));
+  assert.equal(dryData.diffs.dsh.equal, false);
+  assert.equal(dryData.savedRecipes.antigravity.surface.blur, 12);
+  assert.equal(dryData.savedRecipes.dsh, undefined);
+  assert.equal(await readFile(agRecipePath, 'utf8'), beforeAg);
+  assert.equal(await readFile(codexRecipePath, 'utf8'), beforeCodex);
+  assert.equal(existsSync(join(s.userDir, 'agent-bubbles.dsh.recipe.json')), false);
+  assert.equal(existsSync(join(s.userDir, 'backups')), false);
+
+  // Live import writes recipes, creates automatic pre-import backup, and returns updated savedRecipes
+  const liveRes = await s.post('/api/import-bundle', {}, JSON.stringify({ bundle: incomingBundle, dryRun: false }));
+  assert.equal(liveRes.status, 200);
+  const liveData = JSON.parse(liveRes.body);
+  assert.equal(liveData.ok, true);
+  assert.equal(liveData.dryRun, false);
+  assert.deepEqual(liveData.importedHosts, ['antigravity', 'dsh']);
+  assert.ok(liveData.backup && typeof liveData.backup.id === 'string');
+  assert.equal(liveData.backup.fileCount, 2);
+  assert.equal(liveData.backups.length, 1);
+  assert.equal(liveData.backups[0].id, liveData.backup.id);
+  assert.equal(liveData.savedRecipes.antigravity.surface.blur, 18);
+  assert.equal(liveData.savedRecipes.antigravity.typingFx.effect, 'sakura-burst');
+  assert.equal(liveData.savedRecipes.codex.basePreset, 'cyber-neon');
+  assert.equal(liveData.savedRecipes.dsh.basePreset, 'paper-journal');
+  assert.equal(JSON.parse(await readFile(agRecipePath, 'utf8')).surface.blur, 18);
+  assert.equal(JSON.parse(await readFile(join(s.userDir, 'agent-bubbles.dsh.recipe.json'), 'utf8')).basePreset, 'paper-journal');
+
+  // Restoring the auto-created backup rolls antigravity back to its pre-import recipe
+  const restoreRes = await s.post('/api/restore-host', {}, JSON.stringify({ id: liveData.backup.id }));
+  assert.equal(restoreRes.status, 200);
+  assert.equal(await readFile(agRecipePath, 'utf8'), beforeAg);
 });

@@ -9,10 +9,12 @@ import { fileURLToPath } from 'node:url';
 import { compileThemeCss } from '../src/core/compile.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
 import { installToCodexTheme, uninstallFromCodexTheme } from '../src/adapters/antigravity/codex-theme.mjs';
+import { getAutostartStatus } from '../src/adapters/autostart.mjs';
 import { getHost } from '../src/adapters/hosts.mjs';
 import { createBackup, listBackups, restoreBackup } from '../src/adapters/backup.mjs';
 import { injectIntoHost, parsePort, probeHost } from '../src/adapters/cdp.mjs';
 import { detectInstalledApp, runDoctor } from '../src/adapters/doctor.mjs';
+import { exportDesktopBundle, importDesktopBundle } from '../src/adapters/export-bundle.mjs';
 import { launchHost } from '../src/adapters/launch.mjs';
 import { studioBase, shareMeta, themePage, marketPage } from './studio-pages.mjs';
 import { DEFAULT_SHARE_BASE } from '../playground/share-link.mjs';
@@ -23,6 +25,9 @@ const DESKTOP_TARGETS = ['antigravity', 'codex', 'dsh'];
 const root = fileURLToPath(new URL('../', import.meta.url));
 const cliPath = resolve(root, 'bin/cli.mjs');
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
+const MAX_IMPORT_BUNDLE_BYTES = 512 * 1024;
+const MAX_EXPORT_BUNDLE_BYTES = 16 * 1024;
+const BUNDLE_EXPORT_FILENAME = 'agent-bubbles-desktop.ab-bundle.json';
 const types = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -66,16 +71,39 @@ async function writeSavedRecipeAtomic(userDir, target, recipe) {
   return file;
 }
 
-async function readJsonBody(req) {
+function isPlainObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+async function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
   const chunks = [];
   let total = 0;
+  let exceeded = false;
+  const drainCap = Math.max(maxBytes, MAX_BODY_BYTES) + 64 * 1024;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     total += chunk.length;
-    if (total > MAX_BODY_BYTES) {
-      req.resume();
-      throw Object.assign(new Error('Request payload too large'), { statusCode: 413 });
+    if (exceeded) {
+      if (total > drainCap) {
+        req.resume();
+        break;
+      }
+      continue;
+    }
+    if (total > maxBytes) {
+      exceeded = true;
+      chunks.length = 0;
+      if (total > drainCap) {
+        req.resume();
+        break;
+      }
+      continue;
     }
     chunks.push(chunk);
+  }
+  if (exceeded) {
+    throw Object.assign(new Error('Request payload too large'), { statusCode: 413 });
   }
   const raw = Buffer.concat(chunks).toString('utf8');
   return JSON.parse(raw);
@@ -86,12 +114,54 @@ function sendJson(res, status, payload) {
     'Content-Type': types['.json'],
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
+    ...(status === 413 && { Connection: 'close' }),
   });
   res.end(JSON.stringify(payload));
 }
 
-function serializeDoctorReport(report, fallbackPlatform) {
+function serializeAutostartStatus(raw, target, fallbackPlatform) {
+  if (!raw || typeof raw !== 'object') {
+    return {
+      target: String(target),
+      platform: String(fallbackPlatform),
+      installed: false,
+      running: false,
+      healthy: false,
+      label: null,
+      servicePath: null,
+      recipeExists: false,
+      recipeValid: false,
+      recipeError: null,
+      matchesTarget: false,
+      matchesUserDir: false,
+      targets: [],
+      error: null,
+      summary: '',
+    };
+  }
+  const installed = Boolean(raw.installed);
+  return {
+    target: String(raw.target ?? target),
+    platform: String(raw.platform ?? fallbackPlatform),
+    installed,
+    running: Boolean(raw.running),
+    healthy: Boolean(raw.healthy),
+    label: raw.label != null ? String(raw.label) : null,
+    servicePath: raw.servicePath != null ? String(raw.servicePath) : null,
+    recipeExists: Boolean(raw.recipeExists),
+    recipeValid: Boolean(raw.recipeValid),
+    recipeError: raw.recipeError != null ? String(raw.recipeError) : null,
+    matchesTarget: raw.matchesTarget !== undefined ? Boolean(raw.matchesTarget) : installed,
+    matchesUserDir: raw.matchesUserDir !== undefined ? Boolean(raw.matchesUserDir) : installed,
+    targets: Array.isArray(raw.targets) ? raw.targets.map(item => String(item)) : [],
+    error: raw.error != null ? String(raw.error) : null,
+    summary: raw.summary != null ? String(raw.summary) : '',
+  };
+}
+
+function serializeDoctorReport(report, fallbackPlatform, autostartByHost = null) {
   const rawHosts = Array.isArray(report?.hosts) ? report.hosts : [];
+  const reportPlatform = report?.platform ?? fallbackPlatform;
   const hosts = rawHosts.map(entry => {
     const id = entry?.target ?? entry?.id ?? '';
     const name = entry?.name ?? (DESKTOP_TARGETS.includes(id) ? getHost(id).name : String(id));
@@ -100,6 +170,9 @@ function serializeDoctorReport(report, fallbackPlatform) {
       : Array.isArray(entry?.hints)
         ? entry.hints
         : [];
+    const rawAutostart = autostartByHost && Object.hasOwn(autostartByHost, id)
+      ? autostartByHost[id]
+      : entry?.autostart;
     return {
       id,
       name,
@@ -115,6 +188,7 @@ function serializeDoctorReport(report, fallbackPlatform) {
             error: entry.savedRecipe.error ?? null,
           }
         : null,
+      autostart: serializeAutostartStatus(rawAutostart, id, reportPlatform),
       hints: rawHints.map(hint => ({
         category: String(hint?.category ?? 'general'),
         severity: String(hint?.severity ?? 'info'),
@@ -126,7 +200,7 @@ function serializeDoctorReport(report, fallbackPlatform) {
   });
   return {
     ok: Boolean(report?.ok ?? true),
-    platform: report?.platform ?? fallbackPlatform,
+    platform: reportPlatform,
     node: report?.node && typeof report.node === 'object'
       ? {
           ok: Boolean(report.node.ok),
@@ -139,7 +213,8 @@ function serializeDoctorReport(report, fallbackPlatform) {
 }
 
 export async function preview(port = 4173, { userDir = defaultUserDir(), shareBase = process.env.AGENT_BUBBLES_SHARE_BASE,
-  platform = process.platform, launch = launchHost, detectApp = detectInstalledApp, doctor = runDoctor } = {}) {
+  platform = process.platform, launch = launchHost, detectApp = detectInstalledApp, doctor = runDoctor,
+  autostartStatus = getAutostartStatus } = {}) {
   const base = studioBase(shareBase) || DEFAULT_SHARE_BASE;
   const studioToken = randomBytes(24).toString('hex');
   const recipePath = join(userDir, 'agent-bubbles.recipe.json');
@@ -212,7 +287,24 @@ export async function preview(port = 4173, { userDir = defaultUserDir(), shareBa
             doctorOptions.detectApp = detectApp;
           }
           const report = await doctor(doctorOptions);
-          sendJson(res, 200, serializeDoctorReport(report, platform));
+          const autostartByHost = {};
+          for (const entry of Array.isArray(report?.hosts) ? report.hosts : []) {
+            const id = entry?.target ?? entry?.id ?? '';
+            if (!DESKTOP_TARGETS.includes(id)) continue;
+            try {
+              autostartByHost[id] = await autostartStatus({ target: id, userDir, platform });
+            } catch (err) {
+              autostartByHost[id] = {
+                target: id,
+                platform,
+                installed: false,
+                running: false,
+                healthy: false,
+                error: err?.message || 'Autostart status check failed.',
+              };
+            }
+          }
+          sendJson(res, 200, serializeDoctorReport(report, platform, autostartByHost));
         } catch (error) {
           sendJson(res, error.statusCode ?? 400, { ok: false, error: error.message || 'Diagnostics failed.' });
         }
@@ -222,6 +314,7 @@ export async function preview(port = 4173, { userDir = defaultUserDir(), shareBa
         '/api/apply-codex-theme', '/api/uninstall-codex-theme',
         '/api/apply-host', '/api/uninstall-host', '/api/save-recipe', '/api/temporary-host',
         '/api/backup-host', '/api/restore-host',
+        '/api/export-bundle', '/api/import-bundle',
       ]);
       if (mutationRoutes.has(path) && req.method === 'POST') {
         if (!origins.has(req.headers.origin) || req.headers['x-ab-studio-token'] !== studioToken) {
@@ -233,7 +326,86 @@ export async function preview(port = 4173, { userDir = defaultUserDir(), shareBa
           return;
         }
         try {
-          const body = await readJsonBody(req);
+          const maxBytes = path === '/api/import-bundle'
+            ? MAX_IMPORT_BUNDLE_BYTES
+            : path === '/api/export-bundle'
+              ? MAX_EXPORT_BUNDLE_BYTES
+              : MAX_BODY_BYTES;
+          const body = await readJsonBody(req, maxBytes);
+          if (path === '/api/export-bundle') {
+            if (!isPlainObject(body) || Object.getOwnPropertyNames(body).some(key => key !== 'includeInlineAssets')) {
+              throw Object.assign(new TypeError('Export bundle request only accepts optional includeInlineAssets.'), { statusCode: 400 });
+            }
+            if (body.includeInlineAssets !== undefined && typeof body.includeInlineAssets !== 'boolean') {
+              throw Object.assign(new TypeError('includeInlineAssets must be a boolean.'), { statusCode: 400 });
+            }
+            const exported = exportDesktopBundle({
+              userDir,
+              includeInlineAssets: body.includeInlineAssets === true,
+              platform,
+            });
+            sendJson(res, 200, {
+              ok: true,
+              filename: BUNDLE_EXPORT_FILENAME,
+              bundle: exported.bundle,
+              hostCount: exported.targets.length,
+              omittedAssets: exported.omittedAssets,
+            });
+            return;
+          }
+          if (path === '/api/import-bundle') {
+            if (!isPlainObject(body) || Object.getOwnPropertyNames(body).some(key => key !== 'bundle' && key !== 'dryRun')) {
+              throw Object.assign(new TypeError('Import bundle request only accepts bundle and optional dryRun.'), { statusCode: 400 });
+            }
+            if (body.dryRun !== undefined && typeof body.dryRun !== 'boolean') {
+              throw Object.assign(new TypeError('dryRun must be a boolean.'), { statusCode: 400 });
+            }
+            let bundlePayload = body.bundle;
+            if (typeof bundlePayload === 'string') {
+              try {
+                bundlePayload = JSON.parse(bundlePayload);
+              } catch (error) {
+                throw Object.assign(new TypeError('Bundle payload is not valid JSON: ' + error.message), { statusCode: 400 });
+              }
+            }
+            if (!isPlainObject(bundlePayload)) {
+              throw Object.assign(new TypeError('A desktop bundle JSON object is required.'), { statusCode: 400 });
+            }
+            const imported = importDesktopBundle(bundlePayload, {
+              userDir,
+              backup: true,
+              dryRun: body.dryRun === true,
+              platform,
+            });
+            const { savedRecipes } = readSavedRecipes(userDir);
+            let backups = [];
+            try {
+              backups = listBackups({ userDir });
+            } catch {
+              backups = [];
+            }
+            const actions = Object.fromEntries(
+              Object.entries(imported.hosts || {}).map(([targetId, info]) => [targetId, info.action]),
+            );
+            sendJson(res, 200, {
+              ok: true,
+              dryRun: Boolean(imported.dryRun),
+              importedHosts: imported.targets,
+              actions,
+              diffs: imported.diffs,
+              backup: imported.backup
+                ? {
+                    id: imported.backup.id,
+                    path: imported.backup.path,
+                    createdAt: imported.backup.createdAt,
+                    fileCount: imported.backup.fileCount,
+                  }
+                : null,
+              backups,
+              savedRecipes,
+            });
+            return;
+          }
           if (path === '/api/backup-host') {
             if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length > 0) {
               throw Object.assign(new TypeError('Backup request does not accept parameters.'), { statusCode: 400 });

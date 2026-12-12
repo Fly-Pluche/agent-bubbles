@@ -13,6 +13,7 @@ import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
 import { getHost } from '../src/adapters/hosts.mjs';
 import { I18N } from './i18n.mjs';
 import { mountQuickEdit } from './quick-edit.mjs';
+import { mountDualPreview } from './dual-preview.mjs';
 import {
   mountCommandPalette,
   isApplePlatform,
@@ -21,6 +22,7 @@ import {
   buildImportIdePaletteItems,
   buildShortcutsPaletteItems,
   buildReadmeBadgePaletteItems,
+  buildDualPreviewPaletteItems,
 } from './command-palette.mjs';
 import {
   mountShortcutsHelp,
@@ -125,11 +127,19 @@ const previewState = { mode: colorScheme.matches ? 'dark' : 'light', persona: 'g
 function studioPreset(basePreset) {
   return normalizeRecipe({ basePreset, mode: 'auto', persona: 'auto', status: 'auto', policy: { scope: 'bubbles+composer' } });
 }
+let dualPreview = null;
 const engine = createBubbleEngine($('chat'), studioPreset('qq-chibi')).mount();
 const zenButton = $('toggle-zen');
-zenButton.addEventListener('click', () => engine.toggleZen());
-new MutationObserver(() => zenButton.setAttribute('aria-pressed', String(engine.isZen())))
-  .observe($('chat'), { attributes: true, attributeFilter: ['data-ab-zen'] });
+zenButton.addEventListener('click', () => {
+  engine.toggleZen();
+  dualPreview?.setZen(engine.isZen());
+});
+new MutationObserver(() => {
+  const isZen = engine.isZen();
+  zenButton.setAttribute('aria-pressed', String(isZen));
+  dualPreview?.setZen(isZen);
+  dualPreview?.setMaterialReference($('chat').hasAttribute('data-material-reference'));
+}).observe($('chat'), { attributes: true, attributeFilter: ['data-ab-zen', 'data-material-reference'] });
 let recipe = engine.getRecipe();
 let editingModel = 'gemini';
 // Theme pages pass only built-in preview settings. Keep them out of any subsequent share.
@@ -373,6 +383,7 @@ function startCompare() {
   $('preview').dataset.comparing = '';
   engine.refresh(previewState, { recipe: previous });
   syncSample(previous);
+  dualPreview?.sync({ overrideRecipe: previous, comparing: true });
 }
 function endCompare() {
   if (!comparing) return;
@@ -381,6 +392,7 @@ function endCompare() {
   delete $('preview').dataset.comparing;
   engine.refresh(previewState, { recipe });
   syncSample(recipe);
+  dualPreview?.sync({ overrideRecipe: null, comparing: false });
 }
 compareButton.addEventListener('pointerdown', event => {
   if (event.button !== 0 || comparing) return;
@@ -973,6 +985,7 @@ function applyLocale() {
   add.textContent = t.labels.addModelRuleBtn;
   modelSignature = '';
   quickEdit?.setLang(lang);
+  dualPreview?.setLang(lang);
   commandPalette?.setLang(lang);
   shortcutsHelp?.setLang(lang);
   activeMixer?.setLang(lang);
@@ -1052,6 +1065,7 @@ function refresh() {
   }
   quickEdit?.sync();
   updateContrastBadge();
+  dualPreview?.sync();
   refreshCommands();
   if ($('embed-code')) $('embed-code').textContent = buildWebEmbedSnippet(recipe, { lang });
   if ($('panel-badge') && !$('panel-badge').hidden) refreshReadmeBadge();
@@ -1729,7 +1743,26 @@ const quickEdit = mountQuickEdit({
   finishGesture: control => { if (control === pendingControl) flushGesture(); },
   getLang: () => lang,
   compareButton,
-  onActiveChange: role => syncSample(recipe, role),
+  onActiveChange: role => {
+    syncSample(recipe, role);
+    dualPreview?.syncSample(recipe, role);
+  },
+});
+
+dualPreview = mountDualPreview({
+  preview: $('preview'),
+  stage: $('preview-stage'),
+  primaryBar: $('primary-pane-bar'),
+  toggleButton: $('toggle-dual-preview'),
+  getRecipe: () => recipe,
+  getPrimaryMode: () => effectivePreviewMode(),
+  getPersona: () => effectivePreviewPersona(),
+  getStatus: () => previewState.status,
+  getActiveQuickEditRole: () => quickEdit.activeRole(),
+  getZen: () => engine.isZen(),
+  getLang: () => lang,
+  getDict: () => dict(),
+  humanize: human,
 });
 
 let lastRemixMood = null;
@@ -2061,6 +2094,11 @@ function buildStudioPaletteItems() {
         refresh();
       },
     },
+    ...buildDualPreviewPaletteItems({
+      lang,
+      active: Boolean(dualPreview?.isActive()),
+      onToggle: () => dualPreview?.toggle(),
+    }),
     {
       id: 'action-undo',
       group: 'actions',
@@ -2163,7 +2201,10 @@ function buildStudioPaletteItems() {
       title: zh ? '切换专注模式 (Zen)' : 'Toggle Zen Mode',
       subtitle: zh ? '临时隐藏装饰与粒子，专注阅读对话' : 'Temporarily quiet ornaments and particles in preview',
       keywords: ['zen', 'focus', 'quiet', '专注', '静音'],
-      run: () => engine.toggleZen(),
+      run: () => {
+        engine.toggleZen();
+        dualPreview?.setZen(engine.isZen());
+      },
     },
     {
       id: 'action-switch-lang',

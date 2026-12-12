@@ -91,6 +91,11 @@ const ICON_PATHS = {
     'M7 12h1.5',
     'M14 12h3',
   ],
+  dual: [
+    'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5Z',
+    'M12 3v18',
+    'M6 8h3m-3 4h3m6-4h3m-3 4h3',
+  ],
 };
 
 export const NATIVE_EXPORT_SHORTCUTS = Object.freeze([
@@ -331,6 +336,40 @@ export function buildReadmeBadgePaletteItems({ lang = 'en', onCopy } = {}) {
     badge: entry.badge,
     badgeTone: 'muted',
     run: () => onCopy?.(),
+  }));
+}
+
+export const DUAL_PREVIEW_PALETTE_SHORTCUTS = Object.freeze([
+  {
+    id: 'action-dual-preview',
+    icon: 'dual',
+    titleEn: 'Toggle Dark + Light dual preview',
+    titleZh: '切换深浅同屏预览',
+    subEn: 'Show Dark and Light modes side-by-side with live WCAG contrast audit',
+    subZh: '同屏并排预览深色与浅色外观，实时校验双模式 WCAG 对比度',
+    keywords: [
+      'dual', 'split', 'side by side', 'side-by-side', 'both', 'dark', 'light', 'dark + light',
+      'preview', 'contrast', 'wcag', 'companion', 'mode',
+      '双栏', '同屏', '深浅', '深浅同屏', '同屏预览', '明暗', '双模式', '并排', '预览', '双屏',
+    ],
+  },
+]);
+
+/**
+ * Build Command Palette quick action that toggles Studio's side-by-side Dark + Light dual preview.
+ */
+export function buildDualPreviewPaletteItems({ lang = 'en', active = false, onToggle } = {}) {
+  const zh = lang === 'zh';
+  return DUAL_PREVIEW_PALETTE_SHORTCUTS.map(entry => ({
+    id: entry.id,
+    group: 'actions',
+    icon: entry.icon,
+    title: zh ? entry.titleZh : entry.titleEn,
+    subtitle: zh ? entry.subZh : entry.subEn,
+    keywords: entry.keywords,
+    badge: active ? (zh ? '已开启' : 'On') : (zh ? '深+浅' : 'Dark + Light'),
+    badgeTone: active ? 'active' : 'muted',
+    run: () => onToggle?.(),
   }));
 }
 

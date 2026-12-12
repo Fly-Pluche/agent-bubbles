@@ -1,0 +1,314 @@
+/* Side-by-Side Dark & Light Dual-Mode Live Preview for Studio */
+
+/* Preserve exact single-primary-preview layout tree when Dual Mode is OFF */
+#preview:not([data-dual-preview="true"]) .preview-stage,
+#preview:not([data-dual-preview="true"]) .dual-primary-pane {
+  display: contents;
+}
+
+/* Preview toolbar toggle button */
+#toggle-dual-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 620;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color .14s ease, background-color .14s ease, color .14s ease;
+}
+
+#toggle-dual-preview:hover {
+  border-color: var(--active);
+  color: var(--active);
+}
+
+#toggle-dual-preview[aria-pressed="true"] {
+  border-color: var(--active);
+  background: var(--tint);
+  color: var(--active);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--active) 35%, transparent);
+}
+
+.dual-toggle-icon {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background: linear-gradient(90deg, currentColor 0 50%, transparent 50% 100%);
+  flex: none;
+}
+
+/* Active Dual-Mode preview stage: vertical stack on narrow screens (< 960px) */
+#preview[data-dual-preview="true"] .preview-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+  background: var(--line);
+  min-width: 0;
+}
+
+#preview[data-dual-preview="true"] .dual-primary-pane,
+#dual-preview-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--canvas);
+}
+
+/* Pane subheaders (Primary + Companion) */
+.dual-pane-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 7px 14px;
+  min-height: 36px;
+  background: color-mix(in srgb, var(--paper) 92%, var(--wash));
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: .76rem;
+}
+
+.dual-pane-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.dual-pane-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--active) 30%, var(--line));
+  background: var(--tint);
+  color: var(--active);
+  font-size: .7rem;
+  font-weight: 660;
+  white-space: nowrap;
+}
+
+.dual-contrast-pill {
+  min-height: 22px;
+  padding: 1px 8px;
+  font-size: .71rem;
+}
+
+/* Isolated Light / Dark design tokens inside the companion opposite-mode pane */
+#dual-preview-pane[data-dual-mode="light"] {
+  color-scheme: light;
+  --page: #f7f7fb;
+  --paper: #fff;
+  --ink: #25243b;
+  --muted: #605f77;
+  --line: #dddee9;
+  --wash: #f0f0f7;
+  --tint: #eeecff;
+  --active: #5545ae;
+  --canvas: #ededf4;
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+#dual-preview-pane[data-dual-mode="dark"] {
+  color-scheme: dark;
+  --page: #1b1c27;
+  --paper: #252635;
+  --ink: #f1effa;
+  --muted: #c0bad2;
+  --line: #454456;
+  --wash: #323244;
+  --tint: #383453;
+  --active: #cec2ff;
+  --canvas: #202130;
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+/* Equal-height chat columns with aligned composers in Dual Mode */
+#preview[data-dual-preview="true"] .chat {
+  --chat-pad-x: clamp(14px, 2vw, 24px);
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px var(--chat-pad-x) 16px;
+}
+
+#preview[data-dual-preview="true"] .transcript {
+  margin-bottom: 28px;
+  min-width: 0;
+}
+
+#preview[data-dual-preview="true"] .composer {
+  margin-top: auto;
+}
+
+/* Companion chat code blocks, editor placeholder, and material reference grid */
+.ab-dual-chat pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 8px 0 0;
+  padding: 9px 12px;
+  color: #f3f1ff;
+  background: #302d45;
+  border-radius: 7px;
+  overflow: auto;
+}
+
+.ab-dual-chat[data-ab-mode="light"] pre {
+  color: #24273e;
+  background: rgb(246 248 255 / 92%);
+  box-shadow: inset 0 0 0 1px rgb(38 44 82 / 15%);
+}
+
+.ab-dual-message {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  flex: 1;
+  padding: 5px 0;
+  max-height: 130px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+
+.ab-dual-message:empty::before {
+  content: attr(data-placeholder);
+  color: currentColor;
+  opacity: .72;
+  pointer-events: none;
+}
+
+.ab-dual-chat[data-material-reference]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 22% 28%, rgb(255 92 168 / 48%) 0 42px, transparent 43px),
+    radial-gradient(circle at 76% 62%, rgb(56 189 248 / 48%) 0 54px, transparent 55px),
+    radial-gradient(circle at 52% 84%, rgb(250 204 21 / 42%) 0 36px, transparent 37px),
+    conic-gradient(
+      rgb(255 255 255 / 26%) 90deg,
+      rgb(15 23 42 / 34%) 90deg 180deg,
+      rgb(255 255 255 / 26%) 180deg 270deg,
+      rgb(15 23 42 / 34%) 270deg
+    );
+  background-size: 100% 100%, 100% 100%, 100% 100%, 120px 120px;
+}
+
+.ab-dual-chat[data-material-reference] .progress-turn:not([data-ab-role]) {
+  justify-self: start;
+  background: var(--paper);
+  border-radius: 4px;
+  box-shadow: 0 0 0 3px var(--paper);
+}
+
+/* Keep tables and long words strictly inside narrow dual panes */
+#preview[data-dual-preview="true"] .chat table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+#preview[data-dual-preview="true"] .chat th,
+#preview[data-dual-preview="true"] .chat td {
+  overflow-wrap: anywhere;
+}
+
+/* Desktop side-by-side 2-column grid (>= 960px) */
+@media (min-width: 960px) {
+  :root:has(#preview[data-dual-preview="true"]) .shell {
+    width: min(1380px, calc(100% - 48px));
+  }
+
+  .workbench:has(#preview[data-dual-preview="true"]) {
+    grid-template-columns: minmax(248px, 300px) minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  #preview[data-dual-preview="true"] .preview-stage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+
+  #preview[data-dual-preview="true"] .chat {
+    --chat-pad-x: clamp(16px, 2.2vw, 28px);
+  }
+}
+
+/* Quick Edit + Dual Preview combined height handling */
+@media (min-height: 620px) {
+  #preview[data-dual-preview="true"][data-qe-role] .preview-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  #preview[data-dual-preview="true"][data-qe-role] .ab-dual-chat {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-top: 0;
+  }
+
+  #preview[data-dual-preview="true"][data-qe-role] .ab-dual-transcript {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-content: start;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--muted) transparent;
+    margin-inline: calc(var(--chat-pad-x) * -1);
+    margin-bottom: 0;
+    padding: 16px var(--chat-pad-x) 12px;
+  }
+
+  #preview[data-dual-preview="true"][data-qe-role] .ab-dual-composer {
+    flex: 0 0 auto;
+    z-index: 2;
+    margin-top: calc(40px * var(--ab-mascot-scale, 1));
+  }
+}
+
+@media (max-width: 480px) {
+  .dual-pane-bar {
+    padding: 6px 10px;
+  }
+
+  #preview[data-dual-preview="true"] .chat {
+    --chat-pad-x: 12px;
+    padding: 14px var(--chat-pad-x) 14px;
+  }
+
+  #toggle-dual-preview {
+    padding: 4px 7px;
+    font-size: .75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #toggle-dual-preview {
+    transition: none;
+  }
+}

@@ -2,10 +2,22 @@ import { cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, wri
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compileThemeCss } from '../src/core/compile.mjs';
-import { studioCsp, studioBase, shareMeta, themePage, marketPage } from '../bin/studio-pages.mjs';
+import {
+  buildCatalogPayload,
+  buildRobotsTxt,
+  buildSitemapXml,
+  buildWebManifest,
+  loadThemePageRecipe,
+  marketPage,
+  studioBase,
+  studioHeadMeta,
+  studioIconSvg,
+  themePage,
+} from '../bin/studio-pages.mjs';
 import { THEME_PAGES } from '../playground/theme-pages.mjs';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
+const rootUrl = new URL('../', import.meta.url);
+const root = fileURLToPath(rootUrl);
 const inputs = ['src', 'playground', 'assets/chibi', 'examples/recipes'];
 
 // Resolve existing parents too (e.g. /var -> /private/var on macOS).
@@ -43,8 +55,10 @@ async function outputPath(out) {
 }
 
 function onlineIndex(template, assetDir, base) {
+  const manifestHref = assetDir === './' ? '../manifest.webmanifest' : './manifest.webmanifest';
+  const headMeta = studioHeadMeta(base, { canonicalPath: '', manifestHref }).join('\n  ');
   return template.replace('<html lang="en">', '<html lang="en" data-studio-mode="online">')
-    .replace('<meta charset="utf-8">', () => '<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="' + studioCsp + '">\n  ' + shareMeta(base))
+    .replace('<meta charset="utf-8">', () => '<meta charset="utf-8">\n  ' + headMeta)
     .replaceAll('href="/playground/', 'href="' + assetDir)
     .replaceAll('href="/themes/', assetDir === './' ? 'href="../themes/' : 'href="./themes/')
     .replaceAll('href="/market/', assetDir === './' ? 'href="../market/' : 'href="./market/')
@@ -61,6 +75,7 @@ export async function buildStudio({ out = 'dist-studio', shareBase = process.env
     // A normal directory inherits the build user's umask and can be served by another user.
     await mkdir(stage);
     for (const input of inputs) await cp(join(root, input), join(stage, input), { recursive: true });
+    const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
     const template = await readFile(join(stage, 'playground/index.html'), 'utf8');
     const bootstrap = template.match(/<script>([\s\S]*?)<\/script>/)?.[1];
     if (!bootstrap?.includes("import('/playground/playground.mjs')")) throw new Error('Missing local Studio bootstrap');
@@ -69,16 +84,33 @@ export async function buildStudio({ out = 'dist-studio', shareBase = process.env
     await writeFile(join(stage, 'index.html'), onlineIndex(template, './playground/', base));
     await writeFile(join(stage, 'playground/index.html'), onlineIndex(template, './', base));
     const demo = await readFile(join(stage, 'playground/try.html'), 'utf8');
+    const recipesDir = join(stage, 'recipes');
+    await mkdir(recipesDir, { recursive: true });
+    const loadedRecipes = new Map();
     for (const page of THEME_PAGES) {
       const dir = join(stage, 'themes', page.slug);
       await mkdir(dir, { recursive: true });
-      await writeFile(join(dir, 'index.html'), themePage(demo, page, base));
+      await writeFile(join(dir, 'index.html'), themePage(demo, page, base, { manifestHref: '../../manifest.webmanifest' }));
+      const recipe = await loadThemePageRecipe(page, { rootUrl });
+      loadedRecipes.set(page.slug, recipe);
+      await writeFile(join(recipesDir, page.slug + '.json'), JSON.stringify(recipe, null, 2) + '\n');
     }
     await rm(join(stage, 'playground/try.html'));
     const marketTemplate = join(stage, 'playground/market.html');
     await mkdir(join(stage, 'market'));
-    await writeFile(join(stage, 'market/index.html'), marketPage(await readFile(marketTemplate, 'utf8'), base));
+    await writeFile(join(stage, 'market/index.html'), marketPage(await readFile(marketTemplate, 'utf8'), base, { manifestHref: '../manifest.webmanifest' }));
     await rm(marketTemplate);
+    const catalog = await buildCatalogPayload({
+      pages: THEME_PAGES,
+      base,
+      version: pkg.version,
+      loadRecipe: page => loadedRecipes.get(page.slug),
+    });
+    await writeFile(join(stage, 'catalog.json'), JSON.stringify(catalog, null, 2) + '\n');
+    await writeFile(join(stage, 'sitemap.xml'), buildSitemapXml(THEME_PAGES, base));
+    await writeFile(join(stage, 'robots.txt'), buildRobotsTxt(base));
+    await writeFile(join(stage, 'manifest.webmanifest'), JSON.stringify(buildWebManifest(base), null, 2) + '\n');
+    await writeFile(join(stage, 'icon.svg'), studioIconSvg());
     await writeFile(join(stage, '.nojekyll'), '');
     const entries = await readdir(stage, { recursive: true, withFileTypes: true });
     const files = entries.filter(entry => entry.isFile()).map(entry => relative(stage, join(entry.parentPath, entry.name))).sort();

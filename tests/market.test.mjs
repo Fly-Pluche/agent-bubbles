@@ -46,9 +46,10 @@ test('market filters, bookmarks, attribution and a live remix work from a Pages 
       const file = resolve(out, path.slice(prefix.length) + (path.endsWith('/') ? 'index.html' : ''));
       assert.ok(file.startsWith(out + sep));
       const types = { '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html',
-        '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
+        '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+        '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
       const data = await readFile(file);
-      res.writeHead(200, { 'Content-Type': types[extname(file)] }).end(data);
+      res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }).end(data);
     } catch { res.writeHead(404).end(); }
   });
   await new Promise(done => server.listen(0, '127.0.0.1', done));

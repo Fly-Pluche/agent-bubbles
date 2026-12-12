@@ -13,7 +13,7 @@ import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
 import { getHost } from '../src/adapters/hosts.mjs';
 import { I18N } from './i18n.mjs';
 import { mountQuickEdit } from './quick-edit.mjs';
-import { mountCommandPalette, isApplePlatform, buildNativeExportPaletteItems, buildMixerPaletteItems } from './command-palette.mjs';
+import { mountCommandPalette, isApplePlatform, buildNativeExportPaletteItems, buildMixerPaletteItems, buildImportIdePaletteItems } from './command-palette.mjs';
 import {
   evaluateRecipeContrast,
   fixRecipeContrast,
@@ -897,6 +897,7 @@ function applyLocale() {
     $('ai-undo').textContent = lang === 'zh' ? '撤销刚应用的 AI 主题' : 'Undo AI theme';
   }
   if ($('open-mixer')) $('open-mixer').title = t.mixAndDiffTitle;
+  if ($('open-import-ide')) $('open-import-ide').title = t.importIdeTitle;
   if ($('surprise-remix')) $('surprise-remix').title = t.surpriseTitle;
   if ($('install-tabs')) $('install-tabs').setAttribute('aria-label', t.installTabsLabel);
   if ($('color-format-tabs')) $('color-format-tabs').setAttribute('aria-label', t.colorFormatsLabel);
@@ -927,6 +928,7 @@ function applyLocale() {
   quickEdit?.setLang(lang);
   commandPalette?.setLang(lang);
   activeMixer?.setLang(lang);
+  activeImportIde?.setLang(lang);
   refresh();
 }
 for (const radio of document.querySelectorAll('[name=lang]')) {
@@ -1265,6 +1267,35 @@ async function openThemeMixer(initialTab = 'blend') {
 }
 
 $('open-mixer')?.addEventListener('click', () => openThemeMixer('blend'));
+
+let activeImportIde = null;
+async function openImportIde() {
+  try {
+    const { openImportIdeDialog } = await import('./import-ide.mjs');
+    activeImportIde = openImportIdeDialog({
+      getLang: () => lang,
+      getMode: () => effectivePreviewMode(),
+      onApply(nextRecipe, meta) {
+        generation++;
+        if (meta?.mode === 'dark' || meta?.mode === 'light') {
+          previewState.mode = meta.mode;
+        }
+        commit({ recipe: nextRecipe });
+        notify(
+          dict().importIdeApplied(
+            meta?.name || (lang === 'zh' ? '外部主题' : 'Imported Theme'),
+            meta?.formatLabel || meta?.format || 'IDE',
+            meta?.contrast?.grade || 'AA',
+            (meta?.contrast?.minRatio ?? 4.5).toFixed(1),
+          ),
+          'success',
+        );
+      },
+    });
+  } catch { notify(dict().dialogError, 'warning'); }
+}
+
+$('open-import-ide')?.addEventListener('click', () => openImportIde());
 
 $('ai-theme-open')?.addEventListener('click', async () => {
   try {
@@ -1905,6 +1936,10 @@ function buildStudioPaletteItems() {
     ...buildNativeExportPaletteItems({
       lang,
       onSelect: format => openColorExport(format),
+    }),
+    ...buildImportIdePaletteItems({
+      lang,
+      onOpen: () => openImportIde(),
     }),
     {
       id: 'action-export-json',

@@ -50,6 +50,7 @@ const ICON_PATHS = {
   card: ['M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z', 'M7 11h5m-5 4h10'],
   link: ['M10 13a5 5 0 0 0 7.54.54l2.5-2.5a5 5 0 0 0-7.07-7.07l-1.4 1.4', 'M14 11a5 5 0 0 0-7.54-.54l-2.5 2.5a5 5 0 0 0 7.07 7.07l1.4-1.4'],
   download: ['M12 3v12m0 0-4-4m4 4 4-4', 'M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2'],
+  upload: ['M12 15V3m0 0-4 4m4-4 4 4', 'M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2'],
   code: ['m8 7-5 5 5 5', 'm16 7 5 5-5 5', 'm14 4-4 16'],
   globe: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z', 'M3 12h18', 'M12 3a13 13 0 0 1 0 18 13 13 0 0 1 0-18Z'],
   market: ['M4 7h16l-1.2 12a2 2 0 0 1-2 1.8H7.2a2 2 0 0 1-2-1.8L4 7Z', 'M8 7V6a4 4 0 0 1 8 0v1'],
@@ -215,6 +216,43 @@ export function buildMixerPaletteItems({ lang = 'en', onOpen } = {}) {
     badgeTone: 'muted',
     keepFocusAfter: true,
     run: () => onOpen?.(entry.tab),
+  }));
+}
+
+export const IMPORT_IDE_PALETTE_SHORTCUTS = Object.freeze([
+  {
+    id: 'action-import-ide',
+    icon: 'upload',
+    badgeEn: 'Import',
+    badgeZh: '导入',
+    titleEn: 'Import VS Code / Zed / Base16 / CSS theme',
+    titleZh: '导入编辑器主题 (VS Code / Zed / Base16 / CSS)',
+    subEn: 'Drop or paste VS Code, Cursor, Zed, Base16 YAML, or Tailwind @theme for 1-click WCAG conversion',
+    subZh: '拖入或粘贴 VS Code、Cursor、Zed、Base16 YAML 或 Tailwind @theme，一键转换为 WCAG 合规主题',
+    keywords: [
+      'import', 'ide', 'editor', 'theme', 'vscode', 'vs code', 'cursor', 'zed',
+      'base16', 'base24', 'yaml', 'jsonc', 'css', 'css-vars', 'tailwind', '@theme', 'paste', 'drop',
+      '导入', '编辑器', '主题', '导入主题', '导入编辑器', '导入编辑器主题', '粘贴', '拖放',
+    ],
+  },
+]);
+
+/**
+ * Build Command Palette quick action that launches Studio's IDE Theme Importer modal.
+ */
+export function buildImportIdePaletteItems({ lang = 'en', onOpen } = {}) {
+  const zh = lang === 'zh';
+  return IMPORT_IDE_PALETTE_SHORTCUTS.map(entry => ({
+    id: entry.id,
+    group: 'actions',
+    icon: entry.icon,
+    title: zh ? entry.titleZh : entry.titleEn,
+    subtitle: zh ? entry.subZh : entry.subEn,
+    keywords: entry.keywords,
+    badge: zh ? entry.badgeZh : entry.badgeEn,
+    badgeTone: 'muted',
+    keepFocusAfter: true,
+    run: () => onOpen?.(),
   }));
 }
 

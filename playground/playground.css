@@ -331,6 +331,17 @@ code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
   background: var(--tint);
 }
 
+/* IDE Theme Importer trigger button */
+#open-import-ide {
+  background: linear-gradient(135deg, color-mix(in srgb, light-dark(#1d4ed8, #93c5fd) 10%, var(--paper)), color-mix(in srgb, var(--active) 10%, var(--paper)));
+  color: var(--active);
+  border-color: color-mix(in srgb, var(--active) 38%, var(--line));
+}
+#open-import-ide:hover {
+  border-color: var(--active);
+  background: var(--tint);
+}
+
 /* Surprise Me remix button */
 #surprise-remix {
   background: linear-gradient(135deg, color-mix(in srgb, var(--active) 14%, var(--paper)), color-mix(in srgb, var(--tint) 90%, var(--paper)));

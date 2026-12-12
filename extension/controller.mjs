@@ -6,6 +6,9 @@ export const SUPPORTED_ORIGINS = Object.freeze([
   'https://www.perplexity.ai',
   'https://grok.com',
   'https://chat.qwen.ai',
+  'https://chat.mistral.ai',
+  'https://poe.com',
+  'https://www.kimi.com',
 ]);
 
 export const HOST_LABELS = Object.freeze({
@@ -16,6 +19,9 @@ export const HOST_LABELS = Object.freeze({
   'https://www.perplexity.ai': 'Perplexity',
   'https://grok.com': 'Grok',
   'https://chat.qwen.ai': 'Qwen',
+  'https://chat.mistral.ai': 'Mistral',
+  'https://poe.com': 'Poe',
+  'https://www.kimi.com': 'Kimi',
 });
 
 export const VALID_MODES = Object.freeze(['auto', 'dark', 'light']);

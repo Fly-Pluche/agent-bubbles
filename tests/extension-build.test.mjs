@@ -60,6 +60,7 @@ test('buildExtension creates a self-contained MV3 package with strict manifest, 
     'assets/avatars/deepseek-idle.webp',
     'assets/avatars/qwen-idle.svg',
     'assets/avatars/grok-idle.svg',
+    'assets/avatars/kimi-idle.svg',
     'assets/scenes/starship.svg',
     'assets/scenes/whale-fall.svg',
     'assets/scenes/tokyo-rain.svg',
@@ -80,7 +81,7 @@ test('buildExtension creates a self-contained MV3 package with strict manifest, 
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.version, pkg.version);
   assert.ok(manifest.description.length <= 132, 'Manifest description should stay within store limit');
-  for (const platform of ['ChatGPT', 'Gemini', 'Claude', 'DeepSeek', 'Perplexity', 'Grok', 'Qwen']) {
+  for (const platform of ['ChatGPT', 'Gemini', 'Claude', 'DeepSeek', 'Perplexity', 'Grok', 'Qwen', 'Mistral', 'Poe', 'Kimi']) {
     assert.ok(manifest.description.includes(platform), `Expected ${platform} in manifest description`);
   }
   const allowedPerms = new Set(['activeTab', 'scripting', 'storage']);
@@ -144,6 +145,9 @@ test('built runtime bundle follows the integration contract, deduplicates avatar
     'https://www.perplexity.ai',
     'https://grok.com',
     'https://chat.qwen.ai',
+    'https://chat.mistral.ai',
+    'https://poe.com',
+    'https://www.kimi.com',
   ]) {
     assert.ok(runtimeJs.includes(origin), 'Missing supported origin in built runtime.js: ' + origin);
   }
@@ -250,7 +254,7 @@ test('built popup has no remote code, eval or inline scripts and generates all 2
   }
   assert.ok(themedScenesCount >= 14, 'Expected local scene artwork for flagship and scenic themes');
 
-  // Verify built controller & i18n export all 7 supported origins cleanly.
+  // Verify built controller & i18n export all 10 supported origins cleanly.
   const builtController = await import(pathToFileURL(join(out, 'popup/controller.mjs')).href);
   assert.deepEqual(builtController.SUPPORTED_ORIGINS, [
     'https://chatgpt.com',
@@ -260,15 +264,28 @@ test('built popup has no remote code, eval or inline scripts and generates all 2
     'https://www.perplexity.ai',
     'https://grok.com',
     'https://chat.qwen.ai',
+    'https://chat.mistral.ai',
+    'https://poe.com',
+    'https://www.kimi.com',
   ]);
   assert.equal(builtController.classifyTabUrl('https://grok.com/chat/1').hostLabel, 'Grok');
   assert.equal(builtController.classifyTabUrl('https://chat.qwen.ai/c/1').hostLabel, 'Qwen');
+  assert.equal(builtController.classifyTabUrl('https://chat.mistral.ai/chat/1').hostLabel, 'Mistral');
+  assert.equal(builtController.classifyTabUrl('https://poe.com/chat/1').hostLabel, 'Poe');
+  assert.equal(builtController.classifyTabUrl('https://www.kimi.com/chat/1').hostLabel, 'Kimi');
   assert.equal(builtController.classifyTabUrl('https://www.grok.com/').supported, false);
   assert.equal(builtController.classifyTabUrl('https://qwen.ai/').supported, false);
+  assert.equal(builtController.classifyTabUrl('https://mistral.ai/').supported, false);
+  assert.equal(builtController.classifyTabUrl('https://www.poe.com/').supported, false);
+  assert.equal(builtController.classifyTabUrl('https://kimi.com/').supported, false);
 
   const builtI18n = await import(pathToFileURL(join(out, 'popup/i18n.mjs')).href);
   for (const lang of ['zh', 'en']) {
-    for (const host of ['chatgpt.com', 'gemini.google.com', 'claude.ai', 'chat.deepseek.com', 'www.perplexity.ai', 'grok.com', 'chat.qwen.ai']) {
+    for (const host of [
+      'chatgpt.com', 'gemini.google.com', 'claude.ai', 'chat.deepseek.com',
+      'www.perplexity.ai', 'grok.com', 'chat.qwen.ai', 'chat.mistral.ai',
+      'poe.com', 'www.kimi.com',
+    ]) {
       assert.ok(builtI18n.getCopy(lang).statusUnsupported.includes(host), `Built ${lang} i18n missing ${host}`);
     }
   }

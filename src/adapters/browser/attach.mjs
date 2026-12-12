@@ -9,9 +9,12 @@ const ALLOWED_ORIGINS = Object.freeze({
   'https://www.perplexity.ai': 'perplexity',
   'https://grok.com': 'grok',
   'https://chat.qwen.ai': 'qwen',
+  'https://chat.mistral.ai': 'mistral',
+  'https://poe.com': 'poe',
+  'https://www.kimi.com': 'kimi',
 });
 
-const STOP_LABEL_RE = /^(?:stop|stop response|stop model response|stop generating|stop generation|stop streaming|停止|停止回答|停止生成)$/i;
+const STOP_LABEL_RE = /^(?:stop|stop response|stop model response|stop generating|stop generation|stop streaming|stop message|arrêter|arrêter la génération|停止|停止回答|停止生成)$/i;
 const AUTH_INPUT_SEL = 'input[type="password"], input[type="email"]';
 
 const HIDDEN_SEL = '[hidden], [aria-hidden="true"], [inert], .sr-only, .visually-hidden';
@@ -261,6 +264,168 @@ const QWEN_EDITOR_SEL = [
   '#chat-input:not(.ds-scroll-area)',
 ].join(', ');
 const QWEN_MSG_SEL = `${QWEN_USER_MARKER_SEL}, ${QWEN_ASSISTANT_MARKER_SEL}, ${QWEN_MARKDOWN_SEL}`;
+
+const MISTRAL_USER_MARKER_SEL = [
+  '[data-testid="mistral-user-message"]',
+  '[data-mistral-role="user"]',
+  '[data-message-part-type="user"]',
+  '.mistral-user-message',
+].join(', ');
+const MISTRAL_ASSISTANT_MARKER_SEL = [
+  '[data-testid="mistral-assistant-message"]',
+  '[data-mistral-role="assistant"]',
+  '[data-message-part-type="answer"]',
+  '.mistral-assistant-message',
+].join(', ');
+const MISTRAL_MARKDOWN_SEL = [
+  '[data-testid="text-message-part"]',
+  '.mistral-markdown',
+  '.le-chat-markdown',
+].join(', ');
+const MISTRAL_EXCLUDED_ASSISTANT_ANCESTOR = [
+  EXCLUDED_MESSAGE_ANCESTOR, 'form', MISTRAL_USER_MARKER_SEL, '[data-message-author-role="user"]',
+  '[data-message-part-type="thinking"]', '[data-message-part-type="reasoning"]',
+  '[data-message-part-type="tool_use"]', '[data-message-part-type="web_search"]',
+  '[data-message-part-type="reference"]',
+  '.mistral-thinking', '.le-chat-thinking', '.thinking-panel',
+  '[data-testid*="think"]', '[data-testid*="thought"]', '[data-testid*="reasoning"]',
+  '[data-testid*="source"]', '[data-testid*="citation"]', '[data-testid*="reference"]',
+  '[data-testid*="search"]', '[data-testid*="tool"]', '[data-testid*="canvas"]',
+  '.mistral-actions', '[data-testid="message-actions"]', '[data-testid*="feedback"]',
+  '[data-testid*="action"]', '[data-testid*="copy"]', '[data-testid*="share"]',
+  '[data-testid*="regenerate"]', '[data-testid*="thumbs"]',
+  '[data-testid*="code-block"]', '.code-block', '.mistral-code-block',
+].join(', ');
+const MISTRAL_COMPOSER_WRAPPERS = [
+  '[data-testid="mistral-composer"]',
+  '[data-testid="le-chat-composer"]',
+  '[data-testid="prompt-input-container"]',
+  '.mistral-composer',
+  '.le-chat-composer',
+  'form',
+];
+const MISTRAL_EDITOR_SEL = [
+  'textarea[name="message.text"]',
+  '[data-testid="mistral-input"]',
+  '[data-testid="le-chat-input"]',
+  '[data-testid="mistral-composer"] textarea',
+  '[data-testid="mistral-composer"] [contenteditable]:not([contenteditable="false"])',
+  '[data-testid="le-chat-composer"] textarea',
+  '[data-testid="le-chat-composer"] [contenteditable]:not([contenteditable="false"])',
+  '.mistral-composer textarea',
+  '.mistral-composer [contenteditable]:not([contenteditable="false"])',
+  '.le-chat-composer textarea',
+  '.le-chat-composer [contenteditable]:not([contenteditable="false"])',
+  'textarea[aria-label*="Mistral" i]',
+  'textarea[aria-label*="Le Chat" i]',
+  '[contenteditable]:not([contenteditable="false"])[aria-label*="Mistral" i]',
+  '[contenteditable]:not([contenteditable="false"])[aria-label*="Le Chat" i]',
+].join(', ');
+const MISTRAL_MSG_SEL = `${MISTRAL_USER_MARKER_SEL}, ${MISTRAL_ASSISTANT_MARKER_SEL}, ${MISTRAL_MARKDOWN_SEL}`;
+
+const POE_USER_MARKER_SEL = [
+  '[data-testid="poe-user-message"]',
+  '[data-poe-role="user"]',
+  '[class*="Message_humanMessageBubble"]',
+  '[class*="ChatMessage_humanMessage"]',
+  '.poe-user-message',
+].join(', ');
+const POE_ASSISTANT_MARKER_SEL = [
+  '[data-testid="poe-bot-message"]',
+  '[data-testid="poe-assistant-message"]',
+  '[data-poe-role="bot"]',
+  '[data-poe-role="assistant"]',
+  '[class*="Message_botMessageBubble"]',
+  '[class*="ChatMessage_botMessage"]',
+  '.poe-bot-message',
+].join(', ');
+const POE_MARKDOWN_SEL = [
+  '[class*="Markdown_markdownContainer"]',
+  '.poe-markdown',
+].join(', ');
+const POE_EXCLUDED_ASSISTANT_ANCESTOR = [
+  EXCLUDED_MESSAGE_ANCESTOR, 'form', POE_USER_MARKER_SEL,
+  '[class*="ThinkingBox"]', '[class*="thinkingBox"]', '[class*="ChatMessageThinking"]', '.poe-thinking',
+  '[data-testid*="think"]', '[data-testid*="thought"]', '[data-testid*="reasoning"]',
+  '[class*="Citations"]', '[class*="Sources"]', '.poe-sources',
+  '[data-testid*="source"]', '[data-testid*="citation"]', '[data-testid*="suggested"]',
+  '[class*="ChatMessageSuggestedReplies"]', '[class*="SuggestedReplies"]',
+  '[class*="ChatMessageActionBar"]', '[class*="ChatMessageFeedback"]', '[class*="MessageActionBar"]', '.poe-message-actions',
+  '[data-testid="message-actions"]', '[data-testid*="feedback"]', '[data-testid*="action"]',
+  '[data-testid*="copy"]', '[data-testid*="share"]', '[data-testid*="regenerate"]', '[data-testid*="thumbs"]',
+  '[class*="MarkdownCodeBlock"]', '[data-testid*="code-block"]', '.code-block', '.poe-code-block',
+].join(', ');
+const POE_COMPOSER_WRAPPERS = [
+  '[data-testid="poe-composer"]',
+  '[class*="ChatMessageInputContainer_inputContainer"]',
+  '[class*="ChatMessageInputFooter_footer"]',
+  '.poe-composer',
+  'form',
+];
+const POE_EDITOR_SEL = [
+  '[data-testid="poe-chat-input"]',
+  'textarea[class*="GrowingTextArea_textArea"]',
+  '[class*="ChatMessageInputContainer_inputContainer"] textarea',
+  '[class*="ChatMessageInputContainer_inputContainer"] [contenteditable]:not([contenteditable="false"])',
+  '[data-testid="poe-composer"] textarea',
+  '[data-testid="poe-composer"] [contenteditable]:not([contenteditable="false"])',
+  '.poe-composer textarea',
+  '.poe-composer [contenteditable]:not([contenteditable="false"])',
+  'textarea[aria-label*="Poe" i]',
+  '[contenteditable]:not([contenteditable="false"])[aria-label*="Poe" i]',
+].join(', ');
+const POE_MSG_SEL = `${POE_USER_MARKER_SEL}, ${POE_ASSISTANT_MARKER_SEL}, ${POE_MARKDOWN_SEL}`;
+
+const KIMI_USER_MARKER_SEL = [
+  '[data-testid="kimi-user-message"]',
+  '[data-kimi-role="user"]',
+  '.chat-content-item-user',
+  '.segment-user',
+  '.kimi-user-message',
+].join(', ');
+const KIMI_ASSISTANT_MARKER_SEL = [
+  '[data-testid="kimi-assistant-message"]',
+  '[data-kimi-role="assistant"]',
+  '.chat-content-item-assistant',
+  '.segment-assistant',
+  '.kimi-assistant-message',
+].join(', ');
+const KIMI_PROSE_SEL = [
+  '.kimi-markdown',
+  '.markdown-container',
+].join(', ');
+const KIMI_EXCLUDED_ASSISTANT_ANCESTOR = [
+  EXCLUDED_MESSAGE_ANCESTOR, 'form', KIMI_USER_MARKER_SEL,
+  '.think-container', '.k1-thinking', '.kimi-thinking', '.thinking-stage',
+  '.toolcall-container', '.search-plus-container', '.kimi-search-results', '.kimi-sources',
+  '[data-testid*="think"]', '[data-testid*="thought"]', '[data-testid*="reasoning"]',
+  '[data-testid*="search"]', '[data-testid*="source"]', '[data-testid*="citation"]', '[data-testid*="tool"]',
+  '.segment-assistant-actions', '.kimi-message-actions', '.message-actions',
+  '[data-testid="message-actions"]', '[data-testid*="feedback"]', '[data-testid*="action"]',
+  '[data-testid*="copy"]', '[data-testid*="share"]', '[data-testid*="regenerate"]', '[data-testid*="thumbs"]',
+  '[data-testid*="code-block"]', '.code-block', '.kimi-code-block', '.segment-code',
+].join(', ');
+const KIMI_COMPOSER_WRAPPERS = [
+  '[data-testid="kimi-composer"]',
+  '.kimi-chat-input',
+  '.chat-editor',
+  '.chat-input-box-container',
+  'form',
+];
+const KIMI_EDITOR_SEL = [
+  '[data-testid="kimi-chat-input"]',
+  '#kimi-chat-input',
+  '.chat-input-editor[contenteditable]:not([contenteditable="false"])',
+  '.chat-editor [contenteditable]:not([contenteditable="false"])',
+  '.chat-editor textarea',
+  '.kimi-chat-input [contenteditable]:not([contenteditable="false"])',
+  '.kimi-chat-input textarea',
+  '[data-testid="kimi-composer"] [contenteditable]:not([contenteditable="false"])',
+  '[data-testid="kimi-composer"] textarea',
+  'textarea[aria-label*="Kimi" i]',
+  '[contenteditable]:not([contenteditable="false"])[aria-label*="Kimi" i]',
+].join(', ');
+const KIMI_MSG_SEL = `${KIMI_USER_MARKER_SEL}, ${KIMI_ASSISTANT_MARKER_SEL}, ${KIMI_PROSE_SEL}, .segment-content`;
 
 function isTopFrame(doc) {
   const view = doc?.defaultView;
@@ -795,7 +960,7 @@ function createSiteSyncRoles({ findComposers, findUsers, findAssistants, assista
 }
 
 function detectSiteStatus(root, visible, {
-  findComposers, lastTurn, errorSel, stopBtnSel, stopTestIds, isStreaming,
+  findComposers, lastTurn, errorSel, stopBtnSel, stopTestIds, isStopButton, isStreaming,
 }) {
   const inScope = el => inDocumentScope(root, el);
   const check = el => inScope(el) && visible(el) && !el.closest(HIDDEN_SEL);
@@ -809,7 +974,8 @@ function detectSiteStatus(root, visible, {
   }
   if (composers.some(c => Array.from(c.querySelectorAll(stopBtnSel)).some(btn =>
     check(btn) && (stopTestIds.includes(btn.getAttribute('data-testid'))
-      || STOP_LABEL_RE.test((btn.getAttribute('aria-label') || '').trim()))
+      || STOP_LABEL_RE.test((btn.getAttribute('aria-label') || '').trim())
+      || Boolean(isStopButton?.(btn)))
   ))) {
     return 'thinking';
   }
@@ -821,7 +987,7 @@ function findClaudeComposers(root, inScope, visible) {
   for (const editor of root.querySelectorAll(CLAUDE_EDITOR_SEL)) {
     if (!inScope(editor) || !visible(editor)) continue;
     if (editor.closest(EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(CLAUDE_MSG_SEL)) continue;
-    if (editor.closest('[data-message-author-role], [data-type="unified-composer"], .query-bar, [data-testid="grok-composer"], .grok-composer, .qwen-chat-input, [data-testid="qwen-composer"]')) continue;
+    if (editor.closest('[data-message-author-role], [data-type="unified-composer"], .query-bar, [data-testid="grok-composer"], .grok-composer, .qwen-chat-input, [data-testid="qwen-composer"], [data-testid="mistral-composer"], [data-testid="le-chat-composer"], .mistral-composer, .le-chat-composer, [data-testid="poe-composer"], [class*="ChatMessageInputContainer_inputContainer"], .poe-composer, [data-testid="kimi-composer"], .kimi-chat-input, .chat-editor')) continue;
     for (const sel of CLAUDE_COMPOSER_WRAPPERS) {
       const candidate = editor.closest(sel);
       if (isSafeWrapper(candidate, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, CLAUDE_MSG_SEL)) {
@@ -920,7 +1086,7 @@ function findDeepSeekComposers(root, inScope, visible) {
   for (const editor of root.querySelectorAll(DEEPSEEK_EDITOR_SEL)) {
     if (!inScope(editor) || !visible(editor)) continue;
     if (editor.closest(EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(DEEPSEEK_MSG_SEL)) continue;
-    if (editor.closest('.qwen-chat-input, .chat-input-container, .message-input-container, [data-testid="qwen-composer"], .query-bar, [data-testid="grok-composer"], .grok-composer')) continue;
+    if (editor.closest('.qwen-chat-input, .chat-input-container, .message-input-container, [data-testid="qwen-composer"], .query-bar, [data-testid="grok-composer"], .grok-composer, [data-testid="mistral-composer"], [data-testid="le-chat-composer"], .mistral-composer, .le-chat-composer, [data-testid="poe-composer"], [class*="ChatMessageInputContainer_inputContainer"], .poe-composer, [data-testid="kimi-composer"], .kimi-chat-input, .chat-editor')) continue;
     let target = null;
     for (const sel of DEEPSEEK_COMPOSER_WRAPPERS) {
       const candidate = editor.closest(sel);
@@ -1042,10 +1208,21 @@ const deepSeekAdapter = {
 
 function findPerplexityComposers(root, inScope, visible) {
   const candidates = [];
+  const otherHostComposerAncestor = [
+    '[data-message-author-role]', '[data-type="unified-composer"]', 'rich-textarea',
+    '[data-testid="chat-input-container"]', '[data-testid="chat-input-ssr"]',
+    '.ds-chat-input', '.ds-composer',
+    '.query-bar', '[data-testid="grok-composer"]', '.grok-composer',
+    '.qwen-chat-input', '.chat-input-container', '.message-input-container', '[data-testid="qwen-composer"]',
+    '[data-testid="mistral-composer"]', '[data-testid="le-chat-composer"]', '.mistral-composer', '.le-chat-composer',
+    '[data-testid="poe-composer"]', '[class*="ChatMessageInputContainer_inputContainer"]', '.poe-composer',
+    '[data-testid="kimi-composer"]', '.kimi-chat-input', '.chat-editor',
+  ].join(', ');
   for (const editor of root.querySelectorAll(PERPLEXITY_EDITOR_SEL)) {
     if (!inScope(editor) || !visible(editor)) continue;
     if (!editor.matches('textarea, [contenteditable]:not([contenteditable="false"])')) continue;
     if (editor.closest(EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(PERPLEXITY_MSG_SEL)) continue;
+    if (editor.closest(otherHostComposerAncestor)) continue;
     let target = null;
     for (const sel of PERPLEXITY_COMPOSER_WRAPPERS) {
       const candidate = editor.closest(sel);
@@ -1182,6 +1359,9 @@ function findGrokComposers(root, inScope, visible) {
     '[data-testid="chat-input-container"]', '[data-testid="chat-input-ssr"]',
     '.ds-chat-input', '.ds-composer', '[data-testid="follow-up-composer"]',
     '.qwen-chat-input', '.chat-input-container', '.message-input-container', '[data-testid="qwen-composer"]',
+    '[data-testid="mistral-composer"]', '[data-testid="le-chat-composer"]', '.mistral-composer', '.le-chat-composer',
+    '[data-testid="poe-composer"]', '[class*="ChatMessageInputContainer_inputContainer"]', '.poe-composer',
+    '[data-testid="kimi-composer"]', '.kimi-chat-input', '.chat-editor',
   ].join(', ');
   for (const editor of root.querySelectorAll(GROK_EDITOR_SEL)) {
     if (!inScope(editor) || !visible(editor)) continue;
@@ -1364,6 +1544,9 @@ function findQwenComposers(root, inScope, visible) {
     '[data-testid="chat-input-container"]', '[data-testid="chat-input-ssr"]',
     '.ds-chat-input', '.ds-composer', '[data-testid="follow-up-composer"]',
     '.query-bar', '[data-testid="grok-composer"]', '.grok-composer',
+    '[data-testid="mistral-composer"]', '[data-testid="le-chat-composer"]', '.mistral-composer', '.le-chat-composer',
+    '[data-testid="poe-composer"]', '[class*="ChatMessageInputContainer_inputContainer"]', '.poe-composer',
+    '[data-testid="kimi-composer"]', '.kimi-chat-input', '.chat-editor',
   ].join(', ');
   for (const editor of root.querySelectorAll(QWEN_EDITOR_SEL)) {
     if (!inScope(editor) || !visible(editor)) continue;
@@ -1497,6 +1680,526 @@ const qwenAdapter = {
   effectRoot: root => defaultEffectRoot(root, 'main'),
 };
 
+function isChatGptDom(root) {
+  return Boolean(root.querySelector('#prompt-textarea, [data-type="unified-composer"], [data-testid^="conversation-turn"]'));
+}
+
+function findMistralComposers(root, inScope, visible) {
+  const candidates = [];
+  const otherHostComposerAncestor = [
+    '[data-type="unified-composer"]', 'rich-textarea',
+    '[data-testid="chat-input-container"]', '[data-testid="chat-input-ssr"]',
+    '.ds-chat-input', '.ds-composer', '[data-testid="follow-up-composer"]', '[data-testid="ask-input-container"]',
+    '.query-bar', '[data-testid="grok-composer"]', '.grok-composer',
+    '.qwen-chat-input', '.chat-input-container', '.message-input-container', '[data-testid="qwen-composer"]',
+    '[data-testid="poe-composer"]', '[class*="ChatMessageInputContainer_inputContainer"]', '.poe-composer',
+    '[data-testid="kimi-composer"]', '.kimi-chat-input', '.chat-editor',
+  ].join(', ');
+  const msgGuardSel = `${MISTRAL_MSG_SEL}, [data-message-author-role]`;
+  for (const editor of root.querySelectorAll(MISTRAL_EDITOR_SEL)) {
+    if (!inScope(editor) || !visible(editor)) continue;
+    if (!editor.matches('textarea, [contenteditable]:not([contenteditable="false"])')) continue;
+    if (editor.closest(EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(msgGuardSel)) continue;
+    if (editor.closest(otherHostComposerAncestor)) continue;
+    let target = null;
+    for (const sel of MISTRAL_COMPOSER_WRAPPERS) {
+      const candidate = editor.closest(sel);
+      if (isSafeWrapper(candidate, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, msgGuardSel)) {
+        target = candidate;
+        break;
+      }
+    }
+    if (!target && editor.matches('textarea[name="message.text"], [data-testid="mistral-input"], [data-testid="le-chat-input"], [aria-label*="Mistral" i], [aria-label*="Le Chat" i]')) {
+      for (let depth = 0, cur = editor.parentElement; depth < 3 && cur; depth++, cur = cur.parentElement) {
+        if (!isSafeWrapper(cur, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, msgGuardSel)) break;
+        if (cur.querySelector('button, [role="button"]')) {
+          target = cur;
+          break;
+        }
+      }
+    }
+    if (target) candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function findMistralAssistantTurns(root, inScope, visible, composers) {
+  const groups = new Map();
+  const labels = new Map();
+  const allowAuthorRole = !isChatGptDom(root);
+  const rootSel = allowAuthorRole
+    ? `${MISTRAL_ASSISTANT_MARKER_SEL}, [data-message-author-role="assistant"]`
+    : MISTRAL_ASSISTANT_MARKER_SEL;
+  const cleanDisallowSel = [
+    'details', '[data-message-part-type="thinking"]', '[data-message-part-type="reasoning"]',
+    '[data-message-part-type="tool_use"]', '[data-message-part-type="web_search"]',
+    '[data-message-part-type="reference"]', '.mistral-thinking', '.le-chat-thinking', '.thinking-panel',
+    '[data-testid*="think"]', '[data-testid*="thought"]', '[data-testid*="reasoning"]',
+    '[data-testid*="source"]', '[data-testid*="citation"]', '[data-testid*="reference"]',
+    '[data-testid*="search"]', '[data-testid*="tool"]', '[data-testid*="canvas"]',
+    '.mistral-actions', '[data-testid="message-actions"]', '[data-testid*="feedback"]', '[data-testid*="action"]',
+  ].join(', ');
+
+  for (const turnRoot of root.querySelectorAll(rootSel)) {
+    if (!inScope(turnRoot) || turnRoot.closest(MISTRAL_EXCLUDED_ASSISTANT_ANCESTOR)) continue;
+    if (turnRoot.parentElement?.closest(rootSel) || containsVisibleEditor(turnRoot, visible)) continue;
+    if (!turnRoot.matches(MISTRAL_ASSISTANT_MARKER_SEL)) {
+      const hasMistralPart = Boolean(turnRoot.querySelector('[data-message-part-type="answer"], [data-testid="text-message-part"], .mistral-markdown, .le-chat-markdown'));
+      if (!hasMistralPart && composers.length === 0) continue;
+    }
+
+    let targets = findTopLevelTargets(turnRoot, MISTRAL_MARKDOWN_SEL, inScope, visible, MISTRAL_EXCLUDED_ASSISTANT_ANCESTOR);
+    if (!targets.length && turnRoot.matches('[data-message-author-role="assistant"]')) {
+      targets = findTopLevelTargets(turnRoot, '[data-message-part-type="answer"]', inScope, visible, MISTRAL_EXCLUDED_ASSISTANT_ANCESTOR);
+    }
+    if (!targets.length && visible(turnRoot) && !turnRoot.matches(EDITOR_NODE_SEL)
+      && (turnRoot.matches(MISTRAL_MARKDOWN_SEL) || !turnRoot.querySelector(cleanDisallowSel))
+      && hasVisibleContent(turnRoot)) {
+      targets = [turnRoot];
+    }
+    targets = targets.filter(target => !overlapsAny(target, composers));
+    if (!targets.length) continue;
+
+    const turn = turnRoot.closest('[data-testid^="mistral-turn"], [data-message-id], article') || turnRoot;
+    if (!groups.has(turn)) groups.set(turn, []);
+    groups.get(turn).push(...targets);
+    const model = turnRoot.getAttribute('data-mistral-model') || turnRoot.getAttribute('data-model')
+      || turn.getAttribute('data-mistral-model') || turn.getAttribute('data-model');
+    if (model) labels.set(turn, model);
+  }
+
+  for (const md of root.querySelectorAll(MISTRAL_MARKDOWN_SEL)) {
+    if (md.closest(rootSel) || !inScope(md) || !visible(md) || md.matches(EDITOR_NODE_SEL)) continue;
+    if (md.closest(MISTRAL_EXCLUDED_ASSISTANT_ANCESTOR) || md.parentElement?.closest(MISTRAL_MARKDOWN_SEL)) continue;
+    if (containsVisibleEditor(md, visible) || !hasVisibleContent(md) || overlapsAny(md, composers)) continue;
+    const turn = md.closest('[data-testid^="mistral-turn"], [data-message-id], article') || md;
+    if (!groups.has(turn)) groups.set(turn, []);
+    groups.get(turn).push(md);
+    const model = turn.getAttribute('data-mistral-model') || turn.getAttribute('data-model')
+      || md.getAttribute('data-mistral-model') || md.getAttribute('data-model');
+    if (model) labels.set(turn, model);
+  }
+  return { groups, labels };
+}
+
+function findMistralUsers(root, inScope, visible, composers, assistantGroups) {
+  const candidates = [];
+  const allowAuthorRole = !isChatGptDom(root);
+  const hasMistralContext = composers.length > 0 || assistantGroups.size > 0;
+  const assistantNodes = Array.from(assistantGroups.values()).flat();
+  const userSel = allowAuthorRole
+    ? `${MISTRAL_USER_MARKER_SEL}, [data-message-author-role="user"]`
+    : MISTRAL_USER_MARKER_SEL;
+
+  for (const msg of root.querySelectorAll(userSel)) {
+    const explicitUser = msg.matches(MISTRAL_USER_MARKER_SEL);
+    if (!explicitUser && !hasMistralContext && !msg.querySelector('[data-testid="text-message-part"], [data-message-part-type]')) continue;
+    if (!inScope(msg) || msg.closest(EXCLUDED_MESSAGE_ANCESTOR) || msg.closest('form')) continue;
+    if (msg.closest(MISTRAL_ASSISTANT_MARKER_SEL) || msg.closest('[data-message-author-role="assistant"]')) continue;
+    if (msg.parentElement?.closest(userSel) || containsVisibleEditor(msg, visible)) continue;
+
+    let target = null;
+    for (const sel of ['.mistral-user-bubble', '.le-chat-user-bubble', '[data-testid="text-message-part"]']) {
+      const el = Array.from(msg.querySelectorAll(sel))
+        .find(node => inScope(node) && visible(node) && !node.closest(EXCLUDED_MESSAGE_ANCESTOR) && !node.matches(EDITOR_NODE_SEL));
+      if (el) {
+        target = el;
+        break;
+      }
+    }
+    if (!target && visible(msg) && !msg.matches(EDITOR_NODE_SEL)) target = msg;
+    if (!target || !hasVisibleContent(target)) continue;
+    if (overlapsAny(target, composers) || overlapsAny(target, assistantNodes)) continue;
+    candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+const mistralAdapter = {
+  defaultPersona: 'mistral',
+  editorSelector: MISTRAL_EDITOR_SEL,
+  attributes: [
+    'data-theme', 'data-mode', 'data-color-scheme', 'data-testid', 'data-mistral-role',
+    'data-message-author-role', 'data-message-part-type', 'data-mistral-model', 'data-model',
+    'data-streaming', 'data-is-streaming', 'role', 'open', 'inert', 'disabled',
+    'aria-disabled', 'aria-busy', 'contenteditable',
+  ],
+  syncRoles: createSiteSyncRoles({
+    findComposers: findMistralComposers,
+    findUsers: findMistralUsers,
+    findAssistants: findMistralAssistantTurns,
+    assistantFirst: true,
+  }),
+  personaSources(root) {
+    const sources = readPickerPersona(
+      root,
+      '[data-testid="mistral-model-selector"], [data-testid="model-selector"], [data-testid="model-switcher"]',
+      `${MISTRAL_MSG_SEL}, [data-message-author-role], form, [data-testid="mistral-composer"], [data-testid="le-chat-composer"], .mistral-composer, .le-chat-composer, nav, aside`,
+    );
+    const latest = Array.from(root.querySelectorAll(
+      `${MISTRAL_ASSISTANT_MARKER_SEL}[data-mistral-model], ${MISTRAL_ASSISTANT_MARKER_SEL}[data-model], [data-message-author-role="assistant"][data-mistral-model], [data-message-author-role="assistant"][data-model]`
+    ))
+      .filter(el => inDocumentScope(root, el) && !el.closest(MISTRAL_EXCLUDED_ASSISTANT_ANCESTOR))
+      .at(-1);
+    if (latest) sources.push(latest.getAttribute('data-mistral-model') || latest.getAttribute('data-model'));
+    return sources;
+  },
+  status: (root, visible) => detectSiteStatus(root, visible, {
+    findComposers: findMistralComposers,
+    lastTurn: (r, inScope) => {
+      const sel = isChatGptDom(r)
+        ? MISTRAL_ASSISTANT_MARKER_SEL
+        : `${MISTRAL_ASSISTANT_MARKER_SEL}, [data-message-author-role="assistant"]`;
+      return Array.from(r.querySelectorAll(sel))
+        .filter(el => inScope(el) && !el.closest(MISTRAL_EXCLUDED_ASSISTANT_ANCESTOR) && !el.parentElement?.closest(sel)).at(-1);
+    },
+    errorSel: '[data-testid="error-message"], [data-testid="mistral-error"], [data-testid="chat-error"], .mistral-error',
+    stopBtnSel: 'button:not(:disabled), [role="button"]:not([aria-disabled="true"])',
+    stopTestIds: ['stop-button', 'stop-generating-button', 'stop-response-button', 'stop-streaming-button'],
+    isStreaming: (r, inScope, check, turn) => Boolean(turn && (
+      ((turn.getAttribute('aria-busy') === 'true' || turn.getAttribute('data-is-streaming') === 'true'
+        || turn.getAttribute('data-streaming') === 'true') && inScope(turn) && isElementShown(turn))
+      || Array.from(turn.querySelectorAll('.mistral-streaming, .le-chat-streaming, [aria-busy="true"], [data-streaming="true"], [data-is-streaming="true"], [role="progressbar"]')).some(check)
+    )),
+  }),
+  mode: readThemeMode,
+  conversationKey,
+  effectRoot: root => defaultEffectRoot(root, 'main'),
+};
+
+function findPoeComposers(root, inScope, visible) {
+  const candidates = [];
+  const otherHostComposerAncestor = [
+    '[data-message-author-role]', '[data-type="unified-composer"]', 'rich-textarea',
+    '[data-testid="chat-input-container"]', '[data-testid="chat-input-ssr"]',
+    '.ds-chat-input', '.ds-composer', '[data-testid="follow-up-composer"]', '[data-testid="ask-input-container"]',
+    '.query-bar', '[data-testid="grok-composer"]', '.grok-composer',
+    '.qwen-chat-input', '.chat-input-container', '.message-input-container', '[data-testid="qwen-composer"]',
+    '[data-testid="mistral-composer"]', '[data-testid="le-chat-composer"]', '.mistral-composer', '.le-chat-composer',
+    '[data-testid="kimi-composer"]', '.kimi-chat-input', '.chat-editor',
+  ].join(', ');
+  for (const editor of root.querySelectorAll(POE_EDITOR_SEL)) {
+    if (!inScope(editor) || !visible(editor)) continue;
+    if (!editor.matches('textarea, [contenteditable]:not([contenteditable="false"])')) continue;
+    if (editor.closest(EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(POE_MSG_SEL)) continue;
+    if (editor.closest(otherHostComposerAncestor)) continue;
+    let target = null;
+    for (const sel of POE_COMPOSER_WRAPPERS) {
+      const candidate = editor.closest(sel);
+      if (isSafeWrapper(candidate, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, POE_MSG_SEL)) {
+        target = candidate;
+        break;
+      }
+    }
+    if (!target && editor.matches('[data-testid="poe-chat-input"], textarea[class*="GrowingTextArea_textArea"], [aria-label*="Poe" i]')) {
+      for (let depth = 0, cur = editor.parentElement; depth < 3 && cur; depth++, cur = cur.parentElement) {
+        if (!isSafeWrapper(cur, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, POE_MSG_SEL)) break;
+        if (cur.querySelector('button, [role="button"]')) {
+          target = cur;
+          break;
+        }
+      }
+    }
+    if (target) candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function findPoeUsers(root, inScope, visible, composers) {
+  const candidates = [];
+  for (const msg of root.querySelectorAll(POE_USER_MARKER_SEL)) {
+    if (!inScope(msg) || msg.closest(EXCLUDED_MESSAGE_ANCESTOR) || msg.closest('form') || msg.closest(POE_ASSISTANT_MARKER_SEL)) continue;
+    if (msg.parentElement?.closest(POE_USER_MARKER_SEL)) continue;
+    if (containsVisibleEditor(msg, visible)) continue;
+    let target = null;
+    for (const sel of ['[class*="Message_humanMessageBubble"]', '.poe-user-bubble', '.poe-user-content']) {
+      const el = Array.from(msg.querySelectorAll(sel))
+        .find(node => inScope(node) && visible(node) && !node.closest(EXCLUDED_MESSAGE_ANCESTOR) && !node.matches(EDITOR_NODE_SEL));
+      if (el) {
+        target = el;
+        break;
+      }
+    }
+    if (!target && visible(msg) && !msg.matches(EDITOR_NODE_SEL)) target = msg;
+    if (!target || !hasVisibleContent(target)) continue;
+    if (overlapsAny(target, composers)) continue;
+    candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function readPoeBotLabel(el, turn) {
+  const attr = el.getAttribute('data-poe-bot') || el.getAttribute('data-bot-name') || el.getAttribute('data-model')
+    || turn.getAttribute('data-poe-bot') || turn.getAttribute('data-bot-name') || turn.getAttribute('data-model');
+  if (attr) return attr;
+  const badge = turn.querySelector('[data-testid="poe-bot-name"], [class*="ChatMessage_botName"], [class*="BotHeader_boldTitle"]');
+  if (badge && !badge.closest(POE_MARKDOWN_SEL)) return (badge.textContent || '').trim() || null;
+  return null;
+}
+
+function findPoeAssistantTurns(root, inScope, visible, composers, users) {
+  const groups = new Map();
+  const labels = new Map();
+  const cleanDisallowSel = [
+    'details', '[class*="ThinkingBox"]', '[class*="thinkingBox"]', '[class*="ChatMessageThinking"]', '.poe-thinking',
+    '[data-testid*="think"]', '[data-testid*="thought"]', '[data-testid*="reasoning"]',
+    '[class*="Citations"]', '[class*="Sources"]', '.poe-sources',
+    '[data-testid*="source"]', '[data-testid*="citation"]', '[data-testid*="suggested"]',
+    '[class*="ChatMessageSuggestedReplies"]', '[class*="SuggestedReplies"]',
+    '[class*="ChatMessageActionBar"]', '[class*="ChatMessageFeedback"]', '[class*="MessageActionBar"]', '.poe-message-actions',
+    '[data-testid="message-actions"]', '[data-testid*="feedback"]', '[data-testid*="action"]',
+  ].join(', ');
+
+  for (const turnRoot of root.querySelectorAll(POE_ASSISTANT_MARKER_SEL)) {
+    if (!inScope(turnRoot) || turnRoot.closest(POE_EXCLUDED_ASSISTANT_ANCESTOR)) continue;
+    if (turnRoot.parentElement?.closest(POE_ASSISTANT_MARKER_SEL) || containsVisibleEditor(turnRoot, visible)) continue;
+
+    let targets = findTopLevelTargets(turnRoot, POE_MARKDOWN_SEL, inScope, visible, POE_EXCLUDED_ASSISTANT_ANCESTOR);
+    if (!targets.length) {
+      const bubble = Array.from(turnRoot.querySelectorAll('[class*="Message_botMessageBubble"]')).find(el =>
+        inScope(el) && visible(el) && !el.matches(EDITOR_NODE_SEL)
+        && !el.closest(POE_EXCLUDED_ASSISTANT_ANCESTOR)
+        && !el.querySelector(cleanDisallowSel)
+        && hasVisibleContent(el)
+      );
+      if (bubble) {
+        targets = [bubble];
+      } else if (visible(turnRoot) && !turnRoot.matches(EDITOR_NODE_SEL)
+        && (turnRoot.matches(POE_MARKDOWN_SEL) || !turnRoot.querySelector(cleanDisallowSel))
+        && hasVisibleContent(turnRoot)) {
+        targets = [turnRoot];
+      }
+    }
+    targets = targets.filter(target => !overlapsAny(target, composers) && !overlapsAny(target, users));
+    if (!targets.length) continue;
+
+    const turn = turnRoot.closest('[class*="ChatMessage_chatMessage"], [data-testid^="poe-turn"], article') || turnRoot;
+    if (!groups.has(turn)) groups.set(turn, []);
+    groups.get(turn).push(...targets);
+    const botLabel = readPoeBotLabel(turnRoot, turn);
+    if (botLabel) labels.set(turn, botLabel);
+  }
+
+  for (const md of root.querySelectorAll(POE_MARKDOWN_SEL)) {
+    if (md.closest(POE_ASSISTANT_MARKER_SEL) || !inScope(md) || !visible(md) || md.matches(EDITOR_NODE_SEL)) continue;
+    if (md.closest(POE_EXCLUDED_ASSISTANT_ANCESTOR) || md.parentElement?.closest(POE_MARKDOWN_SEL)) continue;
+    if (containsVisibleEditor(md, visible) || !hasVisibleContent(md)) continue;
+    if (overlapsAny(md, composers) || overlapsAny(md, users)) continue;
+    const turn = md.closest('[class*="ChatMessage_chatMessage"], [data-testid^="poe-turn"], article') || md;
+    if (!groups.has(turn)) groups.set(turn, []);
+    groups.get(turn).push(md);
+    const botLabel = readPoeBotLabel(md, turn);
+    if (botLabel) labels.set(turn, botLabel);
+  }
+  return { groups, labels };
+}
+
+const poeAdapter = {
+  defaultPersona: 'gemini',
+  editorSelector: POE_EDITOR_SEL,
+  attributes: [
+    'data-theme', 'data-mode', 'data-color-scheme', 'data-testid', 'data-poe-role',
+    'data-poe-bot', 'data-bot-name', 'data-model', 'data-complete',
+    'data-streaming', 'data-is-streaming', 'role', 'open', 'inert', 'disabled',
+    'aria-disabled', 'aria-busy', 'contenteditable',
+  ],
+  syncRoles: createSiteSyncRoles({
+    findComposers: findPoeComposers,
+    findUsers: findPoeUsers,
+    findAssistants: findPoeAssistantTurns,
+  }),
+  personaSources(root) {
+    const sources = readPickerPersona(
+      root,
+      '[data-testid="poe-bot-header"], [class*="ChatHeader_botName"], [class*="BotHeader_boldTitle"], [data-testid="model-switcher"]',
+      `${POE_MSG_SEL}, form, [data-testid="poe-composer"], [class*="ChatMessageInputContainer_inputContainer"], .poe-composer, nav, aside`,
+    );
+    const latest = Array.from(root.querySelectorAll(POE_ASSISTANT_MARKER_SEL))
+      .filter(el => inDocumentScope(root, el) && !el.closest(POE_EXCLUDED_ASSISTANT_ANCESTOR) && !el.parentElement?.closest(POE_ASSISTANT_MARKER_SEL))
+      .at(-1);
+    if (latest) {
+      const botLabel = readPoeBotLabel(latest, latest);
+      if (botLabel) sources.push(botLabel);
+    }
+    return sources;
+  },
+  status: (root, visible) => detectSiteStatus(root, visible, {
+    findComposers: findPoeComposers,
+    lastTurn: (r, inScope) => Array.from(r.querySelectorAll(POE_ASSISTANT_MARKER_SEL))
+      .filter(el => inScope(el) && !el.closest(POE_EXCLUDED_ASSISTANT_ANCESTOR) && !el.parentElement?.closest(POE_ASSISTANT_MARKER_SEL)).at(-1),
+    errorSel: '[data-testid="error-message"], [data-testid="poe-error"], [data-testid="chat-error"], [class*="ChatMessageError"], .poe-error',
+    stopBtnSel: 'button:not(:disabled), [role="button"]:not([aria-disabled="true"])',
+    stopTestIds: ['stop-button', 'stop-generating-button', 'stop-response-button', 'stop-message-button'],
+    isStopButton: btn => /ChatStopMessageButton/.test(typeof btn.className === 'string' ? btn.className : ''),
+    isStreaming: (r, inScope, check, turn) => Boolean(turn && (
+      ((turn.getAttribute('aria-busy') === 'true' || turn.getAttribute('data-is-streaming') === 'true'
+        || turn.getAttribute('data-streaming') === 'true' || turn.getAttribute('data-complete') === 'false')
+        && inScope(turn) && isElementShown(turn))
+      || Array.from(turn.querySelectorAll('[class*="ChatMessage_streaming"], [aria-busy="true"], [data-streaming="true"], [data-is-streaming="true"], [data-complete="false"], [role="progressbar"]')).some(check)
+    )),
+  }),
+  mode: readThemeMode,
+  conversationKey,
+  effectRoot: root => defaultEffectRoot(root, 'main'),
+};
+
+function findKimiComposers(root, inScope, visible) {
+  const candidates = [];
+  const otherHostComposerAncestor = [
+    '[data-message-author-role]', '[data-type="unified-composer"]', 'rich-textarea',
+    '[data-testid="chat-input-container"]', '[data-testid="chat-input-ssr"]',
+    '.ds-chat-input', '.ds-composer', '[data-testid="follow-up-composer"]', '[data-testid="ask-input-container"]',
+    '.query-bar', '[data-testid="grok-composer"]', '.grok-composer',
+    '.qwen-chat-input', '.chat-input-container', '.message-input-container', '[data-testid="qwen-composer"]',
+    '[data-testid="mistral-composer"]', '[data-testid="le-chat-composer"]', '.mistral-composer', '.le-chat-composer',
+    '[data-testid="poe-composer"]', '[class*="ChatMessageInputContainer_inputContainer"]', '.poe-composer',
+  ].join(', ');
+  for (const editor of root.querySelectorAll(KIMI_EDITOR_SEL)) {
+    if (!inScope(editor) || !visible(editor)) continue;
+    if (!editor.matches('textarea, [contenteditable]:not([contenteditable="false"])')) continue;
+    if (editor.closest(EXCLUDED_COMPOSER_ANCESTOR) || editor.closest(KIMI_MSG_SEL)) continue;
+    if (editor.closest(otherHostComposerAncestor)) continue;
+    let target = null;
+    for (const sel of KIMI_COMPOSER_WRAPPERS) {
+      const candidate = editor.closest(sel);
+      if (isSafeWrapper(candidate, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, KIMI_MSG_SEL)) {
+        target = candidate;
+        break;
+      }
+    }
+    if (!target && editor.matches('[data-testid="kimi-chat-input"], #kimi-chat-input, .chat-input-editor, [aria-label*="Kimi" i]')) {
+      for (let depth = 0, cur = editor.parentElement; depth < 3 && cur; depth++, cur = cur.parentElement) {
+        if (!isSafeWrapper(cur, editor, root, inScope, visible, EXCLUDED_COMPOSER_ANCESTOR, KIMI_MSG_SEL)) break;
+        if (cur.querySelector('button, [role="button"]')) {
+          target = cur;
+          break;
+        }
+      }
+    }
+    if (target) candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function findKimiUsers(root, inScope, visible, composers) {
+  const candidates = [];
+  for (const msg of root.querySelectorAll(KIMI_USER_MARKER_SEL)) {
+    if (!inScope(msg) || msg.closest(EXCLUDED_MESSAGE_ANCESTOR) || msg.closest('form') || msg.closest(KIMI_ASSISTANT_MARKER_SEL)) continue;
+    if (msg.parentElement?.closest(KIMI_USER_MARKER_SEL)) continue;
+    if (containsVisibleEditor(msg, visible)) continue;
+    let target = null;
+    for (const sel of ['.user-content', '.kimi-user-bubble', '.segment-content-box']) {
+      const el = Array.from(msg.querySelectorAll(sel))
+        .find(node => inScope(node) && visible(node) && !node.closest(EXCLUDED_MESSAGE_ANCESTOR) && !node.matches(EDITOR_NODE_SEL));
+      if (el) {
+        target = el;
+        break;
+      }
+    }
+    if (!target && visible(msg) && !msg.matches(EDITOR_NODE_SEL)) target = msg;
+    if (!target || !hasVisibleContent(target)) continue;
+    if (overlapsAny(target, composers)) continue;
+    candidates.push(target);
+  }
+  return dedupeTopLevel(candidates);
+}
+
+function findKimiAssistantTurns(root, inScope, visible, composers, users) {
+  const groups = new Map();
+  const labels = new Map();
+  const cleanDisallowSel = [
+    'details', '.think-container', '.k1-thinking', '.kimi-thinking', '.thinking-stage',
+    '.toolcall-container', '.search-plus-container', '.kimi-search-results', '.kimi-sources',
+    '[data-testid*="think"]', '[data-testid*="thought"]', '[data-testid*="reasoning"]',
+    '[data-testid*="search"]', '[data-testid*="source"]', '[data-testid*="citation"]', '[data-testid*="tool"]',
+    '.segment-assistant-actions', '.kimi-message-actions', '.message-actions',
+    '[data-testid="message-actions"]', '[data-testid*="feedback"]', '[data-testid*="action"]',
+  ].join(', ');
+
+  for (const turnRoot of root.querySelectorAll(KIMI_ASSISTANT_MARKER_SEL)) {
+    if (!inScope(turnRoot) || turnRoot.closest(KIMI_EXCLUDED_ASSISTANT_ANCESTOR)) continue;
+    if (turnRoot.parentElement?.closest(KIMI_ASSISTANT_MARKER_SEL) || containsVisibleEditor(turnRoot, visible)) continue;
+
+    let targets = findTopLevelTargets(turnRoot, KIMI_PROSE_SEL, inScope, visible, KIMI_EXCLUDED_ASSISTANT_ANCESTOR);
+    if (!targets.length) {
+      targets = findTopLevelTargets(turnRoot, '.segment-content', inScope, visible, KIMI_EXCLUDED_ASSISTANT_ANCESTOR)
+        .filter(el => !el.querySelector(cleanDisallowSel));
+    }
+    if (!targets.length && visible(turnRoot) && !turnRoot.matches(EDITOR_NODE_SEL)
+      && (turnRoot.matches(KIMI_PROSE_SEL) || !turnRoot.querySelector(cleanDisallowSel))
+      && hasVisibleContent(turnRoot)) {
+      targets = [turnRoot];
+    }
+    targets = targets.filter(target => !overlapsAny(target, composers) && !overlapsAny(target, users));
+    if (!targets.length) continue;
+
+    const turn = turnRoot.closest('[data-testid^="kimi-turn"], article') || turnRoot;
+    if (!groups.has(turn)) groups.set(turn, []);
+    groups.get(turn).push(...targets);
+    const model = turnRoot.getAttribute('data-kimi-model') || turnRoot.getAttribute('data-model')
+      || turn.getAttribute('data-kimi-model') || turn.getAttribute('data-model');
+    if (model) labels.set(turn, model);
+  }
+
+  for (const md of root.querySelectorAll(KIMI_PROSE_SEL)) {
+    if (md.closest(KIMI_ASSISTANT_MARKER_SEL) || !inScope(md) || !visible(md) || md.matches(EDITOR_NODE_SEL)) continue;
+    if (md.closest(KIMI_EXCLUDED_ASSISTANT_ANCESTOR) || md.parentElement?.closest(KIMI_PROSE_SEL)) continue;
+    if (containsVisibleEditor(md, visible) || !hasVisibleContent(md)) continue;
+    if (overlapsAny(md, composers) || overlapsAny(md, users)) continue;
+    const turn = md.closest('[data-testid^="kimi-turn"], article') || md;
+    if (!groups.has(turn)) groups.set(turn, []);
+    groups.get(turn).push(md);
+    const model = turn.getAttribute('data-kimi-model') || turn.getAttribute('data-model')
+      || md.getAttribute('data-kimi-model') || md.getAttribute('data-model');
+    if (model) labels.set(turn, model);
+  }
+  return { groups, labels };
+}
+
+const kimiAdapter = {
+  defaultPersona: 'kimi',
+  editorSelector: KIMI_EDITOR_SEL,
+  attributes: [
+    'data-theme', 'data-mode', 'data-color-scheme', 'data-testid', 'data-kimi-role',
+    'data-kimi-model', 'data-model', 'data-streaming', 'data-is-streaming', 'data-lexical-editor',
+    'role', 'open', 'inert', 'disabled', 'aria-disabled', 'aria-busy', 'contenteditable',
+  ],
+  syncRoles: createSiteSyncRoles({
+    findComposers: findKimiComposers,
+    findUsers: findKimiUsers,
+    findAssistants: findKimiAssistantTurns,
+  }),
+  personaSources(root) {
+    const sources = readPickerPersona(
+      root,
+      '[data-testid="kimi-model-selector"], [data-testid="model-selector"], [data-testid="model-switcher"], .model-switcher-btn',
+      `${KIMI_MSG_SEL}, form, [data-testid="kimi-composer"], .kimi-chat-input, .chat-editor, nav, aside`,
+    );
+    const latest = Array.from(root.querySelectorAll(`${KIMI_ASSISTANT_MARKER_SEL}[data-kimi-model], ${KIMI_ASSISTANT_MARKER_SEL}[data-model]`))
+      .filter(el => inDocumentScope(root, el) && !el.closest(KIMI_EXCLUDED_ASSISTANT_ANCESTOR))
+      .at(-1);
+    if (latest) sources.push(latest.getAttribute('data-kimi-model') || latest.getAttribute('data-model'));
+    return sources;
+  },
+  status: (root, visible) => detectSiteStatus(root, visible, {
+    findComposers: findKimiComposers,
+    lastTurn: (r, inScope) => Array.from(r.querySelectorAll(KIMI_ASSISTANT_MARKER_SEL))
+      .filter(el => inScope(el) && !el.closest(KIMI_EXCLUDED_ASSISTANT_ANCESTOR) && !el.parentElement?.closest(KIMI_ASSISTANT_MARKER_SEL)).at(-1),
+    errorSel: '[data-testid="error-message"], [data-testid="kimi-error"], [data-testid="chat-error"], .kimi-error, .chat-error-banner',
+    stopBtnSel: 'button:not(:disabled), [role="button"]:not([aria-disabled="true"])',
+    stopTestIds: ['stop-button', 'stop-generating-button', 'stop-response-button'],
+    isStopButton: btn => btn.classList.contains('stop-btn') || btn.classList.contains('kimi-stop-btn'),
+    isStreaming: (r, inScope, check, turn) => Boolean(turn && (
+      ((turn.getAttribute('aria-busy') === 'true' || turn.getAttribute('data-is-streaming') === 'true'
+        || turn.getAttribute('data-streaming') === 'true') && inScope(turn) && isElementShown(turn))
+      || Array.from(turn.querySelectorAll('.kimi-streaming, .segment-streaming, .typing-cursor, [aria-busy="true"], [data-streaming="true"], [data-is-streaming="true"], [role="progressbar"]')).some(check)
+    )),
+  }),
+  mode: readThemeMode,
+  conversationKey,
+  effectRoot: root => defaultEffectRoot(root, 'main'),
+};
+
 const ADAPTERS = Object.freeze({
   chatgpt: chatGptAdapter,
   gemini: geminiAdapter,
@@ -1505,6 +2208,9 @@ const ADAPTERS = Object.freeze({
   perplexity: perplexityAdapter,
   grok: grokAdapter,
   qwen: qwenAdapter,
+  mistral: mistralAdapter,
+  poe: poeAdapter,
+  kimi: kimiAdapter,
 });
 
 export function canAttach(doc = typeof document !== 'undefined' ? document : null) {
@@ -1562,6 +2268,27 @@ export function canAttach(doc = typeof document !== 'undefined' ? document : nul
     const users = findQwenUsers(root, inScope, isVisible, composers);
     if (users.length > 0) return true;
     return findQwenAssistantTurns(root, inScope, isVisible, composers, users).groups.size > 0;
+  }
+  if (host === 'mistral') {
+    const composers = findMistralComposers(root, inScope, isVisible);
+    if (composers.length > 0) return true;
+    const { groups } = findMistralAssistantTurns(root, inScope, isVisible, composers);
+    if (groups.size > 0) return true;
+    return findMistralUsers(root, inScope, isVisible, composers, groups).length > 0;
+  }
+  if (host === 'poe') {
+    const composers = findPoeComposers(root, inScope, isVisible);
+    if (composers.length > 0) return true;
+    const users = findPoeUsers(root, inScope, isVisible, composers);
+    if (users.length > 0) return true;
+    return findPoeAssistantTurns(root, inScope, isVisible, composers, users).groups.size > 0;
+  }
+  if (host === 'kimi') {
+    const composers = findKimiComposers(root, inScope, isVisible);
+    if (composers.length > 0) return true;
+    const users = findKimiUsers(root, inScope, isVisible, composers);
+    if (users.length > 0) return true;
+    return findKimiAssistantTurns(root, inScope, isVisible, composers, users).groups.size > 0;
   }
   return false;
 }

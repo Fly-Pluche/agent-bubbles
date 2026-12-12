@@ -1,0 +1,94 @@
+<!doctype html>
+<html data-color-scheme="dark" lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Kimi Chat Fixture</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #12141a; color: #edf1f8; }
+    aside { width: 220px; padding: 12px; }
+    header { height: 48px; padding: 8px 16px; display: flex; align-items: center; }
+    main { max-width: 780px; margin: 0 auto; padding: 16px; }
+    .user-content { padding: 10px 14px; border-radius: 16px; }
+    .markdown-container { padding: 8px 0; }
+    .chat-editor { margin-top: 16px; padding: 12px; border: 1px solid #323846; border-radius: 18px; }
+    .chat-input-editor { min-height: 36px; outline: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  </style>
+</head>
+<body>
+  <aside aria-label="History">
+    <a href="/chat/older-kimi">Previous Kimi chat</a>
+    <div class="chat-content-item-user" id="kimi-nav-user">
+      <div class="user-content">Sidebar preview prompt</div>
+    </div>
+    <div class="chat-content-item-assistant" id="kimi-nav-assistant">
+      <div class="markdown-container" id="kimi-nav-md"><p>Sidebar preview reply</p></div>
+    </div>
+  </aside>
+
+  <header>
+    <button type="button" data-testid="kimi-model-selector" aria-label="Model selector, Kimi K2">Kimi K2</button>
+  </header>
+
+  <main id="kimi-main">
+    <div id="kimi-thread">
+      <div class="chat-content-item-user segment-user" data-testid="kimi-user-message" id="kimi-user-turn-1">
+        <div class="segment-content-box">
+          <div class="user-content" id="kimi-user-1">How does MuonClip stabilize large-scale MoE pretraining?</div>
+        </div>
+      </div>
+
+      <div class="chat-content-item-assistant segment-assistant" data-testid="kimi-assistant-message" data-kimi-model="kimi-k2" id="kimi-assistant-turn-1">
+        <div class="think-container k1-thinking" id="kimi-thinking">
+          <details open>
+            <summary>深度思考 · Thinking</summary>
+            <div class="markdown-container" id="kimi-thinking-md"><p>Internal Kimi reasoning steps that must never become a bubble.</p></div>
+          </details>
+        </div>
+        <div class="search-plus-container kimi-sources" data-testid="web-search-sources" id="kimi-sources">
+          <a href="https://moonshot.ai">Moonshot AI Technical Report</a>
+          <div class="markdown-container" id="kimi-sources-md"><p>Search citation excerpt that must not be tagged.</p></div>
+        </div>
+        <div class="segment-content" id="kimi-segment-1">
+          <div class="markdown-container kimi-markdown" id="kimi-assistant-1">
+            <p>MuonClip pairs the Muon optimizer with QK-Clip rescaling whenever attention logits exceed a stability threshold, preventing attention logit spikes during trillion-token runs.</p>
+            <div class="markdown-container" id="kimi-nested-md"><p>Nested markdown block inside the same Kimi answer.</p></div>
+            <div class="kimi-code-block" data-testid="code-block" id="kimi-code-widget">
+              <pre><code>scale = min(1.0, tau / max_attention_logit)</code></pre>
+            </div>
+          </div>
+        </div>
+        <div class="segment-assistant-actions" data-testid="message-actions" id="kimi-feedback">
+          <button type="button" data-testid="copy-button">Copy</button>
+          <button type="button" data-testid="regenerate-button">Regenerate</button>
+          <button type="button" data-testid="thumbs-up-button">Good</button>
+        </div>
+      </div>
+
+      <div class="chat-content-item-assistant" hidden id="kimi-hidden-turn">
+        <div class="markdown-container" id="kimi-hidden-md"><p>Hidden Kimi response.</p></div>
+      </div>
+    </div>
+
+    <div role="alert" class="sr-only" id="kimi-sr-alert">Hidden accessibility alert</div>
+
+    <div class="chat-editor kimi-chat-input" data-testid="kimi-composer" id="kimi-composer">
+      <div class="kimi-editor-wrap">
+        <div class="chat-input-editor" id="kimi-chat-input" data-testid="kimi-chat-input" data-lexical-editor="true" contenteditable="true" role="textbox" aria-label="Message Kimi"><p></p></div>
+      </div>
+      <div class="composer-actions">
+        <button type="button" data-testid="send-button" aria-label="Send">Send</button>
+      </div>
+    </div>
+  </main>
+
+  <div role="dialog" aria-modal="true" id="kimi-dialog" hidden>
+    <div class="chat-content-item-assistant" id="kimi-dialog-msg">
+      <div class="markdown-container" id="kimi-dialog-md"><p>Dialog preview message.</p></div>
+    </div>
+    <div class="chat-editor kimi-chat-input" id="kimi-dialog-composer">
+      <div class="chat-input-editor" data-lexical-editor="true" contenteditable="true" id="kimi-dialog-editor" aria-label="Dialog Kimi input"></div>
+    </div>
+  </div>
+</body>
+</html>

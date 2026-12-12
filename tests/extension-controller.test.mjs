@@ -144,6 +144,9 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     'https://www.perplexity.ai',
     'https://grok.com',
     'https://chat.qwen.ai',
+    'https://chat.mistral.ai',
+    'https://poe.com',
+    'https://www.kimi.com',
   ]);
 
   assert.deepEqual(classifyTabUrl('https://chatgpt.com/c/abc?model=gpt-5'), {
@@ -211,6 +214,36 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     origin: 'https://chat.qwen.ai',
     hostLabel: 'Qwen',
   });
+  assert.deepEqual(classifyTabUrl('https://chat.mistral.ai/chat/demo-123'), {
+    supported: true,
+    origin: 'https://chat.mistral.ai',
+    hostLabel: 'Mistral',
+  });
+  assert.deepEqual(classifyTabUrl('https://chat.mistral.ai:443/'), {
+    supported: true,
+    origin: 'https://chat.mistral.ai',
+    hostLabel: 'Mistral',
+  });
+  assert.deepEqual(classifyTabUrl('https://poe.com/chat/demo-123'), {
+    supported: true,
+    origin: 'https://poe.com',
+    hostLabel: 'Poe',
+  });
+  assert.deepEqual(classifyTabUrl('https://poe.com:443/'), {
+    supported: true,
+    origin: 'https://poe.com',
+    hostLabel: 'Poe',
+  });
+  assert.deepEqual(classifyTabUrl('https://www.kimi.com/chat/demo-123'), {
+    supported: true,
+    origin: 'https://www.kimi.com',
+    hostLabel: 'Kimi',
+  });
+  assert.deepEqual(classifyTabUrl('https://www.kimi.com:443/'), {
+    supported: true,
+    origin: 'https://www.kimi.com',
+    hostLabel: 'Kimi',
+  });
 
   for (const rejected of [
     'http://chatgpt.com/',
@@ -220,6 +253,9 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     'http://www.perplexity.ai/',
     'http://grok.com/',
     'http://chat.qwen.ai/',
+    'http://chat.mistral.ai/',
+    'http://poe.com/',
+    'http://www.kimi.com/',
     'https://sub.chatgpt.com/',
     'https://chatgpt.com.evil.com/',
     'https://chatgpt.com:8443/',
@@ -259,6 +295,30 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
     'https://chat.qwen.ai.evil.com/',
     'https://evil-chat.qwen.ai/',
     'https://user:pass@chat.qwen.ai/',
+    'https://mistral.ai/',
+    'https://www.mistral.ai/',
+    'https://console.mistral.ai/',
+    'https://docs.mistral.ai/',
+    'https://sub.chat.mistral.ai/',
+    'https://chat.mistral.ai:8443/chat/1',
+    'https://chat.mistral.ai.evil.com/',
+    'https://evil-chat.mistral.ai/',
+    'https://user:pass@chat.mistral.ai/',
+    'https://www.poe.com/',
+    'https://creator.poe.com/',
+    'https://api.poe.com/',
+    'https://poe.com:8443/chat/1',
+    'https://poe.com.evil.com/',
+    'https://evil-poe.com/',
+    'https://user:pass@poe.com/',
+    'https://kimi.com/',
+    'https://kimi.moonshot.cn/',
+    'https://platform.moonshot.cn/',
+    'https://sub.www.kimi.com/',
+    'https://www.kimi.com:8443/chat/1',
+    'https://www.kimi.com.evil.com/',
+    'https://evil-kimi.com/',
+    'https://user:pass@www.kimi.com/',
     'chrome://extensions/',
     'edge://extensions/',
     'about:blank',
@@ -273,7 +333,11 @@ test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
 
   for (const lang of ['zh', 'en']) {
     const copy = getCopy(lang);
-    for (const host of ['chatgpt.com', 'gemini.google.com', 'claude.ai', 'chat.deepseek.com', 'www.perplexity.ai', 'grok.com', 'chat.qwen.ai']) {
+    for (const host of [
+      'chatgpt.com', 'gemini.google.com', 'claude.ai', 'chat.deepseek.com',
+      'www.perplexity.ai', 'grok.com', 'chat.qwen.ai', 'chat.mistral.ai',
+      'poe.com', 'www.kimi.com',
+    ]) {
       assert.ok(copy.statusUnsupported.includes(host), `Expected ${host} in ${lang} statusUnsupported`);
     }
   }
@@ -339,13 +403,16 @@ test('apply, reapply, reload detection and remove avoid duplicate CSS/observers 
   assert.equal(removedAgain.status, 'already-clean');
   assert.equal(removedAgain.hadRuntime, false);
 
-  // Apply, reload detection, and clean removal on Claude, DeepSeek, Perplexity, Grok, and Qwen tabs.
+  // Apply, reload detection, and clean removal on Claude, DeepSeek, Perplexity, Grok, Qwen, Mistral, Poe, and Kimi tabs.
   for (const [id, url, label] of [
     [51, 'https://claude.ai/chat/demo', 'Claude'],
     [52, 'https://chat.deepseek.com/a/chat/s/demo', 'DeepSeek'],
     [53, 'https://www.perplexity.ai/search/demo', 'Perplexity'],
     [54, 'https://grok.com/chat/demo', 'Grok'],
     [55, 'https://chat.qwen.ai/c/demo', 'Qwen'],
+    [56, 'https://chat.mistral.ai/chat/demo', 'Mistral'],
+    [57, 'https://poe.com/chat/demo', 'Poe'],
+    [58, 'https://www.kimi.com/chat/demo', 'Kimi'],
   ]) {
     const siteTab = { id, url, status: 'complete' };
     const ready = await probeTabState(mock.chromeApi, siteTab, await loadState(mock.chromeApi));
@@ -634,13 +701,18 @@ test('controller sanitizes per-site theme preferences, builds safe Studio URLs, 
   const pollutedInput = JSON.parse(
     '{"__proto__":{"polluted":true},"constructor":"imessage","prototype":"imessage",' +
     '"https://chatgpt.com":"imessage","https://claude.ai":"kyoto-autumn",' +
+    '"https://chat.mistral.ai":"starship","https://poe.com":"cyber-neon","https://www.kimi.com":"imessage",' +
     '"https://grok.com":"unknown-theme","https://chat.qwen.ai":"__custom__",' +
+    '"https://mistral.ai":"imessage","https://www.poe.com":"imessage","https://kimi.com":"imessage",' +
     '"https://evil.example":"imessage","http://chatgpt.com":"imessage","https://claude.ai:8443":"imessage"}'
   );
   const cleaned = sanitizeSiteThemes(pollutedInput, validIds);
   assert.deepEqual(cleaned, {
     'https://chatgpt.com': 'imessage',
     'https://claude.ai': 'kyoto-autumn',
+    'https://chat.mistral.ai': 'starship',
+    'https://poe.com': 'cyber-neon',
+    'https://www.kimi.com': 'imessage',
   });
   assert.equal(({}).polluted, undefined);
   assert.equal(Object.hasOwn(cleaned, '__proto__'), false);
@@ -660,7 +732,11 @@ test('controller sanitizes per-site theme preferences, builds safe Studio URLs, 
 
   // getSiteTheme returns null for unsupported origins or unknown theme IDs.
   assert.equal(getSiteTheme(cleaned, 'https://claude.ai', validIds), 'kyoto-autumn');
+  assert.equal(getSiteTheme(cleaned, 'https://chat.mistral.ai', validIds), 'starship');
+  assert.equal(getSiteTheme(cleaned, 'https://poe.com', validIds), 'cyber-neon');
+  assert.equal(getSiteTheme(cleaned, 'https://www.kimi.com', validIds), 'imessage');
   assert.equal(getSiteTheme(cleaned, 'https://grok.com', validIds), null);
+  assert.equal(getSiteTheme(cleaned, 'https://kimi.com', validIds), null);
   assert.equal(getSiteTheme(cleaned, 'https://evil.example', validIds), null);
 
   // buildStudioThemeUrl handles slug aliases, standard IDs, custom recipes, and untrusted values safely.
@@ -674,7 +750,7 @@ test('controller sanitizes per-site theme preferences, builds safe Studio URLs, 
   assert.equal(buildStudioThemeUrl('javascript:alert(1)'), STUDIO_BASE_URL);
   assert.equal(buildStudioThemeUrl(null), STUDIO_BASE_URL);
 
-  // Per-site memory persists across ChatGPT, Claude, Grok, and Qwen without overwriting on failure or remove.
+  // Per-site memory persists across ChatGPT, Claude, Grok, Qwen, Mistral, Poe, and Kimi without overwriting on failure or remove.
   const mock = createMockChrome();
   const recipe = normalizeRecipe({ basePreset: 'imessage' }, { strict: true });
   const tabs = [
@@ -682,6 +758,9 @@ test('controller sanitizes per-site theme preferences, builds safe Studio URLs, 
     [{ id: 102, url: 'https://claude.ai/chat/2', status: 'complete' }, 'kyoto-autumn'],
     [{ id: 103, url: 'https://grok.com/chat/3', status: 'complete' }, 'starship'],
     [{ id: 104, url: 'https://chat.qwen.ai/c/4', status: 'complete' }, 'cyber-neon'],
+    [{ id: 105, url: 'https://chat.mistral.ai/chat/5', status: 'complete' }, 'starship'],
+    [{ id: 106, url: 'https://poe.com/chat/6', status: 'complete' }, 'kyoto-autumn'],
+    [{ id: 107, url: 'https://www.kimi.com/chat/7', status: 'complete' }, 'cyber-neon'],
   ];
   for (const [tab, themeId] of tabs) {
     const res = await applyThemeToTab(mock.chromeApi, tab, recipe, { themeId, validThemeIds: validIds });
@@ -701,5 +780,8 @@ test('controller sanitizes per-site theme preferences, builds safe Studio URLs, 
     'https://claude.ai': 'kyoto-autumn',
     'https://grok.com': 'starship',
     'https://chat.qwen.ai': 'cyber-neon',
+    'https://chat.mistral.ai': 'starship',
+    'https://poe.com': 'kyoto-autumn',
+    'https://www.kimi.com': 'cyber-neon',
   });
 });

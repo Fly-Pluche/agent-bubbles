@@ -15,6 +15,9 @@ const deepSeekFixtureUrl = new URL('./fixtures/browser-deepseek.html', import.me
 const perplexityFixtureUrl = new URL('./fixtures/browser-perplexity.html', import.meta.url).href;
 const grokFixtureUrl = new URL('./fixtures/browser-grok.html', import.meta.url).href;
 const qwenFixtureUrl = new URL('./fixtures/browser-qwen.html', import.meta.url).href;
+const mistralFixtureUrl = new URL('./fixtures/browser-mistral.html', import.meta.url).href;
+const poeFixtureUrl = new URL('./fixtures/browser-poe.html', import.meta.url).href;
+const kimiFixtureUrl = new URL('./fixtures/browser-kimi.html', import.meta.url).href;
 
 const testRecipe = {
   basePreset: 'qq-chibi',
@@ -105,6 +108,9 @@ test('inline-bundle emits strict classic browser extension fragment without addi
   assert.ok(browserBundle.includes('https://www.perplexity.ai'));
   assert.ok(browserBundle.includes('https://grok.com'));
   assert.ok(browserBundle.includes('https://chat.qwen.ai'));
+  assert.ok(browserBundle.includes('https://chat.mistral.ai'));
+  assert.ok(browserBundle.includes('https://poe.com'));
+  assert.ok(browserBundle.includes('https://www.kimi.com'));
   assert.ok(browserBundle.includes('canAttach'));
 
   const defaultGeneric = bundleRuntime({ target: 'generic', bundleAllModules: true });
@@ -114,6 +120,9 @@ test('inline-bundle emits strict classic browser extension fragment without addi
   assert.equal(defaultGeneric.includes('https://www.perplexity.ai'), false);
   assert.equal(defaultGeneric.includes('https://grok.com'), false);
   assert.equal(defaultGeneric.includes('https://chat.qwen.ai'), false);
+  assert.equal(defaultGeneric.includes('https://chat.mistral.ai'), false);
+  assert.equal(defaultGeneric.includes('https://poe.com'), false);
+  assert.equal(defaultGeneric.includes('https://www.kimi.com'), false);
   assert.match(defaultGeneric, /\nconst attachRuntime = abModule\d+\.attachRuntime;$/);
 
   assert.doesNotThrow(() => new Function(`
@@ -172,6 +181,9 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
     'http://www.perplexity.ai/',
     'http://grok.com/',
     'http://chat.qwen.ai/',
+    'http://chat.mistral.ai/',
+    'http://poe.com/',
+    'http://www.kimi.com/',
     'https://chatgpt.com:8443/',
     'https://gemini.google.com:8443/',
     'https://claude.ai:8443/',
@@ -179,6 +191,9 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
     'https://www.perplexity.ai:8443/',
     'https://grok.com:8443/',
     'https://chat.qwen.ai:8443/',
+    'https://chat.mistral.ai:8443/',
+    'https://poe.com:8443/',
+    'https://www.kimi.com:8443/',
     'https://sub.chatgpt.com/',
     'https://docs.claude.ai/',
     'https://deepseek.com/',
@@ -197,6 +212,18 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
     'https://sub.chat.qwen.ai/',
     'https://qwenlm.ai/',
     'https://chat.qwenlm.ai/',
+    'https://mistral.ai/',
+    'https://www.mistral.ai/',
+    'https://console.mistral.ai/',
+    'https://docs.mistral.ai/',
+    'https://sub.chat.mistral.ai/',
+    'https://www.poe.com/',
+    'https://creator.poe.com/',
+    'https://api.poe.com/',
+    'https://kimi.com/',
+    'https://kimi.moonshot.cn/',
+    'https://platform.moonshot.cn/',
+    'https://sub.www.kimi.com/',
     'https://chatgpt.com.evil.com/',
     'https://claude.ai.evil.com/',
     'https://chat.deepseek.com.evil.com/',
@@ -205,6 +232,12 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
     'https://evil-grok.com/',
     'https://chat.qwen.ai.evil.com/',
     'https://evil-chat.qwen.ai/',
+    'https://chat.mistral.ai.evil.com/',
+    'https://evil-chat.mistral.ai/',
+    'https://poe.com.evil.com/',
+    'https://evil-poe.com/',
+    'https://www.kimi.com.evil.com/',
+    'https://evil-kimi.com/',
     'https://evil-chatgpt.com/',
     'https://chat.openai.com/',
     'https://aistudio.google.com/',
@@ -215,6 +248,9 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
     'https://user:pass@www.perplexity.ai/',
     'https://user:pass@grok.com/',
     'https://user:pass@chat.qwen.ai/',
+    'https://user:pass@chat.mistral.ai/',
+    'https://user:pass@poe.com/',
+    'https://user:pass@www.kimi.com/',
     'https://example.com/',
     'file:///tmp/chatgpt.html',
     'about:blank',
@@ -259,6 +295,9 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
       perplexityOriginOnChatGptDom: checkWith('https://www.perplexity.ai/search/123'),
       grokOriginOnChatGptDom: checkWith('https://grok.com/chat/123'),
       qwenOriginOnChatGptDom: checkWith('https://chat.qwen.ai/c/123'),
+      mistralOriginOnChatGptDom: checkWith('https://chat.mistral.ai/chat/123'),
+      poeOriginOnChatGptDom: checkWith('https://poe.com/chat/123'),
+      kimiOriginOnChatGptDom: checkWith('https://www.kimi.com/chat/123'),
       rejected: Object.fromEntries(origins.map(o => [o, checkWith(o)])),
     };
   })(${JSON.stringify(rejectedOrigins)}, ${JSON.stringify(browserBundle)})`);
@@ -271,6 +310,9 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
   assert.equal(matrix.perplexityOriginOnChatGptDom, false);
   assert.equal(matrix.grokOriginOnChatGptDom, false);
   assert.equal(matrix.qwenOriginOnChatGptDom, false);
+  assert.equal(matrix.mistralOriginOnChatGptDom, false);
+  assert.equal(matrix.poeOriginOnChatGptDom, false);
+  assert.equal(matrix.kimiOriginOnChatGptDom, false);
   for (const origin of rejectedOrigins) {
     assert.equal(matrix.rejected[origin], false, 'Expected origin rejection for ' + origin);
   }
@@ -341,6 +383,24 @@ test('canAttach enforces exact origin allowlist, top-frame, and visible host mar
       qwenAboutProse: testDom('https://chat.qwen.ai/about', '<main><div class="prose"><h1>About Qwen</h1><p>Landing copy</p></div></main>'),
       qwenBareInput: testDom('https://chat.qwen.ai/settings', '<main><textarea data-testid="qwen-chat-input" style="height:40px"></textarea></main>'),
       qwenSidebarOnly: testDom('https://chat.qwen.ai/c/1', '<aside><div class="chat-assistant"><div class="response-message-content"><p>Sidebar snippet</p></div></div></aside>'),
+      mistralLoginPage: testDom('https://chat.mistral.ai/login', '<main><form><input type="email"><input type="password"><button>Sign in</button></form></main>'),
+      mistralAuthComposer: testDom('https://chat.mistral.ai/login', '<main><div class="le-chat-composer"><input type="password"><textarea name="message.text" style="height:40px"></textarea></div></main>'),
+      mistralAuthParentFormComposer: testDom('https://chat.mistral.ai/login', '<main><form><input type="password"><div class="le-chat-composer"><textarea name="message.text" style="height:40px"></textarea></div></form></main>'),
+      mistralAboutProse: testDom('https://chat.mistral.ai/about', '<main><div class="prose"><h1>About Le Chat</h1><p>Marketing copy</p></div></main>'),
+      mistralBareInput: testDom('https://chat.mistral.ai/settings', '<main><textarea name="message.text" style="height:40px"></textarea></main>'),
+      mistralSidebarOnly: testDom('https://chat.mistral.ai/chat/1', '<aside><div data-testid="mistral-assistant-message"><div data-testid="text-message-part"><p>Sidebar snippet</p></div></div></aside>'),
+      poeLoginPage: testDom('https://poe.com/login', '<main><form><input type="email"><input type="password"><button>Sign in</button></form></main>'),
+      poeAuthComposer: testDom('https://poe.com/login', '<main><div class="ChatMessageInputContainer_inputContainer__c1"><input type="password"><textarea class="GrowingTextArea_textArea__a1" style="height:40px"></textarea></div></main>'),
+      poeAuthParentFormComposer: testDom('https://poe.com/login', '<main><form><input type="password"><div class="ChatMessageInputContainer_inputContainer__c1"><textarea class="GrowingTextArea_textArea__a1" style="height:40px"></textarea></div></form></main>'),
+      poeAboutProse: testDom('https://poe.com/about', '<main><div class="prose"><h1>About Poe</h1><p>Marketing copy</p></div></main>'),
+      poeBareInput: testDom('https://poe.com/settings', '<main><textarea class="GrowingTextArea_textArea__a1" style="height:40px"></textarea></main>'),
+      poeSidebarOnly: testDom('https://poe.com/chat/1', '<aside><div data-testid="poe-bot-message"><div class="Markdown_markdownContainer__m1"><p>Sidebar snippet</p></div></div></aside>'),
+      kimiLoginPage: testDom('https://www.kimi.com/login', '<main><form><input type="email"><input type="password"><button>Sign in</button></form></main>'),
+      kimiAuthComposer: testDom('https://www.kimi.com/login', '<main><div class="chat-editor"><input type="password"><div class="chat-input-editor" contenteditable="true" style="height:40px"></div></div></main>'),
+      kimiAuthParentFormComposer: testDom('https://www.kimi.com/login', '<main><form><input type="password"><div class="chat-editor"><div class="chat-input-editor" contenteditable="true" style="height:40px"></div></div></form></main>'),
+      kimiAboutProse: testDom('https://www.kimi.com/about', '<main><div class="prose"><h1>About Kimi</h1><p>Landing copy</p></div></main>'),
+      kimiBareInput: testDom('https://www.kimi.com/settings', '<main><div class="chat-input-editor" contenteditable="true" style="height:40px"></div></main>'),
+      kimiSidebarOnly: testDom('https://www.kimi.com/chat/1', '<aside><div class="chat-content-item-assistant"><div class="markdown-container"><p>Sidebar snippet</p></div></div></aside>'),
     };
   })(${JSON.stringify(browserBundle)})`);
 
@@ -524,7 +584,7 @@ test('Gemini adapter tags wrappers safely, reacts to SPA mutations, preserves ty
     check(!window.__AGENT_BUBBLES__, 'Subframe refusal must not set window.__AGENT_BUBBLES__');
 
     // Cross-host mismatch: foreign origins on Gemini DOM must be refused.
-    for (const foreignUrl of ['https://chatgpt.com/', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1']) {
+    for (const foreignUrl of ['https://chatgpt.com/', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1', 'https://chat.mistral.ai/chat/1', 'https://poe.com/chat/1', 'https://www.kimi.com/chat/1']) {
       const crossHost = ${mountHelper}(
         foreignUrl,
         false,
@@ -681,7 +741,7 @@ test('Claude adapter tags wrappers safely, reacts to SPA mutations, preserves ty
     );
     check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on claude.ai must be refused');
 
-    for (const foreignUrl of ['https://chat.deepseek.com/a/chat/s/1', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1']) {
+    for (const foreignUrl of ['https://chat.deepseek.com/a/chat/s/1', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1', 'https://chat.mistral.ai/chat/1', 'https://poe.com/chat/1', 'https://www.kimi.com/chat/1']) {
       const crossHost = ${mountHelper}(
         foreignUrl,
         false,
@@ -818,7 +878,7 @@ test('DeepSeek adapter tags wrappers safely, reacts to SPA mutations, preserves 
     );
     check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on chat.deepseek.com must be refused');
 
-    for (const foreignUrl of ['https://claude.ai/chat/1', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1']) {
+    for (const foreignUrl of ['https://claude.ai/chat/1', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1', 'https://chat.mistral.ai/chat/1', 'https://poe.com/chat/1', 'https://www.kimi.com/chat/1']) {
       const crossHost = ${mountHelper}(
         foreignUrl,
         false,
@@ -984,7 +1044,7 @@ test('Perplexity adapter tags wrappers safely, reacts to SPA mutations, preserve
     );
     check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on www.perplexity.ai must be refused');
 
-    for (const foreignUrl of ['https://chatgpt.com/c/1', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1']) {
+    for (const foreignUrl of ['https://chatgpt.com/c/1', 'https://grok.com/chat/1', 'https://chat.qwen.ai/c/1', 'https://chat.mistral.ai/chat/1', 'https://poe.com/chat/1', 'https://www.kimi.com/chat/1']) {
       const crossHost = ${mountHelper}(
         foreignUrl,
         false,
@@ -1191,6 +1251,9 @@ test('Grok adapter tags wrappers safely, reacts to SPA mutations, preserves typi
       'https://chat.deepseek.com/a/chat/s/1',
       'https://www.perplexity.ai/search/1',
       'https://chat.qwen.ai/c/1',
+      'https://chat.mistral.ai/chat/1',
+      'https://poe.com/chat/1',
+      'https://www.kimi.com/chat/1',
       'https://www.grok.com/chat/demo-1',
       'https://grok.com:8443/chat/demo-1',
       'https://grok.com.evil.com/chat/demo-1',
@@ -1409,6 +1472,9 @@ test('Qwen adapter tags wrappers safely, reacts to SPA mutations, preserves typi
       'https://chat.deepseek.com/a/chat/s/1',
       'https://www.perplexity.ai/search/1',
       'https://grok.com/chat/1',
+      'https://chat.mistral.ai/chat/1',
+      'https://poe.com/chat/1',
+      'https://www.kimi.com/chat/1',
       'https://qwen.ai/c/demo-1',
       'https://chat.qwen.ai:8443/c/demo-1',
       'https://chat.qwen.ai.evil.com/c/demo-1',
@@ -1589,5 +1655,605 @@ test('Qwen locates contenteditable and #chat-input composers safely without coll
     return [...state, editor.textContent, card.hasAttribute('data-ab-role')];
   })()`);
   assert.deepEqual(result, [false, true, 'composer', false, false, 'Draft Qwen contenteditable', false]);
+  assert.deepEqual(errors, []);
+});
+
+test('Mistral Le Chat adapter tags wrappers safely, reacts to SPA mutations, preserves typing, cleans up and reapplies', {
+  ...browserRequired,
+  timeout: 60_000,
+}, async t => {
+  const { evaluate, errors } = await openTestPage(t, mistralFixtureUrl);
+  const mountHelper = buildExtensionMountHelper('https://chat.mistral.ai', '/chat/demo-1');
+
+  const result = await evaluate(`(async () => {
+    const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+    const wait = async (pred, msg) => {
+      for (let i = 0; i < 80; i++) {
+        if (pred()) return;
+        await new Promise(r => setTimeout(r, 25));
+      }
+      throw new Error(msg);
+    };
+
+    const subMount = ${mountHelper}(
+      'https://chat.mistral.ai/chat/demo-1',
+      true,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on chat.mistral.ai must be refused');
+
+    for (const foreignUrl of [
+      'https://chatgpt.com/c/1',
+      'https://gemini.google.com/app/1',
+      'https://claude.ai/chat/1',
+      'https://chat.deepseek.com/a/chat/s/1',
+      'https://www.perplexity.ai/search/1',
+      'https://grok.com/chat/1',
+      'https://chat.qwen.ai/c/1',
+      'https://poe.com/chat/1',
+      'https://www.kimi.com/chat/1',
+      'https://mistral.ai/chat/demo-1',
+      'https://chat.mistral.ai:8443/chat/demo-1',
+      'https://chat.mistral.ai.evil.com/chat/demo-1',
+    ]) {
+      const foreign = ${mountHelper}(
+        foreignUrl,
+        false,
+        ${JSON.stringify(genericCss)},
+        ${JSON.stringify(browserBundle)},
+        ${JSON.stringify(testRecipe)},
+        ${JSON.stringify(builtinAvatars)}
+      );
+      check(foreign.mounted === false, 'Origin must be refused on Mistral DOM: ' + foreignUrl);
+    }
+
+    const mount = ${mountHelper}(
+      'https://chat.mistral.ai/chat/demo-1',
+      false,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(mount.mounted === true && Boolean(window.__AGENT_BUBBLES__), 'Expected Mistral mount to succeed');
+
+    const root = document.documentElement;
+    const composer = document.getElementById('mistral-composer');
+    const editor = document.getElementById('mistral-editor');
+    const userBubble = document.getElementById('mistral-user-1');
+    const assistantMd = document.getElementById('mistral-assistant-1');
+
+    check(composer.dataset.abRole === 'composer', 'Expected Mistral composer wrapper to be tagged');
+    check(!editor.dataset.abRole, 'Mistral textarea must never be tagged directly');
+    check(!editor.querySelector('[data-ab-managed]'), 'Mistral editor must never receive managed children');
+    check(userBubble.dataset.abRole === 'user', 'Expected Mistral user bubble to be tagged');
+    check(assistantMd.dataset.abRole === 'assistant' && assistantMd.dataset.abLiveTurn === 'true', 'Expected Mistral assistant markdown to be tagged and live');
+    check(document.querySelectorAll('[data-ab-role="user"]').length === 1, 'Expected 1 Mistral user role');
+    check(document.querySelectorAll('[data-ab-role="assistant"]').length === 1, 'Expected 1 Mistral assistant role');
+    check(document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Expected 1 Mistral composer role');
+
+    for (const id of [
+      'mistral-nav-user', 'mistral-nav-assistant', 'mistral-nav-md',
+      'mistral-thinking', 'mistral-thinking-md', 'mistral-sources', 'mistral-sources-md',
+      'mistral-nested-md', 'mistral-code-widget', 'mistral-feedback',
+      'mistral-hidden-turn', 'mistral-hidden-md',
+      'mistral-dialog-msg', 'mistral-dialog-md', 'mistral-dialog-composer',
+    ]) {
+      check(!document.getElementById(id).dataset.abRole, 'Excluded Mistral node must not be tagged: ' + id);
+    }
+
+    check(root.dataset.abPersona === 'gemini', 'Expected fallback gemini persona without mistral binding, got ' + root.dataset.abPersona);
+    check(root.dataset.abMode === 'dark', 'Expected dark mode from html.dark, got ' + root.dataset.abMode);
+    check(root.dataset.abStatus === 'idle', 'Expected initial idle status (sr-only alert ignored), got ' + root.dataset.abStatus);
+    const mascotImg = composer.querySelector(':scope > [data-ab-slot="mascot"] img');
+    check(mascotImg && mascotImg.src.startsWith('data:image/'), 'Expected builtin avatar in Mistral composer mascot');
+
+    // Custom Mistral modelBinding resolves the mistral persona cleanly.
+    const withMistralPersona = mount.mountWith({
+      ...${JSON.stringify(testRecipe)},
+      mascot: {
+        ...${JSON.stringify(testRecipe.mascot)},
+        modelBindings: [{ id: 'mistral', name: 'Mistral', match: ['mistral', 'le chat', 'codestral'] }],
+      },
+    });
+    check(withMistralPersona === true && root.dataset.abPersona === 'mistral', 'Expected mistral persona with custom modelBinding, got ' + root.dataset.abPersona);
+
+    // Typing safety: editor text untouched, typing FX fires cleanly.
+    editor.value = 'Compare Mistral Large and Codestral';
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, data: 'l' }));
+    check(editor.value === 'Compare Mistral Large and Codestral', 'Mistral editor disrupted during typing');
+    check(Boolean(composer.querySelector(':scope > [data-ab-slot="typing-fx"] i')), 'Expected Mistral typing FX particles');
+
+    // Inline message edit inside user turn untags user bubble without adding a composer.
+    const editBox = document.createElement('textarea');
+    editBox.style.width = '200px';
+    editBox.style.height = '40px';
+    document.getElementById('mistral-user-turn-1').append(editBox);
+    await wait(() => !userBubble.dataset.abRole && document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Mistral inline edit should untag user bubble without adding composer');
+    editBox.remove();
+    await wait(() => userBubble.dataset.abRole === 'user', 'Exiting Mistral inline edit should re-tag user bubble');
+
+    // SPA mutation: follow-up turn with Codestral model label and streaming state.
+    const thread = document.getElementById('mistral-thread');
+    const turn2 = document.createElement('article');
+    turn2.dataset.testid = 'mistral-turn-3';
+    turn2.innerHTML = '<div data-testid="mistral-user-message" id="mistral-user-turn-2"><div class="mistral-user-bubble" id="mistral-user-2">How does Codestral handle fill-in-the-middle?</div></div>'
+      + '<div data-testid="mistral-assistant-message" data-mistral-model="codestral-latest" data-is-streaming="true" id="mistral-assistant-turn-2">'
+      + '<div data-message-part-type="answer"><div data-testid="text-message-part" class="mistral-markdown" id="mistral-assistant-2"><p>Codestral uses prefix and suffix sentinel tokens so the model predicts only the missing middle span cleanly.</p></div></div>'
+      + '</div>';
+    thread.append(turn2);
+    await wait(() => document.getElementById('mistral-user-2')?.dataset.abRole === 'user'
+      && document.getElementById('mistral-assistant-2')?.dataset.abRole === 'assistant'
+      && document.getElementById('mistral-assistant-2')?.dataset.abLiveTurn === 'true'
+      && document.getElementById('mistral-assistant-2')?.dataset.abTurnPersona === 'mistral'
+      && !assistantMd.dataset.abLiveTurn
+      && root.dataset.abStatus === 'thinking', 'Mistral SPA streaming turn did not tag, route persona, or set thinking');
+
+    document.getElementById('mistral-assistant-turn-2').setAttribute('data-is-streaming', 'false');
+    await wait(() => root.dataset.abStatus === 'done', 'Clearing Mistral data-is-streaming did not set done');
+
+    // Stop button triggers thinking -> done.
+    const stopBtn = document.createElement('button');
+    stopBtn.type = 'button';
+    stopBtn.setAttribute('aria-label', 'Arrêter la génération');
+    stopBtn.textContent = 'Stop';
+    document.querySelector('#mistral-composer .composer-actions').append(stopBtn);
+    await wait(() => root.dataset.abStatus === 'thinking', 'Mistral stop button did not set thinking');
+    stopBtn.remove();
+    await wait(() => root.dataset.abStatus === 'done', 'Removing Mistral stop button did not set done');
+
+    // Error banner triggers error -> idle recovery.
+    const errBanner = document.createElement('div');
+    errBanner.className = 'mistral-error';
+    errBanner.textContent = 'Request failed';
+    document.getElementById('mistral-main').append(errBanner);
+    await wait(() => root.dataset.abStatus === 'error', 'Mistral error banner did not set error');
+    errBanner.remove();
+    await wait(() => root.dataset.abStatus === 'idle', 'Removing Mistral error banner did not recover');
+
+    // Open dialog quiets composer and excludes dialog nodes.
+    const dlg = document.getElementById('mistral-dialog');
+    dlg.hidden = false;
+    await wait(() => composer.dataset.abComposerQuiet === 'true' && !composer.querySelector(':scope > [data-ab-slot="mascot"]'), 'Open Mistral dialog did not quiet composer');
+    check(!document.getElementById('mistral-dialog-md').dataset.abRole && !document.getElementById('mistral-dialog-composer').dataset.abRole, 'Open Mistral dialog nodes must not be tagged');
+    dlg.hidden = true;
+    await wait(() => Boolean(composer.querySelector(':scope > [data-ab-slot="mascot"]')), 'Closing Mistral dialog did not restore mascot');
+
+    // Theme mode toggle: html.dark -> html.light, and explicit mode override.
+    root.classList.remove('dark');
+    root.classList.add('light');
+    await wait(() => root.dataset.abMode === 'light', 'Did not follow Mistral light class toggle');
+
+    const remounted = mount.mountWith({ ...${JSON.stringify(testRecipe)}, basePreset: 'cyber-neon', mode: 'dark' });
+    check(remounted === true && root.dataset.abSkin === 'cyber-neon' && root.dataset.abMode === 'dark', 'Mistral reapply with explicit dark mode failed');
+    check(composer.querySelectorAll(':scope > [data-ab-slot="mascot"]').length === 1, 'Mistral reapply duplicated mascot');
+
+    // Destroy cleanup & reapply after destroy.
+    window.__AGENT_BUBBLES__.destroy();
+    check(window.__AGENT_BUBBLES__ === undefined, 'Mistral destroy() did not delete handle');
+    check(document.querySelectorAll('[data-ab-managed="true"], [data-ab-role], [data-ab-skin]').length === 0, 'Mistral destroy() left artifacts');
+    check(editor.value === 'Compare Mistral Large and Codestral', 'Mistral destroy() altered editor value');
+
+    check(mount.mountWith(${JSON.stringify(testRecipe)}) === true, 'Mistral reapply after destroy failed');
+    window.__AGENT_BUBBLES__.destroy();
+    return { ok: true };
+  })()`);
+
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(errors, []);
+});
+
+test('Mistral Le Chat handles ProseMirror composer and data-message-author-role safely without colliding with Claude', browserRequired, async t => {
+  const { evaluate, errors } = await openTestPage(t, mistralFixtureUrl);
+  const result = await evaluate(`(() => {
+    document.body.innerHTML = '<main>' +
+      '<div data-message-author-role="user" id="lechat-u"><div data-testid="text-message-part" id="lechat-u-part">Bonjour</div></div>' +
+      '<div data-message-author-role="assistant" id="lechat-a"><div data-message-part-type="answer"><div data-testid="text-message-part" id="lechat-a-part"><p>Bonjour! Comment puis-je vous aider?</p></div></div></div>' +
+      '<form><div class="le-chat-composer" id="lechat-pm-bar">' +
+      '<div class="ProseMirror" contenteditable="true" aria-label="Ask Le Chat" id="lechat-pm" style="min-height:36px"><p>Draft Le Chat prompt</p></div>' +
+      '<div><button type="submit" aria-label="Send">Send</button></div></div></form></main>';
+    const claudeAttempt = ${buildExtensionMountHelper('https://claude.ai')}(
+      'https://claude.ai/chat/1', false, ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)}, ${JSON.stringify(testRecipe)}, {}
+    );
+    const mount = ${buildExtensionMountHelper('https://chat.mistral.ai')}(
+      'https://chat.mistral.ai/chat/1', false, ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)}, ${JSON.stringify(testRecipe)}, {}
+    );
+    const bar = document.getElementById('lechat-pm-bar');
+    const editor = document.getElementById('lechat-pm');
+    const userPart = document.getElementById('lechat-u-part');
+    const assistantPart = document.getElementById('lechat-a-part');
+    const state = [
+      claudeAttempt.mounted,
+      mount.mounted,
+      bar.dataset.abRole,
+      userPart.dataset.abRole,
+      assistantPart.dataset.abRole,
+      editor.hasAttribute('data-ab-role'),
+      Boolean(editor.querySelector('[data-ab-managed]')),
+    ];
+    window.__AGENT_BUBBLES__.destroy();
+    return [...state, editor.textContent, bar.hasAttribute('data-ab-role')];
+  })()`);
+  assert.deepEqual(result, [false, true, 'composer', 'user', 'assistant', false, false, 'Draft Le Chat prompt', false]);
+  assert.deepEqual(errors, []);
+});
+
+test('Poe adapter tags wrappers safely, routes multi-bot personas, reacts to SPA mutations, cleans up and reapplies', {
+  ...browserRequired,
+  timeout: 60_000,
+}, async t => {
+  const { evaluate, errors } = await openTestPage(t, poeFixtureUrl);
+  const mountHelper = buildExtensionMountHelper('https://poe.com', '/chat/demo-1');
+
+  const result = await evaluate(`(async () => {
+    const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+    const wait = async (pred, msg) => {
+      for (let i = 0; i < 80; i++) {
+        if (pred()) return;
+        await new Promise(r => setTimeout(r, 25));
+      }
+      throw new Error(msg);
+    };
+
+    const subMount = ${mountHelper}(
+      'https://poe.com/chat/demo-1',
+      true,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on poe.com must be refused');
+
+    for (const foreignUrl of [
+      'https://chatgpt.com/c/1',
+      'https://gemini.google.com/app/1',
+      'https://claude.ai/chat/1',
+      'https://chat.deepseek.com/a/chat/s/1',
+      'https://www.perplexity.ai/search/1',
+      'https://grok.com/chat/1',
+      'https://chat.qwen.ai/c/1',
+      'https://chat.mistral.ai/chat/1',
+      'https://www.kimi.com/chat/1',
+      'https://www.poe.com/chat/demo-1',
+      'https://poe.com:8443/chat/demo-1',
+      'https://poe.com.evil.com/chat/demo-1',
+    ]) {
+      const foreign = ${mountHelper}(
+        foreignUrl,
+        false,
+        ${JSON.stringify(genericCss)},
+        ${JSON.stringify(browserBundle)},
+        ${JSON.stringify(testRecipe)},
+        ${JSON.stringify(builtinAvatars)}
+      );
+      check(foreign.mounted === false, 'Origin must be refused on Poe DOM: ' + foreignUrl);
+    }
+
+    const mount = ${mountHelper}(
+      'https://poe.com/chat/demo-1',
+      false,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(mount.mounted === true && Boolean(window.__AGENT_BUBBLES__), 'Expected Poe mount to succeed');
+
+    const root = document.documentElement;
+    const composer = document.getElementById('poe-composer');
+    const editor = document.getElementById('poe-editor');
+    const userBubble = document.getElementById('poe-user-1');
+    const assistantMd = document.getElementById('poe-assistant-1');
+
+    check(composer.dataset.abRole === 'composer', 'Expected Poe composer wrapper to be tagged');
+    check(!editor.dataset.abRole, 'Poe textarea must never be tagged directly');
+    check(!editor.querySelector('[data-ab-managed]'), 'Poe editor must never receive managed children');
+    check(userBubble.dataset.abRole === 'user', 'Expected Poe human message bubble to be tagged');
+    check(assistantMd.dataset.abRole === 'assistant' && assistantMd.dataset.abLiveTurn === 'true', 'Expected Poe bot markdown to be tagged and live');
+    check(assistantMd.dataset.abTurnPersona === 'claude', 'Expected Claude turn persona on Poe Claude bot, got ' + assistantMd.dataset.abTurnPersona);
+    check(document.querySelectorAll('[data-ab-role="user"]').length === 1, 'Expected 1 Poe user role');
+    check(document.querySelectorAll('[data-ab-role="assistant"]').length === 1, 'Expected 1 Poe assistant role');
+    check(document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Expected 1 Poe composer role');
+
+    for (const id of [
+      'poe-nav-user', 'poe-nav-bot', 'poe-nav-md',
+      'poe-thinking', 'poe-thinking-md', 'poe-sources', 'poe-sources-md',
+      'poe-nested-md', 'poe-code-widget', 'poe-feedback',
+      'poe-suggested', 'poe-suggested-md',
+      'poe-hidden-turn', 'poe-hidden-md',
+      'poe-dialog-msg', 'poe-dialog-md', 'poe-dialog-composer',
+    ]) {
+      check(!document.getElementById(id).dataset.abRole, 'Excluded Poe node must not be tagged: ' + id);
+    }
+
+    check(root.dataset.abPersona === 'claude', 'Expected claude persona from Poe bot header, got ' + root.dataset.abPersona);
+    check(root.dataset.abMode === 'dark', 'Expected dark mode from data-theme, got ' + root.dataset.abMode);
+    check(root.dataset.abStatus === 'idle', 'Expected initial idle status (sr-only alert ignored), got ' + root.dataset.abStatus);
+    const mascotImg = composer.querySelector(':scope > [data-ab-slot="mascot"] img');
+    check(mascotImg && mascotImg.src.startsWith('data:image/'), 'Expected builtin avatar in Poe composer mascot');
+
+    // Typing safety: editor text untouched, typing FX fires cleanly.
+    editor.value = 'Ask @GPT-4o to compare Raft snapshots';
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, data: 's' }));
+    check(editor.value === 'Ask @GPT-4o to compare Raft snapshots', 'Poe editor disrupted during typing');
+    check(Boolean(composer.querySelector(':scope > [data-ab-slot="typing-fx"] i')), 'Expected Poe typing FX particles');
+
+    // Inline message edit inside user turn untags user bubble without adding a composer.
+    const editBox = document.createElement('textarea');
+    editBox.style.width = '200px';
+    editBox.style.height = '40px';
+    document.getElementById('poe-user-turn-1').append(editBox);
+    await wait(() => !userBubble.dataset.abRole && document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Poe inline edit should untag user bubble without adding composer');
+    editBox.remove();
+    await wait(() => userBubble.dataset.abRole === 'user', 'Exiting Poe inline edit should re-tag user bubble');
+
+    // SPA mutation: @GPT-4o multi-bot turn with data-complete="false" streaming state.
+    const thread = document.getElementById('poe-thread');
+    const user2 = document.createElement('div');
+    user2.className = 'ChatMessage_chatMessage__row3';
+    user2.dataset.testid = 'poe-user-message';
+    user2.innerHTML = '<div class="Message_humanMessageBubble__h1" id="poe-user-2">How does Raft log compaction work?</div>';
+    const bot2 = document.createElement('div');
+    bot2.className = 'ChatMessage_chatMessage__row4';
+    bot2.dataset.testid = 'poe-bot-message';
+    bot2.setAttribute('data-complete', 'false');
+    bot2.id = 'poe-bot-turn-2';
+    bot2.innerHTML = '<div class="ChatMessage_botName__b2">GPT-4o</div>'
+      + '<div class="Message_botMessageBubble__b2"><div class="Markdown_markdownContainer__m2" id="poe-assistant-2"><p>Raft periodically snapshots committed state machine state so older log entries can be discarded safely.</p></div></div>';
+    thread.append(user2, bot2);
+    await wait(() => document.getElementById('poe-user-2')?.dataset.abRole === 'user'
+      && document.getElementById('poe-assistant-2')?.dataset.abRole === 'assistant'
+      && document.getElementById('poe-assistant-2')?.dataset.abLiveTurn === 'true'
+      && document.getElementById('poe-assistant-2')?.dataset.abTurnPersona === 'chatgpt'
+      && !assistantMd.dataset.abLiveTurn
+      && root.dataset.abStatus === 'thinking', 'Poe SPA streaming turn did not tag, route GPT-4o persona, or set thinking');
+
+    bot2.setAttribute('data-complete', 'true');
+    await wait(() => root.dataset.abStatus === 'done', 'Setting Poe data-complete="true" did not set done');
+
+    // ChatStopMessageButton triggers thinking -> done.
+    const stopBtn = document.createElement('button');
+    stopBtn.type = 'button';
+    stopBtn.className = 'ChatStopMessageButton_button__s1';
+    stopBtn.textContent = 'Stop';
+    document.querySelector('#poe-composer .composer-actions').append(stopBtn);
+    await wait(() => root.dataset.abStatus === 'thinking', 'Poe ChatStopMessageButton did not set thinking');
+    stopBtn.remove();
+    await wait(() => root.dataset.abStatus === 'done', 'Removing Poe stop button did not set done');
+
+    // Error banner triggers error -> idle recovery.
+    const errBanner = document.createElement('div');
+    errBanner.className = 'ChatMessageError_error__e1';
+    errBanner.textContent = 'Bot temporarily unavailable';
+    document.getElementById('poe-main').append(errBanner);
+    await wait(() => root.dataset.abStatus === 'error', 'Poe error banner did not set error');
+    errBanner.remove();
+    await wait(() => root.dataset.abStatus === 'idle', 'Removing Poe error banner did not recover');
+
+    // Open dialog quiets composer and excludes dialog nodes.
+    const dlg = document.getElementById('poe-dialog');
+    dlg.hidden = false;
+    await wait(() => composer.dataset.abComposerQuiet === 'true' && !composer.querySelector(':scope > [data-ab-slot="mascot"]'), 'Open Poe dialog did not quiet composer');
+    check(!document.getElementById('poe-dialog-md').dataset.abRole && !document.getElementById('poe-dialog-composer').dataset.abRole, 'Open Poe dialog nodes must not be tagged');
+    dlg.hidden = true;
+    await wait(() => Boolean(composer.querySelector(':scope > [data-ab-slot="mascot"]')), 'Closing Poe dialog did not restore mascot');
+
+    // Theme mode toggle: data-theme dark -> light, and explicit mode override.
+    root.setAttribute('data-theme', 'light');
+    await wait(() => root.dataset.abMode === 'light', 'Did not follow Poe light data-theme toggle');
+
+    const remounted = mount.mountWith({ ...${JSON.stringify(testRecipe)}, basePreset: 'winter-snow', mode: 'dark' });
+    check(remounted === true && root.dataset.abSkin === 'winter-snow' && root.dataset.abMode === 'dark', 'Poe reapply with explicit dark mode failed');
+    check(composer.querySelectorAll(':scope > [data-ab-slot="mascot"]').length === 1, 'Poe reapply duplicated mascot');
+
+    // Destroy cleanup & reapply after destroy.
+    window.__AGENT_BUBBLES__.destroy();
+    check(window.__AGENT_BUBBLES__ === undefined, 'Poe destroy() did not delete handle');
+    check(document.querySelectorAll('[data-ab-managed="true"], [data-ab-role], [data-ab-skin]').length === 0, 'Poe destroy() left artifacts');
+    check(editor.value === 'Ask @GPT-4o to compare Raft snapshots', 'Poe destroy() altered editor value');
+
+    check(mount.mountWith(${JSON.stringify(testRecipe)}) === true, 'Poe reapply after destroy failed');
+    window.__AGENT_BUBBLES__.destroy();
+    return { ok: true };
+  })()`);
+
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(errors, []);
+});
+
+test('Kimi adapter tags Lexical composer & wrappers safely without colliding with Perplexity, resolves Kimi chibi portrait, cleans up and reapplies', {
+  ...browserRequired,
+  timeout: 60_000,
+}, async t => {
+  const { evaluate, errors } = await openTestPage(t, kimiFixtureUrl);
+  const mountHelper = buildExtensionMountHelper('https://www.kimi.com', '/chat/demo-1');
+
+  const result = await evaluate(`(async () => {
+    const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+    const wait = async (pred, msg) => {
+      for (let i = 0; i < 80; i++) {
+        if (pred()) return;
+        await new Promise(r => setTimeout(r, 25));
+      }
+      throw new Error(msg);
+    };
+
+    const subMount = ${mountHelper}(
+      'https://www.kimi.com/chat/demo-1',
+      true,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(subMount.mounted === false && !window.__AGENT_BUBBLES__, 'Subframe mount on www.kimi.com must be refused');
+
+    for (const foreignUrl of [
+      'https://chatgpt.com/c/1',
+      'https://gemini.google.com/app/1',
+      'https://claude.ai/chat/1',
+      'https://chat.deepseek.com/a/chat/s/1',
+      'https://www.perplexity.ai/search/1',
+      'https://grok.com/chat/1',
+      'https://chat.qwen.ai/c/1',
+      'https://chat.mistral.ai/chat/1',
+      'https://poe.com/chat/1',
+      'https://kimi.com/chat/demo-1',
+      'https://www.kimi.com:8443/chat/demo-1',
+      'https://www.kimi.com.evil.com/chat/demo-1',
+    ]) {
+      const foreign = ${mountHelper}(
+        foreignUrl,
+        false,
+        ${JSON.stringify(genericCss)},
+        ${JSON.stringify(browserBundle)},
+        ${JSON.stringify(testRecipe)},
+        ${JSON.stringify(builtinAvatars)}
+      );
+      check(foreign.mounted === false, 'Origin must be refused on Kimi DOM: ' + foreignUrl);
+    }
+
+    const mount = ${mountHelper}(
+      'https://www.kimi.com/chat/demo-1',
+      false,
+      ${JSON.stringify(genericCss)},
+      ${JSON.stringify(browserBundle)},
+      ${JSON.stringify(testRecipe)},
+      ${JSON.stringify(builtinAvatars)}
+    );
+    check(mount.mounted === true && Boolean(window.__AGENT_BUBBLES__), 'Expected Kimi mount to succeed');
+
+    const root = document.documentElement;
+    const composer = document.getElementById('kimi-composer');
+    const editor = document.getElementById('kimi-chat-input');
+    const userBubble = document.getElementById('kimi-user-1');
+    const assistantMd = document.getElementById('kimi-assistant-1');
+
+    check(composer.dataset.abRole === 'composer', 'Expected Kimi composer wrapper to be tagged');
+    check(!editor.dataset.abRole, 'Kimi Lexical editor must never be tagged directly');
+    check(!editor.querySelector('[data-ab-managed]'), 'Kimi Lexical editor must never receive managed children');
+    check(userBubble.dataset.abRole === 'user', 'Expected Kimi user bubble to be tagged');
+    check(assistantMd.dataset.abRole === 'assistant' && assistantMd.dataset.abLiveTurn === 'true', 'Expected Kimi assistant markdown to be tagged and live');
+    check(document.querySelectorAll('[data-ab-role="user"]').length === 1, 'Expected 1 Kimi user role');
+    check(document.querySelectorAll('[data-ab-role="assistant"]').length === 1, 'Expected 1 Kimi assistant role');
+    check(document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Expected 1 Kimi composer role');
+
+    for (const id of [
+      'kimi-nav-user', 'kimi-nav-assistant', 'kimi-nav-md',
+      'kimi-thinking', 'kimi-thinking-md', 'kimi-sources', 'kimi-sources-md',
+      'kimi-nested-md', 'kimi-code-widget', 'kimi-feedback',
+      'kimi-hidden-turn', 'kimi-hidden-md',
+      'kimi-dialog-msg', 'kimi-dialog-md', 'kimi-dialog-composer',
+    ]) {
+      check(!document.getElementById(id).dataset.abRole, 'Excluded Kimi node must not be tagged: ' + id);
+    }
+
+    check(root.dataset.abPersona === 'gemini', 'Expected fallback gemini persona without kimi binding, got ' + root.dataset.abPersona);
+    check(root.dataset.abMode === 'dark', 'Expected dark mode from data-color-scheme, got ' + root.dataset.abMode);
+    check(root.dataset.abStatus === 'idle', 'Expected initial idle status (sr-only alert ignored), got ' + root.dataset.abStatus);
+    const mascotImg = composer.querySelector(':scope > [data-ab-slot="mascot"] img');
+    check(mascotImg && mascotImg.src.startsWith('data:image/'), 'Expected builtin avatar in Kimi composer mascot');
+
+    // Enabling kimi modelBinding resolves the native Kimi persona and SVG chibi portrait.
+    const withKimiPersona = mount.mountWith({
+      ...${JSON.stringify(testRecipe)},
+      mascot: { ...${JSON.stringify(testRecipe.mascot)}, modelBindings: ['kimi'] },
+    });
+    check(withKimiPersona === true && root.dataset.abPersona === 'kimi', 'Expected kimi persona with modelBindings, got ' + root.dataset.abPersona);
+    const kimiMascot = composer.querySelector(':scope > [data-ab-slot="mascot"]');
+    check(kimiMascot?.getAttribute('data-ab-character') === 'kimi', 'Expected kimi character badge');
+    check(kimiMascot?.querySelector('img')?.src.startsWith('data:image/svg+xml'), 'Expected built-in Kimi SVG chibi portrait');
+
+    // Typing safety in contenteditable Lexical editor.
+    editor.textContent = '总结一下 Kimi K2 的长上下文优势';
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, data: '势' }));
+    check(editor.textContent === '总结一下 Kimi K2 的长上下文优势', 'Kimi editor disrupted during typing');
+    check(!editor.querySelector('[data-ab-managed]'), 'Typing injected managed nodes inside Kimi editor');
+    check(Boolean(composer.querySelector(':scope > [data-ab-slot="typing-fx"] i')), 'Expected Kimi typing FX particles');
+
+    // Inline message edit inside user turn untags user bubble without adding a composer.
+    const editBox = document.createElement('textarea');
+    editBox.style.width = '200px';
+    editBox.style.height = '40px';
+    document.getElementById('kimi-user-turn-1').append(editBox);
+    await wait(() => !userBubble.dataset.abRole && document.querySelectorAll('[data-ab-role="composer"]').length === 1, 'Kimi inline edit should untag user bubble without adding composer');
+    editBox.remove();
+    await wait(() => userBubble.dataset.abRole === 'user', 'Exiting Kimi inline edit should re-tag user bubble');
+
+    // SPA mutation: follow-up turn with Moonshot model and streaming state.
+    const thread = document.getElementById('kimi-thread');
+    const user2 = document.createElement('div');
+    user2.className = 'chat-content-item-user';
+    user2.innerHTML = '<div class="user-content" id="kimi-user-2">How big is the Kimi K2 context window?</div>';
+    const assistant2 = document.createElement('div');
+    assistant2.className = 'chat-content-item-assistant';
+    assistant2.setAttribute('aria-busy', 'true');
+    assistant2.setAttribute('data-kimi-model', 'moonshot-v1-128k');
+    assistant2.id = 'kimi-assistant-turn-2';
+    assistant2.innerHTML = '<div class="markdown-container" id="kimi-assistant-2"><p>Kimi supports long-context reasoning across hundreds of thousands of tokens for papers, codebases, and multi-file analysis.</p></div>';
+    thread.append(user2, assistant2);
+    await wait(() => document.getElementById('kimi-user-2')?.dataset.abRole === 'user'
+      && document.getElementById('kimi-assistant-2')?.dataset.abRole === 'assistant'
+      && document.getElementById('kimi-assistant-2')?.dataset.abLiveTurn === 'true'
+      && document.getElementById('kimi-assistant-2')?.dataset.abTurnPersona === 'kimi'
+      && !assistantMd.dataset.abLiveTurn
+      && root.dataset.abStatus === 'thinking', 'Kimi SPA streaming turn did not tag, route persona, or set thinking');
+
+    assistant2.removeAttribute('aria-busy');
+    await wait(() => root.dataset.abStatus === 'done', 'Clearing Kimi aria-busy did not set done');
+
+    // Chinese stop button triggers thinking -> done.
+    const stopBtn = document.createElement('button');
+    stopBtn.type = 'button';
+    stopBtn.setAttribute('aria-label', '停止生成');
+    stopBtn.textContent = '停止';
+    document.querySelector('#kimi-composer .composer-actions').append(stopBtn);
+    await wait(() => root.dataset.abStatus === 'thinking', 'Kimi stop button did not set thinking');
+    stopBtn.remove();
+    await wait(() => root.dataset.abStatus === 'done', 'Removing Kimi stop button did not set done');
+
+    // Error banner triggers error -> idle recovery.
+    const errBanner = document.createElement('div');
+    errBanner.className = 'kimi-error';
+    errBanner.textContent = 'Network timeout';
+    document.getElementById('kimi-main').append(errBanner);
+    await wait(() => root.dataset.abStatus === 'error', 'Kimi error banner did not set error');
+    errBanner.remove();
+    await wait(() => root.dataset.abStatus === 'idle', 'Removing Kimi error banner did not recover');
+
+    // Open dialog quiets composer and excludes dialog nodes.
+    const dlg = document.getElementById('kimi-dialog');
+    dlg.hidden = false;
+    await wait(() => composer.dataset.abComposerQuiet === 'true' && !composer.querySelector(':scope > [data-ab-slot="mascot"]'), 'Open Kimi dialog did not quiet composer');
+    check(!document.getElementById('kimi-dialog-md').dataset.abRole && !document.getElementById('kimi-dialog-composer').dataset.abRole, 'Open Kimi dialog nodes must not be tagged');
+    dlg.hidden = true;
+    await wait(() => Boolean(composer.querySelector(':scope > [data-ab-slot="mascot"]')), 'Closing Kimi dialog did not restore mascot');
+
+    // Theme mode toggle: data-color-scheme dark -> light, and explicit mode override.
+    root.setAttribute('data-color-scheme', 'light');
+    await wait(() => root.dataset.abMode === 'light', 'Did not follow Kimi light data-color-scheme toggle');
+
+    const remounted = mount.mountWith({ ...${JSON.stringify(testRecipe)}, basePreset: 'paper-journal', mode: 'dark' });
+    check(remounted === true && root.dataset.abSkin === 'paper-journal' && root.dataset.abMode === 'dark', 'Kimi reapply with explicit dark mode failed');
+    check(composer.querySelectorAll(':scope > [data-ab-slot="mascot"]').length === 1, 'Kimi reapply duplicated mascot');
+
+    // Destroy cleanup & reapply after destroy.
+    window.__AGENT_BUBBLES__.destroy();
+    check(window.__AGENT_BUBBLES__ === undefined, 'Kimi destroy() did not delete handle');
+    check(document.querySelectorAll('[data-ab-managed="true"], [data-ab-role], [data-ab-skin]').length === 0, 'Kimi destroy() left artifacts');
+    check(editor.textContent === '总结一下 Kimi K2 的长上下文优势', 'Kimi destroy() altered editor content');
+
+    check(mount.mountWith(${JSON.stringify(testRecipe)}) === true, 'Kimi reapply after destroy failed');
+    window.__AGENT_BUBBLES__.destroy();
+    return { ok: true };
+  })()`);
+
+  assert.deepEqual(result, { ok: true });
   assert.deepEqual(errors, []);
 });

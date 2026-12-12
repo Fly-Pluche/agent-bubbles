@@ -1,0 +1,100 @@
+<!doctype html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mistral Le Chat Fixture</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #141416; color: #f2f1ed; }
+    aside { width: 220px; padding: 12px; }
+    header { height: 48px; padding: 8px 16px; display: flex; align-items: center; }
+    main { max-width: 780px; margin: 0 auto; padding: 16px; }
+    .mistral-user-bubble { padding: 10px 14px; border-radius: 16px; }
+    .mistral-markdown { padding: 8px 0; }
+    .le-chat-composer { margin-top: 16px; padding: 12px; border: 1px solid #38383f; border-radius: 18px; }
+    #mistral-editor { width: 100%; min-height: 36px; resize: none; background: transparent; color: inherit; border: 0; outline: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  </style>
+</head>
+<body>
+  <aside aria-label="Chat history">
+    <a href="/chat/older-thread">Previous Le Chat thread</a>
+    <div data-testid="mistral-user-message" id="mistral-nav-user">
+      <div class="mistral-user-bubble">Sidebar preview prompt</div>
+    </div>
+    <div data-testid="mistral-assistant-message" id="mistral-nav-assistant">
+      <div data-testid="text-message-part" class="mistral-markdown" id="mistral-nav-md"><p>Sidebar preview reply</p></div>
+    </div>
+  </aside>
+
+  <header>
+    <button type="button" data-testid="mistral-model-selector" aria-label="Model selector, Mistral Large">Mistral Large</button>
+  </header>
+
+  <main id="mistral-main">
+    <div id="mistral-thread">
+      <article data-testid="mistral-turn-1">
+        <div data-testid="mistral-user-message" data-mistral-role="user" id="mistral-user-turn-1">
+          <div class="mistral-user-bubble" data-testid="text-message-part" id="mistral-user-1">How does sliding window attention reduce KV cache memory?</div>
+        </div>
+      </article>
+
+      <article data-testid="mistral-turn-2">
+        <div data-testid="mistral-assistant-message" data-mistral-role="assistant" data-mistral-model="mistral-large-latest" id="mistral-assistant-turn-1">
+          <div data-message-part-type="thinking" class="mistral-thinking" id="mistral-thinking">
+            <details open>
+              <summary>Thinking</summary>
+              <div data-testid="text-message-part" class="mistral-markdown" id="mistral-thinking-md"><p>Internal Magistral reasoning trace that must never become a bubble.</p></div>
+            </details>
+          </div>
+          <div data-message-part-type="web_search" data-testid="web-search-sources" id="mistral-sources">
+            <a href="https://mistral.ai">Mistral AI Research</a>
+            <div data-testid="text-message-part" class="mistral-markdown" id="mistral-sources-md"><p>Citation card summary that must not be tagged.</p></div>
+          </div>
+          <div data-message-part-type="answer" id="mistral-answer-part-1">
+            <div data-testid="text-message-part" class="mistral-markdown" id="mistral-assistant-1">
+              <p>Sliding window attention restricts each token to attend to the previous W tokens, capping the KV cache size at O(W) per layer regardless of sequence length.</p>
+              <div class="mistral-markdown" id="mistral-nested-md"><p>Nested markdown block inside the same Le Chat answer.</p></div>
+              <div class="mistral-code-block" data-testid="code-block" id="mistral-code-widget">
+                <pre><code>cache_pos = seq_pos % window_size</code></pre>
+              </div>
+            </div>
+          </div>
+          <div class="mistral-actions" data-testid="message-actions" id="mistral-feedback">
+            <button type="button" data-testid="copy-button">Copy</button>
+            <button type="button" data-testid="regenerate-button">Regenerate</button>
+            <button type="button" data-testid="thumbs-up-button">Good</button>
+          </div>
+        </div>
+      </article>
+
+      <div data-testid="mistral-assistant-message" hidden id="mistral-hidden-turn">
+        <div data-testid="text-message-part" class="mistral-markdown" id="mistral-hidden-md"><p>Hidden Le Chat response.</p></div>
+      </div>
+    </div>
+
+    <div role="alert" class="sr-only" id="mistral-sr-alert">Hidden accessibility alert</div>
+
+    <form id="mistral-form">
+      <div class="le-chat-composer" data-testid="le-chat-composer" id="mistral-composer">
+        <div class="composer-editor-wrap">
+          <textarea id="mistral-editor" name="message.text" data-testid="mistral-input" rows="2" aria-label="Ask Le Chat anything"></textarea>
+        </div>
+        <div class="composer-actions">
+          <button type="submit" data-testid="send-button" aria-label="Send message">Send</button>
+        </div>
+      </div>
+    </form>
+  </main>
+
+  <div role="dialog" aria-modal="true" id="mistral-dialog" hidden>
+    <div data-testid="mistral-assistant-message" id="mistral-dialog-msg">
+      <div data-testid="text-message-part" class="mistral-markdown" id="mistral-dialog-md"><p>Dialog preview reply.</p></div>
+    </div>
+    <form id="mistral-dialog-form">
+      <div class="le-chat-composer" id="mistral-dialog-composer">
+        <textarea name="message.text" id="mistral-dialog-editor" aria-label="Ask Le Chat in dialog"></textarea>
+      </div>
+    </form>
+  </div>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html data-theme="dark" lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Poe Chat Fixture</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #141518; color: #f0f2f6; }
+    aside { width: 220px; padding: 12px; }
+    header { height: 48px; padding: 8px 16px; display: flex; align-items: center; }
+    main { max-width: 780px; margin: 0 auto; padding: 16px; }
+    .Message_humanMessageBubble__h1 { padding: 10px 14px; border-radius: 16px; }
+    .Markdown_markdownContainer__m1 { padding: 8px 0; }
+    .ChatMessageInputContainer_inputContainer__c1 { margin-top: 16px; padding: 12px; border: 1px solid #353944; border-radius: 18px; }
+    #poe-editor { width: 100%; min-height: 36px; resize: none; background: transparent; color: inherit; border: 0; outline: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  </style>
+</head>
+<body>
+  <aside aria-label="Your bots and chats">
+    <a href="/chat/older-bot-thread">Previous Poe chat</a>
+    <div data-testid="poe-user-message" id="poe-nav-user">
+      <div class="Message_humanMessageBubble__h1">Sidebar preview user</div>
+    </div>
+    <div data-testid="poe-bot-message" id="poe-nav-bot">
+      <div class="Markdown_markdownContainer__m1" id="poe-nav-md"><p>Sidebar preview bot reply</p></div>
+    </div>
+  </aside>
+
+  <header>
+    <div class="ChatHeader_botName__hdr" data-testid="poe-bot-header" aria-label="Claude-3.7-Sonnet">Claude-3.7-Sonnet</div>
+  </header>
+
+  <main id="poe-main">
+    <div id="poe-thread">
+      <div class="ChatMessage_chatMessage__row1" data-testid="poe-user-message" id="poe-user-turn-1">
+        <div class="Message_humanMessageBubble__h1" id="poe-user-1">
+          <div class="Markdown_markdownContainer__m1"><p>Compare Raft and Paxos leader election briefly.</p></div>
+        </div>
+      </div>
+
+      <div class="ChatMessage_chatMessage__row2" data-testid="poe-bot-message" data-poe-bot="Claude-3.7-Sonnet" data-complete="true" id="poe-bot-turn-1">
+        <div class="ChatMessage_botName__b1" data-testid="poe-bot-name">Claude-3.7-Sonnet</div>
+        <div class="ChatMessageThinkingBox_box__t1" id="poe-thinking">
+          <details open>
+            <summary>Thinking</summary>
+            <div class="Markdown_markdownContainer__m1" id="poe-thinking-md"><p>Internal bot thinking trace that must never become a bubble.</p></div>
+          </details>
+        </div>
+        <div class="ChatMessageSources_list__s1" data-testid="poe-sources" id="poe-sources">
+          <a href="https://raft.github.io">In Search of an Understandable Consensus Algorithm</a>
+          <div class="Markdown_markdownContainer__m1" id="poe-sources-md"><p>Citation card that must not be tagged.</p></div>
+        </div>
+        <div class="Message_botMessageBubble__b1" id="poe-bot-bubble-1">
+          <div class="Markdown_markdownContainer__m1" id="poe-assistant-1">
+            <p>Raft splits consensus into explicit leader election and log replication with randomized election timeouts, whereas Multi-Paxos allows any proposer to run prepare/accept rounds.</p>
+            <div class="Markdown_markdownContainer__m1" id="poe-nested-md"><p>Nested markdown container inside Poe reply.</p></div>
+            <div class="MarkdownCodeBlock_container__code" data-testid="code-block" id="poe-code-widget">
+              <pre><code>if term &gt; currentTerm { currentTerm = term; state = Follower }</code></pre>
+            </div>
+          </div>
+        </div>
+        <div class="ChatMessageActionBar_bar__a1" data-testid="message-actions" id="poe-feedback">
+          <button type="button" data-testid="copy-button">Copy</button>
+          <button type="button" data-testid="share-button">Share</button>
+          <button type="button" data-testid="thumbs-up-button">Like</button>
+        </div>
+        <div class="ChatMessageSuggestedReplies_root__r1" id="poe-suggested">
+          <div class="Markdown_markdownContainer__m1" id="poe-suggested-md"><p>Suggested follow-up: Explain Raft log compaction.</p></div>
+        </div>
+      </div>
+
+      <div class="ChatMessage_chatMessage__hidden" data-testid="poe-bot-message" style="display: none" id="poe-hidden-turn">
+        <div class="Markdown_markdownContainer__m1" id="poe-hidden-md"><p>Hidden Poe response.</p></div>
+      </div>
+    </div>
+
+    <div role="alert" class="sr-only" id="poe-sr-alert">Hidden accessibility alert</div>
+
+    <div class="ChatMessageInputContainer_inputContainer__c1" data-testid="poe-composer" id="poe-composer">
+      <div class="composer-editor-wrap">
+        <textarea id="poe-editor" class="GrowingTextArea_textArea__a1b2" data-testid="poe-chat-input" rows="2" aria-label="Talk to Poe"></textarea>
+      </div>
+      <div class="composer-actions">
+        <button type="button" data-testid="send-button" aria-label="Send message">Send</button>
+      </div>
+    </div>
+  </main>
+
+  <div role="dialog" aria-modal="true" id="poe-dialog" hidden>
+    <div data-testid="poe-bot-message" id="poe-dialog-msg">
+      <div class="Markdown_markdownContainer__m1" id="poe-dialog-md"><p>Dialog preview reply.</p></div>
+    </div>
+    <div class="ChatMessageInputContainer_inputContainer__c1" id="poe-dialog-composer">
+      <textarea class="GrowingTextArea_textArea__a1b2" id="poe-dialog-editor" aria-label="Dialog Poe input"></textarea>
+    </div>
+  </div>
+</body>
+</html>

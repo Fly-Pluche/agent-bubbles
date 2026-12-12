@@ -367,7 +367,7 @@ test('controller works via Firefox globalThis.browser and strictly sanitizes per
     );
     assert.deepEqual(saved.siteThemes, loaded.siteThemes);
     assert.equal(sanitizeSiteThemes(null, catalogIds) && Object.keys(sanitizeSiteThemes(null, catalogIds)).length, 0);
-    assert.equal(SUPPORTED_ORIGINS.length, 7);
+    assert.equal(SUPPORTED_ORIGINS.length, 10);
 
     // Removing theme from Claude cleans CSS while preserving Claude's remembered preference.
     const removed = await removeThemeFromTab(undefined, matrix[1][0]);

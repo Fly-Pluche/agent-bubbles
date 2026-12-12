@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Agent Bubbles",
   "version": "0.1.0",
-  "description": "Local chat themes and typing effects for ChatGPT, Gemini, Claude, DeepSeek, Perplexity, Grok and Qwen — one tab at a time.",
+  "description": "Chat themes & typing FX for ChatGPT, Gemini, Claude, DeepSeek, Perplexity, Grok, Qwen, Mistral, Poe & Kimi — local, tab-by-tab.",
   "permissions": [
     "activeTab",
     "scripting",

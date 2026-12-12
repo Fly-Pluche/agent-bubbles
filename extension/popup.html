@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent Bubbles</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="popup">
+    <header class="header">
+      <div class="brand">
+        <img class="brand-icon" src="../icons/icon-32.png" alt="" width="22" height="22">
+        <div class="brand-text">
+          <h1 class="brand-title" id="app-title">Agent Bubbles</h1>
+          <span class="brand-badge" id="local-badge">Local only</span>
+        </div>
+      </div>
+      <div class="lang-switch" role="group" id="lang-switch" aria-label="Switch interface language">
+        <button type="button" class="lang-btn" data-lang="zh" aria-pressed="false">中文</button>
+        <button type="button" class="lang-btn" data-lang="en" aria-pressed="true">EN</button>
+      </div>
+    </header>
+
+    <section class="status-bar" id="status-bar" data-tone="neutral" role="status" aria-live="polite">
+      <span class="status-dot" aria-hidden="true"></span>
+      <p class="status-text" id="status-text">Checking current tab…</p>
+    </section>
+
+    <section class="hero-card" id="hero-card" data-scene-style="clean" aria-labelledby="selected-name">
+      <img class="hero-scene" id="hero-scene" alt="" hidden>
+      <div class="hero-scrim" aria-hidden="true"></div>
+      <div class="hero-content">
+        <div class="hero-top">
+          <div class="hero-meta">
+            <span class="hero-kicker" id="selected-label">Selected theme</span>
+            <h2 class="hero-name" id="selected-name">Deep Space</h2>
+          </div>
+          <div class="hero-swatches" id="hero-swatches" aria-hidden="true">
+            <span class="swatch-dot" data-sw="0"></span>
+            <span class="swatch-dot" data-sw="1"></span>
+            <span class="swatch-dot" data-sw="2"></span>
+            <span class="swatch-dot" data-sw="3"></span>
+          </div>
+        </div>
+
+        <div class="hero-stage">
+          <div class="mini-chat" aria-hidden="true">
+            <div class="mini-bubble mini-user" id="preview-user">Give this conversation a fresh look.</div>
+            <div class="mini-bubble mini-assistant" id="preview-assistant">Rendered locally · no remote calls</div>
+          </div>
+          <div class="hero-companion" id="hero-companion" aria-hidden="true">
+            <img class="hero-mascot" id="hero-mascot" width="48" height="48" alt="">
+          </div>
+        </div>
+
+        <div class="hero-tags" id="hero-tags"></div>
+      </div>
+    </section>
+
+    <section class="actions">
+      <button type="button" class="btn btn-primary" id="apply-btn">Apply to Tab</button>
+      <button type="button" class="btn btn-secondary" id="remove-btn">Remove</button>
+    </section>
+
+    <section class="custom-slot" id="custom-slot" hidden>
+      <button type="button" class="custom-card" id="custom-card" aria-pressed="false">
+        <span class="theme-chip" id="custom-chip" aria-hidden="true">
+          <span class="chip-seg" data-seg="0"></span>
+          <span class="chip-seg" data-seg="1"></span>
+          <span class="chip-seg" data-seg="2"></span>
+        </span>
+        <span class="custom-info">
+          <span class="custom-name" id="custom-name">Custom Studio Recipe</span>
+          <span class="custom-badge" id="custom-badge">Imported</span>
+        </span>
+      </button>
+      <button type="button" class="custom-clear" id="custom-clear" aria-label="Remove imported custom recipe">×</button>
+    </section>
+
+    <section class="catalog-section">
+      <div class="section-head">
+        <h2 class="section-title" id="theme-list-title">All 20 Themes</h2>
+        <span class="section-count" id="theme-count">20</span>
+      </div>
+      <div class="theme-grid" id="theme-grid" role="radiogroup" aria-labelledby="theme-list-title"></div>
+    </section>
+
+    <p class="import-feedback" id="import-feedback" role="status" aria-live="polite" hidden></p>
+
+    <footer class="footer">
+      <button type="button" class="btn-link" id="import-btn">Import recipe.json</button>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+      <p class="refresh-note" id="refresh-note">Current tab only · Refreshing the page resets the theme</p>
+    </footer>
+  </main>
+
+  <script type="module" src="popup.mjs"></script>
+</body>
+</html>

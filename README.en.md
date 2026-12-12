@@ -15,10 +15,12 @@
   <a href="README.md">简体中文</a>
 </p>
 
-<p>Try it in your browser without installing anything. On desktop, give Antigravity, Codex Desktop or DSH Harness custom chat bubbles, typing effects and companions that change with your model.</p>
+<p>Try 20 themes online with nothing to install, draft new ones in Studio with <strong>AI theme</strong>, apply them to Antigravity, Codex Desktop, or DSH Harness, or build the experimental Chrome &amp; Edge extension from source.</p>
 
 <p>
-  <a href="#quick-start">Use on desktop</a> ·
+  <a href="#quick-start">Quickstart</a> ·
+  <a href="#browser-extension">Browser extension</a> ·
+  <a href="#ai-theme-designer">AI theme</a> ·
   <a href="#agent-setup">AI setup</a> ·
   <a href="#recipes">Recipes</a> ·
   <a href="#desktop">CLI and removal</a> ·
@@ -57,7 +59,16 @@ Browse all **20 themes** in one library across the previews and Studio. Look for
 
 ## ⚡ Quickstart
 
-**1. Pick a recipe.** Online Studio supports preview, sharing and export. Choose **Export recipe** to take your edits to the desktop as `recipe.json`, or skip the export and pick Night Sakura Velvet locally.
+| Goal | Fastest path | Notes |
+| --- | --- | --- |
+| **Try in browser** | Open the [20-theme market](https://fly-pluche.github.io/agent-bubbles/market/) or [Online Studio](https://fly-pluche.github.io/agent-bubbles/) | No install; preview, remix, use **AI theme**, or export `recipe.json` |
+| **Use on desktop** | Clone repo → `npm run preview` → apply temporarily or run `launch` | Supports Antigravity, Codex Desktop, and DSH Harness; [Desktop setup](docs/setup.md) · [Compatibility](docs/desktop-compatibility.md) |
+| **Use on ChatGPT / Gemini web** | Build from source with `npm run build:extension` → load unpacked `dist-extension/` | Experimental Chrome & Edge extension, not listed on any store; [Extension guide](docs/extension.md) |
+| **Describe a theme in plain words** | Click **AI theme** in Studio | Copy a prompt to any external AI, paste back constrained JSON, preview, then apply; [AI theme guide](docs/ai-themes.md) |
+
+### Desktop clients: try temporarily and restore in 4 steps
+
+**1. Pick a recipe.** Online Studio supports preview, sharing and export. Choose **Export recipe** to take your edits to the desktop as `recipe.json`, skip the export and pick Night Sakura Velvet locally, or draft one in Studio with **AI theme**.
 
 **Just want the colors?** Choose **Export colors** in Studio to copy a Codex Desktop theme or download OpenCode JSON. This is experimental. We haven’t verified the import in real clients yet. For bubble shapes, particles and companions, continue below. See the [native theme guide](docs/native-themes.md).
 
@@ -69,7 +80,7 @@ cd agent-bubbles
 npm run preview
 ```
 
-Open the address printed in the terminal. The default port is `4173`. Use `npm run preview -- --port 0` for a free port. Select your desktop app, import your exported recipe or select Night Sakura Velvet, then click **Save theme**.
+Open the address printed in the terminal. The default port is `4173`. Use `npm run preview -- --port 0` for a free port. Select your desktop app, import your exported recipe, pick Night Sakura Velvet, or click [**AI theme**](#ai-theme-designer), then click **Save theme**.
 
 **3. Try it on desktop.** In local Studio, choose **Use on desktop**. For an open debugging window, choose **Apply temporarily** and check the window receipt. Use **Remove temporary theme** to undo. All three macOS apps and Antigravity on Windows also support **Launch & apply** from their standard locations. If the app is running without debugging, save your work and quit it first. This leaves login services untouched. [Desktop setup guide](docs/setup.md)
 
@@ -83,6 +94,33 @@ node bin/cli.mjs launch --target codex
 Replace `codex` with `antigravity` or `dsh` for another app. The launcher supports macOS, Windows and Linux. Compatibility depends on your app version and location. On Windows and Linux, add `--app-path` with the executable path to start Codex or DSH. Open a chat window. If the report says 0 windows updated, check the app and port, then retry.
 
 **4. Restore the original appearance.** Stop any running `watch` process first, then run `node bin/cli.mjs clean-inject --target codex` from the same checkout. Temporary themes use a local debugging connection (CDP) and leave the app bundle intact. Fully quit the app and reopen it normally to close the debugging port from this launch. The plugin installation and login service have [separate removal commands](#desktop).
+
+<a id="browser-extension" name="browser-extension"></a>
+
+### 🧩 Chrome & Edge Browser Extension (Experimental, from source)
+
+To try the 20-theme catalog on **ChatGPT** (`chatgpt.com`) and **Gemini** (`gemini.google.com`) tabs, build the Manifest V3 extension from source (not listed on any browser store):
+
+```sh
+npm run build:extension
+```
+
+Open `chrome://extensions` in Chrome or `edge://extensions` in Edge, turn on **Developer mode**, choose **Load unpacked**, and select `dist-extension/`. The extension requests no automatic all-sites permission; themes apply and clear transiently only when you click on a supported `chatgpt.com` or `gemini.google.com` tab. See the [browser extension guide](docs/extension.md).
+
+> Compatibility note: Desktop and web adapters are tested against simulated chat windows, and changes in apps or sites may affect support. See [desktop compatibility](docs/desktop-compatibility.md).
+
+<a id="ai-theme-designer" name="ai-theme-designer"></a>
+
+### ✨ AI Theme Designer
+
+Click **AI theme** in Studio and describe the look you want—for example:
+
+```text
+Quiet deep sea, dark thin glass, subtle rising bubbles while typing
+```
+
+- **With any external AI (default):** Studio builds a structured prompt locally in your browser. Copy it to any external AI tool you already use, paste back the constrained JSON, review the preview summary, and explicitly **Apply** (or **Undo** anytime).
+- **On-device browser model (optional):** A one-click local generate option appears only if your browser already provides a built-in on-device model. Studio makes no automatic cloud calls, requires no API keys, and never sends real chat inputs. See the [AI theme guide](docs/ai-themes.md).
 
 <a id="agent-setup" name="agent-setup"></a>
 

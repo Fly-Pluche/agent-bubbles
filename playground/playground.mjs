@@ -55,6 +55,7 @@ function fillSelect(node, entries) {
 }
 function notify(text, tone = '') {
   $('share-url')?.remove();
+  $('ai-undo')?.remove();
   $('notice').textContent = text;
   $('notice').dataset.tone = tone;
 }
@@ -276,7 +277,7 @@ function applyPatch(patch) {
   engine.applyRecipe(patch);
   recipe = draft.recipe = engine.getRecipe();
   if (origin) recipeOrigins.set(recipe, origin);
-  if ($('share-url')) notify('');
+  if ($('share-url') || $('ai-undo')) notify('');
 }
 
 function pushSnapshot(stack, snapshot) {
@@ -820,6 +821,13 @@ function applyLocale() {
     $(id).title = label;
     $(id).setAttribute('aria-label', label);
   }
+  if ($('ai-theme-open')) {
+    $('ai-theme-open').textContent = lang === 'zh' ? 'AI 设计主题' : 'AI theme';
+    $('ai-theme-open').title = lang === 'zh' ? '用自然语言让 AI 设计主题配方' : 'Design a theme recipe from a plain-language description';
+  }
+  if ($('ai-undo')) {
+    $('ai-undo').textContent = lang === 'zh' ? '撤销刚应用的 AI 主题' : 'Undo AI theme';
+  }
   $('message').dataset.placeholder = t.composerPlaceholder;
   for (const { id, titleEl, subEl } of panelRefs) {
     titleEl.textContent = t.panels[id][0];
@@ -1119,6 +1127,38 @@ $('share-card-open').addEventListener('click', async () => {
     const mode = recipe.mode === 'auto' ? previewState.mode : recipe.mode;
     const persona = recipe.persona === 'auto' ? previewState.persona : recipe.persona;
     openShareCard({ recipe, lang, page, mode, persona, online: isOnlineStudio });
+  } catch { notify(dict().dialogError, 'warning'); }
+});
+$('ai-theme-open')?.addEventListener('click', async () => {
+  try {
+    const { openAiThemeDesigner } = await import('./ai-theme.mjs');
+    const mode = recipe.mode === 'auto' ? previewState.mode : recipe.mode;
+    openAiThemeDesigner({
+      recipe,
+      lang,
+      mode,
+      onApply(nextRecipe, meta) {
+        const before = recipe;
+        generation++;
+        commit({ recipe: nextRecipe });
+        const name = meta?.name || (lang === 'zh' ? 'AI 主题方案' : 'AI Theme');
+        const changed = !sameValues(before, recipe);
+        notify(
+          lang === 'zh'
+            ? (changed ? `已应用 AI 主题「${name}」，可随时点击撤销恢复原主题。` : `AI 主题「${name}」与当前设置一致，未产生改动。`)
+            : (changed ? `Applied AI theme "${name}". Use Undo to restore your previous theme.` : `AI theme "${name}" matches your current settings.`),
+          'success'
+        );
+        if (changed) {
+          const undoBtn = button(lang === 'zh' ? '撤销刚应用的 AI 主题' : 'Undo AI theme', () => {
+            moveHistory(false);
+            notify(lang === 'zh' ? '已撤销刚应用的 AI 主题。' : 'Reverted AI theme.');
+          });
+          undoBtn.id = 'ai-undo';
+          $('notice').after(undoBtn);
+        }
+      },
+    });
   } catch { notify(dict().dialogError, 'warning'); }
 });
 

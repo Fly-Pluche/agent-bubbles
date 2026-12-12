@@ -15,10 +15,12 @@
   <a href="README.en.md">English</a>
 </p>
 
-<p>网页试玩无需安装。桌面版可为 Antigravity、Codex Desktop 和 DSH Harness 的对话添加气泡、动效和随模型切换的角色。</p>
+<p>在线试玩 20 套主题，无需安装；也能在 Studio 里用「AI 设计主题」生成配方，用在 Antigravity、Codex Desktop、DSH Harness，或从源码构建实验性的 Chrome / Edge 浏览器扩展。</p>
 
 <p>
-  <a href="#quick-start">用在我的电脑上</a> ·
+  <a href="#quick-start">快速开始</a> ·
+  <a href="#browser-extension">浏览器扩展</a> ·
+  <a href="#ai-theme-designer">AI 设计主题</a> ·
   <a href="#agent-setup">交给 AI 安装</a> ·
   <a href="#recipes">主题库</a> ·
   <a href="#desktop">桌面命令与还原</a> ·
@@ -57,7 +59,16 @@ https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
 
 ## ⚡ 快速开始
 
-**1. 准备配方。** 在线 Studio 只提供预览、分享和导出。要把修改后的主题带到电脑上，点「导出配方」保存 `recipe.json`。也可以跳过导出，直接在本地选「夜樱物语」。
+| 想做什么 | 怎么开始 | 说明 |
+| --- | --- | --- |
+| **在网页里试玩** | 打开[主题市场（20 套）](https://fly-pluche.github.io/agent-bubbles/market/)或[在线 Studio](https://fly-pluche.github.io/agent-bubbles/) | 免安装试玩、改编、用「AI 设计主题」生成草稿或导出 `recipe.json` |
+| **用在桌面客户端** | 克隆仓库 → `npm run preview` → 临时应用或运行 `launch` | 支持 Antigravity、Codex Desktop、DSH Harness；[桌面试用说明](docs/setup.md) · [兼容性](docs/desktop-compatibility.md) |
+| **用在 ChatGPT / Gemini 网页** | 从源码运行 `npm run build:extension` → 开发者模式加载 `dist-extension/` | 实验性 Chrome / Edge 扩展，未上架扩展商店；[扩展说明](docs/extension.md) |
+| **用一句话描述风格** | 在 Studio 点击「**AI 设计主题**」 | 复制提示词给外部 AI，粘回受限 JSON 预览后手动应用；[AI 主题说明](docs/ai-themes.md) |
+
+### 桌面客户端：4 步临时试用与还原
+
+**1. 准备配方。** 在线 Studio 可以设计、预览、分享和导出主题。要把修改后的主题带到电脑上，点「导出配方」保存 `recipe.json`。也可以跳过导出，直接在本地选「夜樱物语」，或在 Studio 里点「AI 设计主题」先生成草稿。
 
 **只想换配色？** 在 Studio 点「导出配色」，复制 Codex Desktop 主题或下载 OpenCode JSON。此功能仍在实验阶段，未在真实客户端验证导入。原生配色不包含气泡形状、粒子和角色。详见[原生配色说明](docs/native-themes.md)。要使用完整效果，请继续以下步骤。
 
@@ -69,7 +80,7 @@ cd agent-bubbles
 npm run preview
 ```
 
-打开终端打印的本机地址（默认端口 `4173`，用 `npm run preview -- --port 0` 可自动选择空闲端口）。选好客户端，导入刚才导出的配方或选择「夜樱物语」，点「保存当前主题」。
+打开终端打印的本机地址（默认端口 `4173`，用 `npm run preview -- --port 0` 可自动选择空闲端口）。选好客户端，导入刚才导出的配方、选择「夜樱物语」或点[「AI 设计主题」](#ai-theme-designer)，然后点「保存当前主题」。
 
 **3. 临时应用。** 在本地 Studio 点「用在电脑上」。已有调试窗口时，点「临时应用」，确认有聊天窗口更新。需要还原时点「移除临时主题」。macOS 三个客户端及 Windows 的 Antigravity 支持从默认安装路径「启动并临时应用」。未开启调试的已运行客户端需要先保存工作并手动退出。此操作不安装登录服务。[桌面试用说明](docs/setup.md)
 
@@ -83,6 +94,33 @@ node bin/cli.mjs launch --target codex
 将 `codex` 换成 `antigravity` 或 `dsh` 可选择其他客户端。支持 macOS、Windows 和 Linux 的启动流程，实际可用性取决于客户端版本与安装位置。Windows 和 Linux 上新启动 Codex 或 DSH 时需加 `--app-path` 指向可执行文件。若报告更新了 0 个窗口，请打开一个聊天页面，检查客户端和端口后重试。
 
 **4. 还原。** 在同一目录运行 `node bin/cli.mjs clean-inject --target codex` 移除临时主题。如有运行 `watch`，请先停止。临时主题通过本机调试连接（CDP）加载，不修改应用安装包。如需关闭本次启动开启的调试端口，请完全退出客户端，再按平时的方式打开。插件持久安装与自启动各有独立的[卸载命令](#desktop)。
+
+<a id="browser-extension" name="browser-extension"></a>
+
+### 🧩 Chrome / Edge 浏览器扩展（实验版，从源码安装）
+
+想在网页版 **ChatGPT**（`chatgpt.com`）或 **Gemini**（`gemini.google.com`）聊天标签页里直接试用 20 套本地主题，可从源码构建 Manifest V3 扩展（未上架扩展商店）：
+
+```sh
+npm run build:extension
+```
+
+在 Chrome（`chrome://extensions`）或 Edge（`edge://extensions`）开启「开发者模式」，点击「加载已解压的扩展程序」并选择 `dist-extension/`。扩展不申请全站自动权限，仅在你点击操作时对当前 `chatgpt.com` 或 `gemini.google.com` 标签页临时应用或移除主题。详见[浏览器扩展说明](docs/extension.md)。
+
+> 兼容性说明：桌面端与网页端适配器均在模拟聊天窗口中测试，客户端或网页结构更新可能影响支持情况，详见[桌面兼容性说明](docs/desktop-compatibility.md)。
+
+<a id="ai-theme-designer" name="ai-theme-designer"></a>
+
+### ✨ AI 设计主题
+
+在 Studio 中点击「**AI 设计主题**」，用自然语言描述想要的风格，例如：
+
+```text
+安静的深海，深色薄玻璃，打字时有轻微气泡上浮
+```
+
+- **配合外部 AI（默认）**：Studio 在浏览器本地生成结构化提示词，你复制后发给任意外部 AI 工具，再把返回的受限 JSON 粘回 Studio，查看预览摘要后手动点「应用」或随时「撤销」。
+- **浏览器端侧模型（可选）**：仅当当前浏览器已提供本地端侧模型时，才会显示本地一键生成按钮。全程不自动发起云端请求、无需 API Key，也不会发送你的真实对话内容。详见[AI 主题设计器说明](docs/ai-themes.md)。
 
 <a id="agent-setup" name="agent-setup"></a>
 

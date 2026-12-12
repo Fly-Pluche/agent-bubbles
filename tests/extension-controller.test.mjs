@@ -1,0 +1,411 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  RUNTIME_CSS_FILE,
+  RUNTIME_JS_FILE,
+  SUPPORTED_ORIGINS,
+  applyThemeToTab,
+  classifyTabUrl,
+  loadState,
+  probeTabState,
+  removeThemeFromTab,
+} from '../extension/controller.mjs';
+import {
+  MAX_IMPORT_BYTES,
+  RecipeImportError,
+  deriveRecipeSwatches,
+  parseImportedRecipe,
+  readImportedRecipeFile,
+  sanitizeImportLabel,
+} from '../extension/recipe-import.mjs';
+import { normalizeRecipe } from '../src/core/recipe.mjs';
+
+function createMockChrome({
+  mountResult = true,
+  failInsertCss = false,
+  failRemoveCss = false,
+  failProbe = false,
+  failMount = false,
+  failUnmount = false,
+  failStorage = false,
+  skipDefiningHook = false,
+} = {}) {
+  const storage = new Map();
+  const cssByTab = new Map();
+  const worlds = new Map();
+  const calls = [];
+  let destroyCount = 0;
+  let mountCount = 0;
+
+  function worldFor(tabId) {
+    if (!worlds.has(tabId)) {
+      const w = { __AGENT_BUBBLES__: undefined, __AB_EXT_MOUNT__: undefined };
+      worlds.set(tabId, w);
+    }
+    return worlds.get(tabId);
+  }
+
+  function runInWorld(world, fn, args = []) {
+    // Evaluate serialized function in a minimal scope mirroring top-frame ISOLATED world globals.
+    const runner = new Function('window', 'globalThis', `return (${fn.toString()})(...arguments[2]);`);
+    return runner(world, world, args);
+  }
+
+  const chromeApi = {
+    scripting: {
+      async insertCSS({ target, files }) {
+        calls.push({ op: 'insertCSS', target, files });
+        if (failInsertCss) throw new Error('insertCSS blocked');
+        const list = cssByTab.get(target.tabId) ?? [];
+        for (const f of files) list.push(f);
+        cssByTab.set(target.tabId, list);
+      },
+      async removeCSS({ target, files }) {
+        calls.push({ op: 'removeCSS', target, files });
+        if (failRemoveCss) throw new Error('removeCSS not inserted');
+        const list = cssByTab.get(target.tabId) ?? [];
+        const remaining = list.filter(f => !files.includes(f));
+        cssByTab.set(target.tabId, remaining);
+      },
+      async executeScript({ target, world, files, func, args = [] }) {
+        calls.push({ op: 'executeScript', target, world, files, funcName: func?.name ?? null });
+        assert.equal(world, 'ISOLATED', 'Must execute in ISOLATED world');
+        assert.equal(target.allFrames, undefined, 'Must target top frame only');
+        const page = worldFor(target.tabId);
+        if (files) {
+          assert.deepEqual(files, [RUNTIME_JS_FILE]);
+          if (!skipDefiningHook) {
+            page.__AB_EXT_MOUNT__ = recipe => {
+              mountCount++;
+              const allow = typeof mountResult === 'function' ? mountResult(recipe) : mountResult;
+              if (!allow) return false;
+              page.__AGENT_BUBBLES__?.destroy?.();
+              page.__AGENT_BUBBLES__ = {
+                getRecipe: () => recipe,
+                destroy() {
+                  destroyCount++;
+                  delete page.__AGENT_BUBBLES__;
+                },
+              };
+              return true;
+            };
+          }
+          return [{ result: undefined }];
+        }
+        if (func.name === 'probePageRuntime' && failProbe) throw new Error('Cannot access tab');
+        if (func.name === 'mountPageRecipe' && failMount) throw new Error('Mount threw');
+        if (func.name === 'unmountPageRuntime' && failUnmount) throw new Error('Unmount threw');
+        return [{ result: runInWorld(page, func, args) }];
+      },
+    },
+    storage: {
+      local: {
+        async get(key) {
+          if (failStorage) throw new Error('Storage read failed');
+          return storage.has(key) ? { [key]: structuredClone(storage.get(key)) } : {};
+        },
+        async set(obj) {
+          if (failStorage) throw new Error('Storage quota exceeded');
+          for (const [k, v] of Object.entries(obj)) storage.set(k, structuredClone(v));
+        },
+      },
+    },
+  };
+
+  return {
+    chromeApi,
+    calls,
+    cssCount: tabId => (cssByTab.get(tabId) ?? []).filter(f => f === RUNTIME_CSS_FILE).length,
+    worldFor,
+    simulateReload: tabId => {
+      worlds.delete(tabId);
+      cssByTab.delete(tabId);
+    },
+    stats: () => ({ destroyCount, mountCount }),
+  };
+}
+
+test('classifyTabUrl enforces the exact HTTPS origin allowlist', () => {
+  assert.deepEqual(SUPPORTED_ORIGINS, ['https://chatgpt.com', 'https://gemini.google.com']);
+
+  assert.deepEqual(classifyTabUrl('https://chatgpt.com/c/abc?model=gpt-5'), {
+    supported: true,
+    origin: 'https://chatgpt.com',
+    hostLabel: 'ChatGPT',
+  });
+  assert.deepEqual(classifyTabUrl('https://chatgpt.com:443/'), {
+    supported: true,
+    origin: 'https://chatgpt.com',
+    hostLabel: 'ChatGPT',
+  });
+  assert.deepEqual(classifyTabUrl('https://gemini.google.com/app/123'), {
+    supported: true,
+    origin: 'https://gemini.google.com',
+    hostLabel: 'Gemini',
+  });
+
+  for (const rejected of [
+    'http://chatgpt.com/',
+    'http://gemini.google.com/',
+    'https://sub.chatgpt.com/',
+    'https://chatgpt.com.evil.com/',
+    'https://chatgpt.com:8443/',
+    'https://gemini.google.com:8443/app',
+    'https://claude.ai/new',
+    'chrome://extensions/',
+    'edge://extensions/',
+    'about:blank',
+    'file:///tmp/index.html',
+    'javascript:alert(1)',
+    '',
+    null,
+    undefined,
+  ]) {
+    assert.equal(classifyTabUrl(rejected).supported, false, 'Should reject: ' + String(rejected));
+  }
+});
+
+test('apply, reapply, reload detection and remove avoid duplicate CSS/observers and track state cleanly', async () => {
+  const mock = createMockChrome();
+  const tab = { id: 42, url: 'https://chatgpt.com/c/demo', status: 'complete' };
+  const recipeA = normalizeRecipe({ basePreset: 'imessage' }, { strict: true });
+  const recipeB = normalizeRecipe({ basePreset: 'cyber-neon' }, { strict: true });
+
+  // Initial probe reports ready.
+  const initial = await probeTabState(mock.chromeApi, tab, await loadState(mock.chromeApi));
+  assert.equal(initial.status, 'ready');
+  assert.equal(initial.active, false);
+
+  // First apply injects runtime once and CSS once.
+  const applied = await applyThemeToTab(mock.chromeApi, tab, recipeA, { themeId: 'imessage' });
+  assert.equal(applied.ok, true);
+  assert.equal(applied.status, 'active');
+  assert.equal(mock.cssCount(42), 1);
+  assert.equal(mock.calls.filter(c => c.op === 'executeScript' && c.files).length, 1);
+
+  // Probe now reports active.
+  const activeProbe = await probeTabState(mock.chromeApi, tab, await loadState(mock.chromeApi));
+  assert.equal(activeProbe.status, 'active');
+  assert.equal(activeProbe.active, true);
+  assert.equal(activeProbe.activePreset, 'imessage');
+
+  // Reapply does NOT re-inject runtime.js, keeps CSS count at 1, and destroys previous handle cleanly.
+  const reapplied = await applyThemeToTab(mock.chromeApi, tab, recipeB, { themeId: 'cyber-neon' });
+  assert.equal(reapplied.ok, true);
+  assert.equal(reapplied.status, 'active');
+  assert.equal(mock.cssCount(42), 1);
+  assert.equal(mock.calls.filter(c => c.op === 'executeScript' && c.files).length, 1);
+  assert.equal(mock.stats().destroyCount, 1);
+  assert.equal(mock.stats().mountCount, 2);
+
+  // Simulated browser reload clears runtime & CSS; probe detects reload reset.
+  mock.simulateReload(42);
+  const reloadedProbe = await probeTabState(mock.chromeApi, tab, await loadState(mock.chromeApi));
+  assert.equal(reloadedProbe.status, 'reloaded');
+  assert.equal(reloadedProbe.active, false);
+
+  // Navigating the same tab to Gemini is treated as fresh ready, not reloaded.
+  const geminiTab = { id: 42, url: 'https://gemini.google.com/app', status: 'complete' };
+  const geminiProbe = await probeTabState(mock.chromeApi, geminiTab, await loadState(mock.chromeApi));
+  assert.equal(geminiProbe.status, 'ready');
+
+  // Re-apply on ChatGPT, then explicitly remove.
+  await applyThemeToTab(mock.chromeApi, tab, recipeA, { themeId: 'imessage' });
+  assert.equal(mock.cssCount(42), 1);
+  const removed = await removeThemeFromTab(mock.chromeApi, tab);
+  assert.equal(removed.ok, true);
+  assert.equal(removed.status, 'removed');
+  assert.equal(removed.hadRuntime, true);
+  assert.equal(mock.cssCount(42), 0);
+  assert.equal(mock.worldFor(42).__AGENT_BUBBLES__, undefined);
+
+  // Removing again on an already-clean tab succeeds cleanly.
+  const removedAgain = await removeThemeFromTab(mock.chromeApi, tab);
+  assert.equal(removedAgain.ok, true);
+  assert.equal(removedAgain.status, 'already-clean');
+  assert.equal(removedAgain.hadRuntime, false);
+});
+
+test('controller handles unsupported tabs, empty/no-chat pages and scripting/storage failures cleanly', async () => {
+  const recipe = normalizeRecipe({ basePreset: 'imessage' }, { strict: true });
+
+  // Unsupported tab never touches chrome.scripting.
+  const unsupportedMock = createMockChrome();
+  const otherTab = { id: 7, url: 'https://example.com/', status: 'complete' };
+  assert.equal((await probeTabState(unsupportedMock.chromeApi, otherTab)).status, 'unsupported');
+  assert.equal((await applyThemeToTab(unsupportedMock.chromeApi, otherTab, recipe)).status, 'unsupported');
+  assert.equal((await removeThemeFromTab(unsupportedMock.chromeApi, otherTab)).status, 'unsupported');
+  assert.equal(unsupportedMock.calls.length, 0);
+
+  // Loading tab reports loading without throwing.
+  const loadingTab = { id: 8, url: 'https://chatgpt.com/', status: 'loading' };
+  assert.equal((await probeTabState(unsupportedMock.chromeApi, loadingTab)).status, 'loading');
+
+  // No-chat page (attachRuntime returns undefined / mount returns false) rolls back CSS cleanly.
+  const noChatMock = createMockChrome({ mountResult: false });
+  const chatTab = { id: 9, url: 'https://chatgpt.com/auth/login', status: 'complete' };
+  const noChat = await applyThemeToTab(noChatMock.chromeApi, chatTab, recipe, { themeId: 'imessage' });
+  assert.equal(noChat.ok, false);
+  assert.equal(noChat.status, 'no-chat');
+  assert.equal(noChatMock.cssCount(9), 0);
+
+  // Missing mount hook after runtime injection rolls back CSS cleanly.
+  const missingHookMock = createMockChrome({ skipDefiningHook: true });
+  const missingHook = await applyThemeToTab(missingHookMock.chromeApi, chatTab, recipe);
+  assert.equal(missingHook.ok, false);
+  assert.equal(missingHook.status, 'error');
+  assert.equal(missingHookMock.cssCount(9), 0);
+
+  // insertCSS error is caught and returned cleanly.
+  const cssErrMock = createMockChrome({ failInsertCss: true });
+  const cssErr = await applyThemeToTab(cssErrMock.chromeApi, chatTab, recipe);
+  assert.equal(cssErr.ok, false);
+  assert.equal(cssErr.status, 'error');
+  assert.match(cssErr.error, /insertCSS blocked/);
+
+  // Mount exception rolls back already-inserted CSS.
+  const mountErrMock = createMockChrome({ failMount: true });
+  const mountErr = await applyThemeToTab(mountErrMock.chromeApi, chatTab, recipe);
+  assert.equal(mountErr.ok, false);
+  assert.equal(mountErr.status, 'error');
+  assert.equal(mountErrMock.cssCount(9), 0);
+
+  // Remove still attempts removeCSS even when executeScript fails.
+  const removeErrMock = createMockChrome({ failUnmount: true });
+  const removeErr = await removeThemeFromTab(removeErrMock.chromeApi, chatTab);
+  assert.equal(removeErr.ok, false);
+  assert.equal(removeErr.status, 'error');
+  assert.ok(removeErrMock.calls.some(c => c.op === 'removeCSS'));
+
+  // Storage failure does not crash apply or remove.
+  const storageErrMock = createMockChrome({ failStorage: true, failRemoveCss: true });
+  const appliedNoStorage = await applyThemeToTab(storageErrMock.chromeApi, chatTab, recipe);
+  assert.equal(appliedNoStorage.ok, true);
+  assert.equal(appliedNoStorage.status, 'active');
+
+  // Probe error is reported cleanly.
+  const probeErrMock = createMockChrome({ failProbe: true });
+  const probeErr = await probeTabState(probeErrMock.chromeApi, chatTab);
+  assert.equal(probeErr.ok, false);
+  assert.equal(probeErr.status, 'error');
+});
+
+test('parseImportedRecipe strictly validates untrusted Studio JSON and blocks remote or unsafe image URLs', () => {
+  const valid = normalizeRecipe({ basePreset: 'sakura-breeze', mode: 'dark' }, { strict: true });
+  assert.deepEqual(parseImportedRecipe(JSON.stringify(valid)), valid);
+
+  // Allows valid inline raster Base64 data URLs.
+  const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const withLocalAvatar = parseImportedRecipe(JSON.stringify({
+    basePreset: 'imessage',
+    backdrop: { ambient: 'wallpaper', wallpaper: tinyPng },
+    mascot: { customAvatars: { gemini: { idle: tinyPng } } },
+  }));
+  assert.equal(withLocalAvatar.backdrop.wallpaper, tinyPng);
+  assert.equal(withLocalAvatar.mascot.customAvatars.gemini.idle, tinyPng);
+
+  // Rejects remote, protocol-relative, relative, SVG, javascript and file image URLs.
+  for (const badUrl of [
+    'https://evil.example/bg.png',
+    'http://evil.example/bg.png',
+    '//evil.example/bg.png',
+    '/local/bg.png',
+    'avatars/local.png',
+    'file:///etc/passwd',
+    'javascript:alert(1)',
+    'blob:https://chatgpt.com/1234',
+    'data:image/svg+xml;base64,PHN2Zy8+',
+  ]) {
+    assert.throws(
+      () => parseImportedRecipe(JSON.stringify({ basePreset: 'imessage', backdrop: { ambient: 'wallpaper', wallpaper: badUrl } })),
+      err => err instanceof RecipeImportError && err.code === 'remote-image',
+      'Should reject wallpaper: ' + badUrl
+    );
+    assert.throws(
+      () => parseImportedRecipe(JSON.stringify({ basePreset: 'imessage', mascot: { customAvatars: { gemini: { idle: badUrl } } } })),
+      err => err instanceof RecipeImportError && err.code === 'remote-image',
+      'Should reject custom avatar: ' + badUrl
+    );
+    assert.throws(
+      () => parseImportedRecipe(JSON.stringify({
+        basePreset: 'imessage',
+        mascot: { modelBindings: [{ id: 'custom', avatars: { default: badUrl } }] },
+      })),
+      err => err instanceof RecipeImportError && err.code === 'remote-image',
+      'Should reject binding avatar: ' + badUrl
+    );
+  }
+
+  // Rejects oversized payloads, malformed JSON, empty/wrong objects, deep nesting, prototype pollution, bad enums and ReDoS.
+  assert.throws(
+    () => parseImportedRecipe(' '.repeat(MAX_IMPORT_BYTES + 1)),
+    err => err instanceof RecipeImportError && err.code === 'too-large'
+  );
+  assert.throws(
+    () => parseImportedRecipe('{bad json'),
+    err => err instanceof RecipeImportError && err.code === 'invalid-json'
+  );
+  assert.throws(
+    () => parseImportedRecipe('{}'),
+    err => err instanceof RecipeImportError && err.code === 'invalid-structure'
+  );
+  assert.throws(
+    () => parseImportedRecipe('[]'),
+    err => err instanceof RecipeImportError && err.code === 'invalid-structure'
+  );
+  assert.throws(
+    () => parseImportedRecipe(JSON.stringify({ name: 'package-json', version: '1.0.0' })),
+    err => err instanceof RecipeImportError && err.code === 'invalid-structure'
+  );
+  assert.throws(
+    () => parseImportedRecipe('{"basePreset":"imessage","__proto__":{"polluted":true}}'),
+    err => err instanceof RecipeImportError && err.code === 'invalid-structure'
+  );
+  assert.throws(
+    () => parseImportedRecipe(JSON.stringify({ basePreset: 'nonexistent-preset' })),
+    err => err instanceof RecipeImportError && err.code === 'invalid-recipe'
+  );
+  assert.throws(
+    () => parseImportedRecipe(JSON.stringify({
+      basePreset: 'imessage',
+      mascot: { modelBindings: [{ id: 'evil', match: ['/(a+)+$/'] }] },
+    })),
+    err => err instanceof RecipeImportError && err.code === 'invalid-recipe'
+  );
+
+  // Verify label sanitization and swatch derivation helpers.
+  assert.equal(sanitizeImportLabel('/Users/me/my-theme.json'), 'my-theme');
+  assert.equal(sanitizeImportLabel(''), 'recipe');
+  const catalogById = new Map([['imessage', { swatches: ['#e1eaf8', '#4984cd', '#7195c6', '#fff'] }]]);
+  const derived = deriveRecipeSwatches(
+    normalizeRecipe({ basePreset: 'imessage', surface: { colorSource: 'custom', accent: '#ff3366' } }, { strict: true }),
+    catalogById
+  );
+  assert.equal(derived[2], '#ff3366');
+});
+
+test('readImportedRecipeFile enforces MAX_IMPORT_BYTES before calling file.text()', async () => {
+  let readCalled = false;
+  const oversizedFile = {
+    size: MAX_IMPORT_BYTES + 1,
+    async text() {
+      readCalled = true;
+      return '{}';
+    },
+  };
+  await assert.rejects(
+    () => readImportedRecipeFile(oversizedFile),
+    err => err instanceof RecipeImportError && err.code === 'too-large'
+  );
+  assert.equal(readCalled, false, 'file.text() must not be called for files exceeding MAX_IMPORT_BYTES');
+
+  const validJson = JSON.stringify({ basePreset: 'imessage' });
+  const validFile = {
+    size: Buffer.byteLength(validJson),
+    async text() {
+      return validJson;
+    },
+  };
+  const parsed = await readImportedRecipeFile(validFile);
+  assert.equal(parsed.basePreset, 'imessage');
+});

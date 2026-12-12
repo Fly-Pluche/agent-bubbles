@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-host-shell="codex-compat" style="--host-font: ui-monospace, SFMono-Regular, Menlo, monospace; --host-ink: rgb(226, 232, 240); --user-chat-width: 68ch;">
+<head>
+  <meta charset="utf-8">
+  <meta name="codex-primary-runtime-preload">
+  <title>ChatGPT</title>
+  <style>
+    * { box-sizing: border-box; }
+    p, h3 { margin: 0; }
+    body { margin: 0; padding: 20px; background: rgb(24, 24, 24); color: var(--host-ink); font: 14px/1.5 var(--host-font); }
+    #root { width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    [data-app-action-timeline-scroll] > :first-child { display: flex; flex-direction: column; gap: 12px; }
+    [data-conversation-bubble] { display: flex; justify-content: flex-end; }
+    [data-user-message-bubble] { padding: 8px 12px; border-radius: 12px; background: rgb(42, 44, 52); }
+    [data-markdown-text-style="assistant-message"] { padding: 8px 12px; }
+    [data-codex-composer-root] { padding: 10px; border: 1px solid rgb(60, 62, 72); border-radius: 14px; background: rgb(32, 34, 42); }
+    .ProseMirror { min-height: 24px; outline: none; }
+  </style>
+</head>
+<body data-host-body="preserve">
+  <div id="root">
+    <div data-request-input-activity-root id="thread-view" data-host-marker="effect-root">
+      <main id="timeline" data-app-action-timeline-scroll>
+        <div id="messages">
+          <section data-turn-key="turn-1" id="turn-1">
+            <div data-conversation-bubble data-host-marker="user-frame">
+              <div id="user-1" data-user-message-bubble="true" data-host-marker="keep-user" style="letter-spacing: 0.4px; --host-local: 42;">
+                <span class="break-words" id="user-1-text">Synthetic user prompt: verify Codex adapter compatibility across themes.</span>
+              </div>
+            </div>
+            <div data-markdown-text-style="assistant-message" id="assistant-step-1" data-host-marker="keep-step" style="letter-spacing: 0.2px; --host-local: 7;">
+              <h3>Step 1: Checking Codex selectors</h3>
+              <p>Confirming virtualized transcript wrappers, inline code blocks, and turn mascot deduplication stay stable across live theme transitions.</p>
+            </div>
+            <div data-local-conversation-final-assistant="true">
+              <div data-markdown-text-style="assistant-message" id="assistant-final-1" data-host-marker="keep-final" style="letter-spacing: 0.3px; --host-local: 9;">
+                <p>All six new themes decorate user messages, assistant prose, and the bottom composer without altering transcript content or leaving orphaned DOM after cleanup.</p>
+                <div data-markdown-table>
+                  <table>
+                    <thead><tr><th>Adapter</th><th>Status</th></tr></thead>
+                    <tbody><tr><td>codex</td><td>ready</td></tr></tbody>
+                  </table>
+                </div>
+                <div data-code-block="true">
+                  <div>Plain text</div>
+                  <pre data-code-block-source="true"><code data-language="text">compat ok</code></pre>
+                </div>
+              </div>
+            </div>
+            <div data-diff>
+              <div data-markdown-text-style="assistant-message" id="excluded-1"><pre>- old\n+ new</pre></div>
+            </div>
+            <div data-testid="turn-subagent-calls">
+              <div data-markdown-text-style="assistant-message" id="excluded-2"><pre>tool output</pre></div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+    <div data-thread-scroll-footer id="composer-mount">
+      <div data-codex-composer-root data-composer-placement="bottom" id="composer-1" data-host-marker="keep-composer" style="letter-spacing: 0.25px; --host-local: 13;">
+        <div data-composer-input-layout>
+          <div data-composer-input>
+            <div id="editor" class="ProseMirror" contenteditable="true" data-codex-composer="true" data-host-marker="keep-editor">Draft message stays untouched</div>
+          </div>
+        </div>
+        <button type="button" data-model-selection-label="gpt-5">GPT-5</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

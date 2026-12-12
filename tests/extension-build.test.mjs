@@ -1,0 +1,265 @@
+import assert from 'node:assert/strict';
+import { execFileSync, execSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import vm from 'node:vm';
+import { buildExtension } from '../scripts/build-extension.mjs';
+import { compileThemeCss } from '../src/core/compile.mjs';
+import { normalizeRecipe } from '../src/core/recipe.mjs';
+import { THEME_PAGES } from '../playground/theme-pages.mjs';
+import { swatchColors } from '../playground/swatches.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+
+function readPngDimensions(buffer) {
+  assert.deepEqual(buffer.subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  assert.equal(buffer.subarray(12, 16).toString('ascii'), 'IHDR');
+  return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
+}
+
+function stripBlockComments(text) {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+test('buildExtension creates a self-contained MV3 package with strict manifest, icons, attribution and valid syntax', async t => {
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'ab-ext-build-')));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const out = join(tmp, 'dist-extension');
+
+  const result = await buildExtension({ out });
+  assert.equal(result.out, out);
+
+  const fileSet = new Set(result.files);
+  for (const required of [
+    'manifest.json',
+    'LICENSE',
+    'ATTRIBUTION.md',
+    'runtime/theme.css',
+    'runtime/runtime.js',
+    'popup/catalog.mjs',
+    'popup/controller.mjs',
+    'popup/i18n.mjs',
+    'popup/popup.css',
+    'popup/popup.html',
+    'popup/popup.mjs',
+    'popup/recipe-import.mjs',
+    'icons/icon-16.png',
+    'icons/icon-32.png',
+    'icons/icon-48.png',
+    'icons/icon-128.png',
+    'assets/avatars/gemini-idle.webp',
+    'assets/avatars/claude-idle.webp',
+    'assets/avatars/chatgpt-idle.webp',
+    'assets/avatars/deepseek-idle.webp',
+    'assets/avatars/qwen-idle.svg',
+    'assets/scenes/starship.svg',
+    'assets/scenes/whale-fall.svg',
+    'assets/scenes/tokyo-rain.svg',
+    'assets/scenes/kyoto-autumn.svg',
+    'assets/scenes/firefly-forest.svg',
+    'assets/scenes/liquid-glass.svg',
+    'assets/scenes/sakura-rain.svg',
+    'assets/scenes/starlight.svg',
+    'assets/scenes/snowfall.svg',
+    'assets/scenes/pixel-starlight.svg',
+    'src/core/recipe.mjs',
+  ]) {
+    assert.ok(fileSet.has(required), 'Missing built file: ' + required);
+  }
+
+  // Verify manifest permissions and strict security boundaries.
+  const manifest = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.manifest_version, 3);
+  assert.equal(manifest.version, pkg.version);
+  const allowedPerms = new Set(['activeTab', 'scripting', 'storage']);
+  assert.ok(Array.isArray(manifest.permissions) && manifest.permissions.length >= 2);
+  for (const perm of manifest.permissions) {
+    assert.ok(allowedPerms.has(perm), 'Disallowed manifest permission: ' + perm);
+  }
+  assert.equal(manifest.host_permissions, undefined);
+  assert.equal(manifest.optional_host_permissions, undefined);
+  assert.equal(manifest.background, undefined);
+  assert.equal(manifest.content_scripts, undefined);
+  assert.equal(manifest.web_accessible_resources, undefined);
+  assert.equal(manifest.externally_connectable, undefined);
+  assert.doesNotMatch(JSON.stringify(manifest), /<all_urls>|http:\/\/|https:\/\//i);
+
+  const csp = manifest.content_security_policy?.extension_pages ?? '';
+  assert.match(csp, /script-src 'self'/);
+  assert.match(csp, /connect-src 'none'/);
+  assert.doesNotMatch(csp, /unsafe-eval|unsafe-inline|https?:/i);
+
+  // Verify all files referenced by manifest exist and PNG icons are valid.
+  assert.ok(fileSet.has(manifest.action.default_popup));
+  for (const size of [16, 32, 48, 128]) {
+    const iconPath = manifest.icons[String(size)];
+    assert.equal(manifest.action.default_icon[String(size)], iconPath);
+    const dims = readPngDimensions(readFileSync(join(out, iconPath)));
+    assert.deepEqual(dims, { width: size, height: size });
+  }
+
+  // Verify every built JS/MJS file passes Node syntax checking.
+  for (const file of result.files) {
+    if (file.endsWith('.mjs') || file.endsWith('.js')) {
+      execFileSync(process.execPath, ['--check', join(out, file)], { stdio: 'pipe' });
+    }
+  }
+
+  // Rebuilding into the same output directory succeeds cleanly.
+  const second = await buildExtension({ out });
+  assert.deepEqual(second.files, result.files);
+});
+
+test('built runtime bundle follows the integration contract, deduplicates avatars once and loads cleanly in an isolated context', async t => {
+  const tmp = mkdtempSync(join(tmpdir(), 'ab-ext-runtime-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const out = join(tmp, 'dist-extension');
+  await buildExtension({ out });
+
+  const builtCss = readFileSync(join(out, 'runtime/theme.css'), 'utf8');
+  const expectedCss = compileThemeCss({ target: 'generic', bundleAllModules: true });
+  assert.equal(builtCss, expectedCss);
+
+  const runtimeJs = readFileSync(join(out, 'runtime/runtime.js'), 'utf8');
+  assert.match(runtimeJs, /MIT License/);
+  assert.match(runtimeJs, /ATTRIBUTION\.md/);
+  assert.match(runtimeJs, /globalThis\.__AB_EXT_MOUNT__\s*=/);
+
+  // Verify embedded WebP portraits are deduplicated once in the images array.
+  const webpMatches = runtimeJs.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) ?? [];
+  assert.ok(webpMatches.length >= 10, 'Expected bundled WebP portraits');
+  assert.equal(new Set(webpMatches).size, webpMatches.length, 'Each unique WebP should be inlined exactly once');
+
+  // Verify the runtime script evaluates cleanly in a fresh isolated VM context and is idempotent on re-run.
+  const sandbox = { console };
+  sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(runtimeJs, ctx, { filename: 'runtime.js' });
+  assert.equal(typeof sandbox.__AB_EXT_MOUNT__, 'function');
+  const firstHook = sandbox.__AB_EXT_MOUNT__;
+  vm.runInContext(runtimeJs, ctx, { filename: 'runtime.js' });
+  assert.equal(sandbox.__AB_EXT_MOUNT__, firstHook);
+});
+
+test('built popup has no remote code, eval or inline scripts and generates all 20 localized themes without hardcoding', async t => {
+  const tmp = mkdtempSync(join(tmpdir(), 'ab-ext-catalog-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const out = join(tmp, 'dist-extension');
+  const { files } = await buildExtension({ out });
+
+  // Audit popup HTML, CSS and JS for unsafe patterns, layout discipline, preserved IDs or remote loads.
+  const popupHtml = readFileSync(join(out, 'popup/popup.html'), 'utf8');
+  assert.doesNotMatch(popupHtml, /<script(?![^>]*\bsrc="popup\.mjs")/i);
+  assert.doesNotMatch(popupHtml, /\son[a-z]+\s*=/i);
+  assert.doesNotMatch(popupHtml, /\sstyle\s*=/i);
+  assert.doesNotMatch(popupHtml, /https?:\/\//i);
+  for (const id of ['apply-btn', 'remove-btn', 'import-btn', 'import-file', 'theme-grid', 'hero-card', 'hero-scene', 'hero-mascot']) {
+    assert.ok(popupHtml.includes(`id="${id}"`), 'Missing expected popup element id: ' + id);
+  }
+
+  const popupCss = readFileSync(join(out, 'popup/popup.css'), 'utf8');
+  assert.doesNotMatch(popupCss, /https?:\/\/|@import/i);
+  // A 100vw/100vh constraint on the root collapses native Chrome popups during first measurement.
+  const rootRule = popupCss.match(/html\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rootRule, /width:\s*380px;/);
+  assert.doesNotMatch(rootRule, /max-(?:width|height):\s*100v[wh]/);
+  assert.match(popupCss, /body\s*\{[^}]*max-height:\s*100vh;[^}]*overflow:\s*hidden;/s);
+  assert.match(popupCss, /\.theme-grid\s*\{[^}]*flex:\s*1 1 0;[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto;/s);
+
+  for (const file of files) {
+    if (!file.startsWith('popup/') || !file.endsWith('.mjs')) continue;
+    const source = stripBlockComments(readFileSync(join(out, file), 'utf8'));
+    assert.doesNotMatch(source, /\beval\s*\(|\bnew\s+Function\b/, 'Found dynamic code execution in ' + file);
+    assert.doesNotMatch(source, /\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/, 'Found network call in ' + file);
+    assert.doesNotMatch(source, /\binnerHTML\b|\bouterHTML\b|\binsertAdjacentHTML\b/, 'Found unsafe HTML sink in ' + file);
+  }
+
+  // Verify every exported scene and SVG avatar is clean local SVG without scripts or remote URLs.
+  for (const file of files) {
+    if (!file.startsWith('assets/') || !file.endsWith('.svg')) continue;
+    const svg = readFileSync(join(out, file), 'utf8');
+    assert.match(svg, /^<svg\b[^>]*xmlns=['"]http:\/\/www\.w3\.org\/2000\/svg['"]/);
+    const body = svg.replace(/xmlns=['"]http:\/\/www\.w3\.org\/2000\/svg['"]/, '');
+    assert.doesNotMatch(body, /<script|\son[a-z]+\s*=|https?:\/\//i, 'Unsafe content in ' + file);
+  }
+
+  // Ensure extension/ source files do not hardcode the 20-theme catalog.
+  for (const srcFile of ['popup.mjs', 'popup.html', 'controller.mjs', 'i18n.mjs', 'recipe-import.mjs']) {
+    const content = readFileSync(join(root, 'extension', srcFile), 'utf8');
+    for (const id of ['obsidian-starlight-cyber', 'night-sakura-velvet', 'arctic-frost-whale', 'retro-arcade-pop', 'kyoto-autumn']) {
+      assert.ok(!content.includes(id), `Found hardcoded theme ID ${id} in extension/${srcFile}`);
+    }
+  }
+
+  // Import generated catalog from the isolated build directory and verify all 20 themes match source recipes.
+  const { THEMES } = await import(pathToFileURL(join(out, 'popup/catalog.mjs')).href);
+  assert.equal(THEMES.length, 20);
+  assert.deepEqual(THEMES.map(item => item.id), THEME_PAGES.map(page => page.id));
+
+  const fileSet = new Set(files);
+  let themedScenesCount = 0;
+  for (let i = 0; i < THEME_PAGES.length; i++) {
+    const page = THEME_PAGES[i];
+    const item = THEMES[i];
+    assert.equal(item.title, page.title);
+    assert.equal(item.titleZh, page.titleZh);
+    assert.equal(item.previewPersona, page.previewPersona);
+    assert.ok(typeof item.avatar === 'string' && item.avatar.startsWith('../assets/avatars/'), page.id);
+    assert.ok(fileSet.has(item.avatar.replace(/^\.\.\//, '')), 'Missing avatar file for ' + page.id);
+    if (item.scene) {
+      themedScenesCount++;
+      assert.ok(item.scene.startsWith('../assets/scenes/'), page.id);
+      assert.ok(fileSet.has(item.scene.replace(/^\.\.\//, '')), 'Missing scene file for ' + page.id);
+    }
+    const input = page.preset
+      ? { basePreset: page.id, mode: 'auto', persona: 'auto', status: 'auto', policy: { scope: 'bubbles+composer' } }
+      : JSON.parse(readFileSync(join(root, 'examples/recipes', page.id + '.json'), 'utf8'));
+    const expected = normalizeRecipe(input, { strict: true });
+    assert.deepEqual(item.recipe, expected, page.id);
+    assert.deepEqual(item.swatches, swatchColors(page.id, expected.basePreset), page.id);
+  }
+  assert.ok(themedScenesCount >= 14, 'Expected local scene artwork for flagship and scenic themes');
+
+  // Verify built recipe-import.mjs resolves its self-contained ../src/core/recipe.mjs cleanly.
+  const { parseImportedRecipe } = await import(pathToFileURL(join(out, 'popup/recipe-import.mjs')).href);
+  const imported = parseImportedRecipe(JSON.stringify(THEMES[0].recipe));
+  assert.deepEqual(imported, THEMES[0].recipe);
+});
+
+test('buildExtension refuses unsafe output paths and npm package remains isolated from extension files', async t => {
+  const tmp = mkdtempSync(join(tmpdir(), 'ab-ext-guard-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+
+  await assert.rejects(() => buildExtension({ out: '../escape' }), /Invalid extension output path/);
+  await assert.rejects(() => buildExtension({ out: join(root, 'src') }), /Refusing to replace a repository directory/);
+  await assert.rejects(() => buildExtension({ out: join(root, 'extension') }), /Refusing to replace a repository directory/);
+
+  await assert.rejects(async () => {
+    writeFileSync(join(tmp, 'not-a-dir'), 'hi');
+    await buildExtension({ out: join(tmp, 'not-a-dir') });
+  }, /must be a directory/);
+
+  const populated = join(tmp, 'populated');
+  execFileSync(process.execPath, ['-e', `import('node:fs').then(fs => { fs.mkdirSync(${JSON.stringify(populated)}); fs.writeFileSync(${JSON.stringify(join(populated, 'keep.txt'))}, 'x'); })`]);
+  await assert.rejects(() => buildExtension({ out: populated }), /outside a previous extension build/);
+
+  // Verify npm pack --dry-run keeps extension sources and built dist-extension isolated from npm tarball.
+  const cache = mkdtempSync(join(tmpdir(), 'ab-pack-ext-'));
+  t.after(() => rmSync(cache, { recursive: true, force: true }));
+  const [pack] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, npm_config_cache: cache },
+  }));
+  const packedPaths = pack.files.map(file => file.path);
+  assert.ok(packedPaths.includes('docs/extension.md'), 'The install guide linked from README should ship with npm');
+  for (const path of packedPaths) {
+    assert.doesNotMatch(path, /^(?:extension|dist-extension)\//);
+    assert.notEqual(path, 'scripts/build-extension.mjs');
+    assert.doesNotMatch(path, /^tests\/extension/);
+  }
+});

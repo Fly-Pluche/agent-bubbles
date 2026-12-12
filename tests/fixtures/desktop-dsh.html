@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en" data-host-shell="dsh-compat" style="--host-font: ui-monospace, SFMono-Regular, Menlo, monospace; --host-ink: rgb(226, 232, 240); --dsh-composer-card-max-width: 720px;">
+<head>
+  <meta charset="utf-8">
+  <meta name="apple-mobile-web-app-title" content="DSH">
+  <title>DeepSeek Harness</title>
+  <style>
+    * { box-sizing: border-box; }
+    p, h3 { margin: 0; }
+    body { margin: 0; padding: 20px; background: rgb(21, 21, 23); color: var(--host-ink); font: 14px/1.5 var(--host-font); }
+    #root { width: 720px; margin: 0 auto; }
+    [data-chat-flow] { display: flex; flex-direction: column; gap: 12px; }
+    .Sixlwa_userRow { display: flex; justify-content: flex-end; }
+    [data-message-bubble] { padding: 8px 12px; border-radius: 12px; background: rgb(40, 42, 50); }
+    .hWmORq_body > [data-text-interaction-source] { padding: 8px 12px; }
+    [data-composer-card] { padding: 10px; border: 1px solid rgb(60, 62, 72); border-radius: 14px; background: rgb(30, 32, 40); }
+    [data-composer-input] { min-height: 24px; outline: none; }
+  </style>
+</head>
+<body data-ds-dark-theme="dark" data-host-body="preserve">
+  <div id="root">
+    <main data-conversation-content data-conversation-region="chat" data-conversation-session="compat-s1" id="conversation">
+      <div id="timeline" data-conversation-scroll data-host-marker="effect-root">
+        <div data-chat-flow id="messages">
+          <div data-chat-flow-kind="user" data-chat-turn="1">
+            <div class="Sixlwa_userRow">
+              <div class="Sixlwa_userStack">
+                <div data-message-bubble id="user-1" data-host-marker="keep-user" style="letter-spacing: 0.4px; --host-local: 42;"><span id="user-1-text">Synthetic user prompt: verify DSH Harness adapter compatibility across themes.</span></div>
+              </div>
+            </div>
+          </div>
+          <div data-chat-flow-kind="assistant-step" data-chat-turn="1" id="turn-1-step">
+            <div data-slot="conversation.chat.node">
+              <div class="hWmORq_root">
+                <div class="hWmORq_body">
+                  <div data-text-interaction-source id="assistant-step-1" data-host-marker="keep-step" style="letter-spacing: 0.2px; --host-local: 7;">
+                    <h3>Step 1: Checking DSH chat flow</h3>
+                    <p>Verifying assistant step grouping, reasoning exclusions, and sticky composer seat behavior during live recipe transitions.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div data-chat-flow-kind="assistant-step" data-chat-turn="1" data-chat-group-part="response" id="turn-1-final">
+            <div data-slot="conversation.chat.node">
+              <div class="hWmORq_root">
+                <div class="hWmORq_body">
+                  <div data-text-interaction-source id="assistant-final-1" data-host-marker="keep-final" style="letter-spacing: 0.3px; --host-local: 9;">
+                    <p>All six flagship themes style DSH messages and composer cards cleanly while keeping <code>inline code</code> readable and restoring host values on cleanup.</p>
+                    <div class="_tableScroll_rve47_199">
+                      <table>
+                        <thead><tr><th>Adapter</th><th>Status</th></tr></thead>
+                        <tbody><tr><td>dsh</td><td>ready</td></tr></tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div data-chat-flow-kind="command">
+            <div data-slot="conversation.chat.node">
+              <div class="hWmORq_root">
+                <div class="hWmORq_body">
+                  <div data-text-interaction-source id="excluded-1"><pre>command output</pre></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div data-chat-flow-kind="assistant-step" data-chat-turn="1" data-chat-group-part="reasoning">
+            <div data-slot="conversation.chat.node">
+              <div class="hWmORq_root">
+                <div class="hWmORq_body">
+                  <div data-text-interaction-source id="excluded-2"><p>Internal reasoning trace should remain excluded from bubble styling.</p></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div data-composer-seat data-conversation-region="composer" id="composer-mount">
+          <div class="uV2eYG_root">
+            <div data-composer-card id="composer-1" data-host-marker="keep-composer" style="letter-spacing: 0.25px; --host-local: 13;">
+              <div contenteditable="true" role="textbox" data-composer-input id="editor" data-host-marker="keep-editor">Draft message stays untouched</div>
+              <button type="button" aria-haspopup="menu"><span data-provider-id="deepseek" data-model-id="deepseek-r1">DeepSeek R1</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

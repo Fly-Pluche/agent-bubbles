@@ -1,0 +1,86 @@
+<!doctype html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ChatGPT Fixture</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #212121; color: #ececec; }
+    nav { width: 220px; padding: 12px; }
+    header { height: 48px; padding: 8px 16px; display: flex; align-items: center; }
+    main { max-width: 760px; margin: 0 auto; padding: 16px; }
+    .user-message-bubble-color { padding: 10px 14px; border-radius: 18px; }
+    .markdown { padding: 8px 0; }
+    [data-type="unified-composer"] { padding: 12px; border: 1px solid #444; border-radius: 20px; }
+    #prompt-textarea { min-height: 36px; outline: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  </style>
+</head>
+<body>
+  <nav aria-label="Chat history">
+    <a href="/c/old">Previous thread</a>
+    <div data-message-author-role="assistant" id="nav-fake-msg"><div class="markdown"><p>Sidebar preview</p></div></div>
+  </nav>
+  <header>
+    <button type="button" data-testid="model-switcher-dropdown-button" aria-label="Model selector, current model is GPT-4o">ChatGPT 4o</button>
+  </header>
+  <main id="chat-main">
+    <div id="thread">
+      <article data-testid="conversation-turn-1" data-turn="user">
+        <div data-message-author-role="user" data-message-id="u-1" id="user-msg-1">
+          <div class="user-message-bubble-color" id="user-bubble-1">
+            <div class="whitespace-pre-wrap">How does flexbox alignment work?</div>
+          </div>
+        </div>
+      </article>
+      <article data-testid="conversation-turn-2" data-turn="assistant">
+        <div data-message-author-role="assistant" data-message-id="a-1" data-message-model-slug="gpt-4o" id="assistant-msg-1">
+          <details open id="reasoning-details">
+            <summary>Thought for 2 seconds</summary>
+            <div class="markdown" id="reasoning-md"><p>Internal reasoning details that should not become a bubble.</p></div>
+          </details>
+          <div class="markdown prose" id="assistant-md-1">
+            <p>Flexbox aligns items along the main axis with justify-content and the cross axis with align-items.</p>
+            <div class="markdown" id="nested-md"><p>Nested markdown container inside prose.</p></div>
+            <pre id="code-widget"><code>.box { display: flex; align-items: center; }</code></pre>
+            <table><tr><th>Property</th><th>Axis</th></tr><tr><td>justify-content</td><td>Main</td></tr></table>
+          </div>
+          <div data-testid="message-actions" id="feedback-bar">
+            <button type="button" data-testid="copy-turn-action-button">Copy</button>
+            <button type="button" data-testid="good-response-turn-action-button">Good</button>
+            <button type="button" data-testid="bad-response-turn-action-button">Bad</button>
+          </div>
+        </div>
+      </article>
+      <article data-testid="conversation-turn-hidden" hidden>
+        <div data-message-author-role="assistant" id="hidden-assistant">
+          <div class="markdown" id="hidden-md"><p>Hidden turn content.</p></div>
+        </div>
+      </article>
+    </div>
+
+    <div role="alert" class="sr-only" id="sr-only-alert">Screen reader live region</div>
+
+    <form id="hidden-form" hidden>
+      <div id="prompt-textarea-hidden"></div>
+    </form>
+
+    <form id="chat-form">
+      <div data-type="unified-composer" id="composer-surface">
+        <div id="prompt-textarea" contenteditable="true" class="ProseMirror" role="textbox" aria-label="Message ChatGPT"><p></p></div>
+        <div class="composer-actions">
+          <button type="submit" data-testid="send-button" aria-label="Send prompt">Send</button>
+        </div>
+      </div>
+    </form>
+  </main>
+
+  <div role="dialog" aria-modal="true" id="settings-dialog" hidden>
+    <div data-message-author-role="assistant" id="dialog-msg">
+      <div class="markdown" id="dialog-md"><p>Dialog preview message that must never be tagged.</p></div>
+    </div>
+    <form id="dialog-form">
+      <div id="dialog-editor" contenteditable="true"></div>
+    </form>
+  </div>
+</body>
+</html>

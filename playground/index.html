@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/playground/playground.css">
   <link rel="stylesheet" href="/playground/setup.css">
   <link rel="stylesheet" href="/playground/share-card.css">
+  <link rel="stylesheet" href="/playground/ai-theme.css">
 </head>
 <body>
   <aside id="fallback" hidden><h1>Agent Bubbles Studio</h1><p>Run <code>npm run preview</code> in your local checkout and open the address printed in the terminal.</p><p id="load-error"></p></aside>
@@ -54,6 +55,7 @@
         <button type="button" id="desktop-setup" aria-haspopup="dialog" data-i18n="desktopSetup">Use on desktop</button>
         <button type="button" id="share-link" data-i18n="shareLink">Share link</button>
         <button type="button" id="share-card-open" aria-haspopup="dialog" data-i18n="shareCard">Create card</button>
+        <button type="button" id="ai-theme-open" aria-haspopup="dialog">AI theme</button>
         <button type="button" id="import" data-i18n="importRecipe">Import recipe</button><input type="file" id="recipe-file" accept=".json,application/json" hidden>
         <button type="button" data-export data-i18n="exportRecipe">Export recipe</button>
         <button type="button" id="export-colors" aria-haspopup="dialog" data-i18n="exportColors">Export colors</button>
@@ -116,7 +118,7 @@
               <div data-ab-role="user" data-i18n="sampleUser1">Can we give this conversation a little more character?</div>
               <article data-ab-role="assistant" data-ab-turn-persona="gemini" data-ab-badge-host="true">
                 <p data-i18n="sampleAssistant1">Try a different material for the bubbles, then add a little motion when you type. Every part of the conversation follows the same recipe.</p>
-                <pre><code>engine.<b>setSurface</b>({ opacity: <em>0.65</em> })
+                <pre tabindex="0"><code>engine.<b>setSurface</b>({ opacity: <em>0.65</em> })
 engine.<b>setTypingFx</b>({ effect: <em>'sparkles'</em> })</code></pre>
               </article>
               <div id="progress" class="progress-turn" data-ab-turn-persona="claude" data-ab-badge-host="false" data-i18n="sampleProgress">Checking the preview…</div>
@@ -154,7 +156,7 @@ engine.<b>setTypingFx</b>({ effect: <em>'sparkles'</em> })</code></pre>
           <p id="standalone-hint" data-i18n="standaloneHint">Apply through standalone CDP to a running Antigravity debug session.</p>
           <div class="command-box"><code id="standalone-command"></code><button type="button" data-copy="standalone-command" aria-describedby="standalone-hint" data-i18n="copyCommand">Copy command</button></div>
         </div>
-        <details id="recipe-source"><summary><span data-i18n="viewRecipeJson">View recipe.json</span> <small id="recipe-size" hidden></small></summary><pre id="json"></pre></details>
+        <details id="recipe-source"><summary><span data-i18n="viewRecipeJson">View recipe.json</span> <small id="recipe-size" hidden></small></summary><pre id="json" tabindex="0"></pre></details>
       </section>
     </main>
   </div>

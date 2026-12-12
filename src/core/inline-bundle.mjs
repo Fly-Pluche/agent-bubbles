@@ -85,7 +85,8 @@ export function bundleRuntime(options = {}) {
     blocks.push('const ' + id + ' = (() => {\n' + source.trim() + '\nreturn { ' + exports.join(', ') + ' };\n})();');
     return id;
   }
-  const { attach } = getHost(options.target ?? 'generic');
-  const main = link(new URL('../adapters/' + attach, import.meta.url));
+  const { id, attach } = getHost(options.target ?? 'generic');
+  const entry = options.browserExtension && id === 'generic' ? './browser/attach.mjs' : attach;
+  const main = link(new URL('../adapters/' + entry, import.meta.url));
   return blocks.join('\n') + '\nconst attachRuntime = ' + main + '.attachRuntime;';
 }

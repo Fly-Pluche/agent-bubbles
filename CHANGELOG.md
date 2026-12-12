@@ -2,6 +2,10 @@
 
 ## Unreleased / 待发布
 
+- Added an experimental Chrome and Edge Manifest V3 [browser extension](docs/extension.md) built from source (`npm run build:extension`, load unpacked `dist-extension/` in developer mode; not listed on browser stores) for user-click transient apply and remove of the 20-theme catalog on ChatGPT (`chatgpt.com`) and Gemini (`gemini.google.com`) tabs without automatic all-sites permission. 新增可从源码构建的实验性 Chrome / Edge Manifest V3 [浏览器扩展](docs/extension.md)（`npm run build:extension`，开发者模式加载 `dist-extension/`，未上架扩展商店），支持在 ChatGPT 与 Gemini 标签页上手动点击临时应用与移除 20 套本地主题，不申请全站自动权限。
+- Added **AI theme** ([guide](docs/ai-themes.md)) in Studio: describe a style, copy a locally built prompt to any external AI, paste back constrained JSON, review the preview summary and explicitly apply or undo; offers optional one-click generation only when a browser on-device model is already available, with no automatic cloud calls, API keys or real chat inputs. Studio 新增「**AI 设计主题**」（[说明](docs/ai-themes.md)）：描述风格后在浏览器本地生成提示词，复制给外部 AI 并将返回的受限 JSON 粘回预览、手动应用或撤销；仅当浏览器已有本地端侧模型时提供一键生成，不自动请求云端、无需 API Key 且不发送真实对话。
+- Added [desktop compatibility](docs/desktop-compatibility.md) documenting adapter scope (desktop and web adapters are tested against simulated chat windows, and app or site updates may affect support) and streamlined bilingual README quickstart guides. 新增[桌面兼容性说明](docs/desktop-compatibility.md)（桌面与网页适配器均在模拟聊天窗口中测试，客户端或网页改动可能影响支持）并精简中英文 README 快速上手引导。
+
 - Added six scenes, three typing effects and two new comparison sets. 新增深空星舰、深海鲸落、东京雨夜、京都深秋、萤火森林和液态玻璃，支持气泡上浮、红叶回旋和棱镜碎光。
 - Explore the [market](docs/market.md), bookmark themes locally and follow authors and remixes. 在主题市场收藏作品、查看作者和衍生关系，带着来源标识进入工作台编辑。
 - Export landscape and portrait [theme cards](docs/share-cards.md) with built-in sample content. 本地导出横竖版 PNG，不截取真实对话。

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-ag-theme-mode="dark" data-host-shell="antigravity-compat" style="--host-font: ui-monospace, SFMono-Regular, Menlo, monospace; --host-ink: rgb(226, 232, 240); --background: rgb(20, 22, 30);">
+<head>
+  <meta charset="utf-8">
+  <title>Antigravity Synthetic Compat</title>
+  <style>
+    * { box-sizing: border-box; }
+    p, h3 { margin: 0; }
+    body { margin: 0; padding: 20px; background: var(--background); color: var(--host-ink); font: 14px/1.5 var(--host-font); }
+    [data-testid="conversation-view"] { width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    #messages { display: flex; flex-direction: column; gap: 12px; }
+    .agy-user-bubble-frame { display: flex; justify-content: flex-end; background: rgb(32, 36, 48); padding: 4px; border: 1px solid rgb(56, 62, 78); }
+    .agy-user-bubble { padding: 8px 12px; border-radius: 10px; }
+    [data-testid="agent-response"] { display: flex; flex-direction: column; gap: 8px; }
+    [data-markdown-root] { padding: 8px 12px; }
+    [id="antigravity.agentSidePanelInputBox"] { padding: 8px; border: 1px solid rgb(56, 62, 78); border-radius: 12px; background: rgb(28, 32, 44); }
+    [id="antigravity.agentSidePanelInputBox"] > .bg-card { padding: 8px; background: rgb(34, 39, 52); border-radius: 8px; }
+    [data-lexical-editor="true"] { min-height: 24px; outline: none; }
+    #ag-live-metrics-pill { position: fixed; top: 8px; right: 8px; font-size: 12px; }
+  </style>
+</head>
+<body data-agy-theme="dark" data-host-body="preserve">
+  <div id="ag-live-metrics-pill" data-status="idle" data-host-marker="metrics-pill">Idle</div>
+  <div data-testid="conversation-view" id="conversation-view" data-host-marker="effect-root">
+    <div id="messages">
+      <div class="agy-user-bubble-frame" data-host-marker="user-frame">
+        <div class="agy-user-bubble" id="user-1" data-host-marker="keep-user" style="letter-spacing: 0.4px; --host-local: 42;">
+          <div data-testid="user-message-content" id="user-1-text">Synthetic user prompt: compare the three desktop host contracts.</div>
+        </div>
+      </div>
+      <div class="turn-shell" data-host-turn="1">
+        <div class="ag-turn-metrics">Claude 3.7 Sonnet · 1.2s</div>
+        <div data-testid="agent-response" id="turn-1">
+          <div data-step-list="true">
+            <div data-step-index="0">
+              <div data-markdown-root id="assistant-step-1" data-host-marker="keep-step" style="letter-spacing: 0.2px; --host-local: 7;">
+                <h3>Step 1: Inspecting host selectors</h3>
+                <p>Checking container boundaries, inherited typography, and cleanup guarantees for the synthetic Antigravity workbench without touching real user state.</p>
+              </div>
+            </div>
+          </div>
+          <div data-testid="planner-response-text">
+            <div data-markdown-root id="assistant-final-1" data-host-marker="keep-final" style="letter-spacing: 0.3px; --host-local: 9;">
+              <p>All six flagship themes apply surface gradients, vista backdrops, ornaments, and mascot badges while preserving original conversation text and host custom properties.</p>
+              <div class="md-table-host">
+                <div class="md-table-scroll">
+                  <div class="md-table-frame">
+                    <table class="md-table-el">
+                      <thead><tr><th>Adapter</th><th>Scope</th></tr></thead>
+                      <tbody><tr><td>antigravity</td><td>bubbles+composer</td></tr></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div data-testid="turn-cards-container">
+            <div data-markdown-root id="excluded-1">Excluded tool card summary that must remain untouched.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="absolute bottom-0 pointer-events-none" style="height: 12px; background: linear-gradient(to top, var(--background), transparent);"></div>
+    <div data-testid="agent-input-box" id="composer-mount">
+      <div id="antigravity.agentSidePanelInputBox" data-host-marker="keep-composer" style="letter-spacing: 0.25px; --host-local: 13;">
+        <div class="bg-card">
+          <div id="editor" data-lexical-editor="true" contenteditable="true" data-host-marker="keep-editor">Draft message stays untouched</div>
+        </div>
+        <button type="button" data-testid="model-selector-trigger" data-model-label="gemini-2.5-pro">Gemini 2.5 Pro</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

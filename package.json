@@ -29,6 +29,9 @@
     "docs/theme-market.en.png",
     "docs/setup.md",
     "docs/share-cards.md",
+    "docs/extension.md",
+    "docs/ai-themes.md",
+    "docs/desktop-compatibility.md",
     "theme-pack.json",
     "README.md",
     "README.en.md",
@@ -76,10 +79,11 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "check": "node -e \"import('node:fs').then(fs => { import('node:child_process').then(({execFileSync}) => { const walk = d => fs.existsSync(d) ? fs.readdirSync(d, {withFileTypes:true}).flatMap(e => e.isDirectory() ? walk(d+'/'+e.name) : (/\\.mjs$/.test(e.name) ? [d+'/'+e.name] : [])) : []; for (const f of [...walk('src'), ...walk('bin'), ...walk('examples'), ...walk('playground'), ...walk('scripts'), ...walk('tests')]) execFileSync(process.execPath, ['--check', f], {stdio:'inherit'}); console.log('Syntax check passed.'); }); })\"",
+    "check": "node -e \"import('node:fs').then(fs => { import('node:child_process').then(({execFileSync}) => { const walk = d => fs.existsSync(d) ? fs.readdirSync(d, {withFileTypes:true}).flatMap(e => e.isDirectory() ? walk(d+'/'+e.name) : (/\\.mjs$/.test(e.name) ? [d+'/'+e.name] : [])) : []; for (const f of [...walk('src'), ...walk('bin'), ...walk('examples'), ...walk('playground'), ...walk('extension'), ...walk('scripts'), ...walk('tests')]) execFileSync(process.execPath, ['--check', f], {stdio:'inherit'}); console.log('Syntax check passed.'); }); })\"",
     "test": "node --test tests/*.test.mjs",
     "preview": "node bin/cli.mjs preview",
     "build:studio": "node scripts/build-studio.mjs",
+    "build:extension": "node scripts/build-extension.mjs",
     "build": "node bin/cli.mjs build",
     "install-autostart": "node bin/cli.mjs install-autostart",
     "uninstall-autostart": "node bin/cli.mjs uninstall-autostart",

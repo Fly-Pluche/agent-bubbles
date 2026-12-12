@@ -422,17 +422,30 @@ test('built Firefox MV3 popup pre-selects per-site themes without auto-injecting
     perplexity: { id: 104, url: 'https://www.perplexity.ai/search/demo', status: 'complete' },
     copilot: { id: 105, url: 'https://copilot.microsoft.com/chats/demo', status: 'complete' },
     metaAi: { id: 106, url: 'https://www.meta.ai/prompt/demo', status: 'complete' },
+    generic: { id: 107, url: 'https://example.com/articles/demo', status: 'complete' },
+    restricted: { id: 108, url: 'chrome://extensions/', status: 'complete' },
   };
   const activeTab = hostMap[hostKey] || hostMap.claude;
+  const legacyCustom = params.get('legacyCustom') === '1';
   const store = {
     agentBubblesExtensionState: {
       lang: params.get('lang') || 'en',
-      selectedThemeId: 'cyber-neon',
+      selectedThemeId: legacyCustom ? '__custom__' : 'cyber-neon',
+      ...(legacyCustom ? {
+        customRecipe: {
+          name: 'Migrated Legacy Glow',
+          recipe: {
+            basePreset: 'cyber-neon',
+            mode: 'dark',
+            surface: { shape: 'sharp', border: 'glow-thin', colorSource: 'custom', accent: '#00e5ff', opacity: 0.9 },
+          },
+        },
+      } : {}),
       pinnedThemes: [],
       modeOverride: 'auto',
       quickOverrides: { opacity: null, blur: null, zen: null, mascotOff: null },
       appliedTabs: {},
-      siteThemes: {
+      siteThemes: legacyCustom ? {} : {
         'https://chatgpt.com': 'imessage',
         'https://claude.ai': 'kyoto-autumn',
         'https://grok.com': 'starship',
@@ -590,6 +603,9 @@ test('built Firefox MV3 popup pre-selects per-site themes without auto-injecting
 
       check(selectedCard?.dataset.themeId === 'kyoto-autumn', 'Expected Claude to pre-select kyoto-autumn, got ' + selectedCard?.dataset.themeId);
       check(hint.hidden === false && hint.textContent === 'Last used on Claude', 'Expected EN per-site hint, got ' + hint.textContent);
+      check(document.getElementById('host-compat-badge').textContent === 'Claude · Ready', 'Expected Claude · Ready host badge, got ' + document.getElementById('host-compat-badge').textContent);
+      check(document.getElementById('host-compat-badge').dataset.compat === 'supported', 'Expected supported host compat dataset');
+      check(/^(AAA|AA) · \\d+\\.\\d:1$/.test(document.getElementById('preview-wcag-badge').textContent), 'Expected live WCAG contrast badge');
       check(link.href === ${JSON.stringify(`${STUDIO_BASE_URL}themes/kyoto-autumn/`)}, 'Expected Studio link for kyoto-autumn, got ' + link.href);
       check(link.getAttribute('rel') === 'noopener noreferrer', 'Expected rel=noopener noreferrer');
 
@@ -622,6 +638,7 @@ test('built Firefox MV3 popup pre-selects per-site themes without auto-injecting
       check(globalThis.__TEST_TELEMETRY__.mountCalls.length === 1, 'Expected 1 mount call after user click');
       check(globalThis.__TEST_STORE__.agentBubblesExtensionState.siteThemes['https://claude.ai'] === 'whale-fall', 'siteThemes should update on Apply');
       check(hint.hidden === false && hint.textContent === '上次在 Claude 使用', 'Hint should reappear for newly applied theme');
+      check(document.getElementById('host-compat-badge').textContent === 'Claude · 已生效', 'Expected ZH Claude · 已生效 host badge, got ' + document.getElementById('host-compat-badge').textContent);
 
       return { ok: true };
     })()`);
@@ -694,6 +711,66 @@ test('built Firefox MV3 popup pre-selects per-site themes without auto-injecting
       return { ok: true };
     })()`);
     assert.equal(hostRes.ok, true);
+    assert.deepEqual(errors, []);
+  }
+
+  // Part E: Generic & restricted tabs show crisp non-supported host compatibility badges with Apply disabled.
+  for (const [hostParam, expectedCompat, expectedEn, expectedZh] of [
+    ['generic', 'generic', 'Generic page', '普通网页'],
+    ['restricted', 'restricted', 'Restricted page', '受限页面'],
+  ]) {
+    const { evaluate, waitFor, errors } = await openTestPage(
+      t,
+      `http://127.0.0.1:${port}/popup/test-boot.html?host=${hostParam}&lang=en`,
+      { monitor: true }
+    );
+    await waitFor(`document.getElementById("host-compat-badge")?.dataset.compat === ${JSON.stringify(expectedCompat)}`);
+
+    const compatRes = await evaluate(`(async () => {
+      const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+      const tick = () => new Promise(r => setTimeout(r, 20));
+      const badge = document.getElementById('host-compat-badge');
+      check(badge.textContent === ${JSON.stringify(expectedEn)}, 'Expected EN badge ' + ${JSON.stringify(expectedEn)} + ', got ' + badge.textContent);
+      check(document.getElementById('apply-btn').disabled === true, 'Apply must be disabled on non-supported page');
+      check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'EN overflow on ' + ${JSON.stringify(hostParam)});
+
+      document.querySelector('.lang-btn[data-lang="zh"]').click();
+      await tick();
+      check(badge.textContent === ${JSON.stringify(expectedZh)}, 'Expected ZH badge ' + ${JSON.stringify(expectedZh)} + ', got ' + badge.textContent);
+      check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'ZH overflow on ' + ${JSON.stringify(hostParam)});
+      return { ok: true };
+    })()`);
+    assert.equal(compatRes.ok, true);
+    assert.deepEqual(errors, []);
+  }
+
+  // Part F: Cold-start migration from legacy single customRecipe + __custom__ selection remembers per-site on Apply.
+  {
+    const { evaluate, waitFor, errors } = await openTestPage(
+      t,
+      `http://127.0.0.1:${port}/popup/test-boot.html?host=chatgpt&lang=en&legacyCustom=1`,
+      { monitor: true }
+    );
+    await waitFor('document.querySelectorAll(".custom-recipe-card").length === 1');
+
+    const migratedRes = await evaluate(`(async () => {
+      const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+      const tick = () => new Promise(r => setTimeout(r, 25));
+      const card = document.querySelector('.custom-recipe-card');
+      check(card?.dataset.themeId === 'custom-legacy', 'Expected legacy customRecipe to migrate to custom-legacy, got ' + card?.dataset.themeId);
+      check(document.getElementById('selected-name').textContent === 'Migrated Legacy Glow', 'Expected migrated title in hero');
+      check(document.getElementById('custom-count').textContent === '1', 'Expected Custom badge to show 1');
+      check(document.getElementById('host-compat-badge').textContent === 'ChatGPT · Ready', 'Expected ChatGPT · Ready badge');
+      check(globalThis.__TEST_TELEMETRY__.mountCalls.length === 0, 'Migration must never auto-inject');
+
+      document.getElementById('apply-btn').click();
+      await tick();
+      check(globalThis.__TEST_STORE__.agentBubblesExtensionState.siteThemes['https://chatgpt.com'] === 'custom-legacy', 'Named custom recipe should be remembered per-site on Apply');
+      check(document.getElementById('site-theme-hint').hidden === false && document.getElementById('site-theme-hint').textContent === 'Last used on ChatGPT', 'Per-site hint should appear for applied custom recipe');
+      check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'Overflow after legacy custom migration');
+      return { ok: true };
+    })()`);
+    assert.equal(migratedRes.ok, true);
     assert.deepEqual(errors, []);
   }
 });

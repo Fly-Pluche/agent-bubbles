@@ -40,10 +40,28 @@ export const RUNTIME_JS_FILE = 'runtime/runtime.js';
 export const STORAGE_KEY = 'agentBubblesExtensionState';
 export const STUDIO_BASE_URL = 'https://fly-pluche.github.io/agent-bubbles/';
 export const MAX_SITE_THEMES = SUPPORTED_ORIGINS.length;
+export const MAX_CUSTOM_RECIPES = 12;
+export const MAX_CUSTOM_NAME_LENGTH = 48;
+export const CUSTOM_ID_PREFIX = 'custom-';
+export const LEGACY_CUSTOM_THEME_ID = '__custom__';
+const LEGACY_CUSTOM_STORAGE_KEY = 'customRecipe';
 const MAX_TRACKED_TABS = 20;
 const MAX_PINNED_THEMES = 40;
 const DANGEROUS_KEYS = Object.freeze(new Set(['__proto__', 'constructor', 'prototype']));
 const SAFE_THEME_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const CONTROL_CHARS_RE = /[\x00-\x1f\x7f]/g;
+const RESTRICTED_PROTOCOLS = Object.freeze(new Set([
+  'chrome:',
+  'chrome-extension:',
+  'edge:',
+  'about:',
+  'moz-extension:',
+  'file:',
+  'view-source:',
+  'devtools:',
+  'data:',
+  'javascript:',
+]));
 
 export function resolveExtensionApi(api) {
   if (api !== undefined) return api;
@@ -101,6 +119,189 @@ function normalizeValidThemeIds(validThemeIds) {
   return null;
 }
 
+function combineValidThemeIds(validThemeIds, customRecipes = []) {
+  const base = normalizeValidThemeIds(validThemeIds);
+  if (!base) return null;
+  if (!Array.isArray(customRecipes) || !customRecipes.length) return base;
+  const combined = new Set(base instanceof Map ? base.keys() : base);
+  for (const item of customRecipes) {
+    if (item && typeof item.id === 'string' && isCustomThemeId(item.id)) {
+      combined.add(item.id);
+    }
+  }
+  return combined;
+}
+
+export function isCustomThemeId(id) {
+  return typeof id === 'string'
+    && id.startsWith(CUSTOM_ID_PREFIX)
+    && id.length > CUSTOM_ID_PREFIX.length
+    && id.length <= 80
+    && !DANGEROUS_KEYS.has(id)
+    && SAFE_THEME_ID_RE.test(id);
+}
+
+export function sanitizeCustomRecipeName(name, fallback = 'Custom Recipe') {
+  const clean = String(name ?? '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(CONTROL_CHARS_RE, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_CUSTOM_NAME_LENGTH)
+    .trim();
+  return clean || fallback;
+}
+
+export function createCustomRecipeId(name = '', existingIds = []) {
+  const taken = existingIds instanceof Set
+    ? existingIds
+    : new Set(Array.isArray(existingIds) ? existingIds : []);
+  const slug = String(name ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32)
+    .replace(/-+$/g, '') || 'recipe';
+  const baseId = `${CUSTOM_ID_PREFIX}${slug}`;
+  if (!taken.has(baseId) && isCustomThemeId(baseId)) return baseId;
+  for (let n = 2; n < 10_000; n++) {
+    const candidate = `${baseId}-${n}`;
+    if (!taken.has(candidate) && isCustomThemeId(candidate)) return candidate;
+  }
+  return `${CUSTOM_ID_PREFIX}${Date.now().toString(36)}`;
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function sanitizeTimestamp(value, fallback) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.floor(value)
+    : fallback;
+}
+
+function normalizeCustomEntry(raw, seenIds, { validateRecipe = null, fallbackId = null, now = Date.now() } = {}) {
+  if (!isPlainObject(raw)) return null;
+  const rawRecipe = Object.hasOwn(raw, 'recipe') ? raw.recipe : null;
+  if (!isPlainObject(rawRecipe)) return null;
+  let recipe = rawRecipe;
+  if (typeof validateRecipe === 'function') {
+    try {
+      recipe = validateRecipe(rawRecipe);
+    } catch {
+      return null;
+    }
+    if (!isPlainObject(recipe)) return null;
+  }
+  const name = sanitizeCustomRecipeName(Object.hasOwn(raw, 'name') ? raw.name : '', 'Custom Recipe');
+  let id = Object.hasOwn(raw, 'id') && isCustomThemeId(raw.id) ? raw.id : null;
+  if (!id && fallbackId && isCustomThemeId(fallbackId) && !seenIds.has(fallbackId)) {
+    id = fallbackId;
+  }
+  if (!id || seenIds.has(id)) {
+    id = createCustomRecipeId(name, seenIds);
+  }
+  seenIds.add(id);
+  const createdAt = sanitizeTimestamp(Object.hasOwn(raw, 'createdAt') ? raw.createdAt : null, now);
+  const updatedAt = sanitizeTimestamp(Object.hasOwn(raw, 'updatedAt') ? raw.updatedAt : null, createdAt);
+  return { id, name, recipe, createdAt, updatedAt };
+}
+
+export function sanitizeCustomRecipes(rawList, { validateRecipe = null, now = Date.now() } = {}) {
+  if (!Array.isArray(rawList)) return [];
+  const seenIds = new Set();
+  const out = [];
+  for (const raw of rawList) {
+    if (out.length >= MAX_CUSTOM_RECIPES) break;
+    const entry = normalizeCustomEntry(raw, seenIds, { validateRecipe, now });
+    if (entry) out.push(entry);
+  }
+  return out;
+}
+
+export function addCustomRecipe(
+  list,
+  { name, recipe, id = null, now = Date.now() } = {},
+  { max = MAX_CUSTOM_RECIPES, validateRecipe = null } = {}
+) {
+  const clean = sanitizeCustomRecipes(list, { validateRecipe, now });
+  if (!isPlainObject(recipe)) {
+    return { ok: false, reason: 'invalid-recipe', max, list: clean, entry: null };
+  }
+  let validRecipe = recipe;
+  if (typeof validateRecipe === 'function') {
+    try {
+      validRecipe = validateRecipe(recipe);
+    } catch {
+      return { ok: false, reason: 'invalid-recipe', max, list: clean, entry: null };
+    }
+  }
+  const cleanName = sanitizeCustomRecipeName(name, 'Custom Recipe');
+  const ts = sanitizeTimestamp(now, Date.now());
+  if (id && isCustomThemeId(id)) {
+    const existingIndex = clean.findIndex(item => item.id === id);
+    if (existingIndex >= 0) {
+      const existing = clean[existingIndex];
+      const updated = {
+        ...existing,
+        name: cleanName,
+        recipe: validRecipe,
+        updatedAt: ts,
+      };
+      const rest = clean.filter(item => item.id !== id);
+      return { ok: true, updated: true, max, entry: updated, list: [updated, ...rest].slice(0, max) };
+    }
+  }
+  if (clean.length >= max) {
+    return { ok: false, reason: 'limit-reached', max, list: clean, entry: null };
+  }
+  const existingIds = new Set(clean.map(item => item.id));
+  const nextId = id && isCustomThemeId(id) && !existingIds.has(id)
+    ? id
+    : createCustomRecipeId(cleanName, existingIds);
+  const entry = {
+    id: nextId,
+    name: cleanName,
+    recipe: validRecipe,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+  return { ok: true, updated: false, max, entry, list: [entry, ...clean].slice(0, max) };
+}
+
+export function renameCustomRecipe(list, id, nextName, { now = Date.now() } = {}) {
+  const clean = sanitizeCustomRecipes(list, { now });
+  if (!isCustomThemeId(id)) {
+    return { ok: false, reason: 'not-found', list: clean, entry: null };
+  }
+  const cleanName = sanitizeCustomRecipeName(nextName, '');
+  if (!cleanName) {
+    return { ok: false, reason: 'empty-name', list: clean, entry: null };
+  }
+  const index = clean.findIndex(item => item.id === id);
+  if (index < 0) {
+    return { ok: false, reason: 'not-found', list: clean, entry: null };
+  }
+  const ts = sanitizeTimestamp(now, Date.now());
+  const updated = { ...clean[index], name: cleanName, updatedAt: ts };
+  const nextList = clean.map((item, i) => (i === index ? updated : item));
+  return { ok: true, entry: updated, list: nextList };
+}
+
+export function deleteCustomRecipe(list, id) {
+  const clean = sanitizeCustomRecipes(list);
+  const removed = clean.find(item => item.id === id) ?? null;
+  if (!removed) {
+    return { ok: false, removed: null, list: clean };
+  }
+  return {
+    ok: true,
+    removed,
+    list: clean.filter(item => item.id !== id),
+  };
+}
+
 export function sanitizeSiteThemes(siteThemes, validThemeIds = null) {
   if (!siteThemes || typeof siteThemes !== 'object' || Array.isArray(siteThemes)) return {};
   const allowedIds = normalizeValidThemeIds(validThemeIds);
@@ -138,7 +339,7 @@ export function buildStudioThemeUrl(theme) {
     }
   } else if (typeof theme === 'string') {
     const trimmed = theme.trim();
-    if (trimmed && trimmed.length <= 80 && !DANGEROUS_KEYS.has(trimmed) && SAFE_THEME_ID_RE.test(trimmed)) {
+    if (trimmed && trimmed.length <= 80 && !DANGEROUS_KEYS.has(trimmed) && !isCustomThemeId(trimmed) && SAFE_THEME_ID_RE.test(trimmed)) {
       return `${STUDIO_BASE_URL}themes/${trimmed}/`;
     }
   }
@@ -289,6 +490,29 @@ export function classifyTabUrl(rawUrl) {
   };
 }
 
+export function classifyTabCompatibility(rawUrl) {
+  const base = classifyTabUrl(rawUrl);
+  if (base.supported) {
+    return { ...base, kind: 'supported', hostname: new URL(base.origin).hostname };
+  }
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    return { ...base, kind: 'restricted', hostname: null };
+  }
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return { ...base, kind: 'restricted', hostname: null };
+  }
+  if (RESTRICTED_PROTOCOLS.has(parsed.protocol)) {
+    return { ...base, kind: 'restricted', hostname: null };
+  }
+  if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+    return { ...base, kind: 'generic', hostname: parsed.hostname || null };
+  }
+  return { ...base, kind: 'restricted', hostname: null };
+}
+
 function formatError(error) {
   const raw = error && typeof error === 'object' && 'message' in error
     ? String(error.message)
@@ -348,12 +572,36 @@ export async function getActiveTab(chromeApi = resolveExtensionApi()) {
   }
 }
 
+function migrateLegacyCustomEntry(rawLegacy, { validateRecipe = null } = {}) {
+  if (!isPlainObject(rawLegacy)) return [];
+  const wrapped = isPlainObject(rawLegacy.recipe)
+    ? rawLegacy
+    : (typeof rawLegacy.basePreset === 'string' || typeof rawLegacy.preset === 'string' || isPlainObject(rawLegacy.surface))
+      ? { name: typeof rawLegacy.name === 'string' ? rawLegacy.name : 'Custom Recipe', recipe: rawLegacy }
+      : null;
+  if (!wrapped) return [];
+  const seenIds = new Set();
+  const entry = normalizeCustomEntry(wrapped, seenIds, {
+    validateRecipe,
+    fallbackId: `${CUSTOM_ID_PREFIX}legacy`,
+  });
+  return entry ? [entry] : [];
+}
+
+function deriveLegacyCustomMirror(customRecipes, selectedThemeId) {
+  if (!Array.isArray(customRecipes) || !customRecipes.length) return null;
+  const active = customRecipes.find(item => item.id === selectedThemeId) ?? customRecipes[0];
+  return { id: active.id, name: active.name, recipe: active.recipe };
+}
+
 export async function loadState(chromeApi = resolveExtensionApi(), options = {}) {
   const validThemeIds = options?.validThemeIds ?? null;
+  const validateRecipe = typeof options?.validateRecipe === 'function' ? options.validateRecipe : null;
   const defaults = {
     lang: null,
     selectedThemeId: null,
     customRecipe: null,
+    customRecipes: [],
     appliedTabs: {},
     pinnedThemes: [],
     modeOverride: 'auto',
@@ -364,20 +612,46 @@ export async function loadState(chromeApi = resolveExtensionApi(), options = {})
   try {
     const bag = await chromeApi.storage.local.get(STORAGE_KEY);
     const saved = bag?.[STORAGE_KEY];
-    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return defaults;
+    const hasSavedObject = isPlainObject(saved);
+
+    let customRecipes = [];
+    if (hasSavedObject && Array.isArray(saved.customRecipes)) {
+      customRecipes = sanitizeCustomRecipes(saved.customRecipes, { validateRecipe });
+    } else if (hasSavedObject && isPlainObject(saved.customRecipe)) {
+      customRecipes = migrateLegacyCustomEntry(saved.customRecipe, { validateRecipe });
+    } else {
+      try {
+        const legacyBag = await chromeApi.storage.local.get(LEGACY_CUSTOM_STORAGE_KEY);
+        if (isPlainObject(legacyBag?.[LEGACY_CUSTOM_STORAGE_KEY])) {
+          customRecipes = migrateLegacyCustomEntry(legacyBag[LEGACY_CUSTOM_STORAGE_KEY], { validateRecipe });
+        }
+      } catch {
+        // Fallback legacy lookup is best-effort.
+      }
+    }
+
+    if (!hasSavedObject && !customRecipes.length) return defaults;
+
+    const rawSelectedId = hasSavedObject && typeof saved.selectedThemeId === 'string'
+      ? saved.selectedThemeId
+      : null;
+    const selectedThemeId = rawSelectedId === LEGACY_CUSTOM_THEME_ID
+      ? (customRecipes[0]?.id ?? null)
+      : rawSelectedId;
+
+    const effectiveValidThemeIds = combineValidThemeIds(validThemeIds, customRecipes);
     return {
-      lang: saved.lang === 'zh' || saved.lang === 'en' ? saved.lang : null,
-      selectedThemeId: typeof saved.selectedThemeId === 'string' ? saved.selectedThemeId : null,
-      customRecipe: saved.customRecipe && typeof saved.customRecipe === 'object' && !Array.isArray(saved.customRecipe)
-        ? saved.customRecipe
-        : null,
-      appliedTabs: saved.appliedTabs && typeof saved.appliedTabs === 'object' && !Array.isArray(saved.appliedTabs)
+      lang: hasSavedObject && (saved.lang === 'zh' || saved.lang === 'en') ? saved.lang : null,
+      selectedThemeId,
+      customRecipes,
+      customRecipe: deriveLegacyCustomMirror(customRecipes, selectedThemeId),
+      appliedTabs: hasSavedObject && isPlainObject(saved.appliedTabs)
         ? { ...saved.appliedTabs }
         : {},
-      pinnedThemes: sanitizePinnedThemes(saved.pinnedThemes),
-      modeOverride: sanitizeModeOverride(saved.modeOverride),
-      siteThemes: sanitizeSiteThemes(saved.siteThemes, validThemeIds),
-      quickOverrides: sanitizeQuickOverrides(saved.quickOverrides),
+      pinnedThemes: hasSavedObject ? sanitizePinnedThemes(saved.pinnedThemes) : [],
+      modeOverride: hasSavedObject ? sanitizeModeOverride(saved.modeOverride) : 'auto',
+      siteThemes: hasSavedObject ? sanitizeSiteThemes(saved.siteThemes, effectiveValidThemeIds) : {},
+      quickOverrides: hasSavedObject ? sanitizeQuickOverrides(saved.quickOverrides) : { ...DEFAULT_QUICK_OVERRIDES },
     };
   } catch {
     return defaults;
@@ -394,14 +668,38 @@ function pruneAppliedTabs(appliedTabs) {
 
 export async function saveState(chromeApi = resolveExtensionApi(), patch = {}, options = {}) {
   const validThemeIds = options?.validThemeIds ?? null;
-  const current = await loadState(chromeApi, { validThemeIds });
+  const validateRecipe = typeof options?.validateRecipe === 'function' ? options.validateRecipe : null;
+  const current = await loadState(chromeApi, { validThemeIds, validateRecipe });
+
+  let nextCustomRecipes;
+  if (Object.hasOwn(patch, 'customRecipes')) {
+    nextCustomRecipes = sanitizeCustomRecipes(patch.customRecipes, { validateRecipe });
+  } else if (Object.hasOwn(patch, 'customRecipe')) {
+    nextCustomRecipes = patch.customRecipe === null
+      ? []
+      : migrateLegacyCustomEntry(patch.customRecipe, { validateRecipe });
+  } else {
+    nextCustomRecipes = current.customRecipes;
+  }
+
+  let nextSelectedThemeId = Object.hasOwn(patch, 'selectedThemeId')
+    ? patch.selectedThemeId
+    : current.selectedThemeId;
+  if (nextSelectedThemeId === LEGACY_CUSTOM_THEME_ID) {
+    nextSelectedThemeId = nextCustomRecipes[0]?.id ?? null;
+  }
+
+  const effectiveValidThemeIds = combineValidThemeIds(validThemeIds, nextCustomRecipes);
   const next = {
     ...current,
     ...patch,
+    selectedThemeId: nextSelectedThemeId,
+    customRecipes: nextCustomRecipes,
+    customRecipe: deriveLegacyCustomMirror(nextCustomRecipes, nextSelectedThemeId),
     appliedTabs: pruneAppliedTabs(patch.appliedTabs ?? current.appliedTabs),
     pinnedThemes: sanitizePinnedThemes(patch.pinnedThemes ?? current.pinnedThemes),
     modeOverride: sanitizeModeOverride(patch.modeOverride ?? current.modeOverride),
-    siteThemes: sanitizeSiteThemes(patch.siteThemes ?? current.siteThemes, validThemeIds),
+    siteThemes: sanitizeSiteThemes(patch.siteThemes ?? current.siteThemes, effectiveValidThemeIds),
     quickOverrides: sanitizeQuickOverrides(patch.quickOverrides ?? current.quickOverrides),
   };
   if (chromeApi?.storage?.local?.set) {
@@ -549,6 +847,7 @@ export async function applyThemeToTab(chromeApi = resolveExtensionApi(), tab, re
 
     const validThemeIds = meta?.validThemeIds ?? null;
     const current = await loadState(chromeApi, { validThemeIds });
+    const effectiveValidThemeIds = combineValidThemeIds(validThemeIds, current.customRecipes);
     const nextTabs = {
       ...current.appliedTabs,
       [String(tab.id)]: {
@@ -559,7 +858,7 @@ export async function applyThemeToTab(chromeApi = resolveExtensionApi(), tab, re
     };
     const nextSiteThemes = { ...current.siteThemes };
     if (typeof meta.themeId === 'string') {
-      const candidate = sanitizeSiteThemes({ [tabInfo.origin]: meta.themeId }, validThemeIds);
+      const candidate = sanitizeSiteThemes({ [tabInfo.origin]: meta.themeId }, effectiveValidThemeIds);
       if (Object.hasOwn(candidate, tabInfo.origin)) {
         nextSiteThemes[tabInfo.origin] = candidate[tabInfo.origin];
       }

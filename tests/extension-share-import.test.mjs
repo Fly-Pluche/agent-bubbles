@@ -360,12 +360,16 @@ test('built extension popup updates live mini-chat preview across themes & modes
     const previewUser = document.getElementById('preview-user');
     const previewAssistant = document.getElementById('preview-assistant');
     const previewComposer = document.getElementById('preview-composer');
-    check(Boolean(miniPreview && previewUser && previewAssistant && previewComposer), 'Missing mini-chat preview elements');
+    const wcagBadge = document.getElementById('preview-wcag-badge');
+    check(Boolean(miniPreview && previewUser && previewAssistant && previewComposer && wcagBadge), 'Missing mini-chat preview or WCAG badge elements');
 
     const snapshotPreview = () => ({
       mode: miniPreview.dataset.previewMode,
       shape: miniPreview.dataset.surfaceShape,
       border: miniPreview.dataset.surfaceBorder,
+      wcagText: wcagBadge.textContent,
+      wcagGrade: wcagBadge.dataset.grade,
+      wcagRatio: Number(wcagBadge.dataset.ratio),
       userBg: getComputedStyle(previewUser).backgroundColor,
       userRadius: getComputedStyle(previewUser).borderRadius,
       assistantBg: getComputedStyle(previewAssistant).backgroundColor,
@@ -400,18 +404,21 @@ test('built extension popup updates live mini-chat preview across themes & modes
     const pixel = snapshotPreview();
     check(pixel.shape === 'pixel' && pixel.userRadius === '0px', 'Pixel theme should render 0px bubble radius, got ' + pixel.userRadius);
 
-    // 2. Quick Mode override live-updates mini-chat preview (Dark <-> Light).
+    // 2. Quick Mode override live-updates mini-chat preview AND WCAG 2.1 contrast badge (Dark <-> Light).
     document.querySelector('.theme-item[data-theme-id="tokyo-rain"]').click();
     await tick();
     document.querySelector('.mode-btn[data-mode="dark"]').click();
     await tick();
     const darkSnap = snapshotPreview();
     check(darkSnap.mode === 'dark', 'Quick Mode dark should set preview mode=dark');
+    check(/^(AAA|AA) · \\d+\\.\\d:1$/.test(darkSnap.wcagText), 'Dark mode WCAG badge should pass AA+, got ' + darkSnap.wcagText);
 
     document.querySelector('.mode-btn[data-mode="light"]').click();
     await tick();
     const lightSnap = snapshotPreview();
     check(lightSnap.mode === 'light', 'Quick Mode light should set preview mode=light');
+    check(/^(AAA|AA) · \\d+\\.\\d:1$/.test(lightSnap.wcagText), 'Light mode WCAG badge should pass AA+, got ' + lightSnap.wcagText);
+    check(lightSnap.wcagRatio !== darkSnap.wcagRatio || lightSnap.wcagText !== darkSnap.wcagText, 'WCAG badge ratio should update between Dark and Light');
     check(lightSnap.assistantBg !== darkSnap.assistantBg, 'Assistant bubble bg must update between Dark and Light');
     check(lightSnap.composerBg !== darkSnap.composerBg, 'Composer pill bg must update between Dark and Light');
     check(luma(lightSnap.assistantBg) > luma(darkSnap.assistantBg) + 80, 'Light mode assistant bubble must be significantly brighter than dark mode');
@@ -429,11 +436,16 @@ test('built extension popup updates live mini-chat preview across themes & modes
     check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'Popup overflow with Fine-tune panel open');
 
     const beforeFineTuneBg = getComputedStyle(previewUser).backgroundColor;
+    ftMascot.click();
+    await tick();
+    const beforeOpacityWcagRatio = Number(wcagBadge.dataset.ratio);
     ftOpacity.value = '40';
     ftOpacity.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    const afterOpacityWcagRatio = Number(wcagBadge.dataset.ratio);
+    check(afterOpacityWcagRatio !== beforeOpacityWcagRatio, 'Adjusting Fine-Tune opacity must live-update WCAG contrast badge ratio');
     ftBlur.value = '20';
     ftBlur.dispatchEvent(new Event('input', { bubbles: true }));
-    ftMascot.click();
     await tick();
 
     const afterFineTuneBg = getComputedStyle(previewUser).backgroundColor;
@@ -520,7 +532,7 @@ test('built extension popup updates live mini-chat preview across themes & modes
     check(feedback.hidden === false && feedback.dataset.tone === 'error', 'Unsafe URL must show error feedback');
     check(pastePanel.hidden === false, 'Paste panel should stay open on error');
 
-    // 7. Paste real encodeShareRecipe() #r=v1.… link -> loads custom recipe cleanly and updates mini preview.
+    // 7. Paste real encodeShareRecipe() #r=v1.… link -> adds to Multi-Theme Saved Custom Library cleanly.
     document.querySelector('.mode-btn[data-mode="auto"]').click();
     await tick();
     pasteInput.value = ${JSON.stringify(shareUrl)};
@@ -528,16 +540,22 @@ test('built extension popup updates live mini-chat preview across themes & modes
     await tick(50);
     check(pastePanel.hidden === true, 'Paste panel should collapse after successful import');
     check(feedback.hidden === false && feedback.dataset.tone === 'ok', 'Valid #r= share import should show ok feedback');
-    check(document.getElementById('custom-slot').hidden === false, 'Custom slot should appear for imported share recipe');
-    check(document.getElementById('custom-card').getAttribute('aria-pressed') === 'true', 'Imported custom recipe should be selected');
+    const customCardsAfterFirst = [...document.querySelectorAll('.custom-recipe-card')];
+    check(customCardsAfterFirst.length === 1, 'Expected 1 saved custom recipe card, got ' + customCardsAfterFirst.length);
+    const roseId = customCardsAfterFirst[0].dataset.themeId;
+    check(roseId.startsWith('custom-'), 'Custom recipe ID should start with custom-, got ' + roseId);
+    check(customCardsAfterFirst[0].querySelector('.theme-item').getAttribute('aria-checked') === 'true', 'Imported custom recipe should be selected');
+    check(document.getElementById('custom-count').textContent === '1', 'Custom filter badge should show 1');
     check(document.getElementById('selected-name').textContent === 'rose-remix', 'Slug hint should name imported recipe rose-remix, got ' + document.getElementById('selected-name').textContent);
     const sharedSnap = snapshotPreview();
     check(sharedSnap.mode === 'light', 'Imported light recipe should preview in light mode');
     check(sharedSnap.shape === 'pill', 'Imported pill recipe should set surfaceShape=pill');
-    check(store.agentBubblesExtensionState?.selectedThemeId === '__custom__', 'Imported share selection should persist in storage');
-    check(store.agentBubblesExtensionState?.customRecipe?.recipe?.surface?.accent === '#ff3366', 'Persisted custom recipe accent should match');
+    check(/^(AAA|AA|WARN|FAIL) · \\d+\\.\\d:1$/.test(sharedSnap.wcagText), 'Imported custom recipe should update live WCAG badge');
+    check(store.agentBubblesExtensionState?.selectedThemeId === roseId, 'Imported share selection should persist in storage');
+    check(store.agentBubblesExtensionState?.customRecipes?.length === 1, 'Persisted customRecipes array should have 1 entry');
+    check(store.agentBubblesExtensionState?.customRecipe?.recipe?.surface?.accent === '#ff3366', 'Backwards-compat customRecipe mirror accent should match');
 
-    // 8. Paste raw JSON recipe and submit with Enter key.
+    // 8. Paste raw JSON recipe and submit with Enter key -> saves as 2nd custom recipe without overwriting 1st.
     document.getElementById('paste-toggle-btn').click();
     await tick();
     check(pastePanel.hidden === false, 'Paste toggle should reopen paste panel');
@@ -547,6 +565,106 @@ test('built extension popup updates live mini-chat preview across themes & modes
     check(pastePanel.hidden === true, 'Enter should submit and collapse paste panel');
     check(document.getElementById('selected-name').textContent === 'Pasted Midnight', 'Raw JSON meta.name should be used as title');
     check(miniPreview.dataset.surfaceShape === 'sharp', 'Raw JSON sharp shape should update mini preview');
+    const customCardsAfterSecond = [...document.querySelectorAll('.custom-recipe-card')];
+    check(customCardsAfterSecond.length === 2, 'Expected 2 saved custom recipes, got ' + customCardsAfterSecond.length);
+    check(document.getElementById('custom-count').textContent === '2', 'Custom filter badge should show 2');
+    const midnightId = customCardsAfterSecond[0].dataset.themeId;
+
+    // 9. Switch between saved custom recipes + filter via Custom pill + search bar.
+    document.querySelector('.custom-recipe-item[data-theme-id="' + roseId + '"]').click();
+    await tick();
+    check(document.getElementById('selected-name').textContent === 'rose-remix', 'Clicking first saved custom recipe should switch selection back');
+    check(miniPreview.dataset.surfaceShape === 'pill', 'Switching custom recipe should update live mini preview');
+
+    document.querySelector('.filter-pill[data-filter="custom"]').click();
+    await tick();
+    check(document.querySelectorAll('.theme-item').length === 2, 'Custom filter pill should show only the 2 saved custom recipes');
+
+    const searchInput = document.getElementById('theme-search');
+    searchInput.value = 'midnight';
+    searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    check(document.querySelectorAll('.custom-recipe-card').length === 1 && document.querySelector('.custom-recipe-card').dataset.themeId === midnightId, 'Search should filter custom recipes by name');
+    searchInput.value = '';
+    searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+
+    // 10. Inline Rename (bounded length, XSS-safe textContent, keyboard non-interference in rename input).
+    document.querySelector('.custom-rename-btn[data-rename-id="' + midnightId + '"]').click();
+    await tick();
+    const renameInput = document.querySelector('.custom-rename-input[data-rename-id="' + midnightId + '"]');
+    check(Boolean(renameInput) && document.activeElement === renameInput, 'Rename button should open and focus inline rename input');
+    check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'EN popup overflow during inline rename');
+    // Typing '/' or 'ArrowDown' inside rename input must NOT hijack focus to search or theme items.
+    renameInput.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }));
+    check(document.activeElement === renameInput, 'Pressing / inside rename input must not move focus to search');
+    renameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    check(document.activeElement === renameInput, 'Pressing ArrowDown inside rename input must not move focus out');
+    const xssLongName = '<b>Neon</b> Cyber ' + 'X'.repeat(60);
+    renameInput.value = xssLongName;
+    renameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await tick();
+    const renamedCard = document.querySelector('.custom-recipe-card[data-theme-id="' + midnightId + '"]');
+    const renamedLabel = renamedCard.querySelector('.theme-label');
+    check(renamedLabel.textContent.length === 48, 'Renamed title should be capped at 48 chars, got ' + renamedLabel.textContent.length);
+    check(renamedLabel.textContent.startsWith('<b>Neon</b> Cyber '), 'Renamed title should render literally via textContent');
+    check(renamedLabel.querySelector('b') === null, 'Rename must never parse HTML tags');
+    check(store.agentBubblesExtensionState.customRecipes.find(r => r.id === midnightId).name === renamedLabel.textContent, 'Renamed title should persist in storage');
+
+    // 11. 1-click Copy #r= button on custom recipe card.
+    const customCopied = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        async writeText(text) {
+          customCopied.push(text);
+        },
+      },
+    });
+    document.querySelector('.custom-copy-btn[data-copy-id="' + midnightId + '"]').click();
+    await tick(50);
+    check(customCopied.length === 1 && customCopied[0].startsWith(${JSON.stringify(`${STUDIO_BASE_URL}#r=v1.`)}), 'Per-card Copy #r= button should copy valid share link');
+    check(document.querySelector('.custom-copy-btn[data-copy-id="' + midnightId + '"]').dataset.copied === 'true', 'Per-card copy button should flash copied state');
+
+    // 12. 12-item cap enforcement in UI (import up to 12, 13th rejected with error notice).
+    for (let idx = 3; idx <= 12; idx++) {
+      document.getElementById('paste-toggle-btn').click();
+      await tick();
+      pasteInput.value = JSON.stringify({ meta: { name: 'Library Slot ' + idx }, basePreset: 'imessage' });
+      document.getElementById('paste-apply-btn').click();
+      await tick(30);
+    }
+    check(document.querySelectorAll('.custom-recipe-card').length === 12, 'Library should hold up to 12 saved custom recipes');
+    check(document.getElementById('custom-count').textContent === '12', 'Custom badge should show 12');
+    check(document.getElementById('custom-library-head').textContent.includes('12/12'), 'Custom section header should show 12/12');
+
+    // Attempt 13th recipe -> error notice, count remains 12.
+    document.getElementById('paste-toggle-btn').click();
+    await tick();
+    pasteInput.value = JSON.stringify({ meta: { name: 'Overflow Thirteen' }, basePreset: 'imessage' });
+    document.getElementById('paste-apply-btn').click();
+    await tick(40);
+    check(feedback.hidden === false && feedback.dataset.tone === 'error', '13th custom recipe should trigger limit-reached error notice');
+    check(document.querySelectorAll('.custom-recipe-card').length === 12, '13th import must not exceed 12 saved recipes');
+    // Global Escape closes open paste drawer cleanly.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await tick();
+    check(pastePanel.hidden === true, 'Escape should close open paste drawer');
+
+    // Overflow check with 12 custom recipes in both EN and ZH.
+    check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'EN popup overflow with 12 custom recipes');
+    document.querySelector('.lang-btn[data-lang="zh"]').click();
+    await tick();
+    check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'ZH popup overflow with 12 custom recipes');
+    document.querySelector('.lang-btn[data-lang="en"]').click();
+    await tick();
+
+    // 13. Delete active custom recipe -> clean fallback to remaining custom recipe.
+    const activeBeforeDelete = store.agentBubblesExtensionState.selectedThemeId;
+    document.querySelector('.custom-delete-btn[data-delete-id="' + activeBeforeDelete + '"]').click();
+    await tick();
+    check(document.querySelectorAll('.custom-recipe-card').length === 11, 'Delete should reduce custom count from 12 to 11');
+    check(store.agentBubblesExtensionState.selectedThemeId !== activeBeforeDelete, 'Deleting active custom recipe should fall back cleanly');
 
     // Final overflow check.
     check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'Final popup horizontal overflow check failed');
@@ -554,6 +672,7 @@ test('built extension popup updates live mini-chat preview across themes & modes
     return {
       ok: true,
       copiedUrl: copiedTexts[0],
+      customCopiedUrl: customCopied[0],
       fallbackCopiedText,
       tokyoUserBg: tokyo.userBg,
       mochaUserBg: mocha.userBg,
@@ -574,4 +693,10 @@ test('built extension popup updates live mini-chat preview across themes & modes
   assert.equal(decodedCopied.recipe.surface.opacity, 0.4);
   assert.equal(decodedCopied.recipe.surface.blur, 20);
   assert.equal(decodedCopied.recipe.mascot.enabled, false);
+
+  // Verify per-card copied custom recipe URL decodes cleanly back to the sharp cyan recipe.
+  const decodedCustom = await parseRecipeOrShareInput(result.customCopiedUrl);
+  assert.equal(decodedCustom.source, 'share');
+  assert.equal(decodedCustom.recipe.surface.shape, 'sharp');
+  assert.equal(decodedCustom.recipe.surface.accent, '#00e5ff');
 });

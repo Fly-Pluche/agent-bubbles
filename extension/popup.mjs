@@ -1,18 +1,26 @@
+import { auditRecipeContrast } from '../src/core/contrast.mjs';
 import { THEMES } from './catalog.mjs';
 import {
   DEFAULT_QUICK_OVERRIDES,
+  MAX_CUSTOM_NAME_LENGTH,
+  MAX_CUSTOM_RECIPES,
   STUDIO_BASE_URL,
+  addCustomRecipe,
   applyPopupOverrides,
   applyThemeToTab,
   buildStudioThemeUrl,
+  classifyTabCompatibility,
   copyTextWithFallback,
   countActiveQuickOverrides,
+  deleteCustomRecipe,
   getActiveTab,
   getSiteTheme,
   hasActiveQuickOverrides,
+  isCustomThemeId,
   loadState,
   probeTabState,
   removeThemeFromTab,
+  renameCustomRecipe,
   resolveExtensionApi,
   sanitizeQuickOverrides,
   saveState,
@@ -28,9 +36,9 @@ import {
   sanitizeImportLabel,
 } from './recipe-import.mjs';
 
-const CUSTOM_THEME_ID = '__custom__';
-const FILTER_IDS = Object.freeze(['all', 'pinned', 'dark', 'light', 'atmospheric', 'minimal']);
+const FILTER_IDS = Object.freeze(['all', 'pinned', 'custom', 'dark', 'light', 'atmospheric', 'minimal']);
 const MODE_IDS = Object.freeze(['auto', 'dark', 'light']);
+const SVG_NS = 'http://www.w3.org/2000/svg';
 const CATALOG_BY_ID = new Map(THEMES.map(theme => [theme.id, theme]));
 const AVATAR_BY_PERSONA = new Map();
 for (const theme of THEMES) {
@@ -70,6 +78,7 @@ const dom = {
   langButtons: [...document.querySelectorAll('.lang-btn')],
   statusBar: document.getElementById('status-bar'),
   statusText: document.getElementById('status-text'),
+  hostCompatBadge: document.getElementById('host-compat-badge'),
   heroCard: document.getElementById('hero-card'),
   heroScene: document.getElementById('hero-scene'),
   heroCompanion: document.getElementById('hero-companion'),
@@ -79,6 +88,8 @@ const dom = {
   siteThemeHint: document.getElementById('site-theme-hint'),
   selectedName: document.getElementById('selected-name'),
   miniPreview: document.getElementById('theme-mini-preview'),
+  previewModeLabel: document.getElementById('preview-mode-label'),
+  previewWcagBadge: document.getElementById('preview-wcag-badge'),
   previewUser: document.getElementById('preview-user'),
   previewAssistant: document.getElementById('preview-assistant'),
   previewComposer: document.getElementById('preview-composer'),
@@ -89,6 +100,7 @@ const dom = {
   modeLabel: document.getElementById('mode-label'),
   modeSwitch: document.getElementById('mode-switch'),
   modeButtons: [...document.querySelectorAll('.mode-btn')],
+  finetuneQuickReset: document.getElementById('finetune-quick-reset'),
   finetuneToggleBtn: document.getElementById('finetune-toggle-btn'),
   finetuneToggleLabel: document.getElementById('finetune-toggle-label'),
   finetuneBadge: document.getElementById('finetune-badge'),
@@ -102,12 +114,6 @@ const dom = {
   finetuneZen: document.getElementById('finetune-zen'),
   finetuneMascotOff: document.getElementById('finetune-mascot-off'),
   finetuneReset: document.getElementById('finetune-reset'),
-  customSlot: document.getElementById('custom-slot'),
-  customCard: document.getElementById('custom-card'),
-  customChip: document.getElementById('custom-chip'),
-  customName: document.getElementById('custom-name'),
-  customBadge: document.getElementById('custom-badge'),
-  customClear: document.getElementById('custom-clear'),
   themeListTitle: document.getElementById('theme-list-title'),
   themeCount: document.getElementById('theme-count'),
   searchInput: document.getElementById('theme-search'),
@@ -116,6 +122,7 @@ const dom = {
   filterBar: document.getElementById('filter-bar'),
   filterButtons: [...document.querySelectorAll('.filter-pill')],
   pinnedCount: document.getElementById('pinned-count'),
+  customCount: document.getElementById('custom-count'),
   themeGrid: document.getElementById('theme-grid'),
   pastePanel: document.getElementById('paste-panel'),
   pasteInput: document.getElementById('paste-input'),
@@ -134,7 +141,11 @@ const dom = {
 const ui = {
   lang: detectLang(globalThis.navigator?.language),
   selectedId: THEMES[0]?.id ?? '',
-  customEntry: null,
+  highlightedId: THEMES[0]?.id ?? '',
+  customRecipes: [],
+  renamingCustomId: null,
+  copiedCustomId: null,
+  copiedCustomTimer: null,
   pinnedThemes: [],
   siteThemes: {},
   modeOverride: 'auto',
@@ -155,6 +166,54 @@ const ui = {
 
 function clamp(value, low, high) {
   return Math.max(low, Math.min(high, value));
+}
+
+function prefersReducedMotion() {
+  return Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+}
+
+function validateStoredRecipe(raw) {
+  return parseImportedRecipe(JSON.stringify(raw));
+}
+
+function getValidThemeIds() {
+  const valid = new Set(CATALOG_BY_ID.keys());
+  for (const entry of ui.customRecipes) {
+    valid.add(entry.id);
+  }
+  return valid;
+}
+
+function findCustomRecipe(id) {
+  if (!isCustomThemeId(id)) return null;
+  return ui.customRecipes.find(entry => entry.id === id) ?? null;
+}
+
+function hasThemeId(id) {
+  return CATALOG_BY_ID.has(id) || Boolean(findCustomRecipe(id));
+}
+
+function optionDomId(themeId) {
+  return `theme-opt-${themeId}`;
+}
+
+function createSvgIcon(paths, size = 12) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of paths) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '1.5');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    svg.append(path);
+  }
+  return svg;
 }
 
 function rgbToHex(r, g, b) {
@@ -224,41 +283,11 @@ function isMinimalTheme(theme) {
     || (theme.recipe?.backdrop?.effect === 'none' && theme.recipe?.typingFx?.effect === 'none');
 }
 
-function matchesFilter(theme, filterId, pinnedSet) {
-  switch (filterId) {
-    case 'pinned':
-      return pinnedSet.has(theme.id);
-    case 'dark':
-      return theme.previewMode === 'dark';
-    case 'light':
-      return theme.previewMode === 'light';
-    case 'atmospheric':
-      return isAtmosphericTheme(theme);
-    case 'minimal':
-      return isMinimalTheme(theme);
-    default:
-      return true;
-  }
-}
-
-function matchesSearch(theme, terms) {
-  if (!terms.length) return true;
-  const haystack = SEARCH_INDEX.get(theme.id) || '';
-  return terms.every(term => haystack.includes(term));
-}
-
-function getVisibleThemes() {
-  const pinnedSet = new Set(ui.pinnedThemes);
-  const terms = ui.searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const matched = THEMES.filter(theme => matchesFilter(theme, ui.activeFilter, pinnedSet) && matchesSearch(theme, terms));
-  if (ui.activeFilter === 'pinned' || !pinnedSet.size) return matched;
-  const pinnedFirst = [];
-  const rest = [];
-  for (const theme of matched) {
-    if (pinnedSet.has(theme.id)) pinnedFirst.push(theme);
-    else rest.push(theme);
-  }
-  return [...pinnedFirst, ...rest];
+function resolveEffectiveMode(item, modeOverride) {
+  if (modeOverride === 'dark' || modeOverride === 'light') return modeOverride;
+  if (item.recipe?.mode === 'dark' || item.recipe?.mode === 'light') return item.recipe.mode;
+  if (item.previewMode === 'dark' || item.previewMode === 'light') return item.previewMode;
+  return relativeLuminance(item.swatches?.[0] ?? '#141932') > 0.45 ? 'light' : 'dark';
 }
 
 function resolveCustomVisuals(recipe) {
@@ -311,19 +340,105 @@ function resolveCustomVisuals(recipe) {
   return { scene, sceneStyle, avatar, previewPersona };
 }
 
+function toCustomThemeItem(entry) {
+  const swatches = deriveRecipeSwatches(entry.recipe, CATALOG_BY_ID);
+  const visuals = resolveCustomVisuals(entry.recipe);
+  const previewMode = resolveEffectiveMode({ swatches, recipe: entry.recipe }, 'auto');
+  const title = entry.name || getCopy(ui.lang).customThemeTitle;
+  return {
+    id: entry.id,
+    title,
+    titleZh: title,
+    swatches,
+    tags: [],
+    recipe: entry.recipe,
+    previewMode,
+    ...visuals,
+    isCustom: true,
+  };
+}
+
+function matchesFilter(theme, filterId, pinnedSet) {
+  switch (filterId) {
+    case 'pinned':
+      return !theme.isCustom && pinnedSet.has(theme.id);
+    case 'custom':
+      return Boolean(theme.isCustom);
+    case 'dark':
+      return theme.previewMode === 'dark';
+    case 'light':
+      return theme.previewMode === 'light';
+    case 'atmospheric':
+      return isAtmosphericTheme(theme);
+    case 'minimal':
+      return isMinimalTheme(theme);
+    default:
+      return true;
+  }
+}
+
+function matchesSearch(theme, terms) {
+  if (!terms.length) return true;
+  if (theme.isCustom) {
+    const modeTerms = theme.previewMode === 'light'
+      ? ['light', '浅色', 'bright', 'day']
+      : ['dark', '深色', 'night'];
+    const haystack = [
+      theme.id,
+      theme.title,
+      theme.recipe?.basePreset,
+      theme.recipe?.surface?.palette,
+      theme.recipe?.backdrop?.effect,
+      theme.recipe?.typingFx?.effect,
+      'custom',
+      'imported',
+      '自定义',
+      '已导入',
+      ...modeTerms,
+    ].filter(Boolean).join(' ').toLowerCase();
+    return terms.every(term => haystack.includes(term));
+  }
+  const haystack = SEARCH_INDEX.get(theme.id) || '';
+  return terms.every(term => haystack.includes(term));
+}
+
+function getVisibleCatalog() {
+  const pinnedSet = new Set(ui.pinnedThemes);
+  const terms = ui.searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+
+  const customItems = ui.customRecipes
+    .map(toCustomThemeItem)
+    .filter(item => matchesFilter(item, ui.activeFilter, pinnedSet) && matchesSearch(item, terms));
+
+  let catalogItems = [];
+  if (ui.activeFilter !== 'custom') {
+    const matched = THEMES.filter(
+      theme => matchesFilter(theme, ui.activeFilter, pinnedSet) && matchesSearch(theme, terms)
+    );
+    if (ui.activeFilter === 'pinned' || !pinnedSet.size) {
+      catalogItems = matched;
+    } else {
+      const pinnedFirst = [];
+      const rest = [];
+      for (const theme of matched) {
+        if (pinnedSet.has(theme.id)) pinnedFirst.push(theme);
+        else rest.push(theme);
+      }
+      catalogItems = [...pinnedFirst, ...rest];
+    }
+  }
+
+  return {
+    customItems,
+    catalogItems,
+    allItems: [...customItems, ...catalogItems],
+  };
+}
+
 function currentSelection() {
-  if (ui.selectedId === CUSTOM_THEME_ID && ui.customEntry?.recipe) {
-    const visuals = resolveCustomVisuals(ui.customEntry.recipe);
-    return {
-      id: CUSTOM_THEME_ID,
-      title: ui.customEntry.name || getCopy(ui.lang).customThemeTitle,
-      titleZh: ui.customEntry.name || getCopy(ui.lang).customThemeTitle,
-      swatches: deriveRecipeSwatches(ui.customEntry.recipe, CATALOG_BY_ID),
-      tags: [],
-      recipe: ui.customEntry.recipe,
-      ...visuals,
-      isCustom: true,
-    };
+  const custom = findCustomRecipe(ui.selectedId);
+  if (custom?.recipe) {
+    return toCustomThemeItem(custom);
   }
   const theme = CATALOG_BY_ID.get(ui.selectedId) ?? THEMES[0];
   return { ...theme, isCustom: false };
@@ -336,16 +451,9 @@ function themeDisplayName(theme) {
 function currentSiteThemeHint() {
   const tabInfo = ui.tabState.tabInfo;
   if (!tabInfo?.supported || !tabInfo.origin || !tabInfo.hostLabel) return null;
-  const rememberedId = getSiteTheme(ui.siteThemes, tabInfo.origin, CATALOG_BY_ID);
+  const rememberedId = getSiteTheme(ui.siteThemes, tabInfo.origin, getValidThemeIds());
   if (!rememberedId || rememberedId !== ui.selectedId) return null;
   return { origin: tabInfo.origin, hostLabel: tabInfo.hostLabel, themeId: rememberedId };
-}
-
-function resolveEffectiveMode(item, modeOverride) {
-  if (modeOverride === 'dark' || modeOverride === 'light') return modeOverride;
-  if (item.recipe?.mode === 'dark' || item.recipe?.mode === 'light') return item.recipe.mode;
-  if (item.previewMode === 'dark' || item.previewMode === 'light') return item.previewMode;
-  return relativeLuminance(item.swatches?.[0] ?? '#141932') > 0.45 ? 'light' : 'dark';
 }
 
 function resolveShapeRadii(shape, composerRadius) {
@@ -476,6 +584,7 @@ function resolvePreviewTokens(item, modeOverride, quickOverrides = null) {
   const flippedPolarity = isDark === naturalLight;
 
   return {
+    effectiveRecipe,
     effectiveMode,
     isDark,
     shape,
@@ -572,10 +681,64 @@ function statusMeta() {
   }
 }
 
+function hostCompatMeta() {
+  const copy = getCopy(ui.lang);
+  const status = ui.tabState.status;
+  if (status === 'checking') {
+    return {
+      compat: 'checking',
+      state: 'checking',
+      host: '',
+      text: copy.hostCompatChecking,
+      title: copy.statusChecking,
+    };
+  }
+  const compat = classifyTabCompatibility(ui.tab?.url ?? ui.tabState.tabInfo?.origin ?? '');
+  if (ui.tabState.tabInfo?.supported || compat.kind === 'supported') {
+    const host = ui.tabState.tabInfo?.hostLabel || compat.hostLabel || 'Chat';
+    switch (status) {
+      case 'active':
+        return { compat: 'supported', state: 'active', host, text: copy.hostCompatActive(host), title: copy.statusActive(host) };
+      case 'reloaded':
+        return { compat: 'supported', state: 'reloaded', host, text: copy.hostCompatReloaded(host), title: copy.statusReloaded(host) };
+      case 'loading':
+        return { compat: 'supported', state: 'loading', host, text: copy.hostCompatLoading(host), title: copy.statusLoading(host) };
+      case 'no-chat':
+        return { compat: 'supported', state: 'no-chat', host, text: copy.hostCompatNoChat(host), title: copy.statusNoChat(host) };
+      default:
+        return { compat: 'supported', state: 'ready', host, text: copy.hostCompatReady(host), title: copy.statusReady(host) };
+    }
+  }
+  if (compat.kind === 'generic') {
+    return {
+      compat: 'generic',
+      state: 'generic',
+      host: compat.hostname || '',
+      text: copy.hostCompatGeneric,
+      title: copy.hostCompatGenericTitle(compat.hostname),
+    };
+  }
+  return {
+    compat: 'restricted',
+    state: 'restricted',
+    host: '',
+    text: copy.hostCompatRestricted,
+    title: copy.hostCompatRestrictedTitle,
+  };
+}
+
 function renderStatus() {
   const { tone, text } = statusMeta();
   dom.statusBar.dataset.tone = tone;
   dom.statusText.textContent = text;
+
+  const badge = hostCompatMeta();
+  dom.hostCompatBadge.dataset.compat = badge.compat;
+  dom.hostCompatBadge.dataset.state = badge.state;
+  dom.hostCompatBadge.dataset.host = badge.host;
+  dom.hostCompatBadge.textContent = badge.text;
+  dom.hostCompatBadge.title = badge.title;
+  dom.hostCompatBadge.setAttribute('aria-label', badge.title);
 }
 
 function renderHero() {
@@ -634,6 +797,19 @@ function renderHero() {
   dom.miniPreview.style.setProperty('--preview-surface-opacity', String(preview.userOpacity));
   dom.miniPreview.style.setProperty('--preview-surface-blur', `${preview.blur}px`);
   dom.miniPreview.style.setProperty('--preview-border-opacity', String(preview.borderOpacity));
+
+  const audit = auditRecipeContrast(preview.effectiveRecipe, { mode: preview.effectiveMode });
+  const ratioText = `${audit.minRatio.toFixed(1)}:1`;
+  const modeLabel = preview.effectiveMode === 'dark' ? copy.previewModeDark : copy.previewModeLight;
+  dom.previewModeLabel.textContent = modeLabel;
+  dom.previewWcagBadge.dataset.grade = audit.grade;
+  dom.previewWcagBadge.dataset.ok = String(audit.ok);
+  dom.previewWcagBadge.dataset.ratio = audit.minRatio.toFixed(2);
+  dom.previewWcagBadge.dataset.mode = preview.effectiveMode;
+  dom.previewWcagBadge.textContent = `${audit.grade} · ${ratioText}`;
+  const wcagSummary = copy.wcagAria(audit.grade, ratioText, modeLabel);
+  dom.previewWcagBadge.title = wcagSummary;
+  dom.previewWcagBadge.setAttribute('aria-label', wcagSummary);
 
   if (showScene) {
     dom.heroScene.src = item.scene;
@@ -734,6 +910,11 @@ function renderFineTune() {
   const overrides = sanitizeQuickOverrides(ui.quickOverrides);
   const activeCount = countActiveQuickOverrides(overrides);
 
+  dom.finetuneQuickReset.textContent = copy.finetuneQuickReset;
+  dom.finetuneQuickReset.setAttribute('aria-label', copy.finetuneQuickResetAria);
+  dom.finetuneQuickReset.title = copy.finetuneQuickResetAria;
+  dom.finetuneQuickReset.hidden = activeCount === 0;
+
   dom.finetuneToggleLabel.textContent = copy.finetuneToggle;
   dom.finetuneToggleBtn.setAttribute('aria-expanded', String(ui.finetuneOpen));
   dom.finetuneToggleBtn.setAttribute('aria-label', copy.finetuneToggleAria);
@@ -798,6 +979,7 @@ function renderFilters() {
   const copy = getCopy(ui.lang);
   dom.filterBar.setAttribute('aria-label', copy.filterBarAria);
   const pinnedTotal = ui.pinnedThemes.filter(id => CATALOG_BY_ID.has(id)).length;
+  const customTotal = ui.customRecipes.length;
   for (const btn of dom.filterButtons) {
     const id = btn.dataset.filter;
     const checked = id === ui.activeFilter;
@@ -808,64 +990,224 @@ function renderFilters() {
       if (labelSpan) labelSpan.textContent = copy.filters.pinned;
       dom.pinnedCount.textContent = String(pinnedTotal);
       dom.pinnedCount.hidden = pinnedTotal === 0;
+    } else if (id === 'custom') {
+      const labelSpan = btn.querySelector('.filter-label');
+      if (labelSpan) labelSpan.textContent = copy.filters.custom;
+      dom.customCount.textContent = String(customTotal);
+      dom.customCount.hidden = customTotal === 0;
     } else {
       btn.textContent = copy.filters[id] || id;
     }
   }
 }
 
-function renderCustomSlot() {
-  const copy = getCopy(ui.lang);
-  if (!ui.customEntry?.recipe) {
-    dom.customSlot.hidden = true;
-    return;
+function createThemeChip(swatches) {
+  const chip = document.createElement('span');
+  chip.className = 'theme-chip';
+  chip.setAttribute('aria-hidden', 'true');
+  for (let seg = 0; seg < 3; seg++) {
+    const part = document.createElement('span');
+    part.className = 'chip-seg';
+    part.dataset.seg = String(seg);
+    chip.append(part);
   }
-  dom.customSlot.hidden = false;
-  const swatches = deriveRecipeSwatches(ui.customEntry.recipe, CATALOG_BY_ID);
-  dom.customChip.style.setProperty('--item-sw-0', swatches[0]);
-  dom.customChip.style.setProperty('--item-sw-1', swatches[1]);
-  dom.customChip.style.setProperty('--item-sw-2', swatches[2]);
-  dom.customName.textContent = ui.customEntry.name || copy.customThemeTitle;
-  dom.customBadge.textContent = copy.customBadge;
-  dom.customClear.setAttribute('aria-label', copy.clearCustomAria);
-  dom.customClear.title = copy.clearCustom;
-  dom.customCard.setAttribute('aria-pressed', String(ui.selectedId === CUSTOM_THEME_ID));
+  return chip;
+}
+
+function buildCustomRecipeCard(item, { selected, highlighted, tabbable, copy }) {
+  const isRenaming = ui.renamingCustomId === item.id;
+  const isCopied = ui.copiedCustomId === item.id;
+
+  const card = document.createElement('div');
+  card.className = 'custom-recipe-card';
+  card.dataset.themeId = item.id;
+  card.dataset.selected = String(selected);
+  card.dataset.highlighted = String(highlighted);
+  card.dataset.renaming = String(isRenaming);
+  card.style.setProperty('--item-sw-0', item.swatches[0]);
+  card.style.setProperty('--item-sw-1', item.swatches[1]);
+  card.style.setProperty('--item-sw-2', item.swatches[2]);
+
+  if (isRenaming) {
+    const chip = createThemeChip(item.swatches);
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'custom-rename-input';
+    input.dataset.renameId = item.id;
+    input.value = item.title;
+    input.maxLength = MAX_CUSTOM_NAME_LENGTH;
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.placeholder = copy.customRenamePlaceholder;
+    input.setAttribute('aria-label', copy.customRenameAria(item.title));
+
+    const actions = document.createElement('div');
+    actions.className = 'custom-actions';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'custom-action-btn custom-rename-save';
+    saveBtn.dataset.renameSaveId = item.id;
+    saveBtn.setAttribute('aria-label', copy.customRenameSaveAria);
+    saveBtn.title = copy.customRenameSaveAria;
+    saveBtn.append(createSvgIcon(['M3 8.5l3.2 3.2L13 4.8']));
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'custom-action-btn custom-rename-cancel';
+    cancelBtn.dataset.renameCancelId = item.id;
+    cancelBtn.setAttribute('aria-label', copy.customRenameCancelAria);
+    cancelBtn.title = copy.customRenameCancelAria;
+    cancelBtn.append(createSvgIcon(['M4 4l8 8', 'M12 4l-8 8']));
+
+    actions.append(saveBtn, cancelBtn);
+    card.append(chip, input, actions);
+    return card;
+  }
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'theme-item custom-recipe-item';
+  btn.id = optionDomId(item.id);
+  btn.setAttribute('role', 'radio');
+  btn.dataset.themeId = item.id;
+  btn.dataset.custom = 'true';
+  btn.dataset.highlighted = String(highlighted);
+  btn.setAttribute('aria-checked', String(selected));
+  btn.tabIndex = tabbable ? 0 : -1;
+
+  const chip = createThemeChip(item.swatches);
+
+  const label = document.createElement('span');
+  label.className = 'theme-label';
+  label.textContent = item.title;
+
+  const meta = document.createElement('span');
+  meta.className = 'custom-meta-pill';
+  meta.textContent = item.recipe.basePreset;
+
+  const check = document.createElement('span');
+  check.className = 'theme-check';
+  check.setAttribute('aria-hidden', 'true');
+  check.textContent = '✓';
+
+  btn.append(chip, label, meta, check);
+
+  const actions = document.createElement('div');
+  actions.className = 'custom-actions';
+
+  const renameBtn = document.createElement('button');
+  renameBtn.type = 'button';
+  renameBtn.className = 'custom-action-btn custom-rename-btn';
+  renameBtn.dataset.renameId = item.id;
+  renameBtn.setAttribute('aria-label', copy.customRenameAria(item.title));
+  renameBtn.title = copy.customRenameAria(item.title);
+  renameBtn.append(createSvgIcon(['M11.3 2.7l2 2-7.5 7.5-2.6.6.6-2.6 7.5-7.5z']));
+
+  const copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.className = 'custom-action-btn custom-copy-btn';
+  copyBtn.dataset.copyId = item.id;
+  copyBtn.dataset.copied = String(isCopied);
+  copyBtn.setAttribute('aria-label', copy.customCopyAria(item.title));
+  copyBtn.title = isCopied ? copy.copyShareCopied : copy.customCopyAria(item.title);
+  copyBtn.append(
+    isCopied
+      ? createSvgIcon(['M3 8.5l3.2 3.2L13 4.8'])
+      : createSvgIcon(['M6.4 9.6l3.2-3.2', 'M5.2 6.8L3.8 8.2a2.5 2.5 0 003.5 3.5l1.4-1.4', 'M10.8 9.2l1.4-1.4a2.5 2.5 0 00-3.5-3.5L7.3 5.7'])
+  );
+
+  const deleteBtn = document.createElement('button');
+  deleteBtn.type = 'button';
+  deleteBtn.className = 'custom-action-btn custom-delete-btn';
+  deleteBtn.dataset.deleteId = item.id;
+  deleteBtn.setAttribute('aria-label', copy.customDeleteAria(item.title));
+  deleteBtn.title = copy.customDeleteAria(item.title);
+  deleteBtn.append(createSvgIcon(['M4.2 4.2l7.6 7.6', 'M11.8 4.2l-7.6 7.6']));
+
+  actions.append(renameBtn, copyBtn, deleteBtn);
+  card.append(btn, actions);
+  return card;
 }
 
 function renderCatalog() {
   const copy = getCopy(ui.lang);
-  const visible = getVisibleThemes();
+  const { customItems, catalogItems, allItems } = getVisibleCatalog();
+  const totalCount = THEMES.length + ui.customRecipes.length;
   const isFiltered = ui.activeFilter !== 'all' || ui.searchQuery.trim().length > 0;
 
   dom.themeListTitle.textContent = copy.themeListTitle;
   dom.themeCount.textContent = isFiltered
-    ? copy.themeCountFiltered(visible.length, THEMES.length)
-    : String(THEMES.length);
+    ? copy.themeCountFiltered(allItems.length, totalCount)
+    : String(totalCount);
   dom.themeGrid.setAttribute('aria-label', copy.themeListAria);
 
-  if (!visible.length) {
+  if (!allItems.length) {
+    dom.themeGrid.removeAttribute('aria-activedescendant');
     const empty = document.createElement('div');
     empty.className = 'empty-state';
     const text = document.createElement('p');
     text.className = 'empty-text';
-    text.textContent = ui.activeFilter === 'pinned' && !ui.searchQuery.trim()
-      ? copy.emptyPinned
-      : copy.emptySearch;
-    const resetBtn = document.createElement('button');
-    resetBtn.type = 'button';
-    resetBtn.className = 'empty-reset-btn';
-    resetBtn.textContent = ui.activeFilter === 'pinned' && !ui.searchQuery.trim()
-      ? copy.showAllThemes
-      : copy.resetFilters;
-    empty.append(text, resetBtn);
+    const isEmptyCustom = ui.activeFilter === 'custom' && !ui.searchQuery.trim();
+    const isEmptyPinned = ui.activeFilter === 'pinned' && !ui.searchQuery.trim();
+    text.textContent = isEmptyCustom
+      ? copy.emptyCustom
+      : (isEmptyPinned ? copy.emptyPinned : copy.emptySearch);
+
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    actionBtn.className = isEmptyCustom ? 'empty-paste-btn' : 'empty-reset-btn';
+    actionBtn.textContent = isEmptyCustom
+      ? copy.openPasteImport
+      : (isEmptyPinned ? copy.showAllThemes : copy.resetFilters);
+    empty.append(text, actionBtn);
     dom.themeGrid.replaceChildren(empty);
     return;
   }
 
-  const selectedVisible = visible.some(theme => theme.id === ui.selectedId);
+  const visibleIds = new Set(allItems.map(item => item.id));
+  if (!visibleIds.has(ui.highlightedId)) {
+    ui.highlightedId = visibleIds.has(ui.selectedId) ? ui.selectedId : allItems[0].id;
+  }
+  const activeDescendantId = ui.highlightedId && ui.renamingCustomId !== ui.highlightedId
+    ? optionDomId(ui.highlightedId)
+    : null;
+  if (activeDescendantId) {
+    dom.themeGrid.setAttribute('aria-activedescendant', activeDescendantId);
+  } else {
+    dom.themeGrid.removeAttribute('aria-activedescendant');
+  }
+
+  const tabTargetId = visibleIds.has(ui.highlightedId)
+    ? ui.highlightedId
+    : (visibleIds.has(ui.selectedId) ? ui.selectedId : allItems[0].id);
+
   const fragment = document.createDocumentFragment();
-  visible.forEach((theme, index) => {
+
+  if (customItems.length > 0) {
+    const subhead = document.createElement('div');
+    subhead.className = 'catalog-subhead';
+    subhead.id = 'custom-library-head';
+    const subTitle = document.createElement('span');
+    subTitle.className = 'catalog-subhead-label';
+    subTitle.textContent = copy.customSectionTitle(ui.customRecipes.length, MAX_CUSTOM_RECIPES);
+    subhead.append(subTitle);
+    fragment.append(subhead);
+
+    for (const item of customItems) {
+      fragment.append(buildCustomRecipeCard(item, {
+        selected: ui.selectedId === item.id,
+        highlighted: ui.highlightedId === item.id,
+        tabbable: tabTargetId === item.id,
+        copy,
+      }));
+    }
+  }
+
+  for (const theme of catalogItems) {
     const selected = ui.selectedId === theme.id;
+    const highlighted = ui.highlightedId === theme.id;
     const pinned = isPinned(theme.id);
     const displayName = themeDisplayName(theme);
 
@@ -873,6 +1215,7 @@ function renderCatalog() {
     card.className = 'theme-card';
     card.dataset.themeId = theme.id;
     card.dataset.selected = String(selected);
+    card.dataset.highlighted = String(highlighted);
     card.dataset.pinned = String(pinned);
     card.style.setProperty('--item-sw-0', theme.swatches[0]);
     card.style.setProperty('--item-sw-1', theme.swatches[1]);
@@ -881,20 +1224,14 @@ function renderCatalog() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'theme-item';
-    btn.role = 'radio';
+    btn.id = optionDomId(theme.id);
+    btn.setAttribute('role', 'radio');
     btn.dataset.themeId = theme.id;
+    btn.dataset.highlighted = String(highlighted);
     btn.setAttribute('aria-checked', String(selected));
-    btn.tabIndex = selected || (!selectedVisible && index === 0) ? 0 : -1;
+    btn.tabIndex = tabTargetId === theme.id ? 0 : -1;
 
-    const chip = document.createElement('span');
-    chip.className = 'theme-chip';
-    chip.setAttribute('aria-hidden', 'true');
-    for (let seg = 0; seg < 3; seg++) {
-      const part = document.createElement('span');
-      part.className = 'chip-seg';
-      part.dataset.seg = String(seg);
-      chip.append(part);
-    }
+    const chip = createThemeChip(theme.swatches);
 
     const label = document.createElement('span');
     label.className = 'theme-label';
@@ -918,7 +1255,8 @@ function renderCatalog() {
 
     card.append(btn, pinBtn);
     fragment.append(card);
-  });
+  }
+
   dom.themeGrid.replaceChildren(fragment);
 }
 
@@ -955,7 +1293,6 @@ function renderAll() {
   renderActions();
   renderModeSwitch();
   renderFineTune();
-  renderCustomSlot();
   renderSearchControls();
   renderFilters();
   renderCatalog();
@@ -963,17 +1300,69 @@ function renderAll() {
 }
 
 async function selectTheme(id) {
-  if (id !== CUSTOM_THEME_ID && !CATALOG_BY_ID.has(id)) return;
+  if (!hasThemeId(id)) return;
   ui.userChangedSelection = true;
   ui.selectedId = id;
+  ui.highlightedId = id;
   ui.importNotice = null;
   renderHero();
   renderFineTune();
   renderStudioLink();
-  renderCustomSlot();
   renderCatalog();
   renderImportFeedback();
   await saveState(resolveExtensionApi(), { selectedThemeId: id }, { validThemeIds: CATALOG_BY_ID });
+}
+
+function highlightAndSelectItem(targetId, { focus = true, scroll = true } = {}) {
+  if (!hasThemeId(targetId)) return;
+  selectTheme(targetId);
+  const el = dom.themeGrid.querySelector(`.theme-item[data-theme-id="${CSS.escape(targetId)}"]`);
+  if (!el) return;
+  dom.themeGrid.setAttribute('aria-activedescendant', el.id);
+  if (scroll && typeof el.scrollIntoView === 'function') {
+    el.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+  }
+  if (focus) {
+    el.focus({ preventScroll: true });
+  }
+}
+
+function moveHighlightBy(delta, { fromSearch = false } = {}) {
+  const items = [...dom.themeGrid.querySelectorAll('.theme-item')];
+  if (!items.length) return false;
+  let nextIndex;
+  if (fromSearch) {
+    nextIndex = delta > 0 ? 0 : items.length - 1;
+  } else {
+    const activeItem = document.activeElement?.closest?.('.theme-item');
+    let currentIndex = activeItem && dom.themeGrid.contains(activeItem)
+      ? items.indexOf(activeItem)
+      : items.findIndex(el => el.dataset.themeId === ui.highlightedId);
+    if (currentIndex < 0) {
+      currentIndex = items.findIndex(el => el.dataset.themeId === ui.selectedId);
+    }
+    if (currentIndex < 0) {
+      nextIndex = delta > 0 ? 0 : items.length - 1;
+    } else {
+      nextIndex = clamp(currentIndex + delta, 0, items.length - 1);
+    }
+  }
+  highlightAndSelectItem(items[nextIndex].dataset.themeId, { focus: true, scroll: true });
+  return true;
+}
+
+async function applyHighlightedItem(targetId) {
+  if (!hasThemeId(targetId)) return;
+  if (ui.selectedId !== targetId) {
+    await selectTheme(targetId);
+  }
+  if (ui.tabState.tabInfo?.supported && !ui.busy) {
+    await runApply();
+  }
 }
 
 async function togglePin(id, restoreFocusSelector = null) {
@@ -996,6 +1385,7 @@ async function togglePin(id, restoreFocusSelector = null) {
 function setFilter(nextFilter) {
   if (!FILTER_IDS.includes(nextFilter) || nextFilter === ui.activeFilter) return;
   ui.activeFilter = nextFilter;
+  ui.renamingCustomId = null;
   renderFilters();
   renderCatalog();
 }
@@ -1003,6 +1393,7 @@ function setFilter(nextFilter) {
 function resetFiltersAndSearch({ focusSearch = false } = {}) {
   ui.searchQuery = '';
   ui.activeFilter = 'all';
+  ui.renamingCustomId = null;
   dom.searchInput.value = '';
   renderSearchControls();
   renderFilters();
@@ -1025,7 +1416,7 @@ async function runApply() {
       themeId: selection.id,
       modeOverride: ui.modeOverride,
       quickOverrides: ui.quickOverrides,
-      validThemeIds: CATALOG_BY_ID,
+      validThemeIds: getValidThemeIds(),
     });
     if (result.ok && result.siteThemes) {
       ui.siteThemes = result.siteThemes;
@@ -1115,50 +1506,178 @@ function setPasteOpen(nextOpen, { focusInput = false, restoreToggleFocus = false
   }
 }
 
+async function saveImportedCustomRecipe({ name, recipe, noticeText }) {
+  const copy = getCopy(ui.lang);
+  const added = addCustomRecipe(ui.customRecipes, { name, recipe });
+  if (!added.ok) {
+    ui.importNotice = {
+      tone: 'error',
+      text: added.reason === 'limit-reached'
+        ? copy.customLimitReached(MAX_CUSTOM_RECIPES)
+        : copy.importErrors['read-failed'],
+    };
+    renderImportFeedback();
+    return false;
+  }
+  ui.userChangedSelection = true;
+  ui.customRecipes = added.list;
+  ui.selectedId = added.entry.id;
+  ui.highlightedId = added.entry.id;
+  ui.renamingCustomId = null;
+  if (ui.activeFilter === 'pinned') {
+    ui.activeFilter = 'all';
+  }
+  ui.importNotice = { tone: 'ok', text: noticeText };
+  renderAll();
+  await saveState(resolveExtensionApi(), {
+    customRecipes: ui.customRecipes,
+    selectedThemeId: added.entry.id,
+  }, { validThemeIds: CATALOG_BY_ID });
+  return true;
+}
+
 async function runPasteImport() {
   const copy = getCopy(ui.lang);
   try {
     const parsed = await parseRecipeOrShareInput(dom.pasteInput.value);
-    ui.userChangedSelection = true;
-    ui.customEntry = { name: parsed.name, recipe: parsed.recipe };
-    ui.selectedId = CUSTOM_THEME_ID;
-    ui.pasteOpen = false;
-    dom.pasteInput.value = '';
     const noticeText = parsed.source === 'share'
       ? (parsed.omitted.length ? copy.shareImportSuccessOmitted(parsed.name) : copy.shareImportSuccess(parsed.name))
       : copy.importSuccess(parsed.name);
-    ui.importNotice = { tone: 'ok', text: noticeText };
-    renderAll();
-    await saveState(resolveExtensionApi(), {
-      customRecipe: ui.customEntry,
-      selectedThemeId: CUSTOM_THEME_ID,
-    }, { validThemeIds: CATALOG_BY_ID });
+    const saved = await saveImportedCustomRecipe({
+      name: parsed.name,
+      recipe: parsed.recipe,
+      noticeText,
+    });
+    if (saved) {
+      ui.pasteOpen = false;
+      dom.pasteInput.value = '';
+      renderPastePanel();
+    }
   } catch (error) {
     ui.importNotice = { tone: 'error', text: formatImportError(error, copy) };
     renderImportFeedback();
   }
 }
 
-async function runCopyShareLink() {
+function startRenameCustomRecipe(id) {
+  if (!findCustomRecipe(id)) return;
+  ui.renamingCustomId = id;
+  renderCatalog();
+  const input = dom.themeGrid.querySelector(`.custom-rename-input[data-rename-id="${CSS.escape(id)}"]`);
+  if (input) {
+    input.focus();
+    input.select();
+  }
+}
+
+function cancelRenameCustomRecipe({ restoreFocus = true } = {}) {
+  const id = ui.renamingCustomId;
+  if (!id) return;
+  ui.renamingCustomId = null;
+  renderCatalog();
+  if (restoreFocus) {
+    const target = dom.themeGrid.querySelector(`.custom-rename-btn[data-rename-id="${CSS.escape(id)}"]`)
+      || dom.themeGrid.querySelector(`.theme-item[data-theme-id="${CSS.escape(id)}"]`);
+    target?.focus();
+  }
+}
+
+async function commitRenameCustomRecipe(id, rawValue, { restoreFocus = true } = {}) {
   const copy = getCopy(ui.lang);
-  const selection = currentSelection();
-  const label = themeDisplayName(selection);
+  const existing = findCustomRecipe(id);
+  if (!existing) {
+    ui.renamingCustomId = null;
+    renderCatalog();
+    return;
+  }
+  const renamed = renameCustomRecipe(ui.customRecipes, id, rawValue);
+  ui.renamingCustomId = null;
+  if (!renamed.ok) {
+    renderCatalog();
+    if (restoreFocus) {
+      dom.themeGrid.querySelector(`.custom-rename-btn[data-rename-id="${CSS.escape(id)}"]`)?.focus();
+    }
+    return;
+  }
+  ui.customRecipes = renamed.list;
+  ui.importNotice = { tone: 'ok', text: copy.customRenamed(renamed.entry.name) };
+  renderHero();
+  renderStudioLink();
+  renderCatalog();
+  renderImportFeedback();
+  if (restoreFocus) {
+    dom.themeGrid.querySelector(`.theme-item[data-theme-id="${CSS.escape(id)}"]`)?.focus();
+  }
+  await saveState(resolveExtensionApi(), {
+    customRecipes: ui.customRecipes,
+  }, { validThemeIds: CATALOG_BY_ID });
+}
+
+async function runDeleteCustomRecipe(id) {
+  const copy = getCopy(ui.lang);
+  const result = deleteCustomRecipe(ui.customRecipes, id);
+  if (!result.ok) return;
+
+  ui.userChangedSelection = true;
+  ui.customRecipes = result.list;
+  if (ui.renamingCustomId === id) {
+    ui.renamingCustomId = null;
+  }
+  if (ui.copiedCustomId === id) {
+    if (ui.copiedCustomTimer) clearTimeout(ui.copiedCustomTimer);
+    ui.copiedCustomId = null;
+    ui.copiedCustomTimer = null;
+  }
+
+  const nextSiteThemes = { ...ui.siteThemes };
+  for (const [origin, rememberedId] of Object.entries(nextSiteThemes)) {
+    if (rememberedId === id) {
+      delete nextSiteThemes[origin];
+    }
+  }
+  ui.siteThemes = nextSiteThemes;
+
+  if (ui.selectedId === id) {
+    ui.selectedId = ui.customRecipes[0]?.id ?? THEMES[0]?.id ?? '';
+  }
+  if (ui.highlightedId === id) {
+    ui.highlightedId = ui.selectedId;
+  }
+
+  ui.importNotice = { tone: 'ok', text: copy.customDeleted(result.removed.name) };
+  renderAll();
+  await saveState(resolveExtensionApi(), {
+    customRecipes: ui.customRecipes,
+    selectedThemeId: ui.selectedId,
+    siteThemes: ui.siteThemes,
+  }, { validThemeIds: CATALOG_BY_ID });
+}
+
+async function copyRecipeShareUrl({ recipe, label, customId = null }) {
+  const copy = getCopy(ui.lang);
   try {
-    const effectiveRecipe = applyPopupOverrides(selection.recipe, {
-      modeOverride: ui.modeOverride,
-      quickOverrides: ui.quickOverrides,
-    });
-    const shared = await buildStudioShareUrl(effectiveRecipe, STUDIO_BASE_URL);
+    const shared = await buildStudioShareUrl(recipe, STUDIO_BASE_URL);
     const copied = await copyTextWithFallback(shared.url);
     if (copied.ok) {
-      if (ui.shareCopiedTimer) clearTimeout(ui.shareCopiedTimer);
-      ui.shareCopied = true;
-      renderShareAction();
-      ui.shareCopiedTimer = setTimeout(() => {
-        ui.shareCopied = false;
-        ui.shareCopiedTimer = null;
+      if (customId) {
+        if (ui.copiedCustomTimer) clearTimeout(ui.copiedCustomTimer);
+        ui.copiedCustomId = customId;
+        renderCatalog();
+        ui.copiedCustomTimer = setTimeout(() => {
+          ui.copiedCustomId = null;
+          ui.copiedCustomTimer = null;
+          renderCatalog();
+        }, 1800);
+      } else {
+        if (ui.shareCopiedTimer) clearTimeout(ui.shareCopiedTimer);
+        ui.shareCopied = true;
         renderShareAction();
-      }, 1800);
+        ui.shareCopiedTimer = setTimeout(() => {
+          ui.shareCopied = false;
+          ui.shareCopiedTimer = null;
+          renderShareAction();
+        }, 1800);
+      }
       ui.importNotice = {
         tone: 'ok',
         text: shared.omitted.length ? copy.shareCopiedOmitted(label) : copy.shareCopied(label),
@@ -1174,6 +1693,28 @@ async function runCopyShareLink() {
     ui.importNotice = { tone: 'error', text: copy.shareCopyFailed };
     renderImportFeedback();
   }
+}
+
+async function runCopyShareLink() {
+  const selection = currentSelection();
+  const label = themeDisplayName(selection);
+  const effectiveRecipe = applyPopupOverrides(selection.recipe, {
+    modeOverride: ui.modeOverride,
+    quickOverrides: ui.quickOverrides,
+  });
+  await copyRecipeShareUrl({ recipe: effectiveRecipe, label });
+}
+
+async function runCopyCustomRecipeShareLink(id) {
+  const entry = findCustomRecipe(id);
+  if (!entry) return;
+  const recipe = ui.selectedId === id
+    ? applyPopupOverrides(entry.recipe, {
+      modeOverride: ui.modeOverride,
+      quickOverrides: ui.quickOverrides,
+    })
+    : entry.recipe;
+  await copyRecipeShareUrl({ recipe, label: entry.name, customId: id });
 }
 
 function handleHorizontalRadioKeydown(event, buttons, onSelect) {
@@ -1203,7 +1744,7 @@ dom.langSwitch.addEventListener('click', async event => {
 });
 
 dom.heroPinBtn.addEventListener('click', () => {
-  if (ui.selectedId !== CUSTOM_THEME_ID && CATALOG_BY_ID.has(ui.selectedId)) {
+  if (CATALOG_BY_ID.has(ui.selectedId)) {
     togglePin(ui.selectedId);
   }
 });
@@ -1218,6 +1759,10 @@ dom.modeSwitch.addEventListener('keydown', event => {
   handleHorizontalRadioKeydown(event, dom.modeButtons, btn => setModeOverride(btn.dataset.mode));
 });
 
+dom.finetuneQuickReset.addEventListener('click', () => {
+  resetQuickOverrides();
+});
+
 dom.finetuneToggleBtn.addEventListener('click', () => {
   setFineTuneOpen(!ui.finetuneOpen);
 });
@@ -1225,6 +1770,7 @@ dom.finetuneToggleBtn.addEventListener('click', () => {
 dom.finetunePanel.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     event.preventDefault();
+    event.stopPropagation();
     setFineTuneOpen(false, { restoreToggleFocus: true });
   }
 });
@@ -1268,7 +1814,14 @@ dom.searchInput.addEventListener('input', () => {
 
 dom.searchInput.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
-    if (ui.searchQuery.length > 0) {
+    event.stopPropagation();
+    if (ui.pasteOpen) {
+      event.preventDefault();
+      setPasteOpen(false);
+    } else if (ui.finetuneOpen) {
+      event.preventDefault();
+      setFineTuneOpen(false);
+    } else if (ui.searchQuery.length > 0) {
       event.preventDefault();
       ui.searchQuery = '';
       dom.searchInput.value = '';
@@ -1283,20 +1836,25 @@ dom.searchInput.addEventListener('keydown', event => {
     return;
   }
   if (event.key === 'ArrowDown') {
-    const first = dom.themeGrid.querySelector('.theme-item');
-    if (first) {
-      event.preventDefault();
-      first.focus();
-    }
+    event.preventDefault();
+    event.stopPropagation();
+    moveHighlightBy(+1, { fromSearch: true });
+    return;
+  }
+  if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    event.stopPropagation();
+    moveHighlightBy(-1, { fromSearch: true });
     return;
   }
   if (event.key === 'Enter') {
     const first = dom.themeGrid.querySelector('.theme-item');
     if (first) {
       event.preventDefault();
+      event.stopPropagation();
       const targetId = first.dataset.themeId;
-      selectTheme(targetId);
-      dom.themeGrid.querySelector(`.theme-item[data-theme-id="${CSS.escape(targetId)}"]`)?.focus();
+      highlightAndSelectItem(targetId, { focus: true, scroll: true });
+      applyHighlightedItem(targetId);
     }
   }
 });
@@ -1322,21 +1880,66 @@ dom.filterBar.addEventListener('keydown', event => {
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
   const target = event.target;
-  const inTextField = target instanceof HTMLElement && (
-    target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable
+  const isRenameInput = target instanceof HTMLElement && target.classList.contains('custom-rename-input');
+  if (isRenameInput) return;
+
+  const inEditable = target instanceof HTMLElement && (
+    target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable
   );
-  if (event.key === '/' && !inTextField) {
+
+  if (event.key === '/' && !inEditable) {
     event.preventDefault();
     dom.searchInput.focus();
     dom.searchInput.select();
     return;
   }
-  if (event.key === 'Escape' && !inTextField && ui.searchQuery.length > 0) {
-    event.preventDefault();
-    ui.searchQuery = '';
-    dom.searchInput.value = '';
-    renderSearchControls();
-    renderCatalog();
+
+  if (event.key === 'Escape') {
+    if (ui.renamingCustomId) {
+      event.preventDefault();
+      cancelRenameCustomRecipe({ restoreFocus: true });
+      return;
+    }
+    if (ui.pasteOpen) {
+      event.preventDefault();
+      setPasteOpen(false, { restoreToggleFocus: true });
+      return;
+    }
+    if (ui.finetuneOpen) {
+      event.preventDefault();
+      setFineTuneOpen(false, { restoreToggleFocus: true });
+      return;
+    }
+    if (!inEditable && ui.searchQuery.length > 0) {
+      event.preventDefault();
+      ui.searchQuery = '';
+      dom.searchInput.value = '';
+      renderSearchControls();
+      renderCatalog();
+    }
+    return;
+  }
+
+  if (inEditable) return;
+
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (target instanceof HTMLElement && !target.isConnected) return;
+    const insideComposite = target instanceof HTMLElement && (
+      dom.themeGrid.contains(target) || dom.modeSwitch.contains(target) || dom.filterBar.contains(target)
+    );
+    if (!insideComposite) {
+      event.preventDefault();
+      moveHighlightBy(event.key === 'ArrowDown' ? +1 : -1);
+    }
+    return;
+  }
+
+  if (event.key === 'Enter' && target === document.body && ui.highlightedId) {
+    const highlighted = dom.themeGrid.querySelector(`.theme-item[data-theme-id="${CSS.escape(ui.highlightedId)}"]`);
+    if (highlighted) {
+      event.preventDefault();
+      applyHighlightedItem(ui.highlightedId);
+    }
   }
 });
 
@@ -1344,6 +1947,38 @@ dom.themeGrid.addEventListener('click', event => {
   const resetBtn = event.target.closest('.empty-reset-btn');
   if (resetBtn) {
     resetFiltersAndSearch();
+    return;
+  }
+  const emptyPasteBtn = event.target.closest('.empty-paste-btn');
+  if (emptyPasteBtn) {
+    setPasteOpen(true, { focusInput: true });
+    return;
+  }
+  const renameSaveBtn = event.target.closest('.custom-rename-save');
+  if (renameSaveBtn) {
+    const id = renameSaveBtn.dataset.renameSaveId;
+    const input = dom.themeGrid.querySelector(`.custom-rename-input[data-rename-id="${CSS.escape(id)}"]`);
+    commitRenameCustomRecipe(id, input?.value ?? '', { restoreFocus: true });
+    return;
+  }
+  const renameCancelBtn = event.target.closest('.custom-rename-cancel');
+  if (renameCancelBtn) {
+    cancelRenameCustomRecipe({ restoreFocus: true });
+    return;
+  }
+  const renameBtn = event.target.closest('.custom-rename-btn');
+  if (renameBtn) {
+    startRenameCustomRecipe(renameBtn.dataset.renameId);
+    return;
+  }
+  const copyBtn = event.target.closest('.custom-copy-btn');
+  if (copyBtn) {
+    runCopyCustomRecipeShareLink(copyBtn.dataset.copyId);
+    return;
+  }
+  const deleteBtn = event.target.closest('.custom-delete-btn');
+  if (deleteBtn) {
+    runDeleteCustomRecipe(deleteBtn.dataset.deleteId);
     return;
   }
   const pinBtn = event.target.closest('.theme-pin');
@@ -1359,13 +1994,39 @@ dom.themeGrid.addEventListener('click', event => {
 });
 
 dom.themeGrid.addEventListener('keydown', event => {
+  const renameInput = event.target instanceof HTMLElement && event.target.classList.contains('custom-rename-input')
+    ? event.target
+    : null;
+  if (renameInput) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      event.stopPropagation();
+      commitRenameCustomRecipe(renameInput.dataset.renameId, renameInput.value, { restoreFocus: true });
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      cancelRenameCustomRecipe({ restoreFocus: true });
+    }
+    return;
+  }
+
   const activeItem = document.activeElement?.closest?.('.theme-item');
   if (!activeItem || !dom.themeGrid.contains(activeItem)) return;
 
   if ((event.key === 'p' || event.key === 'P') && !event.ctrlKey && !event.metaKey && !event.altKey) {
-    event.preventDefault();
     const id = activeItem.dataset.themeId;
-    togglePin(id, `.theme-item[data-theme-id="${CSS.escape(id)}"]`);
+    if (CATALOG_BY_ID.has(id)) {
+      event.preventDefault();
+      event.stopPropagation();
+      togglePin(id, `.theme-item[data-theme-id="${CSS.escape(id)}"]`);
+    }
+    return;
+  }
+
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    event.stopPropagation();
+    applyHighlightedItem(activeItem.dataset.themeId);
     return;
   }
 
@@ -1376,35 +2037,13 @@ dom.themeGrid.addEventListener('keydown', event => {
   const current = items.indexOf(activeItem);
   if (current < 0) return;
   event.preventDefault();
+  event.stopPropagation();
   let next = current;
-  if (event.key === 'ArrowRight') next = Math.min(items.length - 1, current + 1);
-  else if (event.key === 'ArrowLeft') next = Math.max(0, current - 1);
-  else if (event.key === 'ArrowDown') next = Math.min(items.length - 1, current + 2);
-  else if (event.key === 'ArrowUp') next = Math.max(0, current - 2);
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = Math.min(items.length - 1, current + 1);
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = Math.max(0, current - 1);
   else if (event.key === 'Home') next = 0;
   else if (event.key === 'End') next = items.length - 1;
-  const targetId = items[next].dataset.themeId;
-  selectTheme(targetId);
-  dom.themeGrid.querySelector(`.theme-item[data-theme-id="${CSS.escape(targetId)}"]`)?.focus();
-});
-
-dom.customCard.addEventListener('click', () => {
-  if (ui.customEntry?.recipe) selectTheme(CUSTOM_THEME_ID);
-});
-
-dom.customClear.addEventListener('click', async () => {
-  const copy = getCopy(ui.lang);
-  ui.userChangedSelection = true;
-  ui.customEntry = null;
-  if (ui.selectedId === CUSTOM_THEME_ID) {
-    ui.selectedId = THEMES[0]?.id ?? '';
-  }
-  ui.importNotice = { tone: 'ok', text: copy.importCleared };
-  renderAll();
-  await saveState(resolveExtensionApi(), {
-    customRecipe: null,
-    selectedThemeId: ui.selectedId,
-  }, { validThemeIds: CATALOG_BY_ID });
+  highlightAndSelectItem(items[next].dataset.themeId, { focus: true, scroll: true });
 });
 
 dom.applyBtn.addEventListener('click', () => {
@@ -1456,11 +2095,13 @@ dom.pasteApplyBtn.addEventListener('click', () => {
 dom.pasteInput.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     event.preventDefault();
+    event.stopPropagation();
     setPasteOpen(false, { restoreToggleFocus: true });
     return;
   }
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
+    event.stopPropagation();
     runPasteImport();
   }
 });
@@ -1476,15 +2117,11 @@ dom.importFile.addEventListener('change', async () => {
   try {
     const recipe = await readImportedRecipeFile(file);
     const name = sanitizeImportLabel(file.name);
-    ui.userChangedSelection = true;
-    ui.customEntry = { name, recipe };
-    ui.selectedId = CUSTOM_THEME_ID;
-    ui.importNotice = { tone: 'ok', text: copy.importSuccess(name) };
-    renderAll();
-    await saveState(resolveExtensionApi(), {
-      customRecipe: ui.customEntry,
-      selectedThemeId: CUSTOM_THEME_ID,
-    }, { validThemeIds: CATALOG_BY_ID });
+    await saveImportedCustomRecipe({
+      name,
+      recipe,
+      noticeText: copy.importSuccess(name),
+    });
   } catch (error) {
     ui.importNotice = { tone: 'error', text: formatImportError(error, copy) };
     renderImportFeedback();
@@ -1493,7 +2130,10 @@ dom.importFile.addEventListener('change', async () => {
 
 async function init() {
   const api = resolveExtensionApi();
-  const saved = await loadState(api, { validThemeIds: CATALOG_BY_ID });
+  const saved = await loadState(api, {
+    validThemeIds: CATALOG_BY_ID,
+    validateRecipe: validateStoredRecipe,
+  });
   if (saved.lang) ui.lang = saved.lang;
   if (Array.isArray(saved.pinnedThemes)) {
     ui.pinnedThemes = saved.pinnedThemes.filter(id => CATALOG_BY_ID.has(id));
@@ -1502,32 +2142,24 @@ async function init() {
     ui.modeOverride = saved.modeOverride;
   }
   ui.quickOverrides = sanitizeQuickOverrides(saved.quickOverrides);
+  ui.customRecipes = Array.isArray(saved.customRecipes) ? saved.customRecipes : [];
   ui.siteThemes = saved.siteThemes || {};
-  if (saved.customRecipe?.recipe) {
-    // Re-validate persisted custom recipe in case storage was edited externally.
-    try {
-      const verified = parseImportedRecipe(JSON.stringify(saved.customRecipe.recipe));
-      ui.customEntry = { name: sanitizeImportLabel(saved.customRecipe.name), recipe: verified };
-    } catch {
-      ui.customEntry = null;
-    }
-  }
-  if (saved.selectedThemeId === CUSTOM_THEME_ID && ui.customEntry) {
-    ui.selectedId = CUSTOM_THEME_ID;
-  } else if (saved.selectedThemeId && CATALOG_BY_ID.has(saved.selectedThemeId)) {
+
+  if (saved.selectedThemeId && hasThemeId(saved.selectedThemeId)) {
     ui.selectedId = saved.selectedThemeId;
   }
+  ui.highlightedId = ui.selectedId;
   renderAll();
 
   ui.tab = await getActiveTab(api);
   ui.tabState = await probeTabState(api, ui.tab, saved);
-  const rememberedSiteTheme = getSiteTheme(ui.siteThemes, ui.tabState.tabInfo?.origin, CATALOG_BY_ID);
-  if (rememberedSiteTheme && !ui.userChangedSelection) {
+  const rememberedSiteTheme = getSiteTheme(ui.siteThemes, ui.tabState.tabInfo?.origin, getValidThemeIds());
+  if (rememberedSiteTheme && !ui.userChangedSelection && hasThemeId(rememberedSiteTheme)) {
     ui.selectedId = rememberedSiteTheme;
+    ui.highlightedId = rememberedSiteTheme;
     renderHero();
     renderFineTune();
     renderStudioLink();
-    renderCustomSlot();
     renderCatalog();
   } else {
     renderHero();

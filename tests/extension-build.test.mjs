@@ -72,6 +72,7 @@ test('buildExtension creates a self-contained MV3 package with strict manifest, 
     'assets/scenes/snowfall.svg',
     'assets/scenes/pixel-starlight.svg',
     'src/core/recipe.mjs',
+    'src/core/contrast.mjs',
   ]) {
     assert.ok(fileSet.has(required), 'Missing built file: ' + required);
   }
@@ -185,7 +186,8 @@ test('built popup has no remote code, eval or inline scripts and generates all 3
   for (const id of [
     'apply-btn', 'remove-btn', 'import-btn', 'import-file', 'theme-grid',
     'hero-card', 'hero-scene', 'hero-mascot', 'hero-pin-btn',
-    'theme-search', 'search-clear', 'filter-bar', 'pinned-count', 'mode-switch',
+    'preview-wcag-badge', 'host-compat-badge', 'finetune-quick-reset',
+    'theme-search', 'search-clear', 'filter-bar', 'pinned-count', 'custom-count', 'mode-switch',
     'finetune-toggle-btn', 'finetune-panel', 'finetune-opacity', 'finetune-blur',
     'finetune-zen', 'finetune-mascot-off', 'finetune-reset',
   ]) {
@@ -539,17 +541,30 @@ test('built extension popup renders cleanly in Chromium with search, category fi
     check(document.querySelectorAll('.theme-item').length === 2, 'Pinned tab should list exactly 2 themes');
     clickFilter('all');
 
-    // Keyboard navigation from search into grid + ArrowRight + 'p' pin toggle.
+    // Keyboard navigation from search into grid + ArrowRight / ArrowDown / ArrowUp / Enter + aria-activedescendant.
     search.focus();
     search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     check(document.activeElement?.classList.contains('theme-item'), 'ArrowDown from search should focus first theme item');
+    const grid = document.getElementById('theme-grid');
+    check(grid.getAttribute('aria-activedescendant') === document.activeElement.id, 'theme-grid aria-activedescendant should track focused item');
     document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     check(document.activeElement?.dataset.themeId === 'retro-arcade-pop', 'ArrowRight should move selection to second visible card');
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    check(document.activeElement?.dataset.themeId === orderedIds[2], 'ArrowDown should move highlight to third visible card');
+    check(grid.getAttribute('aria-activedescendant') === document.activeElement.id, 'aria-activedescendant should update on ArrowDown');
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    check(document.activeElement?.dataset.themeId === 'retro-arcade-pop', 'ArrowUp should move highlight back to second visible card');
+
+    // Live WCAG 2.1 contrast badge renders valid grade + ratio and updates across Dark/Light.
+    const wcagBadge = document.getElementById('preview-wcag-badge');
+    check(Boolean(wcagBadge) && /^(AAA|AA|WARN|FAIL) · \\d+\\.\\d:1$/.test(wcagBadge.textContent), 'Invalid WCAG badge format: ' + wcagBadge?.textContent);
+    const beforeModeWcag = wcagBadge.textContent;
 
     // Quick Mode override: persists and passes overridden mode on Apply, plus live-reapplies while active.
     document.querySelector('.mode-btn[data-mode="light"]').click();
     await tick();
     check(store.agentBubblesExtensionState.modeOverride === 'light', 'modeOverride should persist as light');
+    check(wcagBadge.dataset.mode === 'light', 'WCAG badge should reflect light preview mode');
 
     // Enable apply button as if on supported Perplexity tab and apply.
     const applyBtn = document.getElementById('apply-btn');
@@ -557,13 +572,22 @@ test('built extension popup renders cleanly in Chromium with search, category fi
     applyBtn.click();
     await tick();
     check(appliedRecipes.length === 1 && appliedRecipes[0].mode === 'light', 'Apply should forward modeOverride=light');
+    check(document.getElementById('host-compat-badge').textContent === 'Perplexity · Active', 'Host compat badge should reflect Perplexity · Active');
+
+    // Pressing Enter on a highlighted theme item applies it immediately on a supported tab.
+    const nextItem = document.querySelector('.theme-item[data-theme-id="kyoto-autumn"]');
+    nextItem.focus();
+    nextItem.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await tick();
+    check(appliedRecipes.length === 2, 'Enter on highlighted theme item should apply theme to supported tab');
 
     // Switching Quick Mode while active should immediately live-reapply with dark mode.
     document.querySelector('.mode-btn[data-mode="dark"]').click();
     await tick();
-    check(appliedRecipes.length === 2 && appliedRecipes[1].mode === 'dark', 'Toggling Quick Mode while active should live-reapply mode=dark');
+    check(appliedRecipes.length === 3 && appliedRecipes[2].mode === 'dark', 'Toggling Quick Mode while active should live-reapply mode=dark');
+    check(wcagBadge.dataset.mode === 'dark', 'WCAG badge should update back to dark mode');
 
-    // Fine-Tune mini-studio collapsible panel: sliders, toggles, live reapply, ZH layout, and Reset.
+    // Fine-Tune mini-studio collapsible panel: sliders, toggles, live reapply, Escape close, quick reset, ZH layout, and Reset.
     const ftToggle = document.getElementById('finetune-toggle-btn');
     const ftPanel = document.getElementById('finetune-panel');
     const ftOpacity = document.getElementById('finetune-opacity');
@@ -571,8 +595,9 @@ test('built extension popup renders cleanly in Chromium with search, category fi
     const ftZen = document.getElementById('finetune-zen');
     const ftMascot = document.getElementById('finetune-mascot-off');
     const ftReset = document.getElementById('finetune-reset');
+    const ftQuickReset = document.getElementById('finetune-quick-reset');
     check(ftPanel.hidden === true && ftToggle.getAttribute('aria-expanded') === 'false', 'Fine-tune panel should start collapsed');
-    check(ftReset.disabled === true, 'Reset should start disabled');
+    check(ftReset.disabled === true && ftQuickReset.hidden === true, 'Reset controls should start inactive');
 
     ftToggle.click();
     await tick();
@@ -584,46 +609,57 @@ test('built extension popup renders cleanly in Chromium with search, category fi
     await tick();
     check(store.agentBubblesExtensionState.quickOverrides.opacity === 0.52, 'Opacity slider should persist 0.52');
     check(document.getElementById('finetune-opacity-value').textContent === '52%', 'Opacity readout should show 52%');
-    check(appliedRecipes.length === 3 && appliedRecipes[2].surface.opacity === 0.52, 'Active tab should live-reapply opacity=0.52');
+    check(ftQuickReset.hidden === false, 'Quick Fine-Tune Reset button should appear once an override is active');
+    check(appliedRecipes.length === 4 && appliedRecipes[3].surface.opacity === 0.52, 'Active tab should live-reapply opacity=0.52');
 
     ftBlur.value = '18';
     ftBlur.dispatchEvent(new Event('input', { bubbles: true }));
     await tick();
     check(store.agentBubblesExtensionState.quickOverrides.blur === 18, 'Blur slider should persist 18');
     check(document.getElementById('finetune-blur-value').textContent === '18 px', 'Blur readout should show 18 px');
-    check(appliedRecipes.length === 4 && appliedRecipes[3].surface.blur === 18, 'Active tab should live-reapply blur=18');
+    check(appliedRecipes.length === 5 && appliedRecipes[4].surface.blur === 18, 'Active tab should live-reapply blur=18');
 
     ftZen.click();
     await tick();
     check(store.agentBubblesExtensionState.quickOverrides.zen === true, 'Zen toggle should persist true');
-    check(appliedRecipes.length === 5 && appliedRecipes[4].backdrop.effect === 'none' && appliedRecipes[4].typingFx.effect === 'none', 'Active tab should live-reapply zen recipe');
+    check(appliedRecipes.length === 6 && appliedRecipes[5].backdrop.effect === 'none' && appliedRecipes[5].typingFx.effect === 'none', 'Active tab should live-reapply zen recipe');
 
     ftMascot.click();
     await tick();
     check(store.agentBubblesExtensionState.quickOverrides.mascotOff === true, 'Hide companion should persist true');
     check(document.getElementById('finetune-badge').textContent === '4', 'Fine-tune badge should show 4 active overrides');
-    check(appliedRecipes.length === 6 && appliedRecipes[5].mascot.enabled === false, 'Active tab should live-reapply mascot.enabled=false');
+    check(appliedRecipes.length === 7 && appliedRecipes[6].mascot.enabled === false, 'Active tab should live-reapply mascot.enabled=false');
     check(ftReset.disabled === false, 'Reset should be enabled when overrides active');
 
-    // Switch to ZH with Fine-tune panel open and verify zero horizontal overflow.
+    // Escape closes Fine-Tune drawer even when focus is on body, while Quick Reset stays accessible.
+    document.body.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await tick();
+    check(ftPanel.hidden === true, 'Global Escape should close open Fine-tune drawer');
+    check(ftQuickReset.hidden === false, 'Quick Reset should remain visible while overrides are active');
+
+    // Reopen and switch to ZH with Fine-tune panel + Quick Reset visible and verify zero horizontal overflow.
+    ftToggle.click();
+    await tick();
     document.querySelector('.lang-btn[data-lang="zh"]').click();
     await tick();
     check(document.getElementById('finetune-toggle-label').textContent === '微调', 'ZH Fine-tune label mismatch');
     check(ftReset.textContent === '恢复默认', 'ZH Reset label mismatch');
+    check(ftQuickReset.textContent === '重置', 'ZH Quick Reset label mismatch');
     check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'ZH popup overflow with Fine-tune panel open');
     document.querySelector('.lang-btn[data-lang="en"]').click();
     await tick();
 
-    // 1-click Reset restores Auto defaults and live-reapplies cleanly.
-    ftReset.click();
+    // 1-click Quick Reset restores Auto defaults and live-reapplies cleanly.
+    ftQuickReset.click();
     await tick();
     check(store.agentBubblesExtensionState.quickOverrides.opacity === null && store.agentBubblesExtensionState.quickOverrides.blur === null
       && store.agentBubblesExtensionState.quickOverrides.zen === null && store.agentBubblesExtensionState.quickOverrides.mascotOff === null,
-      'Reset should clear all quickOverrides to null');
-    check(ftReset.disabled === true && document.getElementById('finetune-badge').hidden === true, 'Reset should disable itself and hide badge');
-    check(appliedRecipes.length === 7 && appliedRecipes[6].mascot.enabled === true, 'Reset should live-reapply natural recipe');
+      'Quick Reset should clear all quickOverrides to null');
+    check(ftReset.disabled === true && ftQuickReset.hidden === true && document.getElementById('finetune-badge').hidden === true, 'Reset should disable itself and hide badge/quick-reset');
+    check(appliedRecipes.length === 8 && appliedRecipes[7].mascot.enabled === true, 'Reset should live-reapply natural recipe');
 
-    return { ok: true, darkCount, lightCount, atmoCount, minimalCount };
+    return { ok: true, darkCount, lightCount, atmoCount, minimalCount, beforeModeWcag };
   })()`);
 
   assert.equal(result.ok, true);

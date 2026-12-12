@@ -1,26 +1,38 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  CUSTOM_ID_PREFIX,
   DEFAULT_QUICK_OVERRIDES,
+  LEGACY_CUSTOM_THEME_ID,
+  MAX_CUSTOM_NAME_LENGTH,
+  MAX_CUSTOM_RECIPES,
   MAX_SITE_THEMES,
   RUNTIME_CSS_FILE,
   RUNTIME_JS_FILE,
   STUDIO_BASE_URL,
   SUPPORTED_ORIGINS,
   VALID_MODES,
+  addCustomRecipe,
   applyModeOverride,
   applyPopupOverrides,
   applyThemeToTab,
   buildStudioThemeUrl,
+  classifyTabCompatibility,
   classifyTabUrl,
   copyTextWithFallback,
   countActiveQuickOverrides,
+  createCustomRecipeId,
+  deleteCustomRecipe,
   getSiteTheme,
   hasActiveQuickOverrides,
+  isCustomThemeId,
   loadState,
   probeTabState,
   removeThemeFromTab,
+  renameCustomRecipe,
   resolveExtensionApi,
+  sanitizeCustomRecipeName,
+  sanitizeCustomRecipes,
   sanitizeQuickOverrides,
   sanitizeSiteThemes,
   saveState,
@@ -1035,4 +1047,165 @@ test('copyTextWithFallback uses navigator.clipboard first, falls back to execCom
     doc: { ...fakeDoc, execCommand: () => false },
   });
   assert.deepEqual(failed, { ok: false, method: 'none' });
+});
+
+test('controller manages multi-theme custom recipes library (12-item cap, rename, delete, per-site memory, and legacy migration)', async () => {
+  assert.equal(MAX_CUSTOM_RECIPES, 12);
+  assert.equal(MAX_CUSTOM_NAME_LENGTH, 48);
+  assert.equal(CUSTOM_ID_PREFIX, 'custom-');
+  assert.equal(LEGACY_CUSTOM_THEME_ID, '__custom__');
+
+  // Name sanitization & ID generation.
+  assert.equal(sanitizeCustomRecipeName('  Rose\t\nRemix\x07  '), 'Rose Remix');
+  assert.equal(sanitizeCustomRecipeName('A'.repeat(80)).length, MAX_CUSTOM_NAME_LENGTH);
+  assert.equal(sanitizeCustomRecipeName('   ', 'Fallback'), 'Fallback');
+  const xssName = '<img src=x onerror=alert(1)>';
+  assert.equal(sanitizeCustomRecipeName(xssName), xssName);
+
+  const id1 = createCustomRecipeId('Rose Remix', []);
+  assert.equal(id1, 'custom-rose-remix');
+  assert.equal(isCustomThemeId(id1), true);
+  assert.equal(createCustomRecipeId('Rose Remix', [id1]), 'custom-rose-remix-2');
+  assert.equal(isCustomThemeId('__custom__'), false);
+  assert.equal(isCustomThemeId('imessage'), false);
+  assert.equal(isCustomThemeId('custom-'), false);
+  assert.equal(isCustomThemeId('custom-../evil'), false);
+  assert.equal(buildStudioThemeUrl('custom-rose-remix'), STUDIO_BASE_URL);
+
+  // Add up to 12 recipes, reject 13th cleanly without losing existing entries.
+  const baseRecipe = normalizeRecipe({ basePreset: 'imessage', surface: { colorSource: 'custom', accent: '#ff3366' } }, { strict: true });
+  let list = [];
+  for (let i = 1; i <= MAX_CUSTOM_RECIPES; i++) {
+    const res = addCustomRecipe(list, { name: `Custom Theme ${i}`, recipe: baseRecipe, now: 1_700_000_000_000 + i });
+    assert.equal(res.ok, true);
+    assert.equal(res.entry.name, `Custom Theme ${i}`);
+    list = res.list;
+  }
+  assert.equal(list.length, MAX_CUSTOM_RECIPES);
+  assert.equal(list[0].name, 'Custom Theme 12');
+
+  const overflow = addCustomRecipe(list, { name: 'Thirteenth Theme', recipe: baseRecipe });
+  assert.equal(overflow.ok, false);
+  assert.equal(overflow.reason, 'limit-reached');
+  assert.equal(overflow.list.length, MAX_CUSTOM_RECIPES);
+  assert.equal(overflow.list[0].name, 'Custom Theme 12');
+
+  // Tampered 20-item array is strictly capped at 12 and drops invalid / non-object recipes.
+  const tampered = [
+    ...list,
+    { id: 'custom-extra-1', name: 'Extra 1', recipe: baseRecipe },
+    { id: 'custom-extra-2', name: 'Extra 2', recipe: 'not-an-object' },
+    { id: 'custom-extra-3', name: 'Extra 3', recipe: { basePreset: 'nonexistent-preset' } },
+  ];
+  const sanitized = sanitizeCustomRecipes(tampered, {
+    validateRecipe: raw => parseImportedRecipe(JSON.stringify(raw)),
+  });
+  assert.equal(sanitized.length, MAX_CUSTOM_RECIPES);
+
+  // Rename & delete helpers.
+  const targetId = list[0].id;
+  const renamed = renameCustomRecipe(list, targetId, '  Midnight   Bloom  ');
+  assert.equal(renamed.ok, true);
+  assert.equal(renamed.entry.name, 'Midnight Bloom');
+  assert.equal(renamed.list[0].name, 'Midnight Bloom');
+
+  const emptyRename = renameCustomRecipe(renamed.list, targetId, '   \x00  ');
+  assert.equal(emptyRename.ok, false);
+  assert.equal(emptyRename.reason, 'empty-name');
+
+  const deleted = deleteCustomRecipe(renamed.list, targetId);
+  assert.equal(deleted.ok, true);
+  assert.equal(deleted.removed.id, targetId);
+  assert.equal(deleted.list.length, MAX_CUSTOM_RECIPES - 1);
+  assert.equal(deleteCustomRecipe(deleted.list, 'custom-does-not-exist').ok, false);
+
+  // Backwards-compatibility migration from legacy single customRecipe inside agentBubblesExtensionState.
+  const legacyMock = createMockChrome();
+  await legacyMock.chromeApi.storage.local.set({
+    agentBubblesExtensionState: {
+      selectedThemeId: '__custom__',
+      customRecipe: { name: 'Legacy Nebula', recipe: baseRecipe },
+      siteThemes: { 'https://chatgpt.com': 'imessage' },
+    },
+  });
+  const validCatalogIds = new Set(['imessage', 'starship']);
+  const migrated = await loadState(legacyMock.chromeApi, {
+    validThemeIds: validCatalogIds,
+    validateRecipe: raw => parseImportedRecipe(JSON.stringify(raw)),
+  });
+  assert.equal(migrated.customRecipes.length, 1);
+  assert.equal(migrated.customRecipes[0].id, 'custom-legacy');
+  assert.equal(migrated.customRecipes[0].name, 'Legacy Nebula');
+  assert.equal(migrated.selectedThemeId, 'custom-legacy');
+  assert.equal(migrated.customRecipe.name, 'Legacy Nebula');
+
+  // Backwards-compatibility migration from standalone top-level customRecipe storage key.
+  const topLegacyMock = createMockChrome();
+  await topLegacyMock.chromeApi.storage.local.set({
+    customRecipe: { name: 'Standalone Legacy', recipe: baseRecipe },
+  });
+  const migratedTop = await loadState(topLegacyMock.chromeApi, {
+    validThemeIds: validCatalogIds,
+    validateRecipe: raw => parseImportedRecipe(JSON.stringify(raw)),
+  });
+  assert.equal(migratedTop.customRecipes.length, 1);
+  assert.equal(migratedTop.customRecipes[0].name, 'Standalone Legacy');
+
+  // Named custom recipes can be remembered per-site and cleaned up automatically when deleted.
+  const siteMock = createMockChrome();
+  const added = addCustomRecipe([], { name: 'Rose Remix', recipe: baseRecipe });
+  await saveState(siteMock.chromeApi, {
+    customRecipes: added.list,
+    selectedThemeId: added.entry.id,
+  }, { validThemeIds: validCatalogIds });
+
+  const claudeTab = { id: 61, url: 'https://claude.ai/chat/custom-site', status: 'complete' };
+  const appliedCustom = await applyThemeToTab(siteMock.chromeApi, claudeTab, baseRecipe, {
+    themeId: added.entry.id,
+    validThemeIds: validCatalogIds,
+  });
+  assert.equal(appliedCustom.ok, true);
+  assert.equal(appliedCustom.siteThemes['https://claude.ai'], added.entry.id);
+
+  const reloaded = await loadState(siteMock.chromeApi, { validThemeIds: validCatalogIds });
+  assert.equal(reloaded.siteThemes['https://claude.ai'], added.entry.id);
+
+  // Deleting the custom recipe removes its stale siteThemes reference automatically.
+  const afterDelete = await saveState(siteMock.chromeApi, {
+    customRecipes: [],
+    selectedThemeId: 'imessage',
+  }, { validThemeIds: validCatalogIds });
+  assert.equal(afterDelete.customRecipes.length, 0);
+  assert.equal(afterDelete.customRecipe, null);
+  assert.equal(afterDelete.siteThemes['https://claude.ai'], undefined);
+});
+
+test('classifyTabCompatibility distinguishes supported AI chat hosts, generic web pages, and restricted browser URLs', () => {
+  const supported = classifyTabCompatibility('https://chat.deepseek.com/a/chat/s/demo');
+  assert.deepEqual(supported, {
+    supported: true,
+    origin: 'https://chat.deepseek.com',
+    hostLabel: 'DeepSeek',
+    kind: 'supported',
+    hostname: 'chat.deepseek.com',
+  });
+
+  const generic = classifyTabCompatibility('https://example.com/docs/intro');
+  assert.equal(generic.supported, false);
+  assert.equal(generic.kind, 'generic');
+  assert.equal(generic.hostname, 'example.com');
+
+  for (const restrictedUrl of [
+    'chrome://extensions/',
+    'edge://settings/',
+    'about:blank',
+    'moz-extension://1234/popup.html',
+    'file:///tmp/demo.html',
+    '',
+    null,
+  ]) {
+    const info = classifyTabCompatibility(restrictedUrl);
+    assert.equal(info.supported, false, 'Expected unsupported for ' + String(restrictedUrl));
+    assert.equal(info.kind, 'restricted', 'Expected restricted for ' + String(restrictedUrl));
+  }
 });

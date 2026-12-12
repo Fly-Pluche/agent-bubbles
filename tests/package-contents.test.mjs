@@ -18,9 +18,14 @@ test('npm tarball includes the public API, Studio, gallery and linked documentat
   const readme = readFileSync(new URL('README.md', root), 'utf8');
   const relativeLinks = [...readme.matchAll(/\[[^\]]*\]\(([^)\s#]+)(?:#[^)\s]*)?\)/g)]
     .map(match => match[1]).filter(link => !/^[\w+.-]+:/.test(link));
+  const exportTargets = Object.values(pkg.exports).flatMap(entry =>
+    typeof entry === 'string' ? [entry] : Object.values(entry),
+  );
   for (const path of [
-    ...Object.values(pkg.exports), ...Object.values(pkg.bin), ...relativeLinks,
+    pkg.types, ...exportTargets, ...Object.values(pkg.bin), ...relativeLinks,
     'playground/index.html', 'assets/chibi/ATTRIBUTION.md', 'CHANGELOG.md', 'LICENSE',
+    'types/index.d.ts', 'schemas/recipe.schema.json', 'docs/architecture.md', 'docs/sdk.md',
+    'SECURITY.md', 'CODE_OF_CONDUCT.md',
   ]) {
     const clean = path.replace(/^\.\//, '').replace(/\/$/, '');
     assert.ok(paths.has(clean) || [...paths].some(file => file.startsWith(clean + '/')), 'Missing from tarball: ' + path);
@@ -29,6 +34,6 @@ test('npm tarball includes the public API, Studio, gallery and linked documentat
   for (const path of paths) {
     assert.ok(pkg.files.some(entry => entry.endsWith('/') ? path.startsWith(entry) : path === entry) ||
       path === 'package.json', 'File outside the allowlist: ' + path);
-    assert.doesNotMatch(path, /(?:^|\/)(?:tests|node_modules|\.git|dist|\.DS_Store)(?:\/|$)|(?:\.log|\.tmp|~)$/i);
+    assert.doesNotMatch(path, /(?:^|\/)(?:tests|scripts|node_modules|\.git|dist|\.DS_Store)(?:\/|$)|^docs\/retro(?:\/|$)|(?:\.log|\.tmp|~)$/i);
   }
 });

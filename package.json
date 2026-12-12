@@ -15,6 +15,8 @@
   "files": [
     "bin/",
     "src/",
+    "types/",
+    "schemas/",
     "assets/",
     "playground/",
     "examples/",
@@ -34,17 +36,26 @@
     "docs/extension-preview.en.png",
     "docs/ai-themes.md",
     "docs/desktop-compatibility.md",
+    "docs/architecture.md",
+    "docs/sdk.md",
     "theme-pack.json",
     "README.md",
     "README.en.md",
     "LICENSE",
     "CHANGELOG.md",
-    "CONTRIBUTING.md"
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "CODE_OF_CONDUCT.md"
   ],
   "main": "./src/index.mjs",
+  "types": "./types/index.d.ts",
   "exports": {
-    ".": "./src/index.mjs",
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./src/index.mjs"
+    },
     "./manifest": "./theme-pack.json",
+    "./schema": "./schemas/recipe.schema.json",
     "./detect": "./src/core/detect.mjs",
     "./skins": "./src/skins/index.mjs",
     "./personas": "./src/personas/index.mjs",
@@ -69,6 +80,8 @@
     "./share": "./src/core/share.mjs",
     "./native-theme": "./src/core/native-theme.mjs",
     "./recipe": "./src/core/recipe.mjs",
+    "./validate": "./src/core/validate.mjs",
+    "./contrast": "./src/core/contrast.mjs",
     "./presets": "./src/presets/index.mjs",
     "./registry": "./src/core/registry.mjs",
     "./signals": "./src/core/signals.mjs",

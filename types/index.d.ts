@@ -456,6 +456,73 @@ export interface ValidationLimits {
 }
 
 // ---------------------------------------------------------------------------
+// WCAG 2.1 Contrast & Readability Audit Types (`agent-bubbles/contrast`)
+// ---------------------------------------------------------------------------
+
+export interface RgbaColor {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+}
+
+export type ContrastColorInput = string | { r: number; g: number; b: number; a?: number };
+
+export interface ContrastRatioOptions {
+  backdrop?: ContrastColorInput;
+}
+
+export interface SuggestReadableAccentOptions {
+  minRatio?: number;
+  backdrop?: ContrastColorInput;
+}
+
+export type ContrastGrade = 'AAA' | 'AA' | 'WARN' | 'FAIL';
+export type ContrastAuditMode = 'light' | 'dark' | 'auto' | 'both';
+export type ContrastCheckRole = 'user' | 'assistant' | 'composer' | 'nameplate' | 'accent';
+
+export interface ContrastCheck {
+  id: string;
+  mode: ResolvedColorMode;
+  role: ContrastCheckRole;
+  label: string;
+  foreground: string;
+  background: string;
+  ratio: number;
+  minRatio: number;
+  grade: ContrastGrade;
+  pass: boolean;
+}
+
+export interface ContrastSuggestion {
+  checkId: string;
+  mode: ResolvedColorMode;
+  role: ContrastCheckRole;
+  property: string;
+  current: string;
+  surface: string;
+  suggested: string;
+  currentRatio: number;
+  suggestedRatio: number;
+  minRatio: number;
+  message: string;
+}
+
+export interface AuditRecipeContrastOptions {
+  mode?: ContrastAuditMode;
+  minRatio?: number;
+}
+
+export interface ContrastAuditReport {
+  ok: boolean;
+  grade: ContrastGrade;
+  minRatio: number;
+  modes: ResolvedColorMode[];
+  checks: ContrastCheck[];
+  suggestions: ContrastSuggestion[];
+}
+
+// ---------------------------------------------------------------------------
 // Registry, Manifest, Skins & Personas
 // ---------------------------------------------------------------------------
 
@@ -1314,6 +1381,26 @@ export declare function resolveSurfaceVars(
 ): SurfaceCssVars;
 export declare function recipeToCssVars(recipe: Recipe): SurfaceCssVars;
 
+// Recipe validation & WCAG 2.1 contrast audit
+export declare const VALIDATION_LIMITS: ValidationLimits;
+export declare function validateRecipe(input: unknown, options?: ValidateRecipeOptions): ValidationResult;
+export declare function parseHexColor(input: unknown): RgbaColor | null;
+export declare function relativeLuminance(color: ContrastColorInput, backdrop?: ContrastColorInput): number;
+export declare function contrastRatio(
+  foreground: ContrastColorInput,
+  background: ContrastColorInput,
+  options?: ContrastRatioOptions,
+): number;
+export declare function suggestReadableAccent(
+  accentHex: ContrastColorInput,
+  surfaceHex: ContrastColorInput,
+  options?: SuggestReadableAccentOptions,
+): string;
+export declare function auditRecipeContrast(
+  recipe?: PartialRecipe,
+  options?: AuditRecipeContrastOptions,
+): ContrastAuditReport;
+
 // Signals & slots
 export declare function createSignalHub(root: Element | Document, options?: SignalHubOptions): SignalHub;
 export declare function isManagedNode(node: Node | null | undefined): boolean;
@@ -1352,13 +1439,22 @@ export declare function createAntigravityRelaunchController(options?: RelaunchCo
 export declare function evaluateColdStartDecision(input: ColdStartInput): ColdStartDecision;
 
 // ---------------------------------------------------------------------------
-// Subpath Export Module Contracts (`package.json` `exports` + `./validate`)
+// Subpath Export Module Contracts (`package.json` `exports`)
 // ---------------------------------------------------------------------------
 
 /** Module contract for `agent-bubbles/validate` (`./src/core/validate.mjs`). */
 export interface ValidateSubpathModule {
-  readonly VALIDATION_LIMITS: ValidationLimits;
-  validateRecipe(input: unknown, options?: ValidateRecipeOptions): ValidationResult;
+  readonly VALIDATION_LIMITS: typeof VALIDATION_LIMITS;
+  validateRecipe: typeof validateRecipe;
+}
+
+/** Module contract for `agent-bubbles/contrast` (`./src/core/contrast.mjs`). */
+export interface ContrastSubpathModule {
+  parseHexColor: typeof parseHexColor;
+  relativeLuminance: typeof relativeLuminance;
+  contrastRatio: typeof contrastRatio;
+  suggestReadableAccent: typeof suggestReadableAccent;
+  auditRecipeContrast: typeof auditRecipeContrast;
 }
 
 /** Module contract for `agent-bubbles/share` (`./src/core/share.mjs`). */
@@ -1576,9 +1672,10 @@ export interface WatchSubpathModule {
   watchHost: typeof watchHost;
 }
 
-/** Complete map of all `package.json` subpath exports (including `./validate`). */
+/** Complete map of all `package.json` subpath exports. */
 export interface PackageSubpathExports {
   './manifest': ThemePackManifest;
+  './schema': Record<string, unknown>;
   './detect': DetectSubpathModule;
   './skins': SkinsSubpathModule;
   './personas': PersonasSubpathModule;
@@ -1603,6 +1700,7 @@ export interface PackageSubpathExports {
   './native-theme': NativeThemeSubpathModule;
   './recipe': RecipeSubpathModule;
   './validate': ValidateSubpathModule;
+  './contrast': ContrastSubpathModule;
   './presets': PresetsSubpathModule;
   './registry': RegistrySubpathModule;
   './signals': SignalsSubpathModule;

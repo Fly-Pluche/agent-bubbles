@@ -9,6 +9,14 @@ export * from './effects/sogou-sparkle.mjs';
 export * from './effects/sakura-effect.mjs';
 export * from './adapters/antigravity/codex-theme.mjs';
 export * from './core/recipe.mjs';
+export { validateRecipe, VALIDATION_LIMITS } from './core/validate.mjs';
+export {
+  auditRecipeContrast,
+  contrastRatio,
+  parseHexColor,
+  relativeLuminance,
+  suggestReadableAccent,
+} from './core/contrast.mjs';
 export * from './core/registry.mjs';
 export * from './core/signals.mjs';
 export * from './core/slots.mjs';

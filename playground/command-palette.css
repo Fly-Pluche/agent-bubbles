@@ -480,11 +480,152 @@ dialog.ab-cmdk-dialog::backdrop {
   }
 }
 
+.ab-cmdk-clear:focus-visible,
+.ab-cmdk-esc:focus-visible,
+.ab-cmdk-item:focus-visible {
+  outline: 2px solid var(--cmdk-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --cmdk-border: #64637d;
+    --cmdk-muted: #323149;
+    --cmdk-accent: #3a2890;
+    --cmdk-kbd-border: #52516c;
+  }
+  :root[data-ui-mode="dark"],
+  :root[data-mode="dark"] {
+    --cmdk-border: #8988a4;
+    --cmdk-muted: #e1def4;
+    --cmdk-accent: #dfd6ff;
+    --cmdk-kbd-border: #a2a1be;
+  }
+  .ab-cmdk-trigger,
+  .ab-cmdk-kbd,
+  .ab-cmdk-clear,
+  .ab-cmdk-esc,
+  .ab-cmdk-badge,
+  .ab-cmdk-row-kbd,
+  .ab-cmdk-hint-item kbd {
+    border-width: 1.5px;
+  }
+  .ab-cmdk-kbd {
+    border-bottom-width: 2px;
+  }
+  .ab-cmdk-panel {
+    border-width: 2px;
+  }
+  .ab-cmdk-header,
+  .ab-cmdk-footer {
+    border-color: var(--cmdk-border);
+  }
+  .ab-cmdk-icon,
+  .ab-cmdk-input::placeholder {
+    opacity: 1;
+  }
+  .ab-cmdk-item[aria-selected="true"] {
+    border-width: 1.5px;
+    border-color: var(--cmdk-accent);
+  }
+  .ab-cmdk-trigger:focus-visible,
+  dialog.ab-cmdk-dialog :focus-visible {
+    outline: 3px solid var(--cmdk-accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  .ab-cmdk-trigger {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  .ab-cmdk-trigger:hover {
+    border-color: Highlight;
+    outline: 1px solid Highlight;
+  }
+  .ab-cmdk-icon {
+    opacity: 1;
+  }
+  .ab-cmdk-kbd,
+  .ab-cmdk-row-kbd,
+  .ab-cmdk-hint-item kbd,
+  .ab-cmdk-badge {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .ab-cmdk-kbd {
+    border-bottom-width: 2px;
+  }
+  dialog.ab-cmdk-dialog::backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .ab-cmdk-panel {
+    border: 2px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
+  .ab-cmdk-header,
+  .ab-cmdk-footer {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+  .ab-cmdk-clear,
+  .ab-cmdk-esc {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  .ab-cmdk-item {
+    border: 1px solid transparent;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .ab-cmdk-item:hover {
+    border-color: Highlight;
+  }
+  .ab-cmdk-item[aria-selected="true"] {
+    background: Canvas;
+    color: Highlight;
+    border: 2px solid Highlight;
+    outline: 1px solid Highlight;
+    outline-offset: -3px;
+  }
+  .ab-cmdk-item[aria-selected="true"] :is(.ab-cmdk-item-title, .ab-cmdk-item-sub, .ab-cmdk-badge, .ab-cmdk-row-kbd) {
+    color: Highlight;
+    border-color: Highlight;
+  }
+  .ab-cmdk-item[aria-selected="true"] .ab-cmdk-row-icon {
+    stroke: Highlight;
+  }
+  .ab-cmdk-item[aria-disabled="true"] {
+    color: GrayText;
+    opacity: 1;
+  }
+  .ab-cmdk-swatch,
+  .ab-cmdk-swatch::before,
+  .ab-cmdk-swatch::after {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+  }
+  .ab-cmdk-trigger:focus-visible,
+  dialog.ab-cmdk-dialog :focus-visible,
+  .ab-cmdk-header:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ab-cmdk-panel,
   .ab-cmdk-trigger,
   .ab-cmdk-item {
-    animation: none;
-    transition: none;
+    animation: none !important;
+    transition: none !important;
   }
 }

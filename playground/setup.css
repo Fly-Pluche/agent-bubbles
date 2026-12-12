@@ -270,6 +270,7 @@
 #ab-setup :is([data-state=warning],[role=alert]) { border-inline-start-color: #df8c45 }
 #ab-setup [data-state=success] { border-inline-start-color: #3ba281 }
 #ab-setup .setup-foot { font-size: 12px; margin: 14px 0 0; color: var(--muted) }
+#ab-setup :focus-visible { outline: 2px solid var(--setup-action); outline-offset: 2px }
 @media (max-width: 520px) {
   #ab-setup .setup-fields { grid-template-columns: 1fr }
   #ab-setup .setup-diff-item { grid-template-columns: 16px minmax(0, 1fr) }
@@ -277,4 +278,121 @@
   #ab-setup .setup-snippet { flex-wrap: wrap; justify-content: flex-end }
   #ab-setup code { flex: 1 1 180px }
   #ab-setup :is(input,select) { font-size: 16px }
+}
+@media (prefers-contrast: more) {
+  #ab-setup {
+    --setup-border: light-dark(#64637d, #8988a4);
+    --setup-action: light-dark(#3a2890, #dfd6ff);
+    border-width: 2px;
+  }
+  #ab-setup :is(input, select, button),
+  #ab-setup label.setup-file-btn,
+  #ab-setup .setup-app-badge,
+  #ab-setup .setup-diff,
+  #ab-setup .setup-diff-badge,
+  #ab-setup .setup-diff-item,
+  #ab-setup .setup-bundle-preview,
+  #ab-setup .setup-bundle-badge,
+  #ab-setup .setup-bundle-host-item,
+  #ab-setup .setup-bundle-action,
+  #ab-setup .setup-bundle-path-chip,
+  #ab-setup .setup-doctor-pill,
+  #ab-setup .setup-hint-card,
+  #ab-setup .setup-hint-sev,
+  #ab-setup .setup-hint-cmd,
+  #ab-setup .setup-snippet {
+    border: 1.5px solid var(--setup-border);
+  }
+  #ab-setup button:disabled,
+  #ab-setup label.setup-file-btn:has(input:disabled) {
+    opacity: .78;
+  }
+  #ab-setup :focus-visible,
+  #ab-setup label.setup-file-btn:focus-within {
+    outline: 3px solid var(--setup-action);
+    outline-offset: 2px;
+  }
+}
+@media (forced-colors: active) {
+  #ab-setup {
+    border: 2px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
+  #ab-setup::backdrop {
+    backdrop-filter: none;
+  }
+  #ab-setup header,
+  #ab-setup details,
+  #setup-launch-panel,
+  #ab-setup .setup-backup,
+  #ab-setup .setup-bundle,
+  #ab-setup .setup-doctor,
+  #ab-setup .setup-diff-details,
+  #ab-setup .setup-doctor-details {
+    background: Canvas;
+    border-color: CanvasText;
+  }
+  #ab-setup :is(input, select, button),
+  #ab-setup label.setup-file-btn {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  #ab-setup .setup-primary {
+    background: ButtonFace;
+    color: Highlight;
+    border: 2px solid Highlight;
+  }
+  #ab-setup button:disabled,
+  #ab-setup label.setup-file-btn:has(input:disabled) {
+    color: GrayText;
+    border-color: GrayText;
+    opacity: 1;
+  }
+  #ab-setup .setup-app-badge,
+  #ab-setup .setup-diff,
+  #ab-setup .setup-diff-badge,
+  #ab-setup .setup-diff-item,
+  #ab-setup .setup-bundle-preview,
+  #ab-setup .setup-bundle-badge,
+  #ab-setup .setup-bundle-host-item,
+  #ab-setup .setup-bundle-action,
+  #ab-setup .setup-bundle-path-chip,
+  #ab-setup .setup-doctor-pill,
+  #ab-setup .setup-hint-card,
+  #ab-setup .setup-hint-sev,
+  #ab-setup .setup-hint-cmd,
+  #ab-setup .setup-snippet {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+  #ab-setup .setup-app-badge[data-selected="true"] {
+    background: Canvas;
+    color: Highlight;
+    border: 2px solid Highlight;
+  }
+  #ab-setup .setup-diff,
+  #ab-setup .setup-bundle-preview,
+  #ab-setup .setup-hint-card,
+  #ab-setup :is([role=status], [role=alert]) {
+    border-inline-start: 4px solid Highlight;
+  }
+  #ab-setup summary {
+    color: LinkText;
+  }
+  #ab-setup :focus-visible,
+  #ab-setup label.setup-file-btn:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ab-setup,
+  #ab-setup * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

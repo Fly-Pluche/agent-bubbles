@@ -179,10 +179,77 @@
   }
 }
 
+#vision-mode:focus-visible {
+  outline: 2px solid var(--active);
+  outline-offset: 2px;
+}
+
+@media (prefers-contrast: more) {
+  #vision-mode,
+  .vision-pill,
+  .vision-reset {
+    border-width: 1.5px;
+  }
+
+  #vision-mode:focus-visible,
+  .vision-reset:focus-visible {
+    outline: 3px solid var(--active);
+    outline-offset: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  #vision-mode {
+    border: 1px solid ButtonText;
+    background-color: ButtonFace;
+    color: ButtonText;
+  }
+
+  #vision-mode[data-vision-active="true"] {
+    background-color: ButtonFace;
+    color: Highlight;
+    border: 2px solid Highlight;
+    box-shadow: none;
+  }
+
+  .vision-pill,
+  .vision-pill[data-distinct="true"],
+  .vision-pill[data-distinct="false"] {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .vision-dot,
+  .vision-pill[data-distinct="true"] .vision-dot,
+  .vision-pill[data-distinct="false"] .vision-dot {
+    background: CanvasText;
+    border: 1px solid CanvasText;
+  }
+
+  .vision-swatch {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+
+  .vision-reset {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  #vision-mode:focus-visible,
+  .vision-reset:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #vision-mode,
   .vision-pill,
   .vision-reset {
-    transition: none;
+    animation: none !important;
+    transition: none !important;
   }
 }

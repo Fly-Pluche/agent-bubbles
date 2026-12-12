@@ -307,8 +307,123 @@
   }
 }
 
+#toggle-dual-preview:focus-visible,
+#dual-preview-pane :focus-visible {
+  outline: 2px solid var(--active, currentColor);
+  outline-offset: 2px;
+}
+
+@media (prefers-contrast: more) {
+  #dual-preview-pane[data-dual-mode="light"] {
+    --line: #686780;
+    --muted: #35344b;
+    --active: #3a2a92;
+  }
+
+  #dual-preview-pane[data-dual-mode="dark"] {
+    --line: #8584a0;
+    --muted: #e2def5;
+    --active: #e0d7ff;
+  }
+
+  #toggle-dual-preview,
+  .dual-pane-badge,
+  .dual-contrast-pill {
+    border-width: 1.5px;
+  }
+
+  #preview[data-dual-preview="true"] .preview-stage {
+    gap: 2px;
+  }
+
+  #preview[data-dual-preview="true"] .dual-primary-pane,
+  #dual-preview-pane {
+    border: 1px solid var(--line);
+  }
+
+  .dual-pane-bar {
+    border-bottom-width: 1.5px;
+  }
+
+  .ab-dual-message:empty::before {
+    opacity: 1;
+  }
+
+  #toggle-dual-preview:focus-visible,
+  #dual-preview-pane :focus-visible {
+    outline: 3px solid var(--active, currentColor);
+    outline-offset: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  #toggle-dual-preview {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  #toggle-dual-preview[aria-pressed="true"] {
+    background: ButtonFace;
+    color: Highlight;
+    border: 2px solid Highlight;
+    box-shadow: none;
+  }
+
+  .dual-toggle-icon {
+    border-color: currentColor;
+  }
+
+  #preview[data-dual-preview="true"] .preview-stage {
+    background: Canvas;
+    gap: 2px;
+  }
+
+  #preview[data-dual-preview="true"] .dual-primary-pane,
+  #dual-preview-pane {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .dual-pane-bar {
+    background: Canvas;
+    color: CanvasText;
+    border-bottom: 1px solid CanvasText;
+  }
+
+  .dual-pane-title {
+    color: CanvasText;
+  }
+
+  .dual-pane-badge,
+  .dual-contrast-pill {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .ab-dual-chat pre,
+  .ab-dual-chat[data-ab-mode="light"] pre {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
+
+  .ab-dual-chat[data-material-reference]::after {
+    display: none;
+  }
+
+  #toggle-dual-preview:focus-visible,
+  #dual-preview-pane :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #toggle-dual-preview {
-    transition: none;
+    transition: none !important;
   }
 }

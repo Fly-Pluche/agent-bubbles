@@ -805,6 +805,12 @@ body[data-compare-dock-open] footer {
   text-decoration: none;
 }
 
+#market-compare-bar :focus-visible,
+#market-compare-dialog :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* --------------------------------------------------------------------------
  * Motion + Reduced Motion
  * -------------------------------------------------------------------------- */
@@ -835,9 +841,182 @@ body[data-compare-dock-open] footer {
   #market-compare-bar,
   .ab-cmp-mode-btn,
   .ab-cmp-btn-try,
-  .ab-cmp-pill-remove {
+  .ab-cmp-pill-remove,
+  .ab-cmp-col-remove,
+  #market-compare-dialog-copy,
+  #market-compare-close,
+  #market-compare-copy,
+  #market-compare-clear {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Enterprise High-Contrast & Increased-Contrast Accessibility
+ * -------------------------------------------------------------------------- */
+@media (prefers-contrast: more) {
+  #market-compare-bar,
+  #market-compare-dialog {
+    border-width: 2px;
+    border-color: var(--ink);
+  }
+
+  .ab-cmp-col,
+  .ab-cmp-mode-group,
+  .ab-cmp-pill,
+  .ab-cmp-dock-count,
+  .ab-cmp-classic-badge,
+  .ab-cmp-wcag,
+  .ab-cmp-meta-item,
+  #market-compare-copy-bar,
+  .ab-cmp-snippet,
+  #market-compare-copy,
+  #market-compare-clear,
+  #market-compare-dialog-copy,
+  #market-compare-close,
+  #market-compare-copy-close,
+  .ab-cmp-btn-try {
+    border-width: 1.5px;
+    border-color: var(--border);
+  }
+
+  .ab-cmp-header,
+  .ab-cmp-col-head,
+  .ab-cmp-meta,
+  .ab-cmp-col-actions,
+  .ab-cmp-snippet-head {
+    border-color: var(--border);
+  }
+
+  .ab-cmp-mode-btn,
+  .ab-cmp-pill-remove,
+  .ab-cmp-col-remove {
+    border: 1px solid var(--border);
+    color: var(--ink);
+  }
+
+  .ab-cmp-mode-btn[aria-pressed="true"] {
+    border-color: var(--accent);
+  }
+
+  .ab-cmp-input:empty::before,
+  .ab-cmp-snippet-head {
+    opacity: 1;
+  }
+
+  #market-compare-bar :focus-visible,
+  #market-compare-dialog :focus-visible,
+  #market-compare-dialog .ab-cmp-composer:has(.ab-cmp-input:focus-visible) {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  #market-compare-bar,
+  #market-compare-dialog {
+    background: Canvas;
+    color: CanvasText;
+    border: 2px solid CanvasText;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  #market-compare-dialog::backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .ab-cmp-header,
+  .ab-cmp-col-head,
+  .ab-cmp-meta,
+  .ab-cmp-col-actions,
+  .ab-cmp-feedback {
+    background: Canvas;
+    border-color: CanvasText;
+  }
+
+  .ab-cmp-col,
+  .ab-cmp-meta-item,
+  .ab-cmp-pill,
+  .ab-cmp-dock-count,
+  .ab-cmp-classic-badge,
+  .ab-cmp-wcag,
+  #market-compare-copy-bar,
+  .ab-cmp-snippet,
+  .ab-cmp-snippet-head,
+  .ab-cmp-mode-group {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
+  .ab-cmp-stage,
+  .ab-cmp-stage[data-preview-mode="light"] {
+    background: Canvas;
+    color: CanvasText;
+    border-block: 1px solid CanvasText;
+  }
+
+  .ab-cmp-stage [data-ab-role],
+  #market-compare-dialog .ab-cmp-composer {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .ab-cmp-mode-btn,
+  .ab-cmp-pill-remove,
+  .ab-cmp-col-remove,
+  #market-compare-dialog-copy,
+  #market-compare-close,
+  #market-compare-copy,
+  #market-compare-clear,
+  #market-compare-copy-close,
+  #market-compare-dialog .ab-cmp-send,
+  .ab-cmp-btn-try,
+  .ab-cmp-btn-studio,
+  #market-compare-open {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .ab-cmp-mode-btn[aria-pressed="true"],
+  #market-compare-open:not(:disabled),
+  .ab-cmp-btn-studio {
+    background: ButtonFace;
+    color: Highlight;
+    border: 2px solid Highlight;
+  }
+
+  .ab-cmp-dock-actions button:disabled,
+  #market-compare-dialog .ab-cmp-send:disabled {
+    color: GrayText;
+    border-color: GrayText;
+    opacity: 1;
+  }
+
+  .ab-cmp-wcag-dot {
+    background: CanvasText;
+    border: 1px solid CanvasText;
+  }
+
+  .ab-cmp-pill-dot,
+  .ab-cmp-swatch {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
+  #market-compare-bar :focus-visible,
+  #market-compare-dialog :focus-visible,
+  #market-compare-dialog .ab-cmp-composer:has(.ab-cmp-input:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
 }
 

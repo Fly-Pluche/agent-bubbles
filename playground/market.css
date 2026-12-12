@@ -219,6 +219,192 @@ dialog p { font-size: 14px }
   .preview { transition: transform .18s }
   .preview:hover { transform: translateY(-2px) }
 }
+@media (prefers-reduced-motion: reduce) {
+  .action,
+  .preview,
+  button,
+  select,
+  a {
+    animation: none !important;
+    transition: none !important;
+  }
+  .preview:hover {
+    transform: none;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --border: #6f6e86;
+    --muted: #38374c;
+    --accent: #3d2a8c;
+  }
+  :root[data-mode=dark] {
+    --border: #8285a0;
+    --muted: #dfdff4;
+    --accent: #d7ceff;
+    --on-accent: #130e2b;
+  }
+  header,
+  nav,
+  footer {
+    border-color: var(--border);
+  }
+  select,
+  .remix,
+  .compare-toggle,
+  #market-saved,
+  #market-share,
+  #market-classics-all,
+  .context-actions :is(a, button),
+  #market-copy-close,
+  nav button,
+  .search,
+  .preview,
+  .preview .action,
+  #market-context,
+  .classics-banner,
+  .copy-bar,
+  .share-field,
+  .classic-badge,
+  dialog {
+    border: 1.5px solid var(--border);
+  }
+  dialog {
+    border-width: 2px;
+  }
+  button:disabled,
+  .compare-toggle[data-compare-full="true"] {
+    opacity: .8;
+  }
+  :focus-visible,
+  .search:focus-within {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+@media (forced-colors: active) {
+  header,
+  nav,
+  footer {
+    border-color: CanvasText;
+  }
+  a {
+    color: LinkText;
+  }
+  .brand,
+  .preview {
+    color: CanvasText;
+  }
+  .brand i {
+    background-color: Highlight;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .avatar {
+    background-color: Canvas;
+    color: Highlight;
+    border: 2px solid Highlight;
+    box-shadow: none;
+  }
+  button,
+  select,
+  .primary,
+  .remix,
+  .compare-toggle,
+  #market-saved,
+  #market-share,
+  #market-classics-all,
+  .context-actions :is(a, button),
+  #market-copy-close,
+  nav button {
+    border: 1px solid ButtonText;
+    background-color: ButtonFace;
+    color: ButtonText;
+  }
+  .primary,
+  nav [aria-pressed=true],
+  nav .pill-classics[aria-pressed=true],
+  .compare-toggle[aria-pressed="true"],
+  #market-saved[aria-pressed=true] {
+    background-color: ButtonFace;
+    color: Highlight;
+    border: 2px solid Highlight;
+    filter: none;
+  }
+  nav .pill-classics[aria-pressed=true] .pill-count {
+    border-color: Highlight;
+    color: Highlight;
+  }
+  button:hover,
+  select:hover,
+  .remix:hover,
+  .compare-toggle:hover,
+  #market-saved:hover,
+  #market-share:hover,
+  #market-classics-all:hover,
+  .context-actions :is(a, button):hover,
+  #market-copy-close:hover,
+  nav button:hover {
+    border-color: Highlight;
+    outline: 1px solid Highlight;
+  }
+  button:disabled,
+  .compare-toggle[data-compare-full="true"] {
+    color: GrayText;
+    border-color: GrayText;
+    opacity: 1;
+  }
+  .search,
+  #market-context,
+  .classics-banner,
+  .copy-bar,
+  .share-field,
+  #market-notice:not(:empty),
+  dialog,
+  .preview,
+  .preview .action,
+  .classic-badge,
+  .share-list li,
+  nav .pill-count {
+    border: 1px solid CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+  }
+  dialog {
+    border-width: 2px;
+  }
+  dialog::backdrop {
+    backdrop-filter: none;
+  }
+  #market-context[data-kind=author] {
+    box-shadow: none;
+    border-inline-start: 4px solid Highlight;
+  }
+  .preview:hover {
+    border-color: Highlight;
+    outline: 2px solid Highlight;
+  }
+  .sample,
+  .sample[data-mode=light],
+  .sample[data-has-cover=true] {
+    background: Canvas !important;
+    color: CanvasText;
+  }
+  .sample > [data-ab-role] {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .classics-swatches i {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+  }
+  :focus-visible,
+  .search:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
 @media (max-width: 1040px) {
   .wrap { width: calc(100% - 44px) }
   #market-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }

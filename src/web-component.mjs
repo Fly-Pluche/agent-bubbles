@@ -6,6 +6,7 @@ import { validateRecipe } from './core/validate.mjs';
 import { matchModel } from './modules/mascot/matcher.mjs';
 
 export const DEFAULT_ELEMENT_NAME = 'agent-bubbles-chat';
+const DEFAULT_ARIA_LABEL = 'Agent Bubbles chat';
 export const THEME_CSS_SPECIFIER = 'agent-bubbles/theme.css';
 export const THEME_CSS_HREF = new URL('./modules/theme.css', import.meta.url).href;
 
@@ -463,6 +464,141 @@ export function createChatElementStyles(tagName = DEFAULT_ELEMENT_NAME) {
     '  position: relative;',
     '  z-index: 1;',
     '}',
+    `${tag}:focus-visible,`,
+    `${tag} :focus-visible {`,
+    '  outline: 2px solid var(--ab-focus-color, var(--ab-accent, currentColor));',
+    '  outline-offset: 2px;',
+    '}',
+    '@media (prefers-contrast: more) {',
+    `  ${tag} [data-ab-role] {`,
+    '    outline: 1px solid currentColor;',
+    '  }',
+    `  ${tag}:focus-visible,`,
+    `  ${tag} :focus-visible {`,
+    '    outline: 3px solid var(--ab-focus-color, var(--ab-accent, currentColor));',
+    '    outline-offset: 2px;',
+    '  }',
+    '}',
+    '@media (forced-colors: active) {',
+    `  ${tag} {`,
+    '    border: 1px solid CanvasText;',
+    '    background-color: Canvas;',
+    '    color: CanvasText;',
+    '  }',
+    `  ${tag} [data-ab-role] {`,
+    '    border: 1px solid CanvasText;',
+    '    background-color: Canvas;',
+    '    color: CanvasText;',
+    '  }',
+    `  ${tag} [data-ab-managed="true"][data-ab-layer="backdrop"] {`,
+    '    display: none !important;',
+    '  }',
+    `  ${tag}:focus-visible,`,
+    `  ${tag} :focus-visible {`,
+    '    outline: 2px solid Highlight;',
+    '    outline-offset: 2px;',
+    '  }',
+    '}',
+    '@media (prefers-reduced-motion: reduce) {',
+    `  ${tag},`,
+    `  ${tag} * {`,
+    '    animation: none !important;',
+    '    transition: none !important;',
+    '  }',
+    '}',
+  ].join('\n');
+}
+
+/**
+ * Generate the encapsulated Shadow DOM stylesheet for `<agent-bubbles-chat>`.
+ * Enforces semantic region layout inheritance, focus-visible rings, and OS
+ * accessibility media queries (`prefers-reduced-motion`, `prefers-contrast`,
+ * and `forced-colors`).
+ */
+function createChatShadowStyles() {
+  return [
+    ':host {',
+    '  display: block;',
+    '  position: relative;',
+    '  isolation: isolate;',
+    '  box-sizing: border-box;',
+    '}',
+    ':host([hidden]) {',
+    '  display: none !important;',
+    '}',
+    '.ab-wc-region {',
+    '  display: inherit;',
+    '  flex-direction: inherit;',
+    '  flex-wrap: inherit;',
+    '  grid-template-columns: inherit;',
+    '  grid-template-rows: inherit;',
+    '  gap: inherit;',
+    '  align-items: inherit;',
+    '  align-content: inherit;',
+    '  justify-items: inherit;',
+    '  justify-content: inherit;',
+    '  min-width: 0;',
+    '  min-height: 100%;',
+    '  width: 100%;',
+    '  box-sizing: border-box;',
+    '}',
+    '::slotted(:not([data-ab-managed="true"])) {',
+    '  position: relative;',
+    '  z-index: 1;',
+    '}',
+    ':host(:focus-visible),',
+    '.ab-wc-region:focus-visible,',
+    '::slotted(:focus-visible) {',
+    '  outline: 2px solid var(--ab-focus-color, var(--ab-accent, currentColor));',
+    '  outline-offset: 2px;',
+    '}',
+    '@media (prefers-contrast: more) {',
+    '  :host {',
+    '    outline: 1px solid currentColor;',
+    '  }',
+    '  ::slotted([data-ab-role]) {',
+    '    outline: 1px solid currentColor;',
+    '  }',
+    '  :host(:focus-visible),',
+    '  .ab-wc-region:focus-visible,',
+    '  ::slotted(:focus-visible) {',
+    '    outline: 3px solid var(--ab-focus-color, var(--ab-accent, currentColor));',
+    '    outline-offset: 2px;',
+    '  }',
+    '}',
+    '@media (forced-colors: active) {',
+    '  :host {',
+    '    border: 1px solid CanvasText;',
+    '    background-color: Canvas;',
+    '    color: CanvasText;',
+    '  }',
+    '  .ab-wc-region {',
+    '    color: CanvasText;',
+    '  }',
+    '  ::slotted([data-ab-role]) {',
+    '    border: 1px solid CanvasText;',
+    '    background-color: Canvas;',
+    '    color: CanvasText;',
+    '  }',
+    '  ::slotted([data-ab-managed="true"][data-ab-layer="backdrop"]) {',
+    '    display: none !important;',
+    '  }',
+    '  :host(:focus-visible),',
+    '  .ab-wc-region:focus-visible,',
+    '  ::slotted(:focus-visible) {',
+    '    outline: 2px solid Highlight;',
+    '    outline-offset: 2px;',
+    '  }',
+    '}',
+    '@media (prefers-reduced-motion: reduce) {',
+    '  :host,',
+    '  .ab-wc-region,',
+    '  ::slotted(*) {',
+    '    animation: none !important;',
+    '    transition: none !important;',
+    '    scroll-behavior: auto !important;',
+    '  }',
+    '}',
   ].join('\n');
 }
 
@@ -598,7 +734,7 @@ const BaseHTMLElement = typeof globalThis.HTMLElement === 'function'
 
 export class AgentBubblesChatElement extends BaseHTMLElement {
   static get observedAttributes() {
-    return ['theme', 'preset', 'mode', 'typing-fx', 'mascot', 'zen', 'persona', 'model', 'status', 'scope', 'backdrop'];
+    return ['theme', 'preset', 'mode', 'typing-fx', 'mascot', 'zen', 'persona', 'model', 'status', 'scope', 'backdrop', 'label', 'aria-label'];
   }
 
   constructor() {
@@ -607,11 +743,62 @@ export class AgentBubblesChatElement extends BaseHTMLElement {
     this._connected = false;
     this._reflecting = false;
     this._styleRef = null;
+    this._shadow = null;
+    this._regionEl = null;
     this._themeId = 'imessage';
     this._recipe = resolveBuiltinTheme('imessage');
     this._zen = false;
     this._hasCustomRecipe = false;
     this._modelHint = null;
+    if (typeof this.attachShadow === 'function') {
+      this._ensureShadowDom();
+    }
+  }
+
+  _resolveAriaLabel() {
+    const aria = this._readAttr('aria-label');
+    if (aria && aria.trim()) return aria.trim();
+    const label = this._readAttr('label');
+    if (label && label.trim()) return label.trim();
+    return DEFAULT_ARIA_LABEL;
+  }
+
+  _syncAriaLabel() {
+    if (!this._regionEl) return;
+    this._regionEl.setAttribute('aria-label', this._resolveAriaLabel());
+  }
+
+  _ensureShadowDom() {
+    if (this._shadow && this._regionEl) return this._shadow;
+    if (typeof this.attachShadow !== 'function') return null;
+    const doc = this.ownerDocument || globalThis.document;
+    if (!doc || typeof doc.createElement !== 'function') return null;
+
+    const shadow = this.shadowRoot || this.attachShadow({ mode: 'open' });
+    let region = typeof shadow.querySelector === 'function'
+      ? shadow.querySelector('.ab-wc-region[role="region"]')
+      : null;
+
+    if (!region) {
+      const styleEl = doc.createElement('style');
+      styleEl.setAttribute('data-ab-shadow-styles', 'true');
+      styleEl.textContent = createChatShadowStyles();
+
+      region = doc.createElement('div');
+      region.className = 'ab-wc-region';
+      region.setAttribute('part', 'region');
+      region.setAttribute('role', 'region');
+      region.setAttribute('aria-label', this._resolveAriaLabel());
+
+      const slot = doc.createElement('slot');
+      region.appendChild(slot);
+      shadow.append(styleEl, region);
+    }
+
+    this._shadow = shadow;
+    this._regionEl = region;
+    this._syncAriaLabel();
+    return shadow;
   }
 
   _readAttr(name) {
@@ -704,6 +891,8 @@ export class AgentBubblesChatElement extends BaseHTMLElement {
   connectedCallback() {
     if (this._connected) return;
     this._connected = true;
+    this._ensureShadowDom();
+    this._syncAriaLabel();
     this._styleRef = retainHostStyles(this);
 
     if (!this._hasCustomRecipe) {
@@ -745,6 +934,11 @@ export class AgentBubblesChatElement extends BaseHTMLElement {
 
   attributeChangedCallback(name, oldValue, newValue) {
     if (oldValue === newValue || this._reflecting) return;
+
+    if (name === 'aria-label' || name === 'label') {
+      this._syncAriaLabel();
+      return;
+    }
 
     if (name === 'zen') {
       const nextZen = parseBooleanAttribute(newValue);
@@ -1048,6 +1242,12 @@ export class AgentBubblesChatElement extends BaseHTMLElement {
   set model(value) { this.setModel(value); }
   get persona() { return this.getRecipe().persona; }
   set persona(value) { this.setModel(value); }
+  get label() { return this._resolveAriaLabel(); }
+  set label(value) {
+    const trimmed = value === null || value === undefined ? '' : String(value).trim();
+    this._reflectAttr('label', trimmed || null);
+    this._syncAriaLabel();
+  }
 }
 
 /**

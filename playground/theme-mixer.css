@@ -1030,11 +1030,164 @@
   }
 }
 
+@media (prefers-contrast: more) {
+  #mixer-dialog {
+    --mx-line: light-dark(#64637d, #8988a4);
+    --mx-muted: light-dark(#323149, #e1def4);
+    --mx-accent: light-dark(#3a2890, #dfd6ff);
+    border-width: 2px;
+  }
+  #mixer-dialog .mx-tab {
+    border-color: var(--mx-line);
+    color: var(--mx-ink);
+  }
+  #mixer-dialog .mx-tab[aria-selected="true"] {
+    border-width: 2px;
+    border-color: var(--mx-accent);
+  }
+  #mixer-dialog .mx-pick-btn {
+    border-color: var(--mx-line);
+    color: var(--mx-ink);
+  }
+  #mixer-dialog .mx-pick-btn[aria-pressed="true"] {
+    border-width: 2px;
+  }
+  #mixer-dialog .mx-picker-card,
+  #mixer-dialog .mx-layer-matrix,
+  #mixer-dialog .mx-preview-card,
+  #mixer-dialog .mx-diff-summary-bar,
+  #mixer-dialog .mx-diff-group,
+  #mixer-dialog .mx-val-chip,
+  #mixer-dialog .mx-select,
+  #mixer-dialog .mx-close,
+  #mixer-dialog .mx-swap-btn,
+  #mixer-dialog .mx-quick-btn,
+  #mixer-dialog .mx-copy-md-btn,
+  #mixer-dialog .mx-diff-chip,
+  #mixer-dialog .mx-revert-btn,
+  #mixer-dialog .mx-cancel-btn,
+  #mixer-dialog .mx-primary-btn,
+  #mixer-dialog .mx-contrast-badge,
+  #mixer-dialog .mx-tab-badge {
+    border-width: 1.5px;
+  }
+  #mixer-dialog .mx-header,
+  #mixer-dialog .mx-tabs,
+  #mixer-dialog .mx-footer,
+  #mixer-dialog .mx-layer-row,
+  #mixer-dialog .mx-diff-group-head,
+  #mixer-dialog .mx-diff-row {
+    border-color: var(--mx-line);
+  }
+  #mixer-dialog :focus-visible {
+    outline: 3px solid var(--mx-accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  #mixer-dialog {
+    border: 2px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
+  #mixer-dialog::backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  #mixer-dialog .mx-header,
+  #mixer-dialog .mx-tabs,
+  #mixer-dialog .mx-footer,
+  #mixer-dialog .mx-layer-row,
+  #mixer-dialog .mx-diff-group-head,
+  #mixer-dialog .mx-diff-row {
+    background: Canvas;
+    border-color: CanvasText;
+  }
+  #mixer-dialog .mx-picker-card,
+  #mixer-dialog .mx-layer-matrix,
+  #mixer-dialog .mx-preview-card,
+  #mixer-dialog .mx-diff-summary-bar,
+  #mixer-dialog .mx-diff-empty,
+  #mixer-dialog .mx-diff-group,
+  #mixer-dialog .mx-mini-stage,
+  #mixer-dialog .mx-mini-bubble,
+  #mixer-dialog .mx-val-chip,
+  #mixer-dialog .mx-fallback-box,
+  #mixer-dialog .mx-layer-toggle,
+  #mixer-dialog .mx-side-pill,
+  #mixer-dialog .mx-tab-badge,
+  #mixer-dialog .mx-contrast-badge,
+  #mixer-dialog .mx-mini-chip,
+  #mixer-dialog .mx-diff-count,
+  #mixer-dialog .mx-kind-badge {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  #mixer-dialog .mx-close,
+  #mixer-dialog .mx-tab,
+  #mixer-dialog .mx-select,
+  #mixer-dialog .mx-swap-btn,
+  #mixer-dialog .mx-quick-btn,
+  #mixer-dialog .mx-pick-btn,
+  #mixer-dialog .mx-copy-md-btn,
+  #mixer-dialog .mx-diff-chip,
+  #mixer-dialog .mx-revert-btn,
+  #mixer-dialog .mx-cancel-btn,
+  #mixer-dialog .mx-primary-btn {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  #mixer-dialog .mx-tab[aria-selected="true"],
+  #mixer-dialog .mx-pick-btn[aria-pressed="true"],
+  #mixer-dialog .mx-diff-chip[aria-pressed="true"],
+  #mixer-dialog .mx-primary-btn:not(:disabled) {
+    background: ButtonFace;
+    color: Highlight;
+    border: 2px solid Highlight;
+    box-shadow: none;
+  }
+  #mixer-dialog .mx-tab[aria-selected="true"] .mx-tab-badge {
+    background: Canvas;
+    color: Highlight;
+    border-color: Highlight;
+  }
+  #mixer-dialog .mx-primary-btn:disabled {
+    color: GrayText;
+    border-color: GrayText;
+    opacity: 1;
+  }
+  #mixer-dialog .mx-contrast-dot,
+  #mixer-dialog .mx-layer-dot {
+    background: CanvasText;
+    border: 1px solid CanvasText;
+  }
+  #mixer-dialog .mx-theme-swatch,
+  #mixer-dialog .mx-theme-swatch::before,
+  #mixer-dialog .mx-theme-swatch::after,
+  #mixer-dialog .mx-swatch-dot,
+  #mixer-dialog .mx-hex-swatch {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+  }
+  #mixer-dialog :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #mixer-dialog .mx-shell,
   #mixer-dialog .mx-tab,
   #mixer-dialog .mx-swap-btn {
-    animation: none;
-    transition: none;
+    animation: none !important;
+    transition: none !important;
+  }
+  #mixer-dialog .mx-swap-btn:hover {
+    transform: none;
   }
 }

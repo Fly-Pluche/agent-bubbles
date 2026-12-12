@@ -373,15 +373,15 @@ test('local Studio keeps a shared recipe when saved host metadata arrives later'
   assert.deepEqual(page.errors, []);
 });
 
-test('three theme pages ship with working social images and a configurable public base', async t => {
+test('all original theme pages ship with working social images and a configurable public base', async t => {
   const out = await tempDir(t);
   const shareBase = 'https://example.org/lab/studio';
   const { files } = await buildStudio({ out, shareBase });
-  assert.deepEqual(THEME_PAGES.map(x => x.slug), ['sakura', 'starlight', 'focus']);
-  for (const { slug, id } of THEME_PAGES) {
+  assert.equal(THEME_PAGES.length, 14);
+  for (const { slug, id, preset } of THEME_PAGES) {
     const path = 'themes/' + slug + '/';
     const html = await readFile(join(out, path, 'index.html'), 'utf8');
-    assert.ok(files.includes('examples/recipes/' + id + '.json'));
+    assert.ok(files.includes(preset ? 'src/presets/' + id + '.mjs' : 'examples/recipes/' + id + '.json'));
     assert.ok(html.includes('data-theme-slug="' + slug + '"'));
     assert.ok(html.includes(strictCsp));
     assert.ok(html.includes('<meta property="og:url" content="' + shareBase + '/' + path + '">'));
@@ -453,4 +453,80 @@ test('a subpath visitor can type, switch mode, copy a clean URL and remix the un
   await studio.evaluate('document.getElementById("color-dialog").close()');
   assert.deepEqual(await displayedRecipe(studio), expected);
   assert.deepEqual([...errors, ...page.errors, ...studio.errors], []);
+});
+
+test('live theme switching preserves drafts and real companion assets, all scenes and preset routing', browserRequired, async t => {
+  const out = await tempDir(t);
+  await buildStudio({ out, shareBase: '' });
+  const { errors, url } = await serveBuild(t, out, '/themes-test/');
+  const page = await openTestPage(t, url + 'themes/sakura/', { monitor: true });
+  const run = expr => page.evaluate(expr);
+  await page.waitFor('document.querySelector("#try-remix")?.hash.startsWith("#r=v1.")');
+  await run(`window.el = id => document.getElementById('try-' + id);
+    window.pick = slug => document.querySelector('[data-try-theme="' + slug + '"]').click();
+    window.set = (id, value) => {el(id).value = value; el(id).dispatchEvent(new Event('change'));};
+    window.companion = () => el('form').querySelector('[data-ab-badge] img')?.src.split('/').at(-1);
+    el('input').focus();`);
+  assert.equal(await run('el("themes").childElementCount'), 9);
+  assert.equal(await run('companion()'), 'chatgpt-idle.webp');
+  assert.deepEqual(await run('[el("scene-body").querySelectorAll("article").length, !!el("scene-body").querySelector("table"), !!el("scene-body").querySelector("pre")]'), [2, true, true]);
+  await run('el("play").click()');
+  if (!await run('matchMedia("(prefers-reduced-motion: reduce)").matches')) {
+    await page.waitFor('el("echo").textContent && el("form").querySelector("[data-ab-typing] i") !== null');
+  }
+  await run(`el('input').textContent='Local draft'; el('input').dispatchEvent(new Event('input', {bubbles:true})); pick('frost')`);
+  await page.waitFor('location.pathname.endsWith("/themes/frost/") && companion()==="deepseek-idle.webp"');
+  assert.deepEqual(await run(`[el('echo').textContent,el('input').textContent,el('chat').querySelector('[data-ab-particles]').dataset.abParticles,
+    el('form').querySelector('[data-ab-typing]').dataset.abTyping,!!el('form').querySelector('[data-ab-ornament="snow-drift"]')]`),
+    ['', 'Local draft', 'snowfall', 'frost-melt', true]);
+  await run(`set('model','claude'); set('status','thinking');set('scene','review')`);
+  assert.equal(await run('companion()'), 'claude-thinking.webp');
+  assert.equal(await run('el("scene-body").querySelectorAll("article").length'), 3);
+  assert.ok(await run('el("scene-body").querySelector("ins").textContent.includes("??")'));
+  await run(`set('scene','code')`);
+  assert.equal(await run('el("scene-body").querySelectorAll("pre").length'), 2);
+  await run(`set('scene','table'); document.querySelector('[data-group="preset"]').click()`);
+  assert.equal(await run('el("scene-body").querySelectorAll("table").length'), 2);
+  assert.equal(await run('el("themes").childElementCount'), 7);
+  await run('pick("winter-snow")');
+  await page.waitFor('location.pathname.endsWith("/winter-snow/")');
+  await run('history.back()');
+  await page.waitFor('document.documentElement.dataset.themeSlug === "frost"');
+  await run('pick("retro-arcade-pop")');
+  await page.waitFor('el("model").value === "qwen"');
+  assert.equal(await run('el("input").textContent'), 'Local draft');
+  const target = await run('el("remix").href');
+  const studio = await openTestPage(t, target, { monitor: true });
+  await studio.waitFor(studioReady);
+  await studio.waitFor('document.getElementById("active-model").value === "qwen"');
+  assert.deepEqual(await displayedRecipe(studio), normalizeRecipe(await readExample('retro-arcade-pop.json')));
+  assert.deepEqual([...errors, ...page.errors, ...studio.errors], []);
+});
+
+test('three simultaneous previews mirror input and submit with independent effects, then release the chat roots', browserRequired, async t => {
+  const server = await preview(0, { userDir: await tempDir(t) });
+  closeAfter(t, server);
+  const page = await openTestPage(t, 'http://127.0.0.1:' + server.address().port + '/themes/frost/?compare=1', { monitor: true });
+  await page.waitFor('document.querySelectorAll("dialog[open] [data-compare-input]").length === 3');
+  const effects = await page.evaluate(`(() => {
+    const inputs = [...document.querySelectorAll('[data-compare-input]')];
+    inputs[0].textContent = 'Preview text';
+    inputs[0].dispatchEvent(new Event('input', {bubbles:true}));
+    return [...document.querySelectorAll('[data-compare-theme]')].map(root => [
+      root.dataset.abPersona, root.querySelector('[data-compare-input]').textContent,
+      root.querySelector('[data-ab-typing]').dataset.abTyping, root.querySelector('[data-ab-particles]').dataset.abParticles,
+      root.querySelector('[data-ab-badge] img').src.split('/').at(-1),
+    ]);
+  })()`);
+  assert.deepEqual(effects, [
+    ['gemini','Preview text','sparkles','starlight','gemini-idle.webp'],
+    ['chatgpt','Preview text','sakura-burst','sakura-rain','chatgpt-idle.webp'],
+    ['deepseek','Preview text','frost-melt','snowfall','deepseek-idle.webp'],
+  ]);
+  await page.evaluate('document.querySelector("[data-compare-input]").closest("form").requestSubmit()');
+  await page.waitFor('document.querySelectorAll("[data-compare-theme][data-ab-status=done]").length === 3');
+  await page.evaluate('document.querySelector("dialog").close()');
+  await page.waitFor('document.querySelectorAll("[data-compare-theme]").length === 0');
+  assert.equal(await page.evaluate('document.querySelectorAll("[data-ab-runtime=mounted]").length'), 1);
+  assert.deepEqual(page.errors, []);
 });

@@ -1,0 +1,98 @@
+.scene {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  container-type: inline-size;
+}
+.scene > [data-ab-role] { min-width: 0; overflow-wrap: anywhere }
+.scene > [data-ab-role="assistant"] {
+  --scene-rule: color-mix(in srgb, var(--ab-edge) 65%, var(--ab-ink) 10%);
+  --scene-fill: color-mix(in srgb, var(--ab-paper) 80%, transparent);
+  --scene-head: color-mix(in srgb, var(--ab-tint) 9%, var(--ab-paper));
+  --scene-key: color-mix(in srgb, var(--ab-accent) 48%, var(--ab-ink));
+  --scene-string: #09614e;
+  --scene-num: #973d0c;
+}
+[data-ab-mode="dark"] .scene > [data-ab-role="assistant"] {
+  --scene-fill: color-mix(in srgb, var(--ab-paper) 68%, #080a13);
+  --scene-key: color-mix(in srgb, var(--ab-accent) 65%, var(--ab-ink));
+  --scene-string: #99e9ce;
+  --scene-num: #ffc69b;
+}
+.scene p { margin: 0 }
+.scene p + :is(.scene-code, .scene-table) { margin-top: 9px }
+.scene code, .scene pre { font: .92em/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace }
+.scene :is(p, td) code {
+  padding: 1px 5px;
+  background: var(--scene-head);
+  border: 1px solid var(--scene-rule);
+  border-radius: 5px;
+}
+.scene :is(.scene-code, .scene-table) {
+  background: var(--scene-fill);
+  border: 1px solid var(--scene-rule);
+  border-radius: 10px;
+  color: var(--ab-ink);
+  overflow: hidden;
+}
+.scene [data-ab-shape="pixel"] :is(.scene-code, .scene-table) { border-radius: 0 }
+.scene .scene-code > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 12px;
+  background: var(--scene-head);
+  border-bottom: 1px solid var(--scene-rule);
+  font-size: .83em;
+  font-weight: 600;
+}
+.scene .scene-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px;
+  min-height: 30px;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.scene .scene-copy::before {
+  content: "";
+  width: 8px;
+  height: 9px;
+  border-radius: 2px;
+  border: 1px solid;
+  box-shadow: -3px -3px 0 -1px var(--scene-head), -3px -3px 0 0 currentColor;
+}
+.scene .scene-copy:hover { text-decoration: underline }
+.scene .scene-copy:focus-visible { outline: 2px solid; outline-offset: -3px }
+.scene .scene-code pre { margin: 0; padding: 8px 12px }
+.scene pre :is(code, samp) { font: inherit }
+.scene pre b { color: var(--scene-key) }
+.scene pre samp { color: var(--scene-string) }
+.scene pre em { color: var(--scene-num); font-style: normal }
+.scene .scene-table {
+  border-spacing: 0;
+  width: 100%;
+  table-layout: fixed;
+  font-size: .91em;
+  line-height: 1.4;
+}
+.scene :is(th, td) { padding: 5px 11px; text-align: start; overflow-wrap: anywhere }
+.scene th { background: var(--scene-head) }
+.scene th:first-child { width: 27% }
+.scene :is(th, tr:not(:last-child) td) { border-bottom: 1px solid var(--scene-rule) }
+@container (max-width: 500px) {
+  .scene > [data-ab-role="assistant"] { padding: 12px }
+  .scene :is(th, td) { padding: 5px 6px }
+  .scene [data-ab-role] .scene-code pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px }
+}
+.scene .scene-diff { margin: 10px 0 0; border-radius: 8px; overflow: hidden; border: 1px solid var(--scene-rule) }
+.scene .scene-diff > * { display: block; padding: 6px 10px; white-space: pre-wrap; overflow-wrap: anywhere; text-decoration: none }
+.scene .scene-diff del { background: #ffe7eb; color: #8b2136 }
+.scene .scene-diff ins { background: #dcf7e9; color: #0a5d38 }
+[data-ab-mode="dark"] .scene .scene-diff del { background: #411f2c; color: #ffb4c3 }
+[data-ab-mode="dark"] .scene .scene-diff ins { background: #153a32; color: #97edc5 }

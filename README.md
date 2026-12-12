@@ -7,6 +7,8 @@
 <h2><a href="https://fly-pluche.github.io/agent-bubbles/themes/sakura/">🌸 试玩夜樱物语 →</a></h2>
 
 <p>
+  <a href="https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1">三端同屏试玩</a> ·
+  <a href="https://fly-pluche.github.io/agent-bubbles/themes/frost/">极地鲸霜</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/themes/starlight/">星夜黑曜石</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/themes/focus/">专注输入框</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/">打开完整 Studio</a> ·
@@ -41,7 +43,9 @@ https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
 
 ## 先在浏览器里试一试
 
-打开[夜樱物语](https://fly-pluche.github.io/agent-bubbles/themes/sakura/)，在输入框里打几个字。点「编辑同款」进入 Studio。试玩使用 SVG 头像，编辑器会加载原配方的头像设置。也可在[完整工作台](https://fly-pluche.github.io/agent-bubbles/)里选择其他配方。Studio 提供 **9 套精选主题**，支持按宿主保留草稿、撤销和重做。切换**专注模式**可暂时收起动效，保留气泡和静态背景。
+在[三端同屏](https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1)的任意输入框打字，同时看星芒、樱花和融霜。手机上可以切换三个模拟窗口。也可以直接打开[夜樱物语](https://fly-pluche.github.io/agent-bubbles/themes/sakura/)，点「播放演示」看输入和任务状态变化。
+
+主题库提供 **9 套精选**和 **7 套基础预设**，QQ 萌宠、奶油手账在两组中共用，共有 14 套不同的主题。预览直接使用 Studio 配方中的头像包和装饰。切换综合、代码审查、代码和表格示例，试试不同模型、任务状态和深浅色。点「编辑同款」把当前配方带入[完整工作台](https://fly-pluche.github.io/agent-bubbles/)，继续修改、撤销或保存。
 
 **分享你的版本。** 编辑后点「复制分享链接」。配方保存在链接的 `#r=v1.…` 部分，拿到链接的人都能读到配方，包括自定义模型名称和匹配规则。分享前请检查敏感信息。链接会省略壁纸和自定义头像，需保留图片设置时请导出 JSON。预览里的示例对话、打字内容和模拟状态不会随链接分享。
 

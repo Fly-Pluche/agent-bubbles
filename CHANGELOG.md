@@ -2,8 +2,8 @@
 
 ## Unreleased / 待发布
 
-- Try Night Sakura, Obsidian Starlight or Minimal Focus in a standalone preview, then open the recipe in Studio. Local Studio copies a link other devices can open. Self-hosters can set `AGENT_BUBBLES_SHARE_BASE`.
-- 新增夜樱、星夜与专注三套独立试玩页，支持打开同款配方继续编辑。本地分享链接默认指向在线工作台，自托管可指定分享根地址。
+- Preview all nine featured themes and seven presets with their original portraits, multi-turn examples and typing effects. Compare three simulated hosts side by side or remix any recipe in Studio. Local Studio copies a link other devices can open. Self-hosters can set `AGENT_BUBBLES_SHARE_BASE`.
+- 试玩页支持完整九套精选和七套预设、原版人偶、多轮对话与输入演示，支持三端同步打字对比和编辑同款。本地分享链接默认指向在线工作台，自托管可指定分享根地址。
 - Export experimental native colors for Codex Desktop and OpenCode from Studio or `export-native`. Full effects still require Agent Bubbles.
 - Studio 和 `export-native` 提供实验性的 Codex Desktop 与 OpenCode 原生配色导出。完整动效仍需 Agent Bubbles。
 - Submit a theme as a JSON recipe through a GitHub issue or pull request. 主题作者可通过 Issue 或 PR 提交 JSON 配方。

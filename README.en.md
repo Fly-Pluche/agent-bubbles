@@ -7,6 +7,8 @@
 <h2><a href="https://fly-pluche.github.io/agent-bubbles/themes/sakura/">🌸 Try Night Sakura →</a></h2>
 
 <p>
+  <a href="https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1">Compare three chats</a> ·
+  <a href="https://fly-pluche.github.io/agent-bubbles/themes/frost/">Arctic Frost Whale</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/themes/starlight/">Obsidian Starlight</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/themes/focus/">Minimal Focus</a> ·
   <a href="https://fly-pluche.github.io/agent-bubbles/">Open the full Studio</a> ·
@@ -41,7 +43,9 @@ https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
 
 ## Try it in your browser
 
-Open [Night Sakura](https://fly-pluche.github.io/agent-bubbles/themes/sakura/) and type a few words in the preview. Choose **Remix in Studio** to change its colors or effects. The demo uses SVG portraits, and Studio loads the original recipe’s portrait settings. You can also [explore the full Studio](https://fly-pluche.github.io/agent-bubbles/). Studio offers **9 featured themes**, undo and redo, and a separate draft for each host. Toggle **Zen mode** to hide animations while keeping bubbles and the static backdrop.
+[Compare three chats](https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1). Type once to see sparks, petals and melting frost side by side. On mobile, switch between the three simulated windows. Or open [Night Sakura](https://fly-pluche.github.io/agent-bubbles/themes/sakura/) and choose **Play demo** to see typing and task status changes.
+
+Explore **9 featured themes** and **7 presets**. QQ Chibi and Paper Journal appear in both groups, giving you 14 distinct looks. Each preview uses the original Studio recipe, including its portraits and ornaments. Switch between sample conversations, code reviews, snippets and tables, change the model or task status, and compare light and dark modes. Choose **Remix in Studio** to open the same recipe in the [full editor](https://fly-pluche.github.io/agent-bubbles/).
 
 **Share your version.** Choose **Share link** after editing. Anyone with the link can read the recipe in its `#r=v1.…` fragment, including custom model names and matching rules. Check for sensitive details first. Links omit wallpaper and custom portraits. Export JSON to preserve image settings. The sample conversation, text you type in the preview and simulated preview state stay out of the link.
 

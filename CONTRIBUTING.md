@@ -34,7 +34,7 @@ node --test tests/gallery.test.mjs tests/share-and-online-studio.test.mjs
 
 ## Add a built-in preset / 添加内置预设
 
-To add a **built-in preset**, follow `src/presets/winter-snow.mjs`: export a frozen recipe, register it in `src/presets/index.mjs`, and add its ID, English/Chinese labels and recipe to the `presets` array in `theme-pack.json`. Add its four-color swatch to the Studio’s `materials` table in `playground/playground.mjs` and its labels to `playground/i18n.mjs`. If you expose a legacy skin ID as well, follow the forwarding stylesheets in `src/skins/` and update the `skins` array.
+To add a **built-in preset**, follow `src/presets/winter-snow.mjs`: export a frozen recipe, register it in `src/presets/index.mjs`, and add its ID, English/Chinese labels and recipe to the `presets` array in `theme-pack.json`. Add its four-color swatch to the Studio’s `materials` table in `playground/swatches.mjs` and its labels to `playground/i18n.mjs`. If you expose a legacy skin ID as well, follow the forwarding stylesheets in `src/skins/` and update the `skins` array.
 
 ## Add a visual module / 添加视觉模块
 

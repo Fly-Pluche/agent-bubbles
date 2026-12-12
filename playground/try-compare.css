@@ -1,0 +1,85 @@
+.compare-grid {
+  container: compare / inline-size;
+  --comparison-canvas: #18181a;
+  --comparison-top: #111218;
+  --comparison-ink: #f2f4ff;
+  --comparison-muted: #bac0d4;
+  --comparison-edge: rgb(211 220 255 / 14%);
+  font: 14px/1.55 system-ui, sans-serif;
+}
+[data-mode=light] .compare-grid {
+  --comparison-canvas: #f5f6fa;
+  --comparison-top: #fff;
+  --comparison-ink: #212335;
+  --comparison-muted: #565c74;
+  --comparison-edge: rgb(34 38 66 / 16%);
+}
+.compare-grid .compare-note { color: var(--comparison-muted); margin: 0 0 16px; font-size: 13px }
+.compare-grid .compare-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.3cqw, 20px) }
+.compare-grid .compare-tabs { display: none }
+.compare-grid .compare-card {
+  color: var(--comparison-ink);
+  display: flex; flex-direction: column; min-width: 0;
+  border: 1px solid var(--comparison-edge); border-radius: 18px; overflow: clip;
+  background: var(--comparison-canvas);
+}
+.compare-grid .compare-title {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 12px 16px;
+  font-size: 13px; background: var(--comparison-top); border-bottom: 1px solid var(--comparison-edge);
+}
+.compare-grid .compare-title i {
+  width: 9px; height: 9px; border-radius: 50%; background: #df5552;
+  margin-right: 28px; box-shadow: 14px 0 #e4a92b, 28px 0 #23af49;
+}
+.compare-grid .compare-title a { margin-left: auto; color: var(--comparison-muted); font-size: 12px }
+.compare-grid .compare-title a:hover { color: var(--comparison-ink); text-decoration: underline }
+.compare-grid [data-compare-theme] {
+  isolation: isolate; position: relative; flex: 1; display: flex; flex-direction: column;
+  min-width: 0; padding: 22px 26px 20px 20px; font-size: clamp(13px, 1cqw, 15px);
+}
+.compare-grid [data-ab-role] { z-index: 1 }
+.compare-grid [data-ab-role=user] { max-width: 96%; margin-bottom: 19px }
+.compare-grid .compare-prompt { white-space: pre-wrap; overflow-wrap: anywhere; display: block; max-height: 4.8em; overflow-y: auto }
+.compare-grid [data-ab-role=assistant] { padding: 14px 16px; margin-bottom: clamp(68px, 6.2cqw, 92px) }
+.compare-grid [data-ab-mode=light] [data-ab-badge] > span { color: color-mix(in srgb, var(--ab-accent) 45%, var(--ab-card-text)) }
+.compare-grid [data-ab-mode=light] [data-ab-palette=frost][data-ab-role=user] { --ab-bubble-start: #366da3; --ab-bubble-end: #225485 }
+.compare-grid .compare-snippet {
+  margin-top: 11px; border-radius: 11px; border: 1px solid var(--ab-line); overflow: hidden;
+  background: color-mix(in srgb, var(--ab-paper) 72%, black); font-size: 12px;
+}
+.compare-grid [data-ab-mode=light] .compare-snippet { background: color-mix(in srgb, var(--ab-paper) 92%, var(--ab-accent)) }
+.compare-grid .compare-snippet > div {
+  padding: 5px 10px; border-bottom: 1px solid var(--ab-line);
+  background: color-mix(in srgb, var(--ab-accent) 8%, transparent);
+}
+.compare-grid .compare-snippet pre { padding: 8px 10px; margin: 0; line-height: 1.45 }
+.compare-grid .compare-snippet code { font: inherit; font-family: ui-monospace, monospace }
+.compare-grid [data-ab-role=composer] { margin-top: auto; padding: 10px 13px 9px }
+.compare-grid [data-compare-input] {
+  position: relative; z-index: 2; white-space: pre-wrap; line-height: 1.5; padding-block: 3px;
+  min-height: 1.5em; max-height: 6em; overflow-wrap: anywhere; overflow-y: auto; cursor: text;
+}
+.compare-grid [data-compare-input]:empty::before { content: attr(data-placeholder); opacity: .75; pointer-events: none }
+.compare-grid [data-compare-input]:focus-visible { outline: none }
+.compare-grid form:has([data-compare-input]:focus-visible) { outline: 2px solid var(--ab-focus-color); outline-offset: 3px }
+.compare-grid .compare-controls { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; position: relative; z-index: 2 }
+.compare-grid .compare-controls span { color: var(--comparison-muted); font-size: 12px }
+.compare-grid .compare-controls button {
+  flex: none; width: 30px; height: 30px; border: none; border-radius: 50%; padding: 0; cursor: pointer;
+  font: 600 19px/1 system-ui, sans-serif; color: #101220; background: color-mix(in srgb, var(--ab-focus-color) 68%, white);
+}
+.compare-grid .compare-controls button:disabled { cursor: default; opacity: .8 }
+@container compare (max-width: 1040px) {
+  .compare-grid .compare-title i { display: none }
+}
+@container compare (max-width: 920px) {
+  .compare-grid .compare-columns { grid-template-columns: minmax(0, 1fr) }
+  .compare-grid .compare-card:not([data-selected]) { display: none }
+  .compare-grid .compare-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px }
+  .compare-grid .compare-tabs button {
+    flex: 1 0 auto; min-height: 36px; color: inherit; background: transparent; border: 1px solid var(--comparison-edge);
+    border-radius: 9px; font-size: 12px; padding: 4px 7px; cursor: pointer;
+  }
+  .compare-grid .compare-tabs [aria-pressed=true] { color: var(--comparison-canvas); background: var(--comparison-ink) }
+  .compare-grid [data-compare-input] { font-size: 16px }
+}

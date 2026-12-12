@@ -1,3 +1,4 @@
+import { swatchColors } from './swatches.mjs';
 import { createBubbleEngine } from '../src/core/engine.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
 import { encodeShareRecipe, decodeShareRecipe } from '../src/core/share.mjs';
@@ -33,15 +34,6 @@ const dict = () => I18N[lang] || I18N.en;
 function human(value) {
   return dict().options[value] || (value.charAt(0).toUpperCase() + value.slice(1).replaceAll('-', ' '));
 }
-const materials = {
-  'qq-chibi': ['#e8e0ff', '#ab9bea', '#6953b1', '#fff6fe'],
-  'winter-snow': ['#dcecf6', '#a6c7db', '#6594af', '#f7fcff'],
-  'sakura-breeze': ['#f8e4e8', '#f4c9d2', '#bf828b', '#fff4e9'],
-  'cyber-neon': ['#26213e', '#9156ca', '#44f6e7', '#292844'],
-  'pixel-retro': ['#d7ddc9', '#a9b59a', '#424e38', '#eaf0de'],
-  'paper-journal': ['#efe6d6', '#e4d3b2', '#a18c6a', '#fff6e4'],
-  'imessage': ['#e1eaf8', '#4984cd', '#7195c6', '#fff'],
-};
 function el(tag, text, cls) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -115,12 +107,13 @@ new MutationObserver(() => zenButton.setAttribute('aria-pressed', String(engine.
 let recipe = engine.getRecipe();
 let editingModel = 'gemini';
 // Theme pages pass only built-in preview settings. Keep them out of any subsequent share.
+let arrivalModel;
 const arrival = new URL(location.href);
 if (arrival.hash.startsWith('#r=') && arrival.searchParams.has('abPreview')) {
-  const hint = /^(dark|light)\.(gemini|claude|chatgpt)$/.exec(arrival.searchParams.get('abPreview'));
+  const hint = /^(dark|light)\.(gemini|claude|chatgpt|deepseek|qwen|grok)$/.exec(arrival.searchParams.get('abPreview'));
   if (hint) {
     previewState.mode = hint[1];
-    previewState.persona = editingModel = hint[2];
+    arrivalModel = hint[2];
   }
   arrival.searchParams.delete('abPreview');
   history.replaceState(null, '', arrival);
@@ -184,20 +177,8 @@ function recordThemeHistory(target, savedRecipe) {
   ].slice(0, 8);
   persistHistory();
 }
-const featuredSwatches = {
-  'obsidian-starlight-cyber': ['#141524', '#4e3f92', '#8f7cff', '#1c1d30'],
-  'night-sakura-velvet': ['#231720', '#5a3649', '#e89bb4', '#31212c'],
-  'arctic-frost-whale': ['#131e2c', '#2f5f8f', '#8ec5ff', '#1c2b3e'],
-  'qq-chibi': ['#211d38', '#5e4aa8', '#b89eff', '#2a2446'],
-  'paper-journal': ['#efe6d6', '#e4d3b2', '#a18c6a', '#fff6e4'],
-  'cyber-frosted-snow': ['#172033', '#366ea8', '#52f0e6', '#212d42'],
-  'sakura-glass-caret': ['#fff5f7', '#f7cfd9', '#d87a98', '#fffbf5'],
-  'minimal-focus-composer': ['#181c28', '#3c4f7a', '#7c96d6', '#222838'],
-  'retro-arcade-pop': ['#161b2e', '#36446e', '#a994ff', '#212842'],
-};
 function swatchNodeFor(id, fallbackPreset = id) {
-  const palette = Object.hasOwn(featuredSwatches, id) ? featuredSwatches[id]
-    : materials[Object.hasOwn(materials, fallbackPreset) ? fallbackPreset : 'imessage'];
+  const palette = swatchColors(id, fallbackPreset);
   const swatch = el('span', undefined, 'swatch');
   swatch.setAttribute('aria-hidden', 'true');
   for (const [i, prop] of ['--ground', '--swatch', '--edge', '--reply'].entries()) swatch.style.setProperty(prop, palette[i]);
@@ -1066,7 +1047,9 @@ async function loadShareHash() {
   try {
     const shared = await decodeShareRecipe(hash);
     if (!stillCurrent()) return;
-    if (shared.recipe.persona !== 'auto') previewState.persona = editingModel = shared.recipe.persona;
+    const selected = shared.recipe.persona === 'auto' ? arrivalModel : shared.recipe.persona;
+    if (selected && matchModel(selected, shared.recipe.mascot.modelBindings, null)) previewState.persona = editingModel = selected;
+    arrivalModel = undefined;
     commit({ recipe: shared.recipe });
     shareNotice(dict().shareLoaded, shared.omitted, true);
   } catch {

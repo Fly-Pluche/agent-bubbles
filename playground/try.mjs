@@ -1,184 +1,381 @@
 import { createBubbleEngine } from '../src/core/engine.mjs';
 import { encodeShareRecipe } from '../src/core/share.mjs';
-import { featuredMixes, loadFeatured } from './featured.mjs';
-import { THEME_PAGES } from './theme-pages.mjs';
+import { browserBuiltinAvatars } from '../src/modules/mascot/builtin-assets.mjs';
+import { BUILTIN_MODEL_BINDINGS, matchModel } from '../src/modules/mascot/matcher.mjs';
+import { renderChibiSvg } from '../src/personas/chibi-svg.mjs';
+import { I18N } from './i18n.mjs';
+import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
 import { normalizeShareBase } from './share-link.mjs';
+import { swatchColors } from './swatches.mjs';
+import { SCENES, renderScene } from './try-scenes.mjs';
+import { mountComparison } from './try-compare.mjs';
 
 const copy = {
   en: {
-    themes: 'Themes', series: 'Chat themes', sakura: 'Sakura', starlight: 'Starlight', focus: 'Focus',
-    preview: 'Live preview', status: 'Preview status', model: 'Preview model', zen: 'Zen',
-    idle: 'Idle', thinking: 'Thinking', done: 'Done', error: 'Error',
-    light: 'Switch to light mode', dark: 'Switch to dark mode',
-    placeholder: 'Try typing here…', send: 'Send a preview message',
-    local: 'Simulated chat. Your text stays in this tab.',
-    remix: 'Remix in Studio', share: 'Copy link', install: 'Use on my desktop ↗',
-    contribute: 'Contribute a theme ↗', credit: 'SVG portraits in this preview · Original recipe in Studio',
-    copied: 'Theme link copied.', manual: 'Select and copy this theme link.',
-    failed: 'Preview unavailable. Try reloading or open Studio.', open: 'Open Studio',
+    themes: 'Themes', featured: 'Featured', presets: 'Presets', compare: 'Compare',
+    model: 'Preview model', status: 'Task status', scene: 'Sample conversation', cast: 'Companions',
+    effects: 'Theme details', typing: 'Typing', backdrop: 'Backdrop', detail: 'Ornaments', shape: 'Shape',
+    zen: 'Zen', light: 'Use light mode', dark: 'Use dark mode', share: 'Copy link', close: 'Close',
+    placeholder: 'Type a message to try this theme…', send: 'Send a preview message',
+    local: 'Simulated chat · Your text stays here', install: 'Use on desktop ↗',
+    remix: 'Remix in Studio', contribute: 'Contribute a theme ↗', play: 'Play demo', stop: 'Stop demo',
+    copied: 'Theme link copied.', manual: 'Copy this theme link manually.',
+    failed: 'Could not load this preview. Try another theme or open Studio.', open: 'Open Studio',
     noRemix: 'Could not make a remix link. Pick this theme in Studio.',
-    waiting: 'Preparing a sample reply…', sent: 'That’s how your message looks in this theme.',
-    paused: 'Motion is off in your system settings. Try the light and dark modes.',
-    still: 'Switch models to see your companion change, or try a different task status.',
-    lead: {
-      sakura: 'Type a few words to scatter petals at your cursor. Try Zen for a quieter view.',
-      starlight: 'Switch models and change the task status to see your companion react.',
-      focus: 'Try a simple, rounded input with no typing effects. Turn on Zen to hide the companion.',
-    },
-    question: {
-      sakura: 'Can we make the cursor bloom?',
-      starlight: 'What happens when the task is done?',
-      focus: 'Can we keep things quiet?',
-    },
-    reply: {
-      sakura: 'Start typing below. Each little burst of petals follows your keystrokes.',
-      starlight: 'Pick “Done” above and watch my expression change.',
-      focus: 'Of course. Just the conversation and a little more room to write.',
-    },
+    waiting: 'Preparing a sample reply…', tip: 'Try switching the model or the theme. Your conversation will stay here.',
+    demo: 'Make this chat my own', resume: 'Exit Zen to play the demo.',
+    draft: 'Finish your draft before playing the demo.', reduced: 'Your system is set to reduce motion.',
+    pinned: 'This recipe uses a single companion.',
   },
   zh: {
-    themes: '主题', series: '对话主题', sakura: '夜樱', starlight: '星夜', focus: '专注',
-    titles: { sakura: '夜樱物语', starlight: '星夜黑曜石', focus: '专注输入框' },
-    preview: '实时预览', status: '预览状态', model: '预览模型', zen: '专注',
-    idle: '空闲', thinking: '思考中', done: '已完成', error: '出错',
-    light: '切换到浅色模式', dark: '切换到深色模式',
-    placeholder: '打几个字试试…', send: '发送预览消息',
-    local: '模拟对话，输入内容仅保留在当前页面。',
-    remix: '编辑同款', share: '复制链接', install: '用在我的电脑上 ↗',
-    contribute: '投稿主题 ↗', credit: '试玩使用 SVG 头像，Studio 打开原版配方。',
+    themes: '主题库', featured: '精选', presets: '基础预设', compare: '三端同屏',
+    model: '预览模型', status: '任务状态', scene: '对话示例', cast: '模型人偶',
+    effects: '主题细节', typing: '打字', backdrop: '背景', detail: '装饰', shape: '形状',
+    zen: '专注', light: '切换到浅色', dark: '切换到深色', share: '复制链接', close: '关闭',
+    placeholder: '输入一段文字，试试这套主题…', send: '发送预览消息',
+    local: '模拟对话 · 内容仅保留在本页', install: '用在电脑上 ↗',
+    remix: '编辑同款', contribute: '投稿主题 ↗', play: '播放演示', stop: '停止演示',
     copied: '已复制主题链接。', manual: '请手动复制下方的主题链接。',
-    failed: '预览暂时不可用，请刷新或打开 Studio。', open: '打开 Studio',
-    noRemix: '无法生成编辑链接，请在 Studio 中选择这套主题。',
-    waiting: '正在准备示例回复…', sent: '这就是你的消息在这套主题里的样子。',
-    paused: '系统已设置减少动态效果。试试切换深浅色模式。',
-    still: '切换模型或任务状态，看看小人有什么变化。',
-    lead: {
-      sakura: '敲几个字，看花瓣从光标旁散开。想静下来时，打开专注模式。',
-      starlight: '切换模型，再改变任务状态，看看小人有什么反应。',
-      focus: '圆润的输入框，打字时没有动效。打开专注模式，还可以收起陪伴人偶。',
-    },
-    question: {
-      sakura: '光标也能开花吗？',
-      starlight: '任务完成时，你会有什么反应？',
-      focus: '想安安静静写点东西。',
-    },
-    reply: {
-      sakura: '在下面的输入框里打几个字，看看指尖落下的樱花。',
-      starlight: '把上方的状态切到「已完成」，看看我的表情。',
-      focus: '好呀。留一方清净，慢慢写。',
-    },
+    failed: '预览加载失败。请试试其他主题或打开 Studio。', open: '打开 Studio',
+    noRemix: '无法生成编辑链接。请在 Studio 中选择这套主题。',
+    waiting: '正在准备示例回复…', tip: '现在可以切换模型或主题，这段对话会保留在这里。',
+    demo: '看看打字时，光标旁的变化。', resume: '请先退出专注模式再播放演示。',
+    draft: '请先发出或清空草稿再播放演示。', reduced: '系统已启用减少动态效果。',
+    pinned: '这套配方固定使用一个人偶。',
   },
 };
 
 const $ = id => document.getElementById('try-' + id);
 const html = document.documentElement;
-const slug = html.dataset.themeSlug;
-const page = THEME_PAGES.find(item => item.slug === slug);
-const mix = featuredMixes.find(item => item.id === page.id);
+const input = $('input'), model = $('model'), status = $('status'), scene = $('scene');
+const portraits = browserBuiltinAvatars();
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
-const key = 'agent-bubbles.studio.lang';
+const languageKey = 'agent-bubbles.studio.lang';
+const site = new URL('../../', location.href);
+const shareBase = normalizeShareBase(document.querySelector('meta[name=ab-share-base]')?.content) || site;
 let lang = navigator.language.startsWith('zh') ? 'zh' : 'en';
 try {
-  const saved = localStorage.getItem(key);
+  const saved = localStorage.getItem(languageKey);
   if (saved === 'zh' || saved === 'en') lang = saved;
-} catch { /* Language switching still works with storage disabled. */ }
-let mode = mix.previewMode;
-let engine, replyTimer, note, recipeHash;
-let question = '';
-const input = $('input');
-const status = $('status');
-const model = $('model');
-model.value = mix.previewPersona;
-model.hidden = slug === 'focus';
-document.querySelector('[data-try-theme="' + slug + '"]').setAttribute('aria-current', 'page');
+} catch { /* Local storage is optional. */ }
+let page = THEME_PAGES.find(p => p.slug === html.dataset.themeSlug);
+let group = page.featured ? 'featured' : 'preset';
+let mode = page.previewMode;
+let engine, recipe, recipeHash, replyTimer, noteTimer, demoTimer, demoStatus;
+let generation = 0;
+const t = key => copy[lang][key] ?? I18N[lang].options[key] ?? key;
+const nameOf = item => lang === 'zh' ? item.titleZh : item.title;
+const themeUrl = (item, root = site) => new URL('themes/' + item.slug + '/', root).href;
+const choice = (node, selected) => node.setAttribute('aria-pressed', String(selected));
+const node = (tag, text) => {
+  const result = document.createElement(tag);
+  if (text !== undefined) result.textContent = text;
+  return result;
+};
 
-function updateNote(id) {
-  note = id;
-  $('note').textContent = copy[lang][id] || '';
+function notice(key, link) {
+  clearTimeout(noteTimer);
+  $('note').parentElement.hidden = !key;
+  $('note').textContent = key ? t(key) : '';
+  const field = $('copy-url');
+  field.hidden = !link;
+  if (link) {
+    field.value = link;
+    field.select();
+  } else if (key && key !== 'failed') noteTimer = setTimeout(() => notice(), 3500);
+}
+$('dismiss').onclick = () => notice();
+
+function portrait(id, state = 'idle') {
+  return portraits[id]?.[state] ?? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderChibiSvg(id, state));
 }
 
-function updateMode() {
-  html.dataset.mode = mode;
-  const next = copy[lang][mode === 'dark' ? 'light' : 'dark'];
-  $('mode').setAttribute('aria-label', next);
-  $('mode').title = next;
+function showLibrary() {
+  const library = $('themes');
+  for (const button of $('groups').children) choice(button, button.dataset.group === group);
+  library.replaceChildren();
+  for (const item of THEME_PAGES.filter(p => p[group])) {
+    const link = node('a');
+    link.href = themeUrl(item);
+    link.dataset.tryTheme = item.slug;
+    const tile = node('span');
+    tile.className = 'tile';
+    tile.setAttribute('aria-hidden', 'true');
+    swatchColors(item.id).forEach((color, i) => tile.style.setProperty('--c' + i, color));
+    const avatar = node('img');
+    avatar.alt = '';
+    avatar.src = portrait(item.previewPersona);
+    tile.append(avatar);
+    link.append(tile, node('span', nameOf(item)));
+    library.append(link);
+  }
+  markCurrent();
 }
 
-function updateConversation() {
-  const t = copy[lang];
-  $('question').textContent = question || t.question[slug];
-  const hint = motion.matches && slug === 'sakura' ? t.still : t.reply[slug];
-  $('reply').textContent = replyTimer ? t.waiting : question ? t.sent : hint;
+function markCurrent() {
+  for (const link of $('themes').children) {
+    if (link.dataset.tryTheme === page.slug) {
+      link.setAttribute('aria-current', 'page');
+      link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } else link.removeAttribute('aria-current');
+  }
 }
+for (const button of $('groups').children) button.onclick = () => {
+  group = button.dataset.group;
+  showLibrary();
+};
+$('themes').onclick = event => {
+  const link = event.target.closest('a');
+  if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
+  event.preventDefault();
+  const item = THEME_PAGES.find(p => p.slug === link.dataset.tryTheme);
+  if (item !== page || !engine) selectTheme(item, true);
+  else generation++;
+};
+window.addEventListener('popstate', () => {
+  const item = THEME_PAGES.find(p => location.pathname === new URL(themeUrl(p)).pathname ||
+    location.pathname === new URL(themeUrl(p)).pathname + 'index.html');
+  if (item) selectTheme(item, false);
+});
 
-function translate() {
-  const t = copy[lang];
-  html.lang = lang;
-  $('lang').textContent = lang === 'en' ? '中文' : 'EN';
-  $('lang').lang = lang === 'en' ? 'zh' : 'en';
-  $('themes').setAttribute('aria-label', t.themes);
-  $('title').textContent = t.titles?.[slug] || page.title;
-  $('lead').textContent = motion.matches && slug === 'sakura' ? t.paused : t.lead[slug];
-  $('install').href = 'https://github.com/Fly-Pluche/agent-bubbles' +
-    (lang === 'en' ? '/blob/main/README.en.md' : '') + '#quick-start';
-  input.dataset.placeholder = t.placeholder;
-  input.setAttribute('aria-label', t.placeholder);
-  for (const id of ['status', 'model', 'send']) $(id).setAttribute('aria-label', t[id]);
-  for (const node of document.querySelectorAll('[data-text]')) node.textContent = t[node.dataset.text];
-  updateMode();
-  updateConversation();
-  updateNote(note);
+function showCast() {
+  const bindings = recipe.mascot.modelBindings;
+  const locked = recipe.mascot.bindMode === 'single';
+  const ids = locked ? [recipe.mascot.singlePersona] :
+    [...new Set([...BUILTIN_MODEL_BINDINGS, ...bindings].map(m => m.id))];
+  const current = ids.includes(model.value) ? model.value : ids[0];
+  model.replaceChildren();
+  $('cast').replaceChildren();
+  for (const id of ids) {
+    const binding = matchModel(id, bindings);
+    const label = { qwen: 'Qwen', grok: 'Grok' }[id] || binding.name;
+    model.add(new Option(label, id));
+    const button = node('button');
+    button.dataset.model = id;
+    const img = node('img');
+    img.alt = '';
+    button.append(img, node('span', label));
+    button.onclick = () => { model.value = id; model.onchange(); };
+    button.disabled = locked;
+    $('cast').append(button);
+  }
+  if (locked) $('cast').append(node('small', t('pinned')));
+  model.disabled = locked;
+  model.value = current;
+  $('states').replaceChildren(...Array.from(status.options, option => {
+    const button = node('button', t(option.value));
+    button.dataset.state = option.value;
+    button.onclick = () => { status.value = option.value; status.onchange(); };
+    return button;
+  }));
+  const { backdrop, typingFx, ornaments, surface } = recipe;
+  const pairs = [['backdrop', backdrop.effect === 'none' ? backdrop.ambient : backdrop.effect],
+    ['typing', typingFx.effect], ['shape', surface.composer.shape || surface.shape]];
+  const details = Object.values(ornaments).filter(id => id !== 'none');
+  if (details.length) pairs.push(['detail', details.join(',')]);
+  $('details').replaceChildren(...pairs.flatMap(([key, value]) => [
+    node('dt', t(key)), node('dd', value.split(',').map(t).join(' · ')),
+  ]));
 }
 
 function refresh() {
   engine?.refresh({ mode, persona: model.value, status: status.value });
-  // Keep preview controls separate from the portable recipe and the public permalink.
+  html.dataset.mode = mode;
+  const label = t(mode === 'dark' ? 'light' : 'dark');
+  $('mode').setAttribute('aria-label', label);
+  $('mode').title = label;
+  for (const button of $('cast').querySelectorAll('button')) {
+    const active = model.value === button.dataset.model;
+    choice(button, active);
+    const state = active ? status.value : 'idle';
+    if (button.dataset.expression !== state) {
+      button.dataset.expression = state;
+      button.firstChild.src = portrait(button.dataset.model, state);
+    }
+  }
+  for (const button of $('states').children) choice(button, status.value === button.dataset.state);
   if (recipeHash) $('remix').href = '../../?abPreview=' + mode + '.' + model.value + recipeHash;
 }
 
+function displayScene() {
+  if (!recipe) return;
+  renderScene($('scene-body'), scene.value, lang, recipe, model.value);
+  if ($('messages').childElementCount) {
+    const last = $('scene-body').lastElementChild;
+    last.removeAttribute('data-ab-live-turn');
+    last.dataset.abTurnPersona = page.previewPersona;
+  }
+  $('transcript').scrollTop = 0;
+  refresh();
+}
+
+function translate() {
+  html.lang = lang;
+  $('lang').textContent = lang === 'en' ? '中文' : 'EN';
+  $('lang').lang = lang === 'en' ? 'zh' : 'en';
+  for (const element of document.querySelectorAll('[data-text]')) element.textContent = t(element.dataset.text);
+  for (const key of ['themes', 'status', 'model', 'share', 'scene', 'send']) $(key).setAttribute('aria-label', t(key));
+  $('dismiss').setAttribute('aria-label', t('close'));
+  $('transcript').setAttribute('aria-label', t('scene'));
+  $('install').href = 'https://github.com/Fly-Pluche/agent-bubbles' + (lang === 'en' ? '/blob/main/README.en.md' : '') + '#quick-start';
+  input.dataset.placeholder = t(motion.matches ? 'reduced' : 'placeholder');
+  $('title').textContent = nameOf(page);
+  document.title = nameOf(page) + ' · Agent Bubbles';
+  const current = scene.value || 'showcase';
+  scene.replaceChildren(...SCENES.map(s => new Option(lang === 'zh' ? s.labelZh : s.label, s.id)));
+  scene.value = current;
+  showLibrary();
+  if (recipe) {
+    showCast();
+    displayScene();
+  }
+}
+
+async function selectTheme(item, navigate) {
+  const ticket = ++generation;
+  stopDemo();
+  notice();
+  try {
+    const next = await loadThemePage(item);
+    const hash = await encodeShareRecipe(next).then(result => result.hash, () => null);
+    if (ticket !== generation) return;
+    if (navigate) history.pushState(null, '', themeUrl(item));
+    page = item;
+    html.dataset.themeSlug = item.slug;
+    mode = page.previewMode;
+    recipe = next;
+    recipeHash = hash;
+    if (!page[group]) { group = page.featured ? 'featured' : 'preset'; showLibrary(); }
+    markCurrent();
+    $('title').textContent = nameOf(page);
+    document.title = nameOf(page) + ' · Agent Bubbles';
+    $('remix').querySelector('span').textContent = t(hash ? 'remix' : 'open');
+    if (!hash) { $('remix').href = '../../'; notice('noRemix'); }
+    if (engine) engine.applyRecipe({ recipe });
+    else engine = createBubbleEngine($('chat'), { recipe });
+    showCast();
+    model.value = item.previewPersona;
+    displayScene();
+    engine.mount();
+  } catch {
+    if (ticket !== generation) return;
+    notice('failed');
+    if (!engine) $('remix').querySelector('span').textContent = t('open');
+  } finally {
+    if (ticket === generation) document.body.dataset.ready = 'true';
+  }
+}
+
 $('lang').onclick = () => {
+  stopDemo();
   lang = lang === 'en' ? 'zh' : 'en';
-  try { localStorage.setItem(key, lang); } catch { /* Optional preference. */ }
+  try { localStorage.setItem(languageKey, lang); } catch { /* Optional preference. */ }
   translate();
 };
-motion.addEventListener('change', translate);
-$('mode').onclick = () => {
-  mode = mode === 'dark' ? 'light' : 'dark';
-  updateMode();
-  refresh();
-};
-model.onchange = refresh;
-status.onchange = () => {
-  clearTimeout(replyTimer);
-  replyTimer = undefined;
-  updateConversation();
-  refresh();
-};
+$('mode').onclick = () => { mode = mode === 'dark' ? 'light' : 'dark'; refresh(); };
 $('zen').onclick = () => engine?.toggleZen();
-new MutationObserver(() => $('zen').setAttribute('aria-pressed', String(engine.isZen())))
-  .observe($('chat'), { attributeFilter: ['data-ab-zen'] });
+new MutationObserver(() => {
+  choice($('zen'), engine.isZen());
+  if (engine.isZen()) stopDemo();
+}).observe($('chat'), { attributeFilter: ['data-ab-zen'] });
+model.onchange = () => { stopDemo(); refresh(); };
+status.onchange = () => {
+  stopDemo(false);
+  if (replyTimer) finishReply();
+  refresh();
+};
+scene.onchange = displayScene;
 
 $('share').onclick = async () => {
-  const base = normalizeShareBase(document.querySelector('meta[name="ab-share-base"]')?.content);
-  const url = new URL('themes/' + slug + '/', base || new URL('../../', location.href));
-  const field = $('copy-url');
-  field.hidden = true;
-  try {
-    await navigator.clipboard.writeText(url.href);
-    updateNote('copied');
-  } catch {
-    updateNote('manual');
-    field.value = url.href;
-    field.hidden = false;
-    field.select();
-  }
+  const url = themeUrl(page, shareBase);
+  try { await navigator.clipboard.writeText(url); notice('copied'); }
+  catch { notice('manual', url); }
 };
 
-input.oninput = event => {
-  // Some editors leave a filler break on backspace, which hides the placeholder.
-  if (!event.isComposing && input.childNodes.length === 1 && input.firstChild.nodeName === 'BR') {
-    input.replaceChildren();
+const comparison = $('comparison');
+let comparisonHandle;
+$('compare').onclick = async () => {
+  stopDemo();
+  comparison.showModal();
+  const grid = node('div');
+  grid.className = 'compare-grid';
+  comparison.querySelector('.compare-grid').replaceWith(grid);
+  try {
+    const handle = await mountComparison(grid, { lang, mode });
+    if (!comparison.open || !grid.isConnected) handle.destroy();
+    else comparisonHandle = handle;
+  } catch { grid.textContent = t('failed'); }
+};
+comparison.onclose = () => { comparisonHandle?.destroy(); comparisonHandle = null; };
+
+// Demonstrate typing in a separate, non-focusable layer. Never write into a visitor's draft.
+const ghost = node('span');
+ghost.id = 'try-echo';
+ghost.setAttribute('aria-hidden', 'true');
+ghost.setAttribute('contenteditable', 'plaintext-only');
+ghost.inert = true;
+input.before(ghost);
+function stopDemo(restore = true) {
+  if (!demoTimer) return;
+  clearTimeout(demoTimer);
+  demoTimer = undefined;
+  ghost.textContent = '';
+  ghost.dispatchEvent(new Event('input', { bubbles: true }));
+  $('play').lastChild.textContent = t('play');
+  if (restore) status.value = demoStatus;
+  refresh();
+}
+function demo(automatic = false) {
+  if (demoTimer) return stopDemo();
+  if (input.textContent.trim()) return notice('draft');
+  if (motion.matches) return notice('reduced');
+  if (engine?.isZen()) return notice('resume');
+  if (!engine || replyTimer) return;
+  demoStatus = status.value;
+  $('play').lastChild.textContent = t('stop');
+  const letters = Array.from(t('demo'));
+  function type() {
+    if (!letters.length) {
+      if (automatic) return stopDemo();
+      ghost.textContent = '';
+      ghost.dispatchEvent(new Event('input', { bubbles: true }));
+      status.value = 'thinking';
+      refresh();
+      demoTimer = setTimeout(() => {
+        status.value = 'done';
+        refresh();
+        demoTimer = setTimeout(stopDemo, 1150);
+      }, 1400);
+      return;
+    }
+    ghost.textContent += letters.shift();
+    const layer = $('form').querySelector('[data-ab-typing]');
+    const previous = layer?.lastChild;
+    ghost.dispatchEvent(new Event('input', { bubbles: true }));
+    // A simulated caret has no DOM selection. Anchor only its new particles at the end of the sample.
+    if (layer && recipe.typingFx.anchor === 'caret') {
+      const end = ghost.getBoundingClientRect(), box = $('form').getBoundingClientRect();
+      for (let mote = layer.lastChild; mote && mote !== previous; mote = mote.previousSibling) {
+        mote.style.left = end.right - box.left + 'px';
+        mote.style.top = end.top - box.top + 6 + 'px';
+      }
+    }
+    demoTimer = setTimeout(type, lang === 'zh' ? 205 : 145);
   }
+  type();
+}
+$('play').onclick = () => demo();
+motion.addEventListener('change', () => { stopDemo(); input.dataset.placeholder = t(motion.matches ? 'reduced' : 'placeholder'); });
+
+function finishReply() {
+  clearTimeout(replyTimer);
+  replyTimer = null;
+  if ($('reply')) $('reply').textContent = t('tip');
+}
+input.onfocus = () => stopDemo();
+input.oninput = event => {
+  stopDemo();
+  if (!event.isComposing && input.childNodes.length === 1 && input.firstChild.nodeName === 'BR') input.replaceChildren();
   $('send').disabled = !input.textContent.trim();
 };
 input.onkeydown = event => {
@@ -189,48 +386,49 @@ input.onkeydown = event => {
 $('form').onsubmit = event => {
   event.preventDefault();
   const value = input.textContent.trim();
-  if (!value) return;
-  question = value;
+  if (!value || !engine) return;
+  finishReply();
+  for (const old of $('transcript').querySelectorAll('[data-ab-live-turn]')) {
+    old.removeAttribute('data-ab-live-turn');
+    old.dataset.abTurnPersona = model.value;
+  }
+  $('question')?.removeAttribute('id');
+  $('reply')?.removeAttribute('id');
+  const prompt = node('div', value);
+  prompt.id = 'try-question';
+  prompt.dataset.abRole = 'user';
+  const assistant = node('article');
+  assistant.dataset.abRole = 'assistant';
+  assistant.dataset.abLiveTurn = 'true';
+  const reply = node('span', t('waiting'));
+  reply.id = 'try-reply';
+  assistant.append(reply);
+  const messages = $('messages');
+  messages.append(prompt, assistant);
+  while (messages.childElementCount > 16) messages.firstChild.remove();
   input.replaceChildren();
   input.dispatchEvent(new Event('input', { bubbles: true }));
   input.focus();
-  clearTimeout(replyTimer);
   status.value = 'thinking';
-  replyTimer = setTimeout(() => {
-    replyTimer = undefined;
-    status.value = 'done';
-    updateConversation();
-    refresh();
-  }, 1100);
-  updateConversation();
   refresh();
+  $('transcript').scrollTop = $('transcript').scrollHeight;
+  replyTimer = setTimeout(() => {
+    finishReply();
+    status.value = 'done';
+    refresh();
+    $('transcript').scrollTop = $('transcript').scrollHeight;
+  }, 1300);
 };
 
-function openStudioInstead(message) {
-  const label = $('remix').querySelector('span');
-  label.dataset.text = 'open';
-  label.textContent = copy[lang].open;
-  updateNote(message);
-}
-
 translate();
-async function start() {
-  const recipe = await loadFeatured(mix);
-  // Use the original vector portraits here. Remix always opens the unmodified featured recipe.
-  const preview = { ...recipe, mascot: { ...recipe.mascot, assetPack: 'builtin-svg' } };
-  engine = createBubbleEngine($('chat'), { recipe: preview });
-  refresh();
-  engine.mount();
-  try {
-    recipeHash = (await encodeShareRecipe(recipe)).hash;
-    refresh();
-  } catch {
-    openStudioInstead('noRemix');
-  }
+await selectTheme(page, false);
+if (new URL(location.href).searchParams.get('compare') === '1') {
+  $('compare').click();
+} else if (recipe && recipe.typingFx.effect !== 'none' && !motion.matches) {
+  // One short sample makes the effect discoverable without focusing the editor or opening a mobile keyboard.
+  const cancel = () => clearTimeout(firstRun);
+  const firstRun = setTimeout(() => {
+    if (!document.hidden && !motion.matches && !input.textContent && document.activeElement === document.body) demo(true);
+  }, 750);
+  for (const type of ['pointerdown', 'keydown', 'input']) document.addEventListener(type, cancel, { once: true, capture: true });
 }
-start().catch(() => {
-  $('zen').disabled = true;
-  model.disabled = true;
-  status.disabled = true;
-  openStudioInstead('failed');
-}).finally(() => { document.body.dataset.ready = 'true'; });

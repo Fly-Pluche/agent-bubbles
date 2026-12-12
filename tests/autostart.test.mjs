@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AUTOSTART_IDS, buildWatchServiceArgs, getAutostartPaths, renderLaunchAgentPlist, renderSystemdUnit,
+import { AUTOSTART_IDS, buildWatchServiceArgs, getAutostartPaths, getAutostartStatus, renderLaunchAgentPlist, renderSystemdUnit,
   renderWindowsVbs, inspectAutostart, installAutostart, uninstallAutostart } from 'agent-bubbles/adapters/autostart';
 import { formatDoctorReport, runDoctor } from 'agent-bubbles/adapters/doctor';
 
@@ -221,4 +221,19 @@ test('an explicit recipe destination cannot write through a directory symlink in
   assert.throws(() => installAutostart({ ...options, userDir: join(alias, 'user'), skin: 'imessage' }), /application bundle/);
   assert.deepEqual(readdirSync(app), []);
   assert.deepEqual(calls, []);
+});
+
+test('getAutostartStatus is exported from agent-bubbles/adapters/autostart and reports read-only health', t => {
+  const { options, userDir, dir } = fixture(t, 'darwin');
+  const before = getAutostartStatus({ target: 'antigravity', userDir, platform: 'darwin', homeDir: dir, uid: 501, run: options.execFileSyncImpl });
+  assert.equal(before.installed, false);
+  assert.equal(before.running, false);
+  assert.equal(before.recipeExists, false);
+  assert.equal(before.label, AUTOSTART_IDS.macLabel);
+  installAutostart({ ...options, target: 'antigravity', basePreset: 'imessage', start: false });
+  const after = getAutostartStatus({ target: 'antigravity', userDir, platform: 'darwin', homeDir: dir, uid: 501, run: options.execFileSyncImpl });
+  assert.equal(after.installed, true);
+  assert.equal(after.running, true);
+  assert.equal(after.recipeExists, true);
+  assert.equal(after.healthy, true);
 });

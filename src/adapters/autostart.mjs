@@ -4,8 +4,9 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveCompileRecipe } from '../core/compile-options.mjs';
+import { validateRecipe } from '../core/validate.mjs';
 import { assertOutsideAppBundle, atomicWrite } from './atomic-write.mjs';
-import { defaultUserDir, desktopHost, recipePathForTarget } from './desktop-files.mjs';
+import { defaultUserDir, desktopHost, inspectSavedRecipe, recipePathForTarget } from './desktop-files.mjs';
 
 export const AUTOSTART_IDS = Object.freeze({ macLabel: 'com.agent-bubbles.watch', linuxUnit: 'agent-bubbles-watch.service',
   winTaskName: 'AgentBubblesWatch', winVbsName: 'AgentBubblesWatch.vbs' });
@@ -129,7 +130,7 @@ function serviceCommands(options, timeout = 15000) {
   return (command, ...args) => exec(command, args, { encoding: args.includes('/XML') ? 'buffer' : 'utf8', windowsHide: true, timeout,
     stdio: ['ignore', 'pipe', 'pipe'] });
 }
-const domainFor = uid => 'gui/' + (uid ?? process.getuid());
+const domainFor = uid => 'gui/' + (uid ?? (typeof process.getuid === 'function' ? process.getuid() : 0));
 function bestEffort(fn) { try { fn(); } catch { /* Service may already be stopped. */ } }
 
 function waitForLaunchdUnload(probe, service) {
@@ -301,4 +302,224 @@ export function uninstallAutostart(options = {}) {
     if (platform === 'linux') run('systemctl', '--user', 'daemon-reload');
   }
   return { ok: true, action: removed ? 'uninstalled' : 'not-installed', platform, servicePath, removed };
+}
+
+function labelForPlatform(platform) {
+  if (platform === 'darwin') return macLabel;
+  if (platform === 'linux') return linuxUnit;
+  if (platform === 'win32') return winTaskName;
+  throw new Error('Unsupported autostart platform: ' + platform);
+}
+
+function normalizeRunResult(output) {
+  if (output == null) return { ok: false, stdout: '' };
+  if (typeof output === 'string' || Buffer.isBuffer(output)) return { ok: true, stdout: output };
+  if (typeof output === 'object' && ('stdout' in output || 'status' in output)) {
+    const ok = output.status == null ? !output.error : output.status === 0;
+    return { ok, stdout: output.stdout ?? '' };
+  }
+  return { ok: true, stdout: String(output) };
+}
+
+function decodeOutputText(output) {
+  if (Buffer.isBuffer(output)) {
+    return (output[0] === 255 || output[1] === 0) ? output.toString('utf16le') : output.toString('utf8');
+  }
+  return String(output ?? '');
+}
+
+function buildAutostartSummary({
+  target, platform, label, installed, running, error,
+  matchesTarget, matchesUserDir, targets, recipeExists, recipeValid, recipeError,
+}) {
+  const recipeNote = !recipeExists
+    ? 'saved recipe is missing'
+    : !recipeValid
+      ? `saved recipe is invalid (${recipeError})`
+      : 'saved recipe is valid';
+
+  if (error) {
+    return `Autostart for ${target} on ${platform} (${label}) has a service error: ${error}; ${recipeNote}.`;
+  }
+  if (!installed) {
+    return `Autostart for ${target} on ${platform} (${label}) is not installed; ${recipeNote}.`;
+  }
+  if (!matchesTarget) {
+    return `Autostart on ${platform} (${label}) is installed for ${targets.join(', ')}, not ${target}; ${recipeNote}.`;
+  }
+  if (!matchesUserDir) {
+    return `Autostart for ${target} on ${platform} (${label}) is installed for a different user directory; ${recipeNote}.`;
+  }
+  const state = running ? 'installed and running' : 'installed but stopped';
+  if (!recipeExists || !recipeValid) {
+    return `Autostart for ${target} on ${platform} (${label}) is ${state}, but ${recipeNote}.`;
+  }
+  return `Autostart for ${target} on ${platform} (${label}) is ${state}; ${recipeNote}.`;
+}
+
+/**
+ * Strictly read-only cross-platform autostart health check.
+ * Never installs, modifies, or starts any service or creates any directory/file.
+ */
+export function getAutostartStatus({
+  target = 'antigravity',
+  userDir,
+  platform = process.platform,
+  homeDir,
+  appData,
+  uid,
+  run,
+  execFileSyncImpl,
+} = {}) {
+  const host = desktopHost(typeof target === 'string' ? target.trim() : target);
+  const resolvedHomeDir = homeDir != null ? resolve(homeDir) : homedir();
+  const resolvedUserDir = userDir != null
+    ? resolve(userDir)
+    : homeDir != null
+      ? join(resolvedHomeDir, '.gemini', 'antigravity', 'codex-theme', 'user')
+      : resolve(defaultUserDir());
+  const label = labelForPlatform(platform);
+  const primaryPath = getAutostartPaths({ platform, homeDir: resolvedHomeDir, userDir: resolvedUserDir }).servicePath;
+  let servicePath = primaryPath;
+  let isStartupArtifact = false;
+
+  if (platform === 'win32') {
+    const primaryStat = lstatSync(primaryPath, { throwIfNoEntry: false });
+    if (!primaryStat) {
+      const roaming = appData != null
+        ? resolve(appData)
+        : homeDir != null
+          ? join(resolvedHomeDir, 'AppData', 'Roaming')
+          : (process.env.APPDATA || join(resolvedHomeDir, 'AppData', 'Roaming'));
+      const startupCandidate = join(roaming, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', winVbsName);
+      if (lstatSync(startupCandidate, { throwIfNoEntry: false })) {
+        servicePath = startupCandidate;
+        isStartupArtifact = true;
+      }
+    }
+  }
+
+  const recipePath = recipePathForTarget(resolvedUserDir, host.id);
+  const savedRecipe = inspectSavedRecipe(resolvedUserDir, host.id);
+  const recipeExists = savedRecipe.exists;
+  let recipeValid = savedRecipe.valid;
+  let recipeError = savedRecipe.error;
+  if (recipeExists && recipeValid) {
+    try {
+      const parsed = JSON.parse(readFileSync(recipePath, 'utf8'));
+      const check = validateRecipe(parsed);
+      if (!check.valid) {
+        recipeValid = false;
+        recipeError = check.errors.map(e => `${e.path}: ${e.message}`).join('; ');
+      }
+    } catch (err) {
+      recipeValid = false;
+      recipeError = err.message;
+    }
+  }
+
+  let installed = false;
+  let serviceRunning = false;
+  let error = null;
+  let configuredUserDir = null;
+  let targets = [];
+  let matchesUserDir = true;
+  let matchesTarget = true;
+  let argv = [];
+
+  const serviceStat = lstatSync(servicePath, { throwIfNoEntry: false });
+  if (serviceStat) {
+    if (serviceStat.isSymbolicLink()) {
+      error = 'Refusing to follow symbolic link at service artifact: ' + servicePath;
+    } else if (!serviceStat.isFile()) {
+      error = 'Expected a regular service file at: ' + servicePath;
+    } else {
+      installed = true;
+      try {
+        const bytes = readFileSync(servicePath);
+        const content = bytes[0] === 255 && bytes[1] === 254 ? bytes.subarray(2).toString('utf16le') : bytes.toString('utf8');
+        argv = readServiceArgs(platform, content);
+        const args = argv.slice(platform === 'win32' && argv[1] === winTitle ? 4 : 3);
+        const value = flag => args.includes(flag) && args[args.indexOf(flag) + 1];
+        configuredUserDir = value('--user-dir') || null;
+        if (configuredUserDir) matchesUserDir = resolve(configuredUserDir) === resolvedUserDir;
+        targets = value('--target') ? targetsFor(value('--target')) : [];
+        if (targets.length > 0) matchesTarget = targets.includes(host.id);
+      } catch (err) {
+        error = err.message;
+      }
+    }
+  }
+
+  const runner = run ?? execFileSyncImpl ?? (platform === process.platform ? execFileSync : null);
+  if (installed && !error && typeof runner === 'function') {
+    const execReadOnly = (command, args) => {
+      const raw = runner(command, args, {
+        encoding: args.includes('/XML') ? 'buffer' : 'utf8',
+        windowsHide: true,
+        timeout: 15000,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      return normalizeRunResult(raw);
+    };
+    try {
+      if (platform === 'darwin') {
+        const res = execReadOnly('launchctl', ['print', domainFor(uid) + '/' + macLabel]);
+        serviceRunning = res.ok && /^\s*(?:state = running\b|pid = \d+)/m.test(decodeOutputText(res.stdout));
+      } else if (platform === 'linux') {
+        const res = execReadOnly('systemctl', ['--user', 'is-active', linuxUnit]);
+        serviceRunning = res.ok && decodeOutputText(res.stdout).trim() === 'active';
+      } else if (platform === 'win32') {
+        let taskOk = false;
+        try {
+          const taskRes = execReadOnly('schtasks', ['/Query', '/TN', winTaskName, '/XML']);
+          if (taskRes.ok) {
+            const xmlText = decodeOutputText(taskRes.stdout);
+            const match = /<Arguments>(.*?)<\/Arguments>/i.exec(xmlText)?.[1];
+            const configured = match && unxml(match).trim().replace(/^"(.*)"$/, '$1');
+            taskOk = configured?.toLowerCase() === servicePath.toLowerCase();
+          }
+        } catch { taskOk = false; }
+
+        if (taskOk || isStartupArtifact) {
+          const selector = argv.length > 1
+            ? "$_.CommandLine.EndsWith(' " + argv.slice(1).map(winArg).join(' ').replaceAll("'", "''") + "')"
+            : `$_.CommandLine -match '^(?:"[^"]+"|[^"]+?) "${winTitle}" "[^"]+" "watch" '`;
+          const script = "$ErrorActionPreference='Stop'; $session=(Get-Process -Id $PID).SessionId; " +
+            "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { " +
+            '$_.SessionId -eq $session -and $_.CommandLine -and ' + selector + ' } | ForEach-Object { "running" }';
+          const psRes = execReadOnly('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
+          serviceRunning = psRes.ok && decodeOutputText(psRes.stdout).trim() === 'running';
+        }
+      }
+    } catch {
+      serviceRunning = false;
+    }
+  }
+
+  const running = Boolean(installed && !error && matchesTarget && matchesUserDir && serviceRunning);
+  const healthy = Boolean(installed && running && !error && matchesTarget && matchesUserDir && recipeExists && recipeValid);
+  const summary = buildAutostartSummary({
+    target: host.id, platform, label, installed, running, error,
+    matchesTarget, matchesUserDir, targets, recipeExists, recipeValid, recipeError,
+  });
+
+  return {
+    target: host.id,
+    platform,
+    installed,
+    running,
+    servicePath,
+    recipePath,
+    recipeExists,
+    recipeValid,
+    recipeError,
+    label,
+    healthy,
+    error,
+    targets,
+    matchesUserDir,
+    matchesTarget,
+    summary,
+  };
 }

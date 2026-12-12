@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Agent Bubbles · Drop-in Web Embed Demo</title>
+  <link rel="icon" href="data:,">
+  <!-- 1. Load Agent Bubbles CSS (or `import 'agent-bubbles/theme.css'` with a bundler) -->
+  <link rel="stylesheet" href="../../src/modules/theme.css">
+  <style>
+    :root {
+      color-scheme: dark light;
+      --page-bg: #0f1320;
+      --card-bg: #161b2c;
+      --canvas-bg: #111624;
+      --ink: #eef2ff;
+      --muted: #98a2bd;
+      --line: rgb(148 163 184 / 22%);
+      --chip-bg: rgb(255 255 255 / 6%);
+      --accent: #7c8cff;
+    }
+    html[data-demo-mode="light"] {
+      --page-bg: #f4f6fb;
+      --card-bg: #ffffff;
+      --canvas-bg: #edf1f9;
+      --ink: #171c2b;
+      --muted: #5a647a;
+      --line: rgb(23 28 43 / 13%);
+      --chip-bg: rgb(23 28 43 / 5%);
+      --accent: #4c62eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--page-bg);
+      color: var(--ink);
+      padding: clamp(16px, 3vw, 32px);
+    }
+    .shell {
+      max-width: 860px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px 16px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: -0.015em;
+    }
+    header p {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--chip-bg);
+      color: var(--muted);
+    }
+    .status-pill[data-valid="true"] { color: #34d399; border-color: rgb(52 211 153 / 35%); }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+      align-items: center;
+    }
+    .toolbar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .toolbar select,
+    .toolbar button {
+      font: inherit;
+      font-size: 0.84rem;
+      color: var(--ink);
+      background: var(--chip-bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+    .toolbar button[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+    .notice {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid rgb(251 191 36 / 35%);
+      background: rgb(251 191 36 / 10%);
+      font-size: 0.85rem;
+    }
+    .chat-frame {
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+      overflow: hidden;
+    }
+    #chat {
+      isolation: isolate;
+      position: relative;
+      background: var(--canvas-bg);
+      padding: clamp(18px, 3.5vw, 32px);
+      display: grid;
+      gap: 18px;
+      min-height: 440px;
+    }
+    .transcript {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      gap: 16px;
+      align-content: start;
+    }
+    .transcript p { margin: 0; }
+    .transcript p + p { margin-top: 8px; }
+    .composer {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      margin-top: 22px;
+      padding: 10px 12px 10px 16px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+    }
+    #message {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-width: 0;
+      min-height: 24px;
+      max-height: 120px;
+      overflow-y: auto;
+      outline: none;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: inherit;
+    }
+    #message:empty::before {
+      content: attr(data-placeholder);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .composer button[type="submit"] {
+      position: relative;
+      z-index: 2;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 0;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 1rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    details.snippet {
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+      padding: 10px 14px;
+      font-size: 0.85rem;
+    }
+    details.snippet summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    details.snippet pre {
+      margin: 10px 0 2px;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--canvas-bg);
+      overflow-x: auto;
+      font: 0.8rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <h1>Agent Bubbles · Zero-Dep Web Embed</h1>
+        <p>Drop-in ESM theme engine with live presets, companion mascots, and caret-anchored typing effects.</p>
+      </div>
+      <span id="validation-badge" class="status-pill" aria-live="polite">Loading ESM engine…</span>
+    </header>
+
+    <div id="server-hint" class="notice" hidden>
+      ES modules require HTTP(S). Serve the repo root locally (for example,
+      <code>python3 -m http.server 4173</code>) and open
+      <code>http://localhost:4173/examples/web-embed/</code>.
+    </div>
+
+    <section class="toolbar" aria-label="Theme controls">
+      <label>
+        Theme
+        <select id="theme-select">
+          <option value="starship">Starship</option>
+          <option value="tokyo-rain">Tokyo Rain</option>
+          <option value="whale-fall">Whale Fall</option>
+          <option value="sakura-glass">Sakura Glass</option>
+          <option value="liquid-glass">Liquid Glass</option>
+          <option value="kyoto-autumn">Kyoto Autumn</option>
+          <option value="winter-snow">Winter Snow</option>
+          <option value="qq-chibi">QQ Chibi</option>
+          <option value="pixel-retro">Pixel Retro</option>
+          <option value="imessage">iMessage Modern</option>
+        </select>
+      </label>
+
+      <label>
+        Typing FX
+        <select id="fx-select">
+          <option value="sparkles">Sparkles</option>
+          <option value="sakura-burst">Sakura Burst</option>
+          <option value="frost-melt">Frost Melt</option>
+          <option value="neon-pulse">Neon Pulse</option>
+          <option value="bubble-rise">Bubble Rise</option>
+          <option value="maple-fall">Maple Fall</option>
+          <option value="prism">Prism</option>
+          <option value="pixel-pop">Pixel Pop</option>
+          <option value="none">None</option>
+        </select>
+      </label>
+
+      <label>
+        Persona
+        <select id="persona-select">
+          <option value="gemini">Gemini</option>
+          <option value="claude">Claude</option>
+          <option value="chatgpt">ChatGPT</option>
+          <option value="deepseek">DeepSeek</option>
+        </select>
+      </label>
+
+      <button type="button" id="mode-toggle" aria-pressed="true">☾ Dark</button>
+      <button type="button" id="zen-toggle" aria-pressed="false">Zen</button>
+    </section>
+
+    <!-- 2. Tag your existing chat markup with data-ab-role="user | assistant | composer" -->
+    <section class="chat-frame" aria-label="Embedded chat preview">
+      <div id="chat">
+        <div class="transcript" id="transcript">
+          <div data-ab-role="user">How much code does it take to embed Agent Bubbles in our web chat?</div>
+          <article data-ab-role="assistant" data-ab-turn-persona="gemini" data-ab-badge-host="true">
+            <p>Just link <code>theme.css</code>, add <code>data-ab-role</code> to your bubbles and composer, and mount <code>createBubbleEngine()</code> in under 15 lines of ESM.</p>
+          </article>
+          <div data-ab-role="user">Switch themes live and try typing below!</div>
+          <article data-ab-role="assistant" data-ab-badge-host="true" data-ab-live-turn="true">
+            <p>Start typing in the box below to emit caret-anchored particles, or press <strong>Enter</strong> to send a message and watch the companion react.</p>
+          </article>
+        </div>
+
+        <form class="composer" id="composer" data-ab-role="composer">
+          <div
+            id="message"
+            role="textbox"
+            aria-multiline="true"
+            aria-label="Message input"
+            contenteditable="plaintext-only"
+            data-placeholder="Type here for live typing effects… (Enter to send)"
+            spellcheck="false"
+          ></div>
+          <button type="submit" aria-label="Send message">↑</button>
+        </form>
+      </div>
+    </section>
+
+    <details class="snippet">
+      <summary>Copy minimal &lt;20-line ESM embed snippet</summary>
+      <pre><code>import { createBubbleEngine } from 'agent-bubbles/engine';
+import 'agent-bubbles/theme.css';
+
+const engine = createBubbleEngine(document.getElementById('chat'), {
+  basePreset: 'cyber-neon',
+  mode: 'dark',
+  surface: { palette: 'starship', opacity: 0.92, blur: 12 },
+  backdrop: { effect: 'starship', intensity: 0.45 },
+  typingFx: { effect: 'sparkles', anchor: 'caret', intensity: 0.9 },
+  policy: { scope: 'bubbles+composer' },
+}).mount();
+
+// Live runtime updates:
+themeSelect.onchange = e =&gt; engine.setPreset(e.target.value);
+fxSelect.onchange = e =&gt; engine.setTypingFx({ effect: e.target.value, anchor: 'caret' });</code></pre>
+    </details>
+  </main>
+
+  <script>
+    if (location.protocol === 'file:') {
+      document.getElementById('server-hint').hidden = false;
+    }
+  </script>
+
+  <!-- 3. Mount Agent Bubbles in pure zero-dependency ESM -->
+  <script type="module">
+    import { createBubbleEngine } from '../../src/core/engine.mjs';
+    import { validateRecipe } from '../../src/core/validate.mjs';
+
+    const THEMES = {
+      starship: {
+        basePreset: 'cyber-neon',
+        surface: { palette: 'starship', shape: 'sharp', border: 'glow-thin', opacity: 0.93, blur: 12, composer: { radius: 10, focusGlow: 0.44 } },
+        backdrop: { effect: 'starship', intensity: 0.48 },
+        typingFx: { effect: 'sparkles', anchor: 'caret', palette: 'custom', accent: '#8ff6ff', intensity: 0.9 },
+        ornaments: { tail: 'none', innerFx: 'hud-reticle', cornerCharm: 'none', composerTop: 'none' },
+        mascot: { assistantPlacement: 'pop-out', composerPlacement: 'top-right', nameplate: 'pill', scale: 1.15 },
+        policy: { scope: 'bubbles+composer' },
+      },
+      'tokyo-rain': {
+        basePreset: 'cyber-neon',
+        surface: { palette: 'tokyo-rain', shape: 'rounded', border: 'glow-thin', opacity: 0.89, blur: 16, composer: { radius: 18, focusGlow: 0.44 } },
+        backdrop: { effect: 'tokyo-rain', intensity: 0.78 },
+        typingFx: { effect: 'neon-pulse', anchor: 'caret', palette: 'custom', accent: '#ff69b6', intensity: 0.9 },
+        ornaments: { innerFx: 'hud-reticle' },
+        mascot: { assistantPlacement: 'pop-out', composerPlacement: 'top-right', nameplate: 'pill', scale: 1.15 },
+        policy: { scope: 'bubbles+composer' },
+      },
+      'whale-fall': {
+        basePreset: 'imessage',
+        surface: { palette: 'whale-fall', shape: 'rounded', border: 'hairline', opacity: 0.88, blur: 15, composer: { radius: 18, focusGlow: 0.44 } },
+        backdrop: { effect: 'whale-fall', intensity: 0.44 },
+        typingFx: { effect: 'bubble-rise', anchor: 'caret', palette: 'custom', accent: '#64e5ff', intensity: 0.9 },
+        ornaments: { tail: 'persona-chibi' },
+        mascot: { assistantPlacement: 'pop-out', composerPlacement: 'top-right', nameplate: 'minimal', scale: 1.15 },
+        policy: { scope: 'bubbles+composer' },
+      },
+      'sakura-glass': {
+        basePreset: 'sakura-breeze',
+        surface: { palette: 'sakura', opacity: 0.82, blur: 14 },
+        backdrop: { effect: 'sakura-rain', intensity: 0.4 },
+        typingFx: { effect: 'sakura-burst', anchor: 'caret', palette: 'native', intensity: 0.9 },
+        ornaments: { cornerCharm: 'sakura-blossom', composerTop: 'sakura-twig' },
+        policy: { scope: 'bubbles+composer' },
+      },
+      'liquid-glass': {
+        basePreset: 'imessage',
+        surface: { palette: 'liquid-glass', shape: 'rounded', border: 'hairline', opacity: 0.78, blur: 20, composer: { radius: 28, focusGlow: 0.44 } },
+        backdrop: { effect: 'liquid-glass', intensity: 0.34 },
+        typingFx: { effect: 'prism', anchor: 'caret', palette: 'custom', accent: '#8cbcff', intensity: 0.9 },
+        policy: { scope: 'bubbles+composer' },
+      },
+      'kyoto-autumn': {
+        basePreset: 'paper-journal',
+        surface: { palette: 'kyoto-autumn', shape: 'paper', opacity: 0.96, blur: 2, composer: { radius: 11, focusGlow: 0.4 } },
+        backdrop: { effect: 'kyoto-autumn', intensity: 0.34 },
+        typingFx: { effect: 'maple-fall', anchor: 'caret', palette: 'custom', accent: '#e3522d', intensity: 0.9 },
+        ornaments: { innerFx: 'paper-stitch', cornerCharm: 'washi-tape' },
+        policy: { scope: 'bubbles+composer' },
+      },
+      'winter-snow': { basePreset: 'winter-snow', backdrop: { effect: 'snowfall', forceEffect: true }, policy: { scope: 'bubbles+composer' } },
+      'qq-chibi': { basePreset: 'qq-chibi', policy: { scope: 'bubbles+composer' } },
+      'pixel-retro': { basePreset: 'pixel-retro', policy: { scope: 'bubbles+composer' } },
+      imessage: { basePreset: 'imessage', policy: { scope: 'bubbles+composer' } },
+    };
+
+    const $ = id => document.getElementById(id);
+    const state = { theme: 'starship', mode: 'dark', persona: 'gemini' };
+    const engine = createBubbleEngine($('chat'), { ...THEMES.starship, mode: state.mode, persona: state.persona }).mount();
+
+    function syncValidationBadge(recipe) {
+      const check = validateRecipe(recipe, { strict: true });
+      const badge = $('validation-badge');
+      badge.dataset.valid = String(check.valid);
+      badge.textContent = check.valid
+        ? `Recipe v${check.normalized.schemaVersion} valid · ${check.normalized.surface.palette}`
+        : `Invalid (${check.errors.length} errors)`;
+    }
+
+    function applyTheme(id) {
+      state.theme = id;
+      const next = { ...THEMES[id], mode: state.mode, persona: state.persona };
+      engine.applyRecipe({ recipe: next });
+      const current = engine.getRecipe();
+      $('fx-select').value = current.typingFx.effect;
+      syncValidationBadge(current);
+    }
+
+    $('theme-select').addEventListener('change', event => applyTheme(event.target.value));
+    $('fx-select').addEventListener('change', event => {
+      engine.setTypingFx({ effect: event.target.value, anchor: 'caret', intensity: 0.9 });
+      syncValidationBadge(engine.getRecipe());
+    });
+    $('persona-select').addEventListener('change', event => {
+      state.persona = event.target.value;
+      engine.setPersona(state.persona);
+      syncValidationBadge(engine.getRecipe());
+    });
+    $('mode-toggle').addEventListener('click', event => {
+      state.mode = state.mode === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.demoMode = state.mode;
+      event.currentTarget.setAttribute('aria-pressed', String(state.mode === 'dark'));
+      event.currentTarget.textContent = state.mode === 'dark' ? '☾ Dark' : '☼ Light';
+      engine.setMode(state.mode);
+    });
+    $('zen-toggle').addEventListener('click', event => {
+      const zen = engine.toggleZen();
+      event.currentTarget.setAttribute('aria-pressed', String(zen));
+    });
+
+    let replyTimer;
+    function sendMessage() {
+      const text = $('message').textContent.trim();
+      if (!text) return;
+      $('message').textContent = '';
+
+      const userBubble = document.createElement('div');
+      userBubble.setAttribute('data-ab-role', 'user');
+      userBubble.textContent = text;
+      $('transcript').append(userBubble);
+
+      for (const prev of $('transcript').querySelectorAll('[data-ab-live-turn="true"]')) {
+        prev.removeAttribute('data-ab-live-turn');
+      }
+      const reply = document.createElement('article');
+      reply.setAttribute('data-ab-role', 'assistant');
+      reply.setAttribute('data-ab-badge-host', 'true');
+      reply.setAttribute('data-ab-live-turn', 'true');
+      const body = document.createElement('p');
+      body.textContent = 'Thinking…';
+      reply.append(body);
+      $('transcript').append(reply);
+
+      engine.setStatus('thinking');
+      clearTimeout(replyTimer);
+      replyTimer = setTimeout(() => {
+        const recipe = engine.getRecipe();
+        body.textContent = `Received "${text}" with ${recipe.surface.palette} surface and ${recipe.typingFx.effect} typing FX.`;
+        engine.setStatus('done');
+      }, 450);
+    }
+
+    $('composer').addEventListener('submit', event => {
+      event.preventDefault();
+      sendMessage();
+    });
+    $('message').addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        sendMessage();
+      }
+    });
+
+    document.documentElement.dataset.demoMode = state.mode;
+    syncValidationBadge(engine.getRecipe());
+    window.__AGENT_BUBBLES_DEMO__ = engine;
+  </script>
+</body>
+</html>

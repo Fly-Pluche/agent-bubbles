@@ -1,0 +1,854 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Fly-Pluche/agent-bubbles/main/schemas/recipe.schema.json",
+  "title": "Agent Bubbles Theme Recipe",
+  "description": "Portable JSON theme recipe for the Agent Bubbles modular AI chat theme engine (surfaces, backdrops, typing effects, ornaments, mascots, and host policies).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "format": "uri-reference",
+      "description": "Optional JSON Schema URI enabling IDE validation and autocomplete."
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "enum": [1, 2],
+      "default": 2,
+      "description": "Recipe schema version. Version 2 is the current modular recipe format; version 1 is accepted for backward compatibility."
+    },
+    "meta": {
+      "$ref": "#/$defs/RecipeMeta"
+    },
+    "basePreset": {
+      "$ref": "#/$defs/PresetId",
+      "description": "Built-in base preset whose layer defaults this recipe inherits and overrides."
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["auto", "light", "dark"],
+      "default": "auto",
+      "description": "Preferred color scheme. 'auto' follows the host application or system appearance."
+    },
+    "persona": {
+      "description": "Active model companion persona. Use 'auto' to detect the active model from the host, or specify a built-in/custom model ID.",
+      "default": "auto",
+      "anyOf": [
+        {
+          "const": "auto",
+          "description": "Automatically follow the active AI model reported by the host."
+        },
+        {
+          "$ref": "#/$defs/BuiltinPersonaId"
+        },
+        {
+          "$ref": "#/$defs/ModelId"
+        }
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["auto", "idle", "thinking", "done", "error"],
+      "default": "auto",
+      "description": "Agent activity status driving companion expressions. 'auto' tracks live host state."
+    },
+    "surface": {
+      "$ref": "#/$defs/SurfaceConfig"
+    },
+    "backdrop": {
+      "$ref": "#/$defs/BackdropConfig"
+    },
+    "typingFx": {
+      "$ref": "#/$defs/TypingFxConfig"
+    },
+    "ornaments": {
+      "$ref": "#/$defs/OrnamentsConfig"
+    },
+    "mascot": {
+      "$ref": "#/$defs/MascotConfig"
+    },
+    "policy": {
+      "$ref": "#/$defs/PolicyConfig"
+    },
+    "models": {
+      "$ref": "#/$defs/ModelBindings",
+      "description": "Top-level custom model routing and companion bindings shorthand (equivalent to mascot.modelBindings)."
+    },
+    "preset": {
+      "$ref": "#/$defs/PresetId",
+      "deprecated": true,
+      "description": "Legacy v1 alias for basePreset."
+    },
+    "skin": {
+      "$ref": "#/$defs/PresetId",
+      "deprecated": true,
+      "description": "Legacy v1 alias for basePreset."
+    },
+    "scope": {
+      "$ref": "#/$defs/Scope",
+      "deprecated": true,
+      "description": "Legacy v1 alias for policy.scope."
+    },
+    "snowfall": {
+      "type": "string",
+      "enum": ["off", "gentle", "blizzard"],
+      "deprecated": true,
+      "description": "Legacy v1 snowfall backdrop intensity shorthand."
+    },
+    "snowIntensity": {
+      "type": "string",
+      "enum": ["off", "gentle", "blizzard"],
+      "deprecated": true,
+      "description": "Legacy v1 alias for snowfall."
+    },
+    "showComposerMascot": {
+      "type": "boolean",
+      "deprecated": true,
+      "description": "Legacy v1 alias controlling mascot.composerPlacement."
+    },
+    "characterPack": {
+      "oneOf": [
+        { "type": "boolean" },
+        { "type": "string" }
+      ],
+      "deprecated": true,
+      "description": "Legacy v1 character pack switch (false selects builtin-svg)."
+    },
+    "customAvatars": {
+      "$ref": "#/$defs/CustomAvatars",
+      "deprecated": true,
+      "description": "Legacy v1 alias for mascot.customAvatars."
+    },
+    "modelBindings": {
+      "$ref": "#/$defs/ModelBindings",
+      "deprecated": true,
+      "description": "Legacy v1 alias for mascot.modelBindings."
+    }
+  },
+  "$defs": {
+    "PresetId": {
+      "type": "string",
+      "enum": [
+        "imessage",
+        "winter-snow",
+        "qq-chibi",
+        "sakura-breeze",
+        "pixel-retro",
+        "cyber-neon",
+        "paper-journal"
+      ],
+      "default": "imessage",
+      "description": "Identifier of one of the built-in Agent Bubbles base presets."
+    },
+    "BuiltinPersonaId": {
+      "type": "string",
+      "enum": ["gemini", "claude", "chatgpt", "deepseek"],
+      "description": "Built-in model companion identifier."
+    },
+    "ModelId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$",
+      "not": {
+        "enum": ["__proto__", "constructor", "prototype"]
+      },
+      "description": "Model or companion identifier (1–80 alphanumeric, dot, underscore, or hyphen characters)."
+    },
+    "HexColor": {
+      "type": "string",
+      "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+      "description": "CSS HEX color in #RGB or #RRGGBB format."
+    },
+    "Scope": {
+      "type": "string",
+      "enum": ["bubbles-only", "bubbles+composer", "composer-only"],
+      "default": "bubbles-only",
+      "description": "Host regions styled by Agent Bubbles."
+    },
+    "SurfaceShape": {
+      "type": "string",
+      "enum": ["rounded", "pill", "sharp", "pixel", "paper"],
+      "default": "rounded",
+      "description": "Bubble and composer corner silhouette."
+    },
+    "SurfaceBorder": {
+      "type": "string",
+      "enum": ["none", "hairline", "double", "pixel", "glow-thin"],
+      "default": "hairline",
+      "description": "Border treatment applied to bubbles and composer cards."
+    },
+    "SurfacePalette": {
+      "type": "string",
+      "enum": [
+        "default",
+        "frost",
+        "pastel-velvet",
+        "sakura",
+        "pixel",
+        "cyber",
+        "journal",
+        "starship",
+        "whale-fall",
+        "tokyo-rain",
+        "kyoto-autumn",
+        "firefly-forest",
+        "liquid-glass",
+        "custom"
+      ],
+      "default": "default",
+      "description": "Material and color palette used for chat surfaces."
+    },
+    "SurfaceColorSource": {
+      "type": "string",
+      "enum": ["follow-model", "custom", "neutral"],
+      "default": "follow-model",
+      "description": "How surface accents are chosen: follow the active AI model, use surface.accent, or stay neutral."
+    },
+    "AvatarImageUrl": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?:https?://\\S+|data:image/(?:png|webp|gif|svg\\+xml)(?:;(?:charset=[\\w-]+|utf8))?(?:;base64)?,.+|(?![a-zA-Z][\\w+.-]*:|//|[?#/]|\\.\\.(?:/|$))(?!.*/\\.\\.(?:/|$))[^\\s\\x00-\\x1f\\x7f\\\\](?:[^\\x00-\\x1f\\x7f\\\\]*[^\\s\\x00-\\x1f\\x7f\\\\])?)$",
+      "description": "Safe avatar image reference: HTTPS URL, image data URL (PNG/WebP/GIF/SVG), or safe relative path without traversal."
+    },
+    "WallpaperImageUrl": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?:https?://\\S+|data:image/(?:png|webp|gif|svg\\+xml|jpeg|jpg|avif)(?:;(?:charset=[\\w-]+|utf8))?(?:;base64)?,.+|(?![a-zA-Z][\\w+.-]*:|//|[?#/]|\\.\\.(?:/|$))(?!.*/\\.\\.(?:/|$))[^\\s\\x00-\\x1f\\x7f\\\\](?:[^\\x00-\\x1f\\x7f\\\\]*[^\\s\\x00-\\x1f\\x7f\\\\])?)$",
+      "description": "Safe wallpaper image reference: HTTPS URL, image data URL (PNG/WebP/GIF/SVG/JPEG/AVIF), or safe relative path without traversal."
+    },
+    "WallpaperUrl": {
+      "oneOf": [
+        {
+          "const": "",
+          "description": "No custom wallpaper."
+        },
+        {
+          "$ref": "#/$defs/WallpaperImageUrl"
+        }
+      ],
+      "default": "",
+      "description": "Optional wallpaper image URL or data URL (empty string disables wallpaper)."
+    },
+    "RecipeMeta": {
+      "type": "object",
+      "description": "Optional human-readable metadata for community themes, catalogs, and sharing.",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+          "description": "Stable lowercase slug identifier for the theme."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display title in English."
+        },
+        "nameZh": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Optional Chinese display title."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Short description of the theme mood and effects."
+        },
+        "descriptionZh": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional Chinese description."
+        },
+        "author": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Author name or GitHub handle."
+        },
+        "authorUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://",
+          "description": "Author profile or website URL."
+        },
+        "license": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "SPDX license identifier (e.g., MIT)."
+        },
+        "homepage": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://",
+          "description": "Homepage or repository URL for this theme."
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Semantic version string for the recipe."
+        },
+        "published": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Publication date in YYYY-MM-DD format."
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "description": "Searchable theme tags (e.g., space, glass, neon, cozy, minimal, pixel, nature, typing)."
+        },
+        "previewMode": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "description": "Recommended light or dark mode when previewing the theme."
+        },
+        "previewPersona": {
+          "$ref": "#/$defs/ModelId",
+          "description": "Recommended persona ID for catalog previews."
+        },
+        "sourcePreset": {
+          "oneOf": [
+            { "$ref": "#/$defs/PresetId" },
+            { "type": "null" }
+          ],
+          "description": "Optional parent preset or source slug this theme remixes."
+        },
+        "host": {
+          "type": "string",
+          "enum": ["generic", "antigravity", "codex", "dsh"],
+          "description": "Optional primary host target this theme was showcased on."
+        }
+      }
+    },
+    "SurfaceRoleOverride": {
+      "type": "object",
+      "description": "Per-role surface overrides (inherits unspecified keys from the parent surface layer).",
+      "additionalProperties": false,
+      "properties": {
+        "shape": {
+          "oneOf": [{ "$ref": "#/$defs/SurfaceShape" }, { "type": "null" }]
+        },
+        "border": {
+          "oneOf": [{ "$ref": "#/$defs/SurfaceBorder" }, { "type": "null" }]
+        },
+        "palette": {
+          "oneOf": [{ "$ref": "#/$defs/SurfacePalette" }, { "type": "null" }]
+        },
+        "colorSource": {
+          "oneOf": [{ "$ref": "#/$defs/SurfaceColorSource" }, { "type": "null" }]
+        },
+        "accent": {
+          "oneOf": [{ "$ref": "#/$defs/HexColor" }, { "type": "null" }]
+        },
+        "opacity": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Surface fill opacity (0 to 1)."
+        },
+        "blur": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 24,
+          "description": "Backdrop blur radius in CSS pixels (0 to 24)."
+        },
+        "borderOpacity": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Surface border opacity (0 to 1)."
+        },
+        "radius": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 36,
+          "description": "Custom corner radius in pixels (0 to 36). Null or omitted falls back to the selected shape."
+        },
+        "minHeight": {
+          "type": ["number", "null"],
+          "minimum": 40,
+          "maximum": 180,
+          "description": "Minimum height in pixels (40 to 180). Null or omitted falls back to the default height."
+        },
+        "focusGlow": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Focus glow intensity (0 to 1). Zero disables the focus glow."
+        }
+      }
+    },
+    "ComposerSurfaceOverride": {
+      "allOf": [
+        { "$ref": "#/$defs/SurfaceRoleOverride" }
+      ],
+      "description": "Surface overrides specific to the bottom chat input composer (supports custom radius, minHeight, and focusGlow)."
+    },
+    "SurfaceConfig": {
+      "type": "object",
+      "description": "Layer 1 — Bubble and composer material, shape, border, color source, translucency, and per-role overrides.",
+      "additionalProperties": false,
+      "properties": {
+        "shape": { "$ref": "#/$defs/SurfaceShape" },
+        "border": { "$ref": "#/$defs/SurfaceBorder" },
+        "palette": { "$ref": "#/$defs/SurfacePalette" },
+        "colorSource": { "$ref": "#/$defs/SurfaceColorSource" },
+        "accent": {
+          "$ref": "#/$defs/HexColor",
+          "default": "#5b6cff",
+          "description": "Custom surface accent color used when colorSource is 'custom'."
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1,
+          "description": "Base fill opacity for chat surfaces (0 = transparent, 1 = opaque)."
+        },
+        "blur": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24,
+          "default": 0,
+          "description": "Glass backdrop-filter blur radius in CSS pixels (0 to 24)."
+        },
+        "borderOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1,
+          "description": "Opacity multiplier for surface borders (0 to 1)."
+        },
+        "radius": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 36,
+          "description": "Optional corner radius override in pixels (0 to 36)."
+        },
+        "minHeight": {
+          "type": ["number", "null"],
+          "minimum": 40,
+          "maximum": 180,
+          "description": "Optional minimum height override in pixels (40 to 180)."
+        },
+        "focusGlow": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Optional focus glow intensity (0 to 1)."
+        },
+        "user": {
+          "$ref": "#/$defs/SurfaceRoleOverride",
+          "description": "Surface overrides applied only to user message bubbles."
+        },
+        "assistant": {
+          "$ref": "#/$defs/SurfaceRoleOverride",
+          "description": "Surface overrides applied only to assistant message bubbles."
+        },
+        "composer": {
+          "$ref": "#/$defs/ComposerSurfaceOverride",
+          "description": "Surface overrides applied only to the input composer."
+        }
+      }
+    },
+    "BackdropConfig": {
+      "type": "object",
+      "description": "Layer 2 — Ambient backdrop, animated particle/vista effects, and optional wallpaper styling.",
+      "additionalProperties": false,
+      "properties": {
+        "ambient": {
+          "type": "string",
+          "enum": ["none", "aurora-glow", "dot-grid", "wallpaper"],
+          "default": "none",
+          "description": "Static or subtle ambient background layer behind the conversation."
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "none",
+            "snowfall",
+            "sakura-rain",
+            "starlight",
+            "starship",
+            "whale-fall",
+            "tokyo-rain",
+            "kyoto-autumn",
+            "firefly-forest",
+            "liquid-glass"
+          ],
+          "default": "none",
+          "description": "Animated particle or flagship vista backdrop effect."
+        },
+        "intensity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.4,
+          "description": "Density and visual intensity of the backdrop effect (0 to 1)."
+        },
+        "wallpaper": {
+          "$ref": "#/$defs/WallpaperUrl"
+        },
+        "dim": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.9,
+          "default": 0.25,
+          "description": "Scrim dimming over custom wallpaper to preserve chat legibility (0 to 0.9)."
+        },
+        "blur": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24,
+          "default": 0,
+          "description": "Blur applied to custom wallpaper in CSS pixels (0 to 24)."
+        },
+        "respectHostNative": {
+          "type": "boolean",
+          "default": true,
+          "description": "Avoid duplicating native host seasonal effects (such as Antigravity holiday frost/snow) unless forceEffect is true."
+        },
+        "forceEffect": {
+          "type": "boolean",
+          "default": false,
+          "description": "Force rendering the backdrop effect even when the host provides its own native seasonal effect."
+        }
+      }
+    },
+    "TypingFxConfig": {
+      "type": "object",
+      "description": "Layer 3 — Keystroke-triggered particle effects anchored to the composer rim or live text caret.",
+      "additionalProperties": false,
+      "properties": {
+        "effect": {
+          "type": "string",
+          "enum": [
+            "none",
+            "sparkles",
+            "sakura-burst",
+            "frost-melt",
+            "pixel-pop",
+            "neon-pulse",
+            "bubble-rise",
+            "maple-fall",
+            "prism"
+          ],
+          "default": "none",
+          "description": "Particle effect emitted while typing in the composer."
+        },
+        "anchor": {
+          "type": "string",
+          "enum": ["composer-rim", "caret"],
+          "default": "composer-rim",
+          "description": "Emission origin: along the composer border or directly at the active text caret."
+        },
+        "intensity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.6,
+          "description": "Emission density and burst energy (0 to 1)."
+        },
+        "palette": {
+          "type": "string",
+          "enum": ["follow-model", "native", "custom"],
+          "default": "follow-model",
+          "description": "Particle color source: active model accent, effect native colors, or typingFx.accent."
+        },
+        "accent": {
+          "$ref": "#/$defs/HexColor",
+          "default": "#a89aff",
+          "description": "Custom HEX color used when typingFx.palette is 'custom'."
+        }
+      }
+    },
+    "OrnamentsConfig": {
+      "type": "object",
+      "description": "Layer 4 — Non-interactive decorative bubble tails, corner charms, inner overlays, and composer-top ornaments.",
+      "additionalProperties": false,
+      "properties": {
+        "tail": {
+          "type": "string",
+          "enum": ["none", "imessage", "persona-chibi"],
+          "default": "none",
+          "description": "Speech-bubble tail ornament."
+        },
+        "innerFx": {
+          "type": "string",
+          "enum": ["none", "corner-frost", "paper-stitch", "hud-reticle"],
+          "default": "none",
+          "description": "Interior corner/frame overlay rendered inside chat cards."
+        },
+        "cornerCharm": {
+          "type": "string",
+          "enum": ["none", "persona-charm", "sakura-blossom", "washi-tape", "pixel-cursor"],
+          "default": "none",
+          "description": "Small decorative charm perched on bubble corners."
+        },
+        "composerTop": {
+          "type": "string",
+          "enum": ["none", "persona-ears", "sakura-twig", "snow-drift"],
+          "default": "none",
+          "description": "Ornament resting along the top rim of the input composer."
+        }
+      }
+    },
+    "AvatarSlotMap": {
+      "type": "object",
+      "description": "State-keyed avatar image URLs for a persona companion.",
+      "additionalProperties": false,
+      "properties": {
+        "default": { "oneOf": [{ "$ref": "#/$defs/AvatarImageUrl" }, { "type": "null" }] },
+        "idle": { "oneOf": [{ "$ref": "#/$defs/AvatarImageUrl" }, { "type": "null" }] },
+        "thinking": { "oneOf": [{ "$ref": "#/$defs/AvatarImageUrl" }, { "type": "null" }] },
+        "done": { "oneOf": [{ "$ref": "#/$defs/AvatarImageUrl" }, { "type": "null" }] },
+        "error": { "oneOf": [{ "$ref": "#/$defs/AvatarImageUrl" }, { "type": "null" }] }
+      }
+    },
+    "CustomAvatars": {
+      "type": "object",
+      "description": "Per-model custom avatar overrides keyed by model ID.",
+      "propertyNames": { "$ref": "#/$defs/ModelId" },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/AvatarImageUrl" },
+            { "$ref": "#/$defs/AvatarSlotMap" }
+          ]
+        }
+      }
+    },
+    "ModelMatchRule": {
+      "description": "Keyword, /regex/flags string, or structured regex object matching a host model label.",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["regex"],
+          "properties": {
+            "regex": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "Safe regular expression source (checked against catastrophic backtracking)."
+            },
+            "flags": {
+              "type": "string",
+              "pattern": "^[dgimsuy]*$",
+              "default": "i",
+              "description": "Optional RegExp flags."
+            }
+          }
+        }
+      ]
+    },
+    "ModelBinding": {
+      "type": "object",
+      "description": "Custom model routing rule mapping model labels to an accent color, companion character, and optional avatars.",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ModelId" },
+        "name": {
+          "type": "string",
+          "description": "Display label shown on the companion nameplate."
+        },
+        "character": {
+          "type": "string",
+          "description": "Built-in character silhouette or portrait key (e.g., gemini, claude, chatgpt, deepseek, qwen, grok, kimi)."
+        },
+        "accent": {
+          "$ref": "#/$defs/HexColor",
+          "description": "Light-mode accent color for this model."
+        },
+        "accentDark": {
+          "$ref": "#/$defs/HexColor",
+          "description": "Dark-mode accent color for this model."
+        },
+        "avatars": {
+          "oneOf": [
+            { "$ref": "#/$defs/AvatarImageUrl" },
+            { "$ref": "#/$defs/AvatarSlotMap" }
+          ],
+          "description": "Optional per-state avatar image URLs bound to this model."
+        },
+        "match": {
+          "oneOf": [
+            { "$ref": "#/$defs/ModelMatchRule" },
+            {
+              "type": "array",
+              "maxItems": 16,
+              "items": { "$ref": "#/$defs/ModelMatchRule" }
+            }
+          ],
+          "description": "Up to 16 keyword or regex rules matching host model identifiers."
+        }
+      }
+    },
+    "ModelBindingEntry": {
+      "type": "object",
+      "description": "Model binding record entry where the model ID is supplied by the parent object key.",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/ModelId" },
+        "name": { "type": "string" },
+        "character": { "type": "string" },
+        "accent": { "$ref": "#/$defs/HexColor" },
+        "accentDark": { "$ref": "#/$defs/HexColor" },
+        "avatars": {
+          "oneOf": [
+            { "$ref": "#/$defs/AvatarImageUrl" },
+            { "$ref": "#/$defs/AvatarSlotMap" }
+          ]
+        },
+        "match": {
+          "oneOf": [
+            { "$ref": "#/$defs/ModelMatchRule" },
+            {
+              "type": "array",
+              "maxItems": 16,
+              "items": { "$ref": "#/$defs/ModelMatchRule" }
+            }
+          ]
+        }
+      }
+    },
+    "ModelBindings": {
+      "description": "Up to 32 custom model companion routing rules (array of ModelBinding items/IDs or model-ID keyed map).",
+      "oneOf": [
+        {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/ModelId" },
+              { "$ref": "#/$defs/ModelBinding" }
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": { "$ref": "#/$defs/ModelId" },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$": {
+              "$ref": "#/$defs/ModelBindingEntry"
+            }
+          }
+        }
+      ]
+    },
+    "MascotConfig": {
+      "type": "object",
+      "description": "Layer 5 — Model companion mascot visibility, routing, asset pack, placement, scale, nameplate, and motion.",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Toggle all mascot companion badges on or off."
+        },
+        "bindMode": {
+          "type": "string",
+          "enum": ["per-model", "single"],
+          "default": "per-model",
+          "description": "Show a different companion per detected AI model, or pin one singlePersona everywhere."
+        },
+        "singlePersona": {
+          "default": "gemini",
+          "description": "Companion model ID shown when mascot.bindMode is 'single'.",
+          "anyOf": [
+            { "$ref": "#/$defs/BuiltinPersonaId" },
+            { "$ref": "#/$defs/ModelId" }
+          ]
+        },
+        "assetPack": {
+          "type": "string",
+          "enum": ["builtin-chibi", "builtin-svg", "custom"],
+          "default": "builtin-chibi",
+          "description": "Portrait source: bundled WebP chibi portraits, lightweight inline vector SVGs, or custom avatars."
+        },
+        "modelBindings": {
+          "$ref": "#/$defs/ModelBindings",
+          "default": []
+        },
+        "customAvatars": {
+          "$ref": "#/$defs/CustomAvatars",
+          "default": {}
+        },
+        "assistantPlacement": {
+          "type": "string",
+          "enum": ["pop-out", "inline", "off"],
+          "default": "inline",
+          "description": "Placement of the companion badge on assistant message bubbles."
+        },
+        "composerPlacement": {
+          "type": "string",
+          "enum": ["top-right", "top-left", "off"],
+          "default": "top-right",
+          "description": "Placement of the companion badge on the input composer."
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.6,
+          "maximum": 1.5,
+          "default": 1,
+          "description": "Companion portrait scale multiplier (0.6 to 1.5)."
+        },
+        "nameplate": {
+          "type": "string",
+          "enum": ["none", "minimal", "pill", "pixel", "stamp"],
+          "default": "minimal",
+          "description": "Model label nameplate style beside the companion portrait."
+        },
+        "motion": {
+          "type": "string",
+          "enum": ["reactive", "static"],
+          "default": "reactive",
+          "description": "Whether the companion animates with agent status changes or remains static."
+        }
+      }
+    },
+    "PolicyConfig": {
+      "type": "object",
+      "description": "Layer 6 — Host restraint, styling scope, mascot deduplication, and dialog-quiet safeguards.",
+      "additionalProperties": false,
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "assistantRestraint": {
+          "type": "string",
+          "enum": ["strict", "balanced", "full"],
+          "default": "balanced",
+          "description": "How selectively assistant prose blocks are styled: 'strict' styles final replies only, 'balanced' styles substantial steps and replies, 'full' styles all prose blocks."
+        },
+        "dedupeTurnMascot": {
+          "type": "boolean",
+          "default": true,
+          "description": "Render at most one companion badge per multi-part assistant turn."
+        },
+        "quietOnDialog": {
+          "type": "boolean",
+          "default": true,
+          "description": "Suppress composer decorations and mascots while host approval/modal dialogs are open."
+        }
+      }
+    }
+  }
+}

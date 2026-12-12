@@ -83,7 +83,7 @@
         <div class="section-title color-dialog-head">
           <div class="color-title-group">
             <h2 id="color-title" data-i18n="exportColors">Export colors</h2>
-            <span class="color-wcag-badge" data-i18n="colorWcagBadge">WCAG AA · 6 formats</span>
+            <span class="color-wcag-badge" data-i18n="colorWcagBadge">WCAG AA · 9 formats</span>
           </div>
           <form method="dialog"><button type="submit" id="color-close" data-i18n="closeDialog">Close</button></form>
         </div>
@@ -113,6 +113,18 @@
             <span class="color-tab-name" data-i18n="colorFmtOpencode">OpenCode</span>
             <small class="color-tab-sub" data-i18n="colorFmtOpencodeSub">V2 Theme · JSON</small>
           </button>
+          <button type="button" role="tab" id="color-tab-ghostty" aria-selected="false" aria-controls="color-panel" tabindex="-1" data-color-format="ghostty">
+            <span class="color-tab-name" data-i18n="colorFmtGhostty">Ghostty</span>
+            <small class="color-tab-sub" data-i18n="colorFmtGhosttySub">Terminal · CONF</small>
+          </button>
+          <button type="button" role="tab" id="color-tab-alacritty" aria-selected="false" aria-controls="color-panel" tabindex="-1" data-color-format="alacritty">
+            <span class="color-tab-name" data-i18n="colorFmtAlacritty">Alacritty</span>
+            <small class="color-tab-sub" data-i18n="colorFmtAlacrittySub">Terminal · TOML</small>
+          </button>
+          <button type="button" role="tab" id="color-tab-base16" aria-selected="false" aria-controls="color-panel" tabindex="-1" data-color-format="base16">
+            <span class="color-tab-name" data-i18n="colorFmtBase16">Base16 YAML</span>
+            <small class="color-tab-sub" data-i18n="colorFmtBase16Sub">Tinted · YAML</small>
+          </button>
         </div>
         <div class="color-fields sr" aria-hidden="true">
           <label><span data-i18n="colorApp">App</span><select id="color-app" tabindex="-1">
@@ -122,6 +134,9 @@
             <option value="css-vars">CSS Variables</option>
             <option value="codex">Codex Desktop</option>
             <option value="opencode">OpenCode</option>
+            <option value="ghostty">Ghostty</option>
+            <option value="alacritty">Alacritty</option>
+            <option value="base16">Base16 YAML</option>
           </select></label>
           <label><span data-i18n="colorMode">Appearance</span><select id="color-mode" tabindex="-1">
             <option value="dark" data-i18n="darkColors">Dark</option>

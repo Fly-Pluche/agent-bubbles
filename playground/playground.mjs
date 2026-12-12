@@ -1400,7 +1400,11 @@ function downloadText(text, filename, mime) {
       ? 'application/json; charset=utf-8'
       : filename.endsWith('.css')
         ? 'text/css; charset=utf-8'
-        : 'text/plain; charset=utf-8');
+        : filename.endsWith('.toml')
+          ? 'application/toml; charset=utf-8'
+          : (filename.endsWith('.yaml') || filename.endsWith('.yml'))
+            ? 'application/yaml; charset=utf-8'
+            : 'text/plain; charset=utf-8');
   const url = URL.createObjectURL(new Blob([text], { type }));
   const download = el('a');
   download.href = url;
@@ -1422,6 +1426,9 @@ const COLOR_FORMATS = Object.freeze({
   'css-vars': { hintKey: 'cssVarsHint', badge: 'CSS', rows: 9 },
   codex: { hintKey: 'codexHint', badge: 'TXT', rows: 5 },
   opencode: { hintKey: 'opencodeHint', badge: 'JSON', rows: 9 },
+  ghostty: { hintKey: 'ghosttyHint', badge: 'CONF', rows: 9 },
+  alacritty: { hintKey: 'alacrittyHint', badge: 'TOML', rows: 9 },
+  base16: { hintKey: 'base16Hint', badge: 'YAML', rows: 9 },
 });
 const COLOR_SWATCH_KEYS = Object.freeze(['paper', 'ink', 'accent', 'added', 'removed', 'warning', 'info', 'skill']);
 const colorDialog = $('color-dialog');
@@ -2275,6 +2282,7 @@ const shortcutsHelp = mountShortcutsHelp({
     else if (action === 'import-ide') openImportIde();
     else if (action === 'export-colors') openColorExport();
     else if (action === 'share-card') $('share-card-open')?.click();
+    else if (action === 'dual-preview') dualPreview?.toggle();
   },
 });
 

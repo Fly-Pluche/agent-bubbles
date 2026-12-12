@@ -102,6 +102,15 @@ test('shortcuts-help browser safety, reduced-motion CSS, editable-target guard, 
     assert.ok(group.titleEn && group.titleZh);
     assert.ok(group.items.length >= 4);
   }
+  const inspection = SHORTCUT_GROUPS.find(g => g.id === 'inspection');
+  const dualItem = inspection.items.find(i => i.id === 'dual-preview');
+  const exportItem = inspection.items.find(i => i.id === 'export-colors');
+  assert.ok(dualItem, 'Visual Inspection section must include Dual Dark + Light Preview');
+  assert.equal(dualItem.action, 'dual-preview');
+  assert.match(dualItem.labelEn, /Dual Dark \+ Light Preview/);
+  assert.match(dualItem.labelZh, /深浅同屏预览/);
+  assert.match(exportItem.labelEn, /9 Formats/);
+  assert.match(exportItem.labelZh, /9 大生态/);
   assert.equal(isEditableTarget(null), false);
   assert.equal(isEditableTarget({ tagName: 'DIV' }), false);
   assert.equal(isEditableTarget({ tagName: 'BUTTON' }), false);
@@ -141,10 +150,13 @@ test('shortcuts-help browser safety, reduced-motion CSS, editable-target guard, 
     assert.equal(filterPaletteItems(combined, '?')[0].item.id, 'action-shortcuts-help');
     assert.equal(filterPaletteItems(combined, 'readme badge')[0].item.id, 'action-copy-readme-badge');
     assert.equal(filterPaletteItems(combined, '徽章')[0].item.id, 'action-copy-readme-badge');
-    // Existing rankings preserved
+    // Existing rankings preserved + Wave 11 9-format terminal/universal shortcuts
     assert.equal(filterPaletteItems(combined, 'vscode')[0].item.id, 'action-export-vscode');
     assert.equal(filterPaletteItems(combined, 'zed')[0].item.id, 'action-export-zed');
     assert.equal(filterPaletteItems(combined, 'tailwind')[0].item.id, 'action-export-tailwind');
+    assert.equal(filterPaletteItems(combined, 'ghostty')[0].item.id, 'action-export-ghostty');
+    assert.equal(filterPaletteItems(combined, 'alacritty')[0].item.id, 'action-export-alacritty');
+    assert.equal(filterPaletteItems(combined, 'base16 yaml')[0].item.id, 'action-export-base16');
     assert.equal(filterPaletteItems(combined, 'import ide')[0].item.id, 'action-import-ide');
   }
 });
@@ -410,6 +422,9 @@ test('Studio E2E: ? Shortcuts modal, composer guard, ⌘K launch, My Themes .ab-
       modal: dlg.getAttribute('aria-modal'),
       title: document.getElementById('shortcuts-title').textContent,
       categories: [...dlg.querySelectorAll('[data-shortcut-category]')].map(n => n.dataset.shortcutCategory),
+      inspectionItems: [...dlg.querySelectorAll('[data-shortcut-category="inspection"] [data-shortcut-item]')].map(n => n.dataset.shortcutItem),
+      exportLabel: dlg.querySelector('[data-shortcut-item="export-colors"] .ab-sh-row-label')?.textContent,
+      dualLabel: dlg.querySelector('[data-shortcut-item="dual-preview"] .ab-sh-row-label')?.textContent,
       kbdCount: dlg.querySelectorAll('kbd').length,
     };
     // Pressing Escape closes modal and restores focus to #open-shortcuts
@@ -425,9 +440,32 @@ test('Studio E2E: ? Shortcuts modal, composer guard, ⌘K launch, My Themes .ab-
   assert.equal(keyboardTrigger.opened.modal, 'true');
   assert.equal(keyboardTrigger.opened.title, 'Keyboard Shortcuts');
   assert.deepEqual(keyboardTrigger.opened.categories, ['navigation', 'editing', 'inspection']);
-  assert.ok(keyboardTrigger.opened.kbdCount >= 16);
+  assert.ok(keyboardTrigger.opened.inspectionItems.includes('dual-preview'));
+  assert.match(keyboardTrigger.opened.dualLabel, /Dual Dark \+ Light Preview/);
+  assert.match(keyboardTrigger.opened.exportLabel, /9 Formats/);
+  assert.ok(keyboardTrigger.opened.kbdCount >= 18);
   assert.equal(keyboardTrigger.closedAfterEsc, true);
   assert.equal(keyboardTrigger.restoredFocus, true);
+
+  // 2b. Clicking Dual Dark + Light Preview inside ? Shortcuts toggles live Dual-Mode Preview cleanly
+  const dualFromHelp = await page.evaluate(`(() => {
+    document.getElementById('open-shortcuts').click();
+    document.querySelector('#shortcuts-dialog [data-shortcut-launch="dual-preview"]').click();
+    const closedAfterLaunch = !document.getElementById('shortcuts-dialog').open;
+    const dualActive = Boolean(document.getElementById('dual-preview-pane'))
+      && document.getElementById('toggle-dual-preview').getAttribute('aria-pressed') === 'true';
+    // Toggle off via Shortcuts again to verify round-trip
+    document.getElementById('open-shortcuts').click();
+    document.querySelector('#shortcuts-dialog [data-shortcut-launch="dual-preview"]').click();
+    const dualClosed = document.getElementById('dual-preview-pane') === null
+      && document.getElementById('toggle-dual-preview').getAttribute('aria-pressed') === 'false';
+    return { closedAfterLaunch, dualActive, dualClosed };
+  })()`);
+  assert.deepEqual(dualFromHelp, {
+    closedAfterLaunch: true,
+    dualActive: true,
+    dualClosed: true,
+  });
 
   // 3. Pressing `?` while another dialog (#ab-cmdk-dialog) is open does NOT open #shortcuts-dialog;
   //    launching Shortcuts via ⌘K in EN & ZH works cleanly!
@@ -451,12 +489,14 @@ test('Studio E2E: ? Shortcuts modal, composer guard, ⌘K launch, My Themes .ab-
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     const zhTitle = document.getElementById('shortcuts-title').textContent;
+    const zhDualLabel = document.querySelector('#shortcuts-dialog [data-shortcut-item="dual-preview"] .ab-sh-row-label')?.textContent;
+    const zhExportLabel = document.querySelector('#shortcuts-dialog [data-shortcut-item="export-colors"] .ab-sh-row-label')?.textContent;
     const zhOpen = document.getElementById('shortcuts-dialog').open;
     // Backdrop click closes dialog
     document.getElementById('shortcuts-dialog').click();
     const closedByBackdrop = !document.getElementById('shortcuts-dialog').open;
     document.querySelector('[name=lang][value=en]').click();
-    return { cmdkOpen, blockedByCmdk, openedFromCmdk, zhOpen, zhTitle, closedByBackdrop };
+    return { cmdkOpen, blockedByCmdk, openedFromCmdk, zhOpen, zhTitle, zhDualLabel, zhExportLabel, closedByBackdrop };
   })()`);
   assert.deepEqual(cmdkLaunch, {
     cmdkOpen: true,
@@ -464,6 +504,8 @@ test('Studio E2E: ? Shortcuts modal, composer guard, ⌘K launch, My Themes .ab-
     openedFromCmdk: true,
     zhOpen: true,
     zhTitle: '快捷键一览',
+    zhDualLabel: '深浅同屏预览 (Dark + Light)',
+    zhExportLabel: '导出 9 大生态配色',
     closedByBackdrop: true,
   });
 

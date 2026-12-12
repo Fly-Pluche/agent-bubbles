@@ -12,7 +12,7 @@ const COPY = {
     groupActions: 'Quick actions',
     groupThemes: 'Themes',
     emptyTitle: 'No matching commands or themes',
-    emptyHint: 'Try a theme name (Sakura, Starship, Catppuccin, 鲸落) or action (VS Code, Zed, Tailwind, Dark, Remix).',
+    emptyHint: 'Try a theme name (Sakura, Starship, Catppuccin, 鲸落) or action (VS Code, Zed, Ghostty, Alacritty, Dark, Remix).',
     navHint: 'Navigate',
     selectHint: 'Run',
     closeHint: 'Close',
@@ -28,7 +28,7 @@ const COPY = {
     groupActions: '快捷操作',
     groupThemes: '全部主题',
     emptyTitle: '没有找到匹配的命令或主题',
-    emptyHint: '可输入主题中英文名（樱花、Starship、Catppuccin、鲸落）或操作（VS Code、Zed、Tailwind、深色、导出）。',
+    emptyHint: '可输入主题中英文名（樱花、Starship、Catppuccin、鲸落）或操作（VS Code、Zed、Ghostty、Alacritty、深色、导出）。',
     navHint: '选择',
     selectHint: '执行',
     closeHint: '关闭',
@@ -95,6 +95,11 @@ const ICON_PATHS = {
     'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5Z',
     'M12 3v18',
     'M6 8h3m-3 4h3m6-4h3m-3 4h3',
+  ],
+  terminal: [
+    'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6Z',
+    'm8 9 3 3-3 3',
+    'M13 15h3',
   ],
 };
 
@@ -165,11 +170,44 @@ export const NATIVE_EXPORT_SHORTCUTS = Object.freeze([
     subZh: 'OpenCode V2 配色 JSON（放入 ~/.config/opencode/themes/）',
     keywords: ['export', 'colors', 'color', 'native', 'theme', 'opencode', 'tui', 'terminal', 'json', '导出', '配色', '终端'],
   },
+  {
+    id: 'action-export-ghostty',
+    format: 'ghostty',
+    icon: 'terminal',
+    badge: 'CONF',
+    titleEn: 'Export Colors: Ghostty Terminal',
+    titleZh: '导出配色：Ghostty 终端',
+    subEn: '16-color ANSI Ghostty theme for ~/.config/ghostty/themes/',
+    subZh: '16 色 ANSI Ghostty 配色（放入 ~/.config/ghostty/themes/）',
+    keywords: ['export', 'colors', 'color', 'native', 'theme', 'ghostty', 'terminal', 'ansi', 'conf', 'shell', '导出', '配色', '终端'],
+  },
+  {
+    id: 'action-export-alacritty',
+    format: 'alacritty',
+    icon: 'terminal',
+    badge: 'TOML',
+    titleEn: 'Export Colors: Alacritty Terminal',
+    titleZh: '导出配色：Alacritty 终端',
+    subEn: 'Alacritty TOML theme table for ~/.config/alacritty/themes/',
+    subZh: 'Alacritty TOML 终端配色（放入 ~/.config/alacritty/themes/）',
+    keywords: ['export', 'colors', 'color', 'native', 'theme', 'alacritty', 'terminal', 'ansi', 'toml', 'shell', '导出', '配色', '终端'],
+  },
+  {
+    id: 'action-export-base16',
+    format: 'base16',
+    icon: 'code',
+    badge: 'YAML',
+    titleEn: 'Export Colors: Base16 YAML',
+    titleZh: '导出配色：Base16 YAML',
+    subEn: 'Universal Base16 YAML scheme (base00–base0F) for tinted-theming & editors',
+    subZh: '通用 Base16 YAML 色板（base00–base0F，兼容 tinted-theming 与多款编辑器）',
+    keywords: ['export', 'colors', 'color', 'native', 'theme', 'base16-yaml', 'base16 yaml', 'yaml', 'yml', 'scheme', 'tinted', 'tinted-theming', 'neovim', 'helix', 'wezterm', '导出', '配色', '通用'],
+  },
 ]);
 
 /**
  * Build Command Palette quick actions that jump straight to each of the
- * 6 native ecosystem export formats inside Studio's Export Colors dialog.
+ * 9 native ecosystem export formats inside Studio's Export Colors dialog.
  */
 export function buildNativeExportPaletteItems({ lang = 'en', onSelect } = {}) {
   const zh = lang === 'zh';
@@ -246,7 +284,7 @@ export const IMPORT_IDE_PALETTE_SHORTCUTS = Object.freeze([
     subZh: '拖入或粘贴 VS Code、Cursor、Zed、Base16 YAML 或 Tailwind @theme，一键转换为 WCAG 合规主题',
     keywords: [
       'import', 'ide', 'editor', 'theme', 'vscode', 'vs code', 'cursor', 'zed',
-      'base16', 'base24', 'yaml', 'jsonc', 'css', 'css-vars', 'tailwind', '@theme', 'paste', 'drop',
+      'base16', 'base24', 'yml', 'jsonc', 'css', 'css-vars', 'tailwind', '@theme', 'paste', 'drop',
       '导入', '编辑器', '主题', '导入主题', '导入编辑器', '导入编辑器主题', '粘贴', '拖放',
     ],
   },

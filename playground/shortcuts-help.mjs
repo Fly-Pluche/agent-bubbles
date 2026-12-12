@@ -641,8 +641,8 @@ export const SHORTCUT_GROUPS = Object.freeze([
         id: 'cmdk',
         labelEn: 'Open Command Palette',
         labelZh: '打开全局命令面板',
-        descEn: 'Jump to any of 30 themes, exports, or Studio tools',
-        descZh: '瞬间搜索 30 套主题、6 大生态导出或工作台工具',
+        descEn: 'Jump to any of 30 themes, 9 exports, or Studio tools',
+        descZh: '瞬间搜索 30 套主题、9 大生态导出或工作台工具',
         keys: [['⌘', 'K'], ['Ctrl', 'K']],
       },
       {
@@ -726,6 +726,15 @@ export const SHORTCUT_GROUPS = Object.freeze([
     wide: true,
     items: [
       {
+        id: 'dual-preview',
+        action: 'dual-preview',
+        labelEn: 'Dual Dark + Light Preview',
+        labelZh: '深浅同屏预览 (Dark + Light)',
+        descEn: 'Compare Dark & Light modes side-by-side with live WCAG contrast audit',
+        descZh: '并排实时预览深色与浅色外观，并同步校验双模式 WCAG 对比度',
+        keys: [['⌘K', 'Dual']],
+      },
+      {
         id: 'mixer',
         action: 'mixer',
         labelEn: 'Theme Mixer & Visual Diff',
@@ -746,10 +755,10 @@ export const SHORTCUT_GROUPS = Object.freeze([
       {
         id: 'export-colors',
         action: 'export-colors',
-        labelEn: 'Export Colors (6 Formats)',
-        labelZh: '导出 6 大生态配色',
-        descEn: 'WCAG AA tokens for VS Code, Zed, Tailwind v4, CSS, Codex & OpenCode',
-        descZh: '导出通过 WCAG AA 校验的 VS Code / Zed / Tailwind / CSS 等配色',
+        labelEn: 'Export Colors (9 Formats)',
+        labelZh: '导出 9 大生态配色',
+        descEn: 'WCAG AA tokens for VS Code, Zed, Tailwind, CSS, Codex, OpenCode, Ghostty, Alacritty & Base16',
+        descZh: '导出 WCAG AA 校验的 VS Code / Zed / Tailwind / CSS / Ghostty / Alacritty / Base16 等 9 大生态配色',
         keys: [['⌘K', 'Export']],
       },
       {

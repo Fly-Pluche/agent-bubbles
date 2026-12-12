@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-theme-slug="__SLUG__">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- PAGE_META -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../playground/theme.css">
+  <link rel="stylesheet" href="../../playground/try.css">
+  <script type="module" src="../../playground/try.mjs"></script>
+</head>
+<body>
+  <header class="shell mast">
+    <a class="brand" href="../../"><span aria-hidden="true"></span>Agent Bubbles</a>
+    <nav id="try-themes" aria-label="Themes">
+      <a href="../sakura/" data-try-theme="sakura"><span data-text="sakura">Sakura</span></a>
+      <a href="../starlight/" data-try-theme="starlight"><span data-text="starlight">Starlight</span></a>
+      <a href="../focus/" data-try-theme="focus"><span data-text="focus">Focus</span></a>
+    </nav>
+    <div class="tools">
+      <button id="try-lang" type="button" lang="zh">中文</button>
+      <a href="https://github.com/Fly-Pluche/agent-bubbles">GitHub ↗</a>
+    </div>
+  </header>
+  <p id="try-loading" role="status">Loading preview… <a href="../../">Open Studio ↗</a></p>
+  <main class="shell showcase">
+    <section class="intro" aria-labelledby="try-title">
+      <p class="byline">Fly-Pluche <span aria-hidden="true">/</span> <span data-text="series">Chat themes</span></p>
+      <h1 id="try-title"></h1>
+      <p id="try-lead"></p>
+    </section>
+    <section class="preview" aria-labelledby="try-label">
+      <div class="toolbar">
+        <h2 id="try-label" data-text="preview">Live preview</h2>
+        <select id="try-model" aria-label="Preview model">
+          <option value="chatgpt">ChatGPT</option>
+          <option value="gemini">Gemini</option>
+          <option value="claude">Claude</option>
+        </select>
+        <select id="try-status" aria-label="Preview status">
+          <option value="idle" data-text="idle">Idle</option>
+          <option value="thinking" data-text="thinking">Thinking</option>
+          <option value="done" data-text="done">Done</option>
+          <option value="error" data-text="error">Error</option>
+        </select>
+        <button type="button" id="try-zen" aria-pressed="false" data-text="zen">Zen</button>
+        <button type="button" id="try-mode" aria-label="Switch to light mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.8A9 9 0 0 1 9.2 3.5a9 9 0 1 0 11.3 11.3Z"/></svg>
+        </button>
+      </div>
+      <div id="try-chat">
+        <div class="turns">
+          <div data-ab-role="user"><span id="try-question"></span></div>
+          <div data-ab-role="assistant" data-ab-live-turn="true"><span id="try-reply" aria-live="polite"></span></div>
+        </div>
+        <form id="try-form" data-ab-role="composer">
+          <div id="try-input" contenteditable="plaintext-only" role="textbox" aria-multiline="true"
+            aria-label="Preview message" aria-describedby="try-local" spellcheck="false" enterkeyhint="send"></div>
+          <button id="try-send" type="submit" aria-label="Send a preview message" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+          </button>
+        </form>
+        <small id="try-local" data-text="local">Simulated chat. Your text stays in this tab.</small>
+      </div>
+    </section>
+    <div class="actions">
+      <div class="buttons">
+        <a id="try-remix" class="primary" href="../../"><span data-text="remix">Edit in Studio</span> ↗</a>
+        <button type="button" id="try-share">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 4a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg>
+          <span data-text="share">Copy link</span>
+        </button>
+      </div>
+      <p id="try-note" role="status" aria-live="polite"></p>
+      <input id="try-copy-url" type="text" readonly hidden aria-labelledby="try-note">
+      <a id="try-install" href="https://github.com/Fly-Pluche/agent-bubbles#quick-start" data-text="install">Use on my desktop ↗</a>
+    </div>
+    <noscript>Enable JavaScript for the interactive preview. 启用 JavaScript 即可试玩。</noscript>
+  </main>
+  <footer class="shell">
+    <span data-text="credit">Preview with SVG portraits · Original recipe in Studio</span>
+    <a href="https://github.com/Fly-Pluche/agent-bubbles/blob/main/CONTRIBUTING.md" data-text="contribute">Contribute a theme ↗</a>
+  </footer>
+</body>
+</html>

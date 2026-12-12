@@ -2,10 +2,11 @@ import { cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, wri
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compileThemeCss } from '../src/core/compile.mjs';
+import { studioCsp, studioBase, shareMeta, themePage } from '../bin/studio-pages.mjs';
+import { THEME_PAGES } from '../playground/theme-pages.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const inputs = ['src', 'playground', 'assets/chibi', 'examples/recipes'];
-const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
 
 // Resolve existing parents too (e.g. /var -> /private/var on macOS).
 async function physicalPath(path) {
@@ -41,14 +42,16 @@ async function outputPath(out) {
   return path;
 }
 
-function onlineIndex(template, assetDir) {
+function onlineIndex(template, assetDir, base) {
   return template.replace('<html lang="en">', '<html lang="en" data-studio-mode="online">')
-    .replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="' + csp + '">')
+    .replace('<meta charset="utf-8">', () => '<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="' + studioCsp + '">\n  ' + shareMeta(base))
     .replaceAll('href="/playground/', 'href="' + assetDir)
+    .replaceAll('href="/themes/', assetDir === './' ? 'href="../themes/' : 'href="./themes/')
     .replace(/<script>[\s\S]*?<\/script>/, '<script type="module" src="' + assetDir + 'boot.mjs"></script>');
 }
 
-export async function buildStudio({ out = 'dist-studio' } = {}) {
+export async function buildStudio({ out = 'dist-studio', shareBase = process.env.AGENT_BUBBLES_SHARE_BASE } = {}) {
+  const base = studioBase(shareBase);
   out = await outputPath(out);
   await mkdir(dirname(out), { recursive: true });
   const work = await mkdtemp(join(dirname(out), '.studio-build-'));
@@ -62,8 +65,15 @@ export async function buildStudio({ out = 'dist-studio' } = {}) {
     if (!bootstrap?.includes("import('/playground/playground.mjs')")) throw new Error('Missing local Studio bootstrap');
     await writeFile(join(stage, 'playground/boot.mjs'), bootstrap.trim().replace("'/playground/playground.mjs'", "'./playground.mjs'") + '\n');
     await writeFile(join(stage, 'playground/theme.css'), compileThemeCss({ target: 'generic', bundleAllModules: true }));
-    await writeFile(join(stage, 'index.html'), onlineIndex(template, './playground/'));
-    await writeFile(join(stage, 'playground/index.html'), onlineIndex(template, './'));
+    await writeFile(join(stage, 'index.html'), onlineIndex(template, './playground/', base));
+    await writeFile(join(stage, 'playground/index.html'), onlineIndex(template, './', base));
+    const demo = await readFile(join(stage, 'playground/try.html'), 'utf8');
+    for (const page of THEME_PAGES) {
+      const dir = join(stage, 'themes', page.slug);
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'index.html'), themePage(demo, page, base));
+    }
+    await rm(join(stage, 'playground/try.html'));
     await writeFile(join(stage, '.nojekyll'), '');
     const entries = await readdir(stage, { recursive: true, withFileTypes: true });
     const files = entries.filter(entry => entry.isFile()).map(entry => relative(stage, join(entry.parentPath, entry.name))).sort();

@@ -8,6 +8,7 @@ import { browserBuiltinAvatars } from '../src/modules/mascot/builtin-assets.mjs'
 import { renderChibiSvg } from '../src/personas/chibi-svg.mjs';
 import { resolveAvatarAsset } from '../src/personas/assets.mjs';
 import { commandFor, sameValues } from './command.mjs';
+import { shareLinkFor } from './share-link.mjs';
 import { featuredMixes, loadFeatured } from './featured.mjs';
 import { getHost } from '../src/adapters/hosts.mjs';
 import { I18N } from './i18n.mjs';
@@ -62,6 +63,7 @@ function fillSelect(node, entries) {
   if (prev) node.value = prev;
 }
 function notify(text, tone = '') {
+  $('share-url')?.remove();
   $('notice').textContent = text;
   $('notice').dataset.tone = tone;
 }
@@ -112,6 +114,17 @@ new MutationObserver(() => zenButton.setAttribute('aria-pressed', String(engine.
   .observe($('chat'), { attributes: true, attributeFilter: ['data-ab-zen'] });
 let recipe = engine.getRecipe();
 let editingModel = 'gemini';
+// Theme pages pass only built-in preview settings. Keep them out of any subsequent share.
+const arrival = new URL(location.href);
+if (arrival.hash.startsWith('#r=') && arrival.searchParams.has('abPreview')) {
+  const hint = /^(dark|light)\.(gemini|claude|chatgpt)$/.exec(arrival.searchParams.get('abPreview'));
+  if (hint) {
+    previewState.mode = hint[1];
+    previewState.persona = editingModel = hint[2];
+  }
+  arrival.searchParams.delete('abPreview');
+  history.replaceState(null, '', arrival);
+}
 let modelSignature = '';
 let avatarState = 'default';
 let generation = 0;
@@ -279,6 +292,7 @@ function loadSavedForTarget(target, recordEdit = true) {
 function applyPatch(patch) {
   engine.applyRecipe(patch);
   recipe = draft.recipe = engine.getRecipe();
+  if ($('share-url')) notify('');
 }
 
 function pushSnapshot(stack, snapshot) {
@@ -1000,23 +1014,44 @@ function shareNotice(message, omitted, recipient = false) {
   notify(message + ' ' + (recipient ? t.shareReceivedOmitted(images) : t.shareOmitted(images)), 'warning');
 }
 
+function showShareField(link, omitted) {
+  shareNotice(dict().shareCopyField, omitted);
+  const field = el('input');
+  field.id = 'share-url';
+  field.readOnly = true;
+  field.dir = 'ltr';
+  field.setAttribute('aria-label', dict().shareUrlLabel);
+  field.setAttribute('aria-describedby', 'notice');
+  field.value = link;
+  $('notice').after(field);
+  field.select();
+}
+
+let shareRequest = 0;
 $('share-link').addEventListener('click', async () => {
   draft.userEdited = true;
+  const ticket = ++shareRequest;
   const current = recipe;
+  const stillCurrent = () => recipe === current && ticket === shareRequest;
   try {
     const { hash, omitted } = await encodeShareRecipe(current);
-    if (recipe !== current) return;
-    const url = new URL(location.href);
-    url.hash = hash;
-    history.replaceState(null, '', url.hash);
+    if (!stillCurrent()) return;
+    const link = shareLinkFor(hash, {
+      currentUrl: location.href, online: isOnlineStudio,
+      shareBase: document.querySelector('meta[name="ab-share-base"]')?.content,
+    });
+    // Preserve the editor's local origin and query even when sharing a hosted URL.
+    history.replaceState(null, '', hash);
     try {
-      await navigator.clipboard.writeText(url.href);
-      shareNotice(dict().shareCopied, omitted);
+      await navigator.clipboard.writeText(link);
+      if (stillCurrent()) shareNotice(dict().shareCopied, omitted);
     } catch {
-      shareNotice(dict().shareCopyFallback, omitted);
+      if (!stillCurrent()) return;
+      if (link === location.href) shareNotice(dict().shareCopyFallback, omitted);
+      else showShareField(link, omitted);
     }
   } catch {
-    notify(dict().shareFailed, 'warning');
+    if (stillCurrent()) notify(dict().shareFailed, 'warning');
   }
 });
 
@@ -1040,15 +1075,73 @@ async function loadShareHash() {
 }
 window.addEventListener('hashchange', loadShareHash);
 
-for (const trigger of document.querySelectorAll('[data-export]')) trigger.addEventListener('click', () => {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(recipe, null, 2) + '\n'], { type: 'application/json' }));
+function downloadText(text, filename) {
+  const type = filename.endsWith('.json') ? 'application/json' : 'text/plain';
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const download = el('a');
   download.href = url;
-  download.download = 'recipe.json';
+  download.download = filename;
   document.body.append(download);
   download.click();
   download.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+for (const trigger of document.querySelectorAll('[data-export]')) trigger.addEventListener('click', () => {
+  downloadText(JSON.stringify(recipe, null, 2) + '\n', 'recipe.json');
+});
+
+// A palette export is a snapshot. It never changes the recipe, host, or undo stack.
+const colorDialog = $('color-dialog');
+const colorText = $('color-text');
+let palette, colorExporter;
+function renderPalette() {
+  const target = $('color-app').value;
+  $('color-hint').textContent = target === 'codex' ? dict().codexHint : dict().opencodeHint;
+  $('color-notice').textContent = '';
+  try {
+    palette = colorExporter(recipe, { target, mode: $('color-mode').value });
+  } catch {
+    palette = null;
+    $('color-notice').textContent = dict().colorError;
+  }
+  colorText.value = palette?.text ?? '';
+  const sample = $('color-sample');
+  sample.hidden = !palette;
+  if (palette) {
+    const { paper, ink, accent, added, removed } = palette.colors;
+    Object.assign(sample.style, { background: paper, color: ink });
+    sample.querySelector('b').style.color = accent;
+    sample.querySelector('del').style.color = removed;
+    sample.querySelector('ins').style.color = added;
+  }
+  $('color-copy').disabled = $('color-download').disabled = !palette;
+}
+$('export-colors').addEventListener('click', async () => {
+  try {
+    colorExporter ??= (await import('../src/core/native-theme.mjs')).exportNativeTheme;
+  } catch {
+    notify(dict().colorError, 'warning');
+    return;
+  }
+  $('color-mode').value = recipe.mode === 'auto' ? previewState.mode : recipe.mode;
+  renderPalette();
+  colorDialog.showModal();
+});
+$('color-app').addEventListener('change', renderPalette);
+$('color-mode').addEventListener('change', renderPalette);
+$('color-copy').addEventListener('click', async () => {
+  const current = palette;
+  try {
+    await navigator.clipboard.writeText(current.text);
+    if (current === palette) $('color-notice').textContent = dict().colorCopied;
+  } catch {
+    if (current !== palette || !colorDialog.open) return;
+    colorText.select();
+    $('color-notice').textContent = dict().colorCopyManual;
+  }
+});
+$('color-download').addEventListener('click', () => {
+  downloadText(palette.text, palette.filename);
 });
 for (const button of document.querySelectorAll('[data-copy]')) button.addEventListener('click', async () => {
   const code = $(button.dataset.copy);

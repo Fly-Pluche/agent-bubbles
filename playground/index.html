@@ -15,6 +15,10 @@
     <header class="mast"><div class="shell mast-inner">
       <a class="wordmark" href="#main"><span class="logo" aria-hidden="true"></span>Agent Bubbles</a>
       <div class="mast-controls">
+        <nav class="studio-links" aria-label="Agent Bubbles">
+          <a href="/themes/sakura/" data-i18n="tryThemes">Try themes</a>
+          <a href="https://github.com/Fly-Pluche/agent-bubbles" rel="noreferrer" target="_blank">GitHub ↗</a>
+        </nav>
         <fieldset class="mode" aria-label="Language"><legend class="sr" data-i18n="langLegend">Language</legend>
           <label><input type="radio" name="lang" value="zh"><span>中文</span></label>
           <label><input type="radio" name="lang" value="en"><span>EN</span></label>
@@ -47,9 +51,37 @@
         <button type="button" id="share-link" data-i18n="shareLink">Share link</button>
         <button type="button" id="import" data-i18n="importRecipe">Import recipe</button><input type="file" id="recipe-file" accept=".json,application/json" hidden>
         <button type="button" data-export data-i18n="exportRecipe">Export recipe</button>
+        <button type="button" id="export-colors" aria-haspopup="dialog" data-i18n="exportColors">Export colors</button>
         <button type="button" id="reset" data-i18n="reset" title="Restore the selected preset">Reset</button>
       </div></div>
       <p id="notice" role="status" aria-live="polite"></p>
+      <dialog id="color-dialog" aria-labelledby="color-title" aria-describedby="color-description">
+        <div class="section-title">
+          <h2 id="color-title" data-i18n="exportColors">Export colors</h2>
+          <form method="dialog"><button type="submit" data-i18n="closeDialog">Close</button></form>
+        </div>
+        <p id="color-description" data-i18n="colorDescription"></p>
+        <div class="color-fields">
+          <label><span data-i18n="colorApp">App</span><select id="color-app">
+            <option value="codex">Codex Desktop</option>
+            <option value="opencode">OpenCode</option>
+          </select></label>
+          <label><span data-i18n="colorMode">Appearance</span><select id="color-mode">
+            <option value="dark" data-i18n="darkColors">Dark</option>
+            <option value="light" data-i18n="lightColors">Light</option>
+          </select></label>
+        </div>
+        <pre id="color-sample" aria-hidden="true"><b>example</b>.js
+<del>− const count = 1</del>
+<ins>+ const count = 2</ins></pre>
+        <p id="color-hint"></p>
+        <textarea id="color-text" dir="ltr" rows="5" aria-labelledby="color-title" aria-describedby="color-hint" readonly spellcheck="false"></textarea>
+        <div class="actions">
+          <button type="button" id="color-copy" class="primary" data-i18n="copyColors">Copy colors</button>
+          <button type="button" id="color-download" data-i18n="downloadColors">Download file</button>
+        </div>
+        <p id="color-notice" role="status"></p>
+      </dialog>
       <section class="my-themes" id="my-themes" data-local-only aria-labelledby="my-themes-title">
         <div class="section-title"><h2 id="my-themes-title" data-i18n="myThemesTitle">Current &amp; My Themes</h2><span id="custom" data-i18n="customBadge" hidden>Custom</span></div>
         <div id="my-theme-strip" class="my-theme-strip"></div>

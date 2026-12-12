@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { probeHost } from '../src/adapters/cdp.mjs';
 import { preview } from '../bin/preview.mjs';
+import { featuredMixes } from '../playground/featured.mjs';
 
 const applyRoute = '/api/apply-codex-theme';
 const uninstallRoute = '/api/uninstall-codex-theme';
@@ -172,11 +173,11 @@ test('Studio refuses symbolic links for a saved recipe or a host customization f
   assert.equal(existsSync(join(s.userDir, 'custom.css')), false);
 });
 
-test('Studio serves the seven recipe JSON files with GET and HEAD', async t => {
+test('Studio serves featured and contributed recipes with GET and HEAD', async t => {
   const s = await studio(t);
   const directory = new URL('../examples/recipes/', import.meta.url);
-  const files = fs.readdirSync(directory);
-  assert.equal(files.length, 7);
+  const files = fs.readdirSync(directory).filter(name => name.endsWith('.json'));
+  for (const mix of featuredMixes) if (!mix.preset) assert.ok(files.includes(mix.id + '.json'), mix.id);
   for (const file of files) {
     const path = '/examples/recipes/' + file;
     const response = await s.http(path);
@@ -298,4 +299,25 @@ test('probeHost times out when a loopback discovery endpoint leaves the response
   assert.equal(result.reachable, false);
   assert.equal(result.port, port);
   assert.match(result.error, /timeout/i);
+});
+
+test('local theme links serve previews without the Studio write token and reject invalid paths', async t => {
+  const s = await studio(t);
+  for (const slug of ['sakura', 'starlight', 'focus']) {
+    const path = '/themes/' + slug;
+    const redirect = await s.http(path + '?lang=zh');
+    assert.equal(redirect.status, 308);
+    assert.equal(redirect.headers.location, path + '/?lang=zh');
+    const page = await s.http(path + '/');
+    assert.equal(page.status, 200);
+    assert.equal(page.headers['x-frame-options'], 'DENY');
+    assert.ok(page.body.includes('data-theme-slug="' + slug + '"'));
+    assert.ok(!page.body.includes(s.token));
+    assert.equal((await s.http(path + '/index.html')).body, page.body);
+    assert.equal((await s.http(path + '/', { method: 'HEAD' })).body, '');
+    assert.equal((await s.post(path + '/')).status, 405);
+  }
+  assert.equal((await s.http('/themes/missing/')).status, 404);
+  assert.equal((await s.http('/playground/try.html')).status, 404);
+  await assert.rejects(preview(0, { userDir: s.userDir, shareBase: 'file:///tmp' }), TypeError);
 });

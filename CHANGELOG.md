@@ -2,6 +2,15 @@
 
 ## Unreleased / 待发布
 
+- Try Night Sakura, Obsidian Starlight or Minimal Focus in a standalone preview, then open the recipe in Studio. Local Studio copies a link other devices can open. Self-hosters can set `AGENT_BUBBLES_SHARE_BASE`.
+- 新增夜樱、星夜与专注三套独立试玩页，支持打开同款配方继续编辑。本地分享链接默认指向在线工作台，自托管可指定分享根地址。
+- Export experimental native colors for Codex Desktop and OpenCode from Studio or `export-native`. Full effects still require Agent Bubbles.
+- Studio 和 `export-native` 提供实验性的 Codex Desktop 与 OpenCode 原生配色导出。完整动效仍需 Agent Bubbles。
+- Submit a theme as a JSON recipe through a GitHub issue or pull request. 主题作者可通过 Issue 或 PR 提交 JSON 配方。
+- Edit nine featured themes with per-host drafts, undo and redo. Share a recipe through Online Studio or keep its images in a JSON export. Zen mode hides dynamic effects while retaining static backgrounds.
+- 工作台提供九套精选主题、分客户端草稿、撤销与重做、在线分享和 JSON 导出。专注模式保留静态背景。
+- Diagnose and launch desktop clients with `doctor` and `launch`. Restore themes after reload with `watch`, or opt into an Antigravity login service.
+- 新增桌面诊断、启动与刷新后自动恢复，可选安装 Antigravity 登录服务。
 - Build for generic web chat, Antigravity, Codex Desktop or DSH Harness Desktop. Desktop adapters share the role lifecycle and use each renderer’s own message, composer, model and status signals.
 - Target an open desktop chat with `inject --target codex --port 9223` or `inject --target dsh --port 9224`. Studio provides launch and recipe commands. `clean-inject` reports which windows it cleaned.
 - 新增 Codex Desktop 和 DSH Harness Desktop 适配，识别回复正文、输入框及审批交互。Studio 支持选择目标宿主，复制启动、注入命令。原有 Antigravity 持久安装与独立注入继续可用。

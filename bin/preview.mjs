@@ -11,6 +11,9 @@ import { normalizeRecipe } from '../src/core/recipe.mjs';
 import { installToCodexTheme, uninstallFromCodexTheme } from '../src/adapters/antigravity/codex-theme.mjs';
 import { getHost } from '../src/adapters/hosts.mjs';
 import { injectIntoHost, parsePort, probeHost } from '../src/adapters/cdp.mjs';
+import { studioBase, shareMeta, themePage } from './studio-pages.mjs';
+import { DEFAULT_SHARE_BASE } from '../playground/share-link.mjs';
+import { THEME_PAGES } from '../playground/theme-pages.mjs';
 
 const DESKTOP_TARGETS = ['antigravity', 'codex', 'dsh'];
 
@@ -84,7 +87,8 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
-export async function preview(port = 4173, { userDir = defaultUserDir() } = {}) {
+export async function preview(port = 4173, { userDir = defaultUserDir(), shareBase = process.env.AGENT_BUBBLES_SHARE_BASE } = {}) {
+  const base = studioBase(shareBase) || DEFAULT_SHARE_BASE;
   const studioToken = randomBytes(24).toString('hex');
   const recipePath = join(userDir, 'agent-bubbles.recipe.json');
   const server = createServer({ requireHostHeader: false }, async (req, res) => {
@@ -181,7 +185,14 @@ export async function preview(port = 4173, { userDir = defaultUserDir() } = {}) 
         res.end(req.method === 'HEAD' ? undefined : css);
         return;
       }
-      const routePath = path === '/' ? '/playground/index.html' : path;
+      const demo = THEME_PAGES.find(page => path === '/themes/' + page.slug ||
+        path === '/themes/' + page.slug + '/' || path === '/themes/' + page.slug + '/index.html');
+      if (demo && path === '/themes/' + demo.slug) {
+        res.writeHead(308, { Location: path + '/' + url.search }).end();
+        return;
+      }
+      if (path === '/playground/try.html') throw new Error('Template only');
+      const routePath = demo ? '/playground/try.html' : path === '/' ? '/playground/index.html' : path;
       const type = types[extname(routePath)];
       const recipeRoute = /^\/examples\/recipes\/[a-z0-9-]+\.json$/.test(routePath);
       if (!type || (!recipeRoute && !/^\/(src|playground|assets)\//.test(routePath))) throw new Error('Missing route');
@@ -194,8 +205,10 @@ export async function preview(port = 4173, { userDir = defaultUserDir() } = {}) 
       if (type === types['.html']) {
         headers['Content-Security-Policy'] = "frame-ancestors 'none'";
         headers['X-Frame-Options'] = 'DENY';
-        if (routePath === '/playground/index.html') {
-          data = data.toString('utf8').replace('<head>', `<head>\n  <meta name="ab-studio-token" content="${studioToken}">`);
+        if (demo) {
+          data = themePage(data.toString('utf8'), demo, base);
+        } else if (routePath === '/playground/index.html') {
+          data = data.toString('utf8').replace('<head>', () => `<head>\n  ${shareMeta(base)}\n  <meta name="ab-studio-token" content="${studioToken}">`);
         }
       }
       res.writeHead(200, headers);

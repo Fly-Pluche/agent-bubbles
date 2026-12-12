@@ -1,21 +1,27 @@
 <div align="center">
 
-<h1>agent-bubbles</h1>
+<h1>Agent Bubbles</h1>
 
-<p><strong>Zero-dependency modular AI chat theme engine for Antigravity, Codex Desktop &amp; DSH Harness</strong></p>
+<p><strong>Type to scatter cherry blossoms. Remix the theme and share your version with a friend.</strong></p>
+
+<h2><a href="https://fly-pluche.github.io/agent-bubbles/themes/sakura/">🌸 Try Night Sakura →</a></h2>
 
 <p>
-  <a href="#-install-with-an-ai-agent">AI Install</a> ·
-  <a href="#-quickstart">Quickstart</a> ·
-  <a href="#-presets--ready-to-use-recipes">Presets &amp; Recipes</a> ·
-  <a href="#-desktop-cli-usage">Desktop CLI</a> ·
-  <a href="#credits--license">Credits &amp; License</a> ·
+  <a href="https://fly-pluche.github.io/agent-bubbles/themes/starlight/">Obsidian Starlight</a> ·
+  <a href="https://fly-pluche.github.io/agent-bubbles/themes/focus/">Minimal Focus</a> ·
+  <a href="https://fly-pluche.github.io/agent-bubbles/">Open the full Studio</a> ·
   <a href="README.md">简体中文</a>
 </p>
 
+<p>Try it in your browser without installing anything. On desktop, give Antigravity, Codex Desktop or DSH Harness custom chat bubbles, typing effects and companions that change with your model.</p>
+
 <p>
-  Mix bubble surfaces, glass blur, ambient backdrops, caret typing effects, ornaments &amp; per-model chibi companions from one portable JSON recipe.<br>
-  Never modifies signed app bundles — applies live via local CDP or <code>antigravity-codex-theme</code>, with 7 presets and 120+ automated tests (PRs welcome for more clients).
+  <a href="#quick-start">Use on desktop</a> ·
+  <a href="#agent-setup">AI setup</a> ·
+  <a href="#recipes">Recipes</a> ·
+  <a href="#desktop">CLI and removal</a> ·
+  <a href="CONTRIBUTING.md">Submit a theme</a> ·
+  <a href="#credits">Credits and license</a>
 </p>
 
 <p>
@@ -27,37 +33,27 @@
   <a href="LICENSE"><img src="https://img.shields.io/static/v1?label=license&message=MIT&color=10B981&labelColor=363636" alt="MIT License"></a>
 </p>
 
-<p>
-  <a href="https://fly-pluche.github.io/agent-bubbles/"><img src="https://img.shields.io/static/v1?label=ONLINE%20STUDIO&message=TRY%20LIVE&color=2B7FFF&style=for-the-badge&labelColor=181818&logo=googlechrome&logoColor=white" alt="Online Studio"></a>
-  <a href="#-install-with-an-ai-agent"><img src="https://img.shields.io/static/v1?label=AI%20ONE-CLICK&message=AGENT%20PROMPT&color=0D9488&style=for-the-badge&labelColor=181818&logo=googlegemini&logoColor=white" alt="AI One-Click Install"></a>
-  <a href="#-presets--ready-to-use-recipes"><img src="https://img.shields.io/static/v1?label=THEMES&message=9%20FEATURED&color=6366F1&style=for-the-badge&labelColor=181818&logo=codesandbox&logoColor=white" alt="9 Featured Themes"></a>
-</p>
-
 </div>
 
 https://github.com/user-attachments/assets/0487959a-9a4c-4ad0-b341-7d4f05e6a0a9
 
 ![One engine across Antigravity, Codex Desktop and DSH Harness with three distinct themes.](docs/showcase-triptych.png)
 
----
+## Try it in your browser
 
-## 🤖 Install with an AI Agent
+Open [Night Sakura](https://fly-pluche.github.io/agent-bubbles/themes/sakura/) and type a few words in the preview. Choose **Remix in Studio** to change its colors or effects. The demo uses SVG portraits, and Studio loads the original recipe’s portrait settings. You can also [explore the full Studio](https://fly-pluche.github.io/agent-bubbles/). Studio offers **9 featured themes**, undo and redo, and a separate draft for each host. Toggle **Zen mode** to hide animations while keeping bubbles and the static backdrop.
 
-Copy and paste the prompt below to your agent in **Antigravity, Codex Desktop, or DSH Harness** — it will clone, configure, and apply a theme automatically:
+**Share your version.** Choose **Share link** after editing. Anyone with the link can read the recipe in its `#r=v1.…` fragment, including custom model names and matching rules. Check for sensitive details first. Links omit wallpaper and custom portraits. Export JSON to preserve image settings. The sample conversation, text you type in the preview and simulated preview state stay out of the link.
 
-```text
-Clone https://github.com/Fly-Pluche/agent-bubbles.git and check for Node.js 22.13+.
-Identify my desktop host (antigravity, codex or dsh) and run node bin/cli.mjs doctor --target <host>.
-Use node bin/cli.mjs launch --target <host> to apply my saved theme or the default.
-If I use Antigravity with the codex-theme plugin, use install-codex-theme for persistence.
-Start npm run preview -- --port 0 and give me the local Studio address printed in the terminal.
-```
-
----
+<a id="quick-start" name="quick-start"></a>
 
 ## ⚡ Quickstart
 
-Requires **Node.js 22.13+** (zero dependencies). Clone and launch the visual **Customizer Studio**:
+**1. Pick a recipe.** Online Studio supports preview, sharing and export. Choose **Export recipe** to take your edits to the desktop as `recipe.json`, or skip the export and pick Night Sakura Velvet locally.
+
+**Just want the colors?** Choose **Export colors** in Studio to copy a Codex Desktop theme or download OpenCode JSON. This is experimental. We haven’t verified the import in real clients yet. For bubble shapes, particles and companions, continue below. See the [native theme guide](docs/native-themes.md).
+
+**2. Open local Studio.** Use Git and **Node.js 22.13+**. There are no additional npm packages to install.
 
 ```sh
 git clone https://github.com/Fly-Pluche/agent-bubbles.git
@@ -65,19 +61,45 @@ cd agent-bubbles
 npm run preview
 ```
 
-Open the address Studio prints (default port `4173`, or use `npm run preview -- --port 0` for an available port), or try the zero-install **[Online Studio](https://fly-pluche.github.io/agent-bubbles/)**. Pick from **9 featured themes** covering all 7 visual styles, then edit with **Undo/Redo** and a separate draft for each host. Toggle **Zen mode** in Live Preview to see just the bubbles and static backdrop. Save or apply the recipe locally, export JSON, or copy a shareable `#r=v1.…` link.
+Open the address printed in the terminal. The default port is `4173`. Use `npm run preview -- --port 0` for a free port. Select your desktop app, import your exported recipe or select Night Sakura Velvet, then click **Save theme**.
 
-From a source checkout, `npm run build:studio` builds the static Online Studio in `dist-studio/` for GitHub Pages via `.github/workflows/pages.yml`. The online version supports preview, sharing and export. Use local Studio for desktop Apply.
+**3. Try it on desktop.** Open another terminal in the same checkout. The first command checks your setup. The second starts or reuses Codex Desktop and applies your saved theme. Save your work first. If the app is running without debugging, quit it fully before launching it again.
+
+```sh
+node bin/cli.mjs doctor --target codex
+node bin/cli.mjs launch --target codex
+```
+
+Replace `codex` with `antigravity` or `dsh` for another app. The launcher supports macOS, Windows and Linux. Compatibility depends on your app version and location. On Windows and Linux, add `--app-path` with the executable path to start Codex or DSH. Open a chat window. If the report says 0 windows updated, check the app and port, then retry.
+
+**4. Restore the original appearance.** Stop any running `watch` process first, then run `node bin/cli.mjs clean-inject --target codex` from the same checkout. Temporary themes use a local debugging connection (CDP) and leave the app bundle intact. Fully quit the app and reopen it normally to close the debugging port from this launch. The plugin installation and login service have [separate removal commands](#desktop).
+
+<a id="agent-setup" name="agent-setup"></a>
+
+### 🤖 Install with an AI Agent
+
+Alternatively, give this prompt to an agent with access to your computer.
+
+```text
+Use an existing checkout of https://github.com/Fly-Pluche/agent-bubbles.git or clone it locally.
+Check for Node.js 22.13+ and identify my desktop app (antigravity, codex or dsh).
+From the checkout, run node bin/cli.mjs doctor --target <host>.
+If available, use node bin/cli.mjs launch --target <host> to try my saved or default theme.
+If I need to quit a running app, remind me to save my work. Do not force quit it or enable autostart.
+Run npm run preview -- --port 0 and give me the local URL, actual update result and removal command.
+```
 
 ![Agent Bubbles Customizer Studio with multi-host selector, saved themes, and live preview.](docs/hero-studio.png)
 
 ---
 
+<a id="recipes" name="recipes"></a>
+
 ## 🎨 Presets & Ready-to-Use Recipes
 
 Start from **7 built-in presets** — every visual layer (`surface`, `backdrop`, `typingFx`, `ornaments`, `mascot`, `policy`) can be toggled and mixed independently:
 
-![Seven built-in presets showing dark/light materials, snow frost, sakura petals, cyber HUD, pixel frame and paper journal.](docs/presets-showcase.png)
+![Built-in presets showing light and dark materials, frost, sakura petals, a cyber HUD, pixel frames and paper journal.](docs/presets-showcase.png)
 
 ![Modular recipe gallery showing frosted glass opacity, caret sakura burst, and minimal pill composer.](docs/recipe-gallery.png)
 
@@ -101,9 +123,11 @@ Built-in routing automatically detects **Gemini, Claude, ChatGPT, and DeepSeek**
 
 ![Per-model chibi companions for Gemini, Claude, ChatGPT and DeepSeek with live status expressions.](docs/personas.png)
 
-Switch to original MIT SVGs (`--mascot builtin-svg`) or drop in your own PNG / WebP / GIF pack ([custom-character-pack.json](examples/custom-character-pack.json)).
+Switch to original MIT SVG portraits (`--mascot builtin-svg`) or drop in your own PNG / WebP / GIF pack ([custom-character-pack.json](examples/custom-character-pack.json)).
 
 ---
+
+<a id="desktop" name="desktop"></a>
 
 ## 🖥️ Desktop CLI Usage
 
@@ -115,7 +139,7 @@ node bin/cli.mjs launch --target codex
 node bin/cli.mjs watch --target codex,dsh
 ```
 
-**Apply the saved bubble theme whenever Antigravity opens.** Run `install-autostart` once. The login watcher handles Dock, Spotlight, Start Menu and app-menu launches, post-update restarts and windows restored after a macOS reboot.
+**Optional Antigravity login service.** `install-autostart` registers a watcher that tries to restore your theme on app launches, post-update restarts and windows restored after a macOS reboot. By default the watcher can restart Antigravity shortly after launch. The commands below install, check and remove the service respectively. Run only the one you need.
 
 ```sh
 node bin/cli.mjs install-autostart
@@ -129,11 +153,12 @@ For the same behavior in the foreground, run `node bin/cli.mjs watch --auto-rela
 
 Keep `watch` running to recover after reloads, new windows and app restarts with debugging enabled. Without theme flags it follows the recipe saved for each host in Studio. Ctrl+C stops recovery. Add `--clean-on-stop` to remove the standalone theme on exit.
 
-For a single application or removal, use `inject` and `clean-inject`. For persistent Antigravity integration, enable custom CSS/JS in `antigravity-codex-theme` and use the installer.
+**Apply and remove.** `inject` and `clean-inject` act on the current debugging session. For persistence, enable custom CSS/JS in `antigravity-codex-theme`. Local Studio’s **Apply to Antigravity** writes theme blocks to the plugin’s user files. **Restore default** or `uninstall-codex-theme` removes those blocks. In each pair below, the second command undoes the first.
 
 ```sh
 node bin/cli.mjs inject --target dsh --port 9224 --recipe examples/recipes/arctic-frost-whale.json
 node bin/cli.mjs clean-inject --target dsh --port 9224
+
 node bin/cli.mjs install-codex-theme --recipe examples/recipes/obsidian-starlight-cyber.json
 node bin/cli.mjs uninstall-codex-theme
 ```
@@ -142,6 +167,10 @@ node bin/cli.mjs uninstall-codex-theme
 
 <details>
 <summary>⚙️ Advanced: Web SDK, Custom Avatars, CLI &amp; Development</summary>
+
+### Self-host Studio
+
+Run `npm run build:studio` from a source checkout to generate the static site in `dist-studio/`. The repository includes a GitHub Pages workflow at `.github/workflows/pages.yml`. Local Studio copies links to the public Online Studio by default. Online Studio uses its current site. To share from your own deployment, set `AGENT_BUBBLES_SHARE_BASE=https://example.com/subdir/` before starting a local preview or building the static site. Substitute the Studio root URL your recipients can access. Use an absolute HTTP(S) address without credentials, a query or a fragment.
 
 ### Embed in Your Own Web Chat (Web SDK)
 If you are building your own web-based AI chat frontend, tag `data-ab-role="user" | "assistant" | "composer"` and mount the zero-dependency engine directly:
@@ -162,6 +191,8 @@ Use `chat.toggleZen()`, `chat.isZen()` or **Alt+Shift+Z** outside an editor. Zen
 ### Build & Export Recipes
 ```sh
 node bin/cli.mjs list
+node bin/cli.mjs export-native --target codex --mode dark --recipe examples/recipes/night-sakura-velvet.json
+node bin/cli.mjs export-native --target opencode --recipe examples/recipes/night-sakura-velvet.json --out night.json
 node bin/cli.mjs export-recipe --preset cyber-neon --scope bubbles+composer \
   --opacity 0.82 --blur 14 --backdrop starlight --typing-fx sparkles --out recipe.json
 node bin/cli.mjs build --recipe recipe.json --out dist --target antigravity # generic | antigravity | codex | dsh
@@ -190,7 +221,9 @@ npm test
 
 ---
 
+<a id="credits" name="credits"></a>
+
 ## Credits & License
 
 - **Source code & original SVG portraits** ([chibi-svg.mjs](src/personas/chibi-svg.mjs)): [MIT License](LICENSE).
-- **Default `builtin-chibi` WebP pack** (`assets/chibi/`): credited to [AI Gijinka Gallery](https://genderswapai.com/zh-CN/ai-gijinka) (ZipZipPipe / CrossPet style). See [ATTRIBUTION.md](assets/chibi/ATTRIBUTION.md) for details; switch anytime via `--mascot builtin-svg` or a custom pack.
+- **Default `builtin-chibi` WebP pack** (`assets/chibi/`): credited to [AI Gijinka Gallery](https://genderswapai.com/zh-CN/ai-gijinka) (ZipZipPipe / CrossPet style). The project has no separate redistribution license on file for these images. See [ATTRIBUTION.md](assets/chibi/ATTRIBUTION.md) for details. Use `--mascot builtin-svg` for original portraits or supply your own pack.

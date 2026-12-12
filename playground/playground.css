@@ -164,3 +164,28 @@ code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
 
 #toggle-zen { padding: 4px 9px; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: .8rem; color: inherit; background: transparent; cursor: pointer }
 #toggle-zen[aria-pressed=true] { border-color: var(--active); background: var(--tint) }
+
+.studio-links { display: flex; gap: 14px; margin-inline-end: 6px; align-items: center }
+.studio-links a { color: var(--active); text-decoration: none; font-size: .88rem; font-weight: 600; padding-block: 7px }
+.studio-links a:hover { text-decoration: underline }
+#share-url, #color-text { display: block; width: 100%; padding: 10px 12px; border-radius: 9px; color: var(--ink); background: var(--wash); border: 1px solid var(--line); font: .85rem/1.55 ui-monospace, monospace }
+#share-url { margin-bottom: 16px }
+#color-dialog { width: min(480px, calc(100% - 28px)); border-radius: 16px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); padding: 22px }
+#color-dialog::backdrop { background: rgb(16 15 37 / 48%) }
+#color-dialog p { margin: 12px 0; font-size: .9rem; color: var(--muted); overflow-wrap: anywhere }
+#color-dialog #color-notice { margin: 8px 0 0; color: var(--active) }
+#color-dialog #color-notice:empty { margin: 0 }
+#color-text { resize: vertical; overflow-wrap: anywhere; margin-bottom: 14px }
+#color-sample { border-radius: 9px; padding: 12px; border: 1px solid var(--line); font: 13px/1.6 ui-monospace, monospace; overflow-x: auto }
+#color-sample ins, #color-sample del { text-decoration: none }
+.color-fields { display: flex; flex-wrap: wrap; gap: 8px }
+.color-fields label { flex: 1 1 auto; display: grid; gap: 5px; font-size: .88rem; font-weight: 600 }
+.color-fields select { padding: 8px }
+@media (max-width: 760px) {
+  .mast-inner { flex-wrap: wrap; gap: 6px; padding-block: 10px }
+  .mast-controls { gap: 6px }
+  .studio-links { gap: 10px }
+  .heading h1 { white-space: normal }
+  #featured-strip { flex-wrap: nowrap; overflow-x: auto; padding: 4px; scroll-snap-type: x proximity }
+  #featured-strip button { flex-shrink: 0; scroll-snap-align: start }
+}

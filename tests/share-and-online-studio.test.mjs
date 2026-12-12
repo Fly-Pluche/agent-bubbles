@@ -10,7 +10,10 @@ import {
   decodeShareRecipe, encodeShareRecipe, MAX_DECOMPRESSED_BYTES, MAX_JSON_DEPTH, MAX_SHARE_TOKEN_CHARS,
 } from 'agent-bubbles/share';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
+import { exportNativeTheme } from 'agent-bubbles/native-theme';
+import { THEME_PAGES } from '../playground/theme-pages.mjs';
 import { compileThemeCss } from '../src/core/compile.mjs';
+import { normalizeShareBase, shareLinkFor } from '../playground/share-link.mjs';
 import { buildStudio } from '../scripts/build-studio.mjs';
 import { preview } from '../bin/preview.mjs';
 import { openTestPage, browserRequired } from './chromium.mjs';
@@ -28,9 +31,34 @@ const withImages = {
 };
 const omittedImages = ['custom-avatars', 'model-avatars', 'wallpaper'];
 
-test('all seven gallery recipes round-trip exactly as compact versioned share links', async () => {
+test('Studio share links separate the local editor and the recipient address', () => {
+  const currentUrl = 'http://127.0.0.1:4123/playground/index.html?private=value#old';
+  const hash = '#r=v1.abc';
+  for (const shareBase of [undefined, '', '   ']) {
+    assert.equal(shareLinkFor(hash, { currentUrl, shareBase, online: false }),
+      'https://fly-pluche.github.io/agent-bubbles/' + hash);
+  }
+  assert.equal(shareLinkFor(hash, { currentUrl, online: true }),
+    'http://127.0.0.1:4123/playground/index.html?private=value' + hash);
+  for (const online of [true, false]) {
+    const shareBase = 'https://themes.example.org/private/studio/';
+    assert.equal(shareLinkFor(hash, { currentUrl, online, shareBase }), shareBase + hash);
+  }
+  assert.equal(normalizeShareBase('http://intranet:4173/chat/index.html'), 'http://intranet:4173/chat/index.html');
+  for (const shareBase of ['//themes.example.com/', '/studio', 'file:///tmp', 'javascript:alert(1)',
+    'http:example.org', 'https:///no-host', 'https://user:pass@example.org/', 'https://example.org/?key=secret',
+    'https://example.org/#r=v1.abc', 'https://example.org/?', 'https://example.org/#',
+    'https://example.org/\nhello', 'https://example.org/\\path']) {
+    assert.throws(() => shareLinkFor(hash, { currentUrl, online: false, shareBase }), TypeError);
+  }
+});
+
+test('all gallery recipes round-trip exactly as compact versioned share links', async () => {
   const files = (await readdir(examples)).filter(name => name.endsWith('.json'));
-  assert.equal(files.length, 7);
+  for (const name of ['arctic-frost-whale', 'cyber-frosted-snow', 'minimal-focus-composer', 'night-sakura-velvet',
+    'obsidian-starlight-cyber', 'retro-arcade-pop', 'sakura-glass-caret']) {
+    assert.ok(files.includes(name + '.json'), 'Missing gallery recipe: ' + name);
+  }
   for (const file of files) {
     const input = await readExample(file);
     const recipe = normalizeRecipe(input, { strict: true });
@@ -143,7 +171,7 @@ async function serveBuild(t, out, prefix) {
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
       if (!path.startsWith(prefix)) throw new Error('Outside mount');
-      const file = resolve(out, decodeURIComponent(path.slice(prefix.length)) || 'index.html');
+      const file = resolve(out, decodeURIComponent(path.slice(prefix.length)) + (path.endsWith('/') ? 'index.html' : ''));
       if (!file.startsWith(out + sep)) throw new Error('Outside directory');
       const data = await readFile(file);
       res.writeHead(200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream' }).end(data);
@@ -162,6 +190,66 @@ async function displayedRecipe(page) {
   await page.evaluate('document.querySelector("#recipe-source").open = true');
   return JSON.parse(await page.waitFor('document.querySelector("#json").textContent'));
 }
+
+test('local sharing copies a portable URL and shows the correct link when clipboard access fails', browserRequired, async t => {
+  const server = await preview(0, { userDir: await tempDir(t) });
+  closeAfter(t, server);
+  const localUrl = 'http://127.0.0.1:' + server.address().port + '/?private=local';
+  const page = await openTestPage(t, localUrl, { monitor: true });
+  await page.waitFor(studioReady);
+  await page.evaluate(`document.querySelector('[name=lang][value=en]').click();
+    document.querySelector('[data-featured="night-sakura-velvet"]').click();
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: async text => { window.copied = text; }
+    } });
+    document.querySelector('#share-link').click()`);
+  const copied = await page.waitFor('window.copied');
+  const hash = new URL(copied).hash;
+  assert.equal(copied, 'https://fly-pluche.github.io/agent-bubbles/' + hash);
+  assert.equal(await page.evaluate('location.href'), localUrl + hash);
+  assert.deepEqual((await decodeShareRecipe(hash)).recipe, await readExample('night-sakura-velvet.json'));
+  assert.equal(await page.evaluate('document.querySelector("#share-url")'), null);
+
+  await page.evaluate(`Object.defineProperty(navigator, 'clipboard', {value: undefined});
+    document.querySelector('#share-link').click()`);
+  assert.equal(await page.waitFor('document.querySelector("#share-url")?.value'), copied);
+  assert.equal(await page.evaluate(`(() => {
+    const field = document.querySelector('#share-url');
+    return field.readOnly && field.checkVisibility() && field.selectionStart === 0 && field.selectionEnd === field.value.length;
+  })()`), true);
+  assert.doesNotMatch(await page.evaluate('document.querySelector("#notice").textContent'), /address bar/);
+
+  await page.evaluate(`const blur = document.querySelector('#surface-blur');
+    blur.value = '18'; blur.dispatchEvent(new Event('input'));`);
+  assert.equal(await page.evaluate('document.querySelector("#share-url")'), null);
+  await page.evaluate(`const base = document.querySelector('meta[name=ab-share-base]') || document.createElement('meta');
+    base.name = 'ab-share-base'; base.content = 'https://studio.example.org/team/';
+    document.head.append(base);
+    document.querySelector('[name=lang][value=zh]').click();
+    Object.defineProperty(navigator, 'clipboard', { value: {writeText: async () => { throw Error('denied'); }} });
+    document.querySelector('#share-link').click()`);
+  const custom = await page.waitFor('document.querySelector("#share-url")?.value');
+  assert.equal(custom, 'https://studio.example.org/team/' + await page.evaluate('location.hash'));
+  assert.match(await page.evaluate('document.querySelector("#notice").textContent'), /下方/);
+  assert.equal((await decodeShareRecipe(new URL(custom).hash)).recipe.surface.blur, 18);
+
+  // Copy from a local editor into an independently hosted Studio with its own origin.
+  const out = await tempDir(t);
+  await buildStudio({ out });
+  const hosted = await serveBuild(t, out, '/team/studio/');
+  await page.evaluate(`document.querySelector('meta[name=ab-share-base]').content = ${JSON.stringify(hosted.url)};
+    window.copied = '';
+    Object.defineProperty(navigator, 'clipboard', {value: {writeText: async text => { window.copied = text; }}});
+    document.querySelector('#share-link').click()`);
+  const portable = await page.waitFor('window.copied');
+  assert.equal(portable, hosted.url + new URL(custom).hash);
+  assert.equal(await page.evaluate('document.querySelector("#share-url")'), null);
+  const recipient = await openTestPage(t, portable, { monitor: true });
+  await recipient.waitFor(studioReady);
+  await recipient.waitFor('document.querySelector("#surface-blur").value === "18"');
+  assert.deepEqual(await displayedRecipe(recipient), await displayedRecipe(page));
+  assert.deepEqual([...page.errors, ...recipient.errors, ...hosted.errors], []);
+});
 
 test('static Online Studio shares and restores editable recipes under a strict Pages subpath', browserRequired, async t => {
   const out = await tempDir(t);
@@ -283,4 +371,86 @@ test('local Studio keeps a shared recipe when saved host metadata arrives later'
   await page.waitFor('document.querySelector("#notice")?.textContent.includes("saved")');
   assert.deepEqual(await displayedRecipe(page), normalizeRecipe(JSON.parse(saved)));
   assert.deepEqual(page.errors, []);
+});
+
+test('three theme pages ship with working social images and a configurable public base', async t => {
+  const out = await tempDir(t);
+  const shareBase = 'https://example.org/lab/studio';
+  const { files } = await buildStudio({ out, shareBase });
+  assert.deepEqual(THEME_PAGES.map(x => x.slug), ['sakura', 'starlight', 'focus']);
+  for (const { slug, id } of THEME_PAGES) {
+    const path = 'themes/' + slug + '/';
+    const html = await readFile(join(out, path, 'index.html'), 'utf8');
+    assert.ok(files.includes('examples/recipes/' + id + '.json'));
+    assert.ok(html.includes('data-theme-slug="' + slug + '"'));
+    assert.ok(html.includes(strictCsp));
+    assert.ok(html.includes('<meta property="og:url" content="' + shareBase + '/' + path + '">'));
+    const image = 'playground/covers/' + slug + '.png';
+    assert.ok(html.includes('<meta property="og:image" content="' + shareBase + '/' + image + '">'));
+    const bytes = await readFile(join(out, image));
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1200, 630]);
+    assert.doesNotMatch(html, /ab-studio-token|__SLUG__|PAGE_META/);
+  }
+  for (const file of ['index.html', 'playground/index.html']) {
+    const html = await readFile(join(out, file), 'utf8');
+    assert.ok(html.includes('<meta name="ab-share-base" content="' + shareBase + '/">'));
+    const href = html.match(/href="([^"]+)" data-i18n="tryThemes"/)[1];
+    assert.equal(new URL(href, shareBase + '/' + file).href, shareBase + '/themes/sakura/');
+  }
+  await assert.rejects(buildStudio({ out, shareBase: 'https://example.org/?private=value' }), TypeError);
+});
+
+test('a subpath visitor can type, switch mode, copy a clean URL and remix the unmodified recipe', browserRequired, async t => {
+  const out = await tempDir(t);
+  await buildStudio({ out, shareBase: '' });
+  const { errors, url } = await serveBuild(t, out, '/studio/dev/');
+  const page = await openTestPage(t, url + 'themes/sakura/?source=test', { monitor: true });
+  await page.waitFor('document.querySelector("#try-remix")?.hash.startsWith("#r=v1.")');
+  const result = await page.evaluate(`(() => {
+    const input = document.getElementById('try-input');
+    input.textContent = 'Private text!';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const layer = document.querySelector('[data-ab-typing="sakura-burst"]');
+    const burst = layer?.hidden || layer?.childElementCount > 0;
+    document.getElementById('try-send').click();
+    document.getElementById('try-zen').click();
+    document.getElementById('try-mode').click();
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {writeText: async value => {window.copied = value;}} });
+    document.getElementById('try-share').click();
+    return [burst, document.getElementById('try-question').textContent,
+      document.getElementById('try-chat').dataset.abZen, document.documentElement.dataset.mode];
+  })()`);
+  assert.deepEqual(result, [true, 'Private text!', 'true', 'light']);
+  assert.equal(await page.waitFor('window.copied'), url + 'themes/sakura/');
+  await page.evaluate(`Object.defineProperty(navigator, 'clipboard', {value:undefined});
+    document.getElementById('try-share').click()`);
+  assert.equal(await page.waitFor('document.getElementById("try-copy-url").value'), url + 'themes/sakura/');
+  const remix = await page.evaluate('document.getElementById("try-remix").href');
+  const expected = await readExample('night-sakura-velvet.json');
+  assert.deepEqual((await decodeShareRecipe(new URL(remix).hash)).recipe, expected);
+  const studio = await openTestPage(t, remix, { monitor: true });
+  await studio.waitFor(studioReady);
+  await studio.waitFor('document.querySelector("[data-featured=night-sakura-velvet]").getAttribute("aria-pressed")==="true"');
+  assert.deepEqual(await studio.evaluate('[document.documentElement.dataset.uiMode, document.getElementById("active-model").value, location.search]'),
+    ['light', 'chatgpt', '']);
+  assert.deepEqual(await displayedRecipe(studio), expected);
+  await studio.evaluate('document.getElementById("export-colors").click()');
+  await studio.waitFor('document.getElementById("color-dialog").open');
+  for (const [target, mode] of [['codex', 'light'], ['opencode', 'dark']]) {
+    const text = await studio.evaluate(`(() => {
+      document.getElementById('color-app').value = '${target}';
+      const mode = document.getElementById('color-mode');
+      mode.value = '${mode}';
+      mode.dispatchEvent(new Event('change'));
+      return document.getElementById('color-text').value;
+    })()`);
+    assert.equal(text, exportNativeTheme(expected, { target, mode }).text);
+  }
+  await studio.evaluate(`Object.defineProperty(navigator, 'clipboard', {value:undefined});
+    document.getElementById('color-copy').click()`);
+  await studio.waitFor('document.getElementById("color-notice").textContent');
+  assert.equal(await studio.evaluate('document.getElementById("color-text").selectionEnd === document.getElementById("color-text").value.length'), true);
+  await studio.evaluate('document.getElementById("color-dialog").close()');
+  assert.deepEqual(await displayedRecipe(studio), expected);
+  assert.deepEqual([...errors, ...page.errors, ...studio.errors], []);
 });

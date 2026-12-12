@@ -1,0 +1,58 @@
+name: "Share a theme / 投稿主题"
+description: "Submit a reproducible Studio recipe in English or Chinese. 用中文或英文分享可以在 Studio 重现的主题。"
+title: "[Theme] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Open Studio / 打开工作台](https://fly-pluche.github.io/agent-bubbles/) · [Contribution guide / 投稿说明](https://github.com/Fly-Pluche/agent-bubbles/blob/main/CONTRIBUTING.md)
+
+        This issue is public. Use the sample chat. Remove private model names, links, images and personal details.
+        投稿会公开显示。请用示例对话，移除私有模型名称、链接、图片和个人信息。
+  - type: input
+    id: credit
+    attributes:
+      label: "Theme and public credit / 主题名称与公开署名"
+      placeholder: "Rose Mist · @your-handle"
+    validations:
+      required: true
+  - type: textarea
+    id: recipe
+    attributes:
+      label: "Recipe JSON / 配方 JSON"
+      description: "Paste the exported JSON without code fences. 直接粘贴导出的 JSON，无需代码围栏。"
+      render: json
+      placeholder: |
+        {
+          "schemaVersion": 2,
+          "basePreset": "sakura-breeze",
+          "typingFx": { "effect": "sparkles", "anchor": "caret" },
+          "policy": { "scope": "bubbles+composer" }
+        }
+    validations:
+      required: true
+  - type: textarea
+    id: preview
+    attributes:
+      label: "How to reproduce / 如何重现"
+      description: "Which preview mode and action show the effect? 说明预览模式、操作和预期效果。"
+      placeholder: "Dark mode, type to see sparkles at the caret. 深色模式下输入文字，光标旁出现星光。"
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: "Source and license / 来源与许可"
+      description: "State your license. Credit the original if you remixed a theme. 请写明许可，改编作品还需注明原作。"
+      placeholder: "Original recipe, MIT / 原创配方，MIT"
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: "Before submitting / 提交前确认"
+      options:
+        - label: "I can share this recipe under the stated terms. 我有权按上述许可分享配方。"
+          required: true
+        - label: "I tested the JSON in Studio and removed personal data and real conversations. 我已在 Studio 验证配方，且已移除个人信息与真实对话。"
+          required: true

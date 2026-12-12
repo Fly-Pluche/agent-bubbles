@@ -27,6 +27,7 @@ const commands = {
   'uninstall-autostart': ['user-dir', 'json'],
   build: [...themeFlags, ...bundleFlags, 'out', 'target'],
   'export-recipe': [...themeFlags, 'out'],
+  'export-native': [...themeFlags, 'target', 'out'],
   preview: ['port'],
   'install-codex-theme': [...themeFlags, ...bundleFlags, 'user-dir'],
   'uninstall-codex-theme': ['user-dir'],
@@ -46,6 +47,8 @@ function help() {
     '\n  install-autostart [--dry-run] [--json]  Install the login watcher with both options enabled.' +
     '\n    --no-auto-relaunch, --no-defer-codex-theme and --no-start override the defaults.' +
     '\n  uninstall-autostart [--user-dir <dir>] [--json]  Remove the watcher and keep saved recipes.' +
+    '\n  export-native --target codex|opencode [--mode light|dark] [--out <file>]' +
+    '\n    Export native colors only (experimental). Defaults to Codex and the recipe mode, or dark for auto.' +
     '\n\nRecipe options\n' + themeFlags.map(f => '--' + f).join(' ') +
     '\n\nBuild supports --out <dir>, --target ' + TARGETS.join('|') + ' and --lean.' +
     '\nExport JSON to stdout or use --out <file>.\n' +
@@ -162,6 +165,16 @@ async function main([command, ...args]) {
         await writeFile(options.out, json);
         console.log(resolve(options.out));
       } else process.stdout.write(json);
+      break;
+    }
+    case 'export-native': {
+      const { exportNativeTheme } = await import('../src/core/native-theme.mjs');
+      const { target, out, ...theme } = options;
+      const { text } = exportNativeTheme(resolveCompileRecipe(theme), { target });
+      if (out) {
+        await writeFile(out, text);
+        console.log(resolve(out));
+      } else process.stdout.write(text + (text.endsWith('\n') ? '' : '\n'));
       break;
     }
     case 'preview': {

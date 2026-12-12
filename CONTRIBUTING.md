@@ -1,12 +1,38 @@
 # Contributing / 参与贡献
 
-Use Node.js 22.13 or later. From a checkout, run `npm run preview` and open the printed address. Switch between English and 简体中文 in Studio. You can develop against the browser preview without installing a desktop theme.
+## Share a theme / 投稿主题
 
-## Add a recipe / 添加配方
+Use [Online Studio](https://fly-pluche.github.io/agent-bubbles/) to edit a theme and export its JSON. No desktop setup is needed. Import the file again, type in the sample chat and check the result. To start from a file, try [Sakura Glass Caret](examples/recipes/sakura-glass-caret.json) or this small recipe.
 
-For a shareable mix, copy one JSON file from `examples/recipes/`, choose a `basePreset`, and include only the settings your mix overrides. Set `policy.scope` to `bubbles+composer` if it uses typing effects. Import the JSON into Studio, type in the composer and export it again. Add a short gallery row to the README describing what to try.
+打开[在线工作台](https://fly-pluche.github.io/agent-bubbles/)，调整主题后导出 JSON。把文件重新导入，用示例对话试打几行，确认效果。无需安装桌面主题。也可从[樱花光标](examples/recipes/sakura-glass-caret.json)或以下配方开始。
 
-从 `examples/recipes/` 选一个接近的示例，修改基础预设及需要覆盖的字段。在 Studio 中导入并试打几行文字，确认导出的 JSON 能还原同一效果。示例目录下的每个 JSON 都会接受严格校验。
+```json
+{
+  "schemaVersion": 2,
+  "basePreset": "sakura-breeze",
+  "typingFx": { "effect": "sparkles", "anchor": "caret" },
+  "policy": { "scope": "bubbles+composer" }
+}
+```
+
+| Route / 方式 | What to submit / 提交内容 |
+| --- | --- |
+| [Theme issue / 主题投稿表单](https://github.com/Fly-Pluche/agent-bubbles/issues/new?template=theme.yml) | Paste the JSON and describe how to see the effect. 粘贴配方，说明预览时如何看到效果。 |
+| Pull request | Add one JSON file in `examples/recipes/`, e.g. `rose-mist.json`. Use lowercase letters, digits and hyphens. No README edits needed. 在示例目录添加一个 JSON 文件，文件名仅使用小写英文字母、数字和连字符，无需改 README。 |
+
+Include the theme name, public credit, source and license in the issue or PR description. Use built-in assets for the shared example. Keep private model names, paths, embedded images, remote image URLs and real conversations out of public submissions. A submitted recipe can be imported without being featured in Studio.
+
+在 Issue 或 PR 描述里写明主题名、公开署名、来源和许可。分享示例请使用内置素材。请勿提交私有模型名、个人路径、内嵌图片、外部图片链接或真实聊天记录。新配方可以直接导入，工作台精选列表另行维护。
+
+From a source checkout with Node.js 22.13+, run `npm run preview` and open the printed address. Studio supports English and 简体中文. CI checks example JSON on pull requests for strict validation, import, export and sharing. To check a new recipe locally, run the following tests.
+
+使用 Node.js 22.13+，在仓库根目录运行 `npm run preview`，打开终端显示的地址。提交 PR 后，CI 会严格校验配方并检查导入、导出和分享。可在本地先运行以下测试。
+
+```sh
+node --test tests/gallery.test.mjs tests/share-and-online-studio.test.mjs
+```
+
+## Add a built-in preset / 添加内置预设
 
 To add a **built-in preset**, follow `src/presets/winter-snow.mjs`: export a frozen recipe, register it in `src/presets/index.mjs`, and add its ID, English/Chinese labels and recipe to the `presets` array in `theme-pack.json`. Add its four-color swatch to the Studio’s `materials` table in `playground/playground.mjs` and its labels to `playground/i18n.mjs`. If you expose a legacy skin ID as well, follow the forwarding stylesheets in `src/skins/` and update the `skins` array.
 

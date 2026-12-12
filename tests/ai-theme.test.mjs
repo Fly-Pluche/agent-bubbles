@@ -74,7 +74,7 @@ test('buildAiThemePrompt produces a concise constrained prompt with only descrip
   assert.ok(zhPrompt.includes('whale-fall'));
   assert.ok(zhPrompt.includes('bubble-rise'));
   assert.ok(zhPrompt.includes('Chinese'));
-  assert.ok(zhPrompt.length < 2200, `Expected concise prompt, got ${zhPrompt.length} chars`);
+  assert.ok(zhPrompt.length < 2400, `Expected concise prompt, got ${zhPrompt.length} chars`);
   // Must not advertise wallpaper or private mascot fields in schema choices.
   assert.doesNotMatch(zhPrompt, /ambient:[^\n]*wallpaper/);
   assert.doesNotMatch(zhPrompt, /customAvatars|modelBindings|assetPack|apiKey/i);

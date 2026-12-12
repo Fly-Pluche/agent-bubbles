@@ -50,7 +50,7 @@ export type SurfacePalette =
 export type SurfaceColorSource = 'follow-model' | 'custom' | 'neutral';
 export type SurfaceRole = 'user' | 'assistant' | 'composer';
 
-export type BackdropAmbient = 'none' | 'aurora-glow' | 'dot-grid' | 'wallpaper';
+export type BackdropAmbient = 'none' | 'aurora-glow' | 'aurora' | 'dot-grid' | 'wallpaper';
 export type BackdropEffect =
   | 'none'
   | 'snowfall'
@@ -72,7 +72,9 @@ export type TypingFxEffect =
   | 'neon-pulse'
   | 'bubble-rise'
   | 'maple-fall'
-  | 'prism';
+  | 'prism'
+  | 'aurora-ribbon'
+  | 'matrix-glyph';
 export type TypingFxAnchor = 'composer-rim' | 'caret';
 export type TypingFxPalette = 'follow-model' | 'native' | 'custom';
 

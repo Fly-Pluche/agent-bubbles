@@ -17,9 +17,9 @@ export const REGISTRY = freezeCatalog({
   },
   backdrops: ['none', 'snowfall', 'sakura-rain', 'starlight',
     'starship', 'whale-fall', 'tokyo-rain', 'kyoto-autumn', 'firefly-forest', 'liquid-glass'],
-  ambient: ['none', 'aurora-glow', 'dot-grid', 'wallpaper'],
+  ambient: ['none', 'aurora-glow', 'aurora', 'dot-grid', 'wallpaper'],
   typingFx: ['none', 'sparkles', 'sakura-burst', 'frost-melt', 'pixel-pop', 'neon-pulse',
-    'bubble-rise', 'maple-fall', 'prism'],
+    'bubble-rise', 'maple-fall', 'prism', 'aurora-ribbon', 'matrix-glyph'],
   anchors: ['composer-rim', 'caret'],
   palettes: ['follow-model', 'native', 'custom'],
   ornaments: {

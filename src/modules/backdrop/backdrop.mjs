@@ -22,6 +22,7 @@ export function mountBackdrop(ctx, config) {
   if (config.ambient === 'none' && (!paint || !config.intensity)) return;
   const slot = slots.ensureSlot(host, 'backdrop', { layer: 'backdrop', prepend: true });
   slot.setAttribute('data-ab-ambient', config.ambient);
+  slot.setAttribute('data-ab-backdrop-mode', ctx.mode || 'light');
   const viewport = host === doc.body || host === doc.documentElement;
   const wasStatic = !viewport && view.getComputedStyle?.(host)?.position === 'static';
   const prior = host.style.position;
@@ -35,6 +36,16 @@ export function mountBackdrop(ctx, config) {
     slot.style.setProperty('--ab-wallpaper-blur', config.blur + 'px');
   }
   const off = manageLayer(ctx, slot, undefined, { respectQuiet: false, respectReducedMotion: false, respectZen: false });
+  let offAuroraMotion;
+  if (config.ambient === 'aurora') {
+    const syncAurora = () => {
+      const s = ctx.signals.state;
+      const paused = Boolean(!s.pageVisible || s.zen || s.reducedMotion || s.composerQuiet);
+      slot.setAttribute('data-ab-ambient-paused', paused ? 'true' : 'false');
+    };
+    offAuroraMotion = ctx.signals.on('change', syncAurora);
+    syncAurora();
+  }
   let offParticles;
   if (paint && config.intensity > 0) {
     const wrapper = doc.createElement('span');
@@ -62,6 +73,7 @@ export function mountBackdrop(ctx, config) {
     }
   }
   return () => {
+    offAuroraMotion?.();
     offParticles?.();
     off();
     slots.removeSlot(host, 'backdrop');

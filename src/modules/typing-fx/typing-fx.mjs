@@ -7,10 +7,13 @@ import { neonPulse } from './neon-pulse.mjs';
 import { bubbleRise } from './bubble-rise.mjs';
 import { mapleFall } from './maple-fall.mjs';
 import { prism } from './prism.mjs';
+import { auroraRibbon } from './aurora-ribbon.mjs';
+import { matrixGlyph } from './matrix-glyph.mjs';
 
 const bursts = {
   sparkles, 'sakura-burst': sakuraBurst, 'frost-melt': frostMelt, 'pixel-pop': pixelPop, 'neon-pulse': neonPulse,
   'bubble-rise': bubbleRise, 'maple-fall': mapleFall, prism,
+  'aurora-ribbon': auroraRibbon, 'matrix-glyph': matrixGlyph,
 };
 
 export function mountTypingFx(ctx, config) {
@@ -24,7 +27,7 @@ export function mountTypingFx(ctx, config) {
   function clear() { layer.replaceChildren(); }
   const offPause = manageLayer(ctx, layer, paused => { if (paused) clear(); });
   function emit(event, send) {
-    if (event.composerEl !== host || layer.hidden) return;
+    if (event.composerEl !== host || layer.hidden || signals.state.reducedMotion || signals.state.composerQuiet) return;
     if (config.effect === 'frost-melt') publishMelt(ctx, send ? 0 : event.textLength, config.intensity);
     const now = Date.now();
     if (!send && now - lastBurst < 135) return;
@@ -49,11 +52,17 @@ export function mountTypingFx(ctx, config) {
       mote.addEventListener('animationend', () => mote.remove(), { once: true });
       layer.append(mote);
     }
-    if (config.effect === 'neon-pulse') {
+    if (config.effect === 'neon-pulse' || config.effect === 'aurora-ribbon') {
       // Use a transient rim element so rapid keystrokes never force layout to restart animation.
+      const rims = layer.querySelectorAll(':scope > b');
+      for (let r = 0; r <= rims.length - 2; r++) rims[r].remove();
       const rim = doc.createElement('b');
       rim.addEventListener('animationend', () => rim.remove(), { once: true });
       rim.style.color = layer.lastElementChild?.style.color || 'var(--ab-accent)';
+      if (config.effect === 'aurora-ribbon') {
+        const ratio = Math.max(0.08, Math.min(0.92, x / width));
+        rim.style.setProperty('--ab-rim-x', Math.round(ratio * 100) + '%');
+      }
       layer.append(rim);
     }
   }

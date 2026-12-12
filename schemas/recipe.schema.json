@@ -465,7 +465,7 @@
       "properties": {
         "ambient": {
           "type": "string",
-          "enum": ["none", "aurora-glow", "dot-grid", "wallpaper"],
+          "enum": ["none", "aurora-glow", "aurora", "dot-grid", "wallpaper"],
           "default": "none",
           "description": "Static or subtle ambient background layer behind the conversation."
         },
@@ -538,7 +538,9 @@
             "neon-pulse",
             "bubble-rise",
             "maple-fall",
-            "prism"
+            "prism",
+            "aurora-ribbon",
+            "matrix-glyph"
           ],
           "default": "none",
           "description": "Particle effect emitted while typing in the composer."

@@ -189,6 +189,7 @@ export const I18N = {
     options: {
       ...collectionEN,
       'bubble-rise': 'Bubble rise', 'maple-fall': 'Maple swirl', prism: 'Prism glints',
+      'aurora-ribbon': 'Aurora ribbon', 'matrix-glyph': 'Matrix glyph',
       'imessage': 'iMessage', 'qq-chibi': 'QQ Chibi', 'sakura-breeze': 'Sakura Breeze',
       'winter-snow': 'Winter Snow', 'pixel-retro': 'Pixel Retro', 'cyber-neon': 'Cyber Neon', 'paper-journal': 'Paper Journal',
       'user': 'User', 'assistant': 'Assistant', 'composer': 'Composer',
@@ -198,7 +199,7 @@ export const I18N = {
       'frost': 'Frost', 'pastel-velvet': 'Pastel velvet', 'sakura': 'Sakura', 'cyber': 'Cyber', 'journal': 'Journal',
       'follow-model': 'Follow model', 'neutral': 'Neutral',
       'snowfall': 'Snowfall', 'sakura-rain': 'Sakura rain', 'starlight': 'Starlight',
-      'aurora-glow': 'Aurora glow', 'dot-grid': 'Dot grid', 'wallpaper': 'Wallpaper',
+      'aurora-glow': 'Aurora glow', aurora: 'Polar aurora', 'dot-grid': 'Dot grid', 'wallpaper': 'Wallpaper',
       'sparkles': 'Sparkles', 'sakura-burst': 'Sakura burst', 'frost-melt': 'Frost melt', 'pixel-pop': 'Pixel pop', 'neon-pulse': 'Neon pulse',
       'composer-rim': 'Composer rim', 'caret': 'Follow caret', 'native': 'Effect native',
       'persona-chibi': 'Persona chibi', 'corner-frost': 'Corner frost', 'paper-stitch': 'Paper stitch', 'hud-reticle': 'HUD reticle',
@@ -428,6 +429,7 @@ export const I18N = {
     options: {
       ...collectionZH,
       'bubble-rise': '泡沫上浮', 'maple-fall': '红叶回旋', prism: '棱镜碎光',
+      'aurora-ribbon': '极光流光', 'matrix-glyph': '矩阵微光',
       'imessage': 'iMessage 极简', 'qq-chibi': 'QQ 萌宠', 'sakura-breeze': '春樱飘落',
       'winter-snow': '冬日积雪', 'pixel-retro': '复古像素', 'cyber-neon': '赛博霓虹', 'paper-journal': '奶油手账',
       'user': '用户气泡', 'assistant': 'AI 回复卡片', 'composer': '底部输入框',
@@ -437,7 +439,7 @@ export const I18N = {
       'frost': '冰晶冷调', 'pastel-velvet': '粉彩绒感', 'sakura': '和风绯樱', 'cyber': '暗夜钛银', 'journal': '暖纸手账',
       'follow-model': '跟随模型配色', 'neutral': '中性素雅',
       'snowfall': '飘雪', 'sakura-rain': '樱花雨', 'starlight': '星辰流萤',
-      'aurora-glow': '极光渐变', 'dot-grid': '点阵网格', 'wallpaper': '自定义壁纸',
+      'aurora-glow': '极光渐变', aurora: '极光天幕', 'dot-grid': '点阵网格', 'wallpaper': '自定义壁纸',
       'sparkles': '搜狗星芒', 'sakura-burst': '樱花扬瓣', 'frost-melt': '打字融霜雪粉', 'pixel-pop': '像素弹跳', 'neon-pulse': '霓虹脉冲',
       'composer-rim': '输入框顶边', 'caret': '跟随输入光标', 'native': '特效原色',
       'persona-chibi': '角色专属尾', 'corner-frost': '角落分形冰霜', 'paper-stitch': '手缝虚线点阵', 'hud-reticle': '四角 HUD 准星',

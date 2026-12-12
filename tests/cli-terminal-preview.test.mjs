@@ -25,6 +25,19 @@ const ALL_NATIVE_FORMATS = [
   'base16',
   'ghostty',
   'alacritty',
+  'wezterm',
+  'kitty',
+  'warp',
+];
+
+const ALL_IMPORT_FORMATS = [
+  'vscode',
+  'zed',
+  'base16',
+  'css-vars',
+  'ghostty',
+  'kitty',
+  'alacritty',
 ];
 
 const ANSI_ESCAPE_RE = /\x1b\[[0-9;]*m/g;
@@ -279,30 +292,36 @@ test('themes --preview rejects unknown IDs, invalid modes, and hostile inputs cl
 });
 
 // ---------------------------------------------------------------------------
-// 5. Full 9-format export-native, info --json, and TypeScript union sync
+// 5. Full 12-format export-native, 7-format import, info --json, and TypeScript union sync
 // ---------------------------------------------------------------------------
 
-test('9-format sync: info --json, export-native CLI, and types/index.d.ts all stay aligned on all 9 formats', t => {
-  const dir = makeTempDir(t, 'ab-9fmt-sync-');
+test('12-format sync: info --json, export-native CLI, and types/index.d.ts all stay aligned on all 12 export & 7 import formats', t => {
+  const dir = makeTempDir(t, 'ab-12fmt-sync-');
   const mochaFile = join(examplesDir, 'catppuccin-mocha.json');
   const mochaRecipe = JSON.parse(readFileSync(mochaFile, 'utf8'));
 
   // 1. Runtime formats list
   assert.deepEqual([...exportNativeTheme.formats], ALL_NATIVE_FORMATS);
 
-  // 2. TypeScript NativeThemeTarget / NativeThemeFormat covers all 9 formats
+  // 2. TypeScript NativeThemeTarget / NativeThemeFormat & DetectedImportThemeFormat cover all 12 / 7 formats
   const dts = readFileSync(dtsPath, 'utf8');
   const targetMatch = /export type NativeThemeTarget =([\s\S]*?);/.exec(dts);
   assert.ok(targetMatch, 'types/index.d.ts must declare NativeThemeTarget');
   for (const format of ALL_NATIVE_FORMATS) {
     assert.ok(targetMatch[1].includes(`'${format}'`), `NativeThemeTarget missing '${format}'`);
   }
+  const importMatch = /export type DetectedImportThemeFormat =([\s\S]*?);/.exec(dts);
+  assert.ok(importMatch, 'types/index.d.ts must declare DetectedImportThemeFormat');
+  for (const format of ALL_IMPORT_FORMATS) {
+    assert.ok(importMatch[1].includes(`'${format}'`), `DetectedImportThemeFormat missing '${format}'`);
+  }
 
-  // 3. `info --json` & `info` expose all 9 formats with crisp metadata & install path hints
+  // 3. `info --json` & `info` expose all 12 export formats & 7 import formats with crisp metadata & install path hints
   const infoJsonRes = runCli(['info', '--json']);
   assert.equal(infoJsonRes.status, 0, infoJsonRes.stderr);
   const info = JSON.parse(infoJsonRes.stdout);
   assert.deepEqual(info.nativeExportFormats.map(f => f.id), ALL_NATIVE_FORMATS);
+  assert.deepEqual(info.importThemeFormats.map(f => f.id), ALL_IMPORT_FORMATS);
   const byId = Object.fromEntries(info.nativeExportFormats.map(f => [f.id, f]));
   assert.equal(byId.base16.extension, '.base16.yaml');
   assert.match(byId.base16.ecosystem, /Base16/i);
@@ -313,15 +332,28 @@ test('9-format sync: info --json, export-native CLI, and types/index.d.ts all st
   assert.equal(byId.alacritty.extension, '.alacritty.toml');
   assert.match(byId.alacritty.ecosystem, /Alacritty/i);
   assert.match(byId.alacritty.installPath, /alacritty\/themes/);
+  assert.equal(byId.wezterm.extension, '.wezterm.toml');
+  assert.match(byId.wezterm.ecosystem, /WezTerm/i);
+  assert.match(byId.wezterm.installPath, /wezterm\/colors/);
+  assert.equal(byId.kitty.extension, '.kitty.conf');
+  assert.match(byId.kitty.ecosystem, /Kitty/i);
+  assert.match(byId.kitty.installPath, /kitty\/themes/);
+  assert.equal(byId.warp.extension, '.warp.yaml');
+  assert.match(byId.warp.ecosystem, /Warp/i);
+  assert.match(byId.warp.installPath, /\.warp\/themes/);
 
   const infoHumanRes = runCli(['info']);
   assert.equal(infoHumanRes.status, 0, infoHumanRes.stderr);
   assert.match(
     infoHumanRes.stdout,
-    /Native export:\s+9 formats \(codex, opencode, vscode, zed, css-vars, tailwind, base16, ghostty, alacritty\)/,
+    /Native export:\s+12 formats \(codex, opencode, vscode, zed, css-vars, tailwind, base16, ghostty, alacritty, wezterm, kitty, warp\)/,
+  );
+  assert.match(
+    infoHumanRes.stdout,
+    /Theme import:\s+7 formats \(vscode, zed, base16, css-vars, ghostty, kitty, alacritty\)/,
   );
 
-  // 4. `export-native` works for every single one of the 9 formats (stdout, --json, --out)
+  // 4. `export-native` works for every single one of the 12 formats (stdout, --json, --out)
   for (const format of ALL_NATIVE_FORMATS) {
     const expected = exportNativeTheme(mochaRecipe, { format, mode: 'dark' });
 
@@ -341,8 +373,8 @@ test('9-format sync: info --json, export-native CLI, and types/index.d.ts all st
     assert.equal(readFileSync(outPath, 'utf8'), expected.text);
   }
 
-  // 5. Custom --name / --slug on base16, ghostty, alacritty + .app / symlink refusal
-  for (const format of ['base16', 'ghostty', 'alacritty']) {
+  // 5. Custom --name / --slug on terminal formats + .app / symlink refusal
+  for (const format of ['base16', 'ghostty', 'alacritty', 'wezterm', 'kitty', 'warp']) {
     const namedRes = runCli([
       'export-native', '--format', format, '--mode', 'light', '--preset', 'winter-snow',
       '--name', 'Arctic Studio', '--slug', 'arctic-studio', '--json',

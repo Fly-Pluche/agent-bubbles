@@ -57,7 +57,7 @@ const commands = {
   build: [...themeFlags, ...bundleFlags, 'out', 'target'],
   'export-css': [...themeFlags, ...bundleFlags, 'target', 'out'],
   'export-recipe': [...themeFlags, 'out'],
-  'export-native': [...themeFlags, 'target', 'format', 'out', 'json', 'name', 'slug'],
+  'export-native': [...themeFlags, 'target', 'format', 'out', 'all', 'json', 'name', 'slug'],
   bench: ['iterations', 'json'],
   preview: ['port'],
   'install-codex-theme': [...themeFlags, ...bundleFlags, 'user-dir'],
@@ -68,7 +68,7 @@ const commands = {
 
 function help() {
   console.log('agent-bubbles <command> [options]\n\n' + Object.keys(commands).join(' | ') +
-    '\n\n  info [--json]                        Show version, environment, targets, theme catalog and export formats.' +
+    '\n\n  info [--json]                        Show version, environment, targets, theme catalog, export and import formats.' +
     '\n  themes [--preview <id>] [--mode dark|light] [--no-color] [--json]' +
     '\n    Browse built-in presets and example recipes with WCAG grades, or preview any theme in truecolor ANSI.' +
     '\n  doctor [--target <host>] [--fix-hint] [--json]  Check Node, installed apps, saved themes and connections.' +
@@ -100,12 +100,14 @@ function help() {
     '\n  init-theme <id> [--from <preset>] [--name <title>] [--author <name>] [--out <path>] [--force] [--json]' +
     '\n    Scaffold a schema-linked community theme JSON ready for validate --strict and audit.' +
     '\n  import-theme <file> [--format ' + IMPORT_THEME_FORMATS.join('|') + '] [--theme-index <n>] [--name <title>] [--out <file>] [--force] [--json]' +
-    '\n    Import a VS Code/Cursor, Zed, Base16/Base24, or CSS/Tailwind theme into a schema-linked, WCAG-compliant recipe.' +
+    '\n    Import any of ' + (IMPORT_THEME_FORMATS.length - 1) + ' formats (VS Code/Cursor, Zed, Base16/Base24, CSS/Tailwind, Ghostty, Kitty, Alacritty) into a schema-linked, WCAG-compliant recipe.' +
     '\n  export-css [--preset <id>] [--recipe <file>] [--mode dark|light] [--out <file>] [--lean] [--mascot <mode>]' +
     '\n    Export standalone compiled CSS to stdout or safely to --out (add --mascot builtin-svg --lean for pure SVG).' +
-    '\n  export-native [--format|--target ' + exportNativeTheme.formats.join('|') + '] [--mode dark|light] [--preset <id>] [--recipe <file>] [--name <title>] [--slug <slug>] [--out <file>] [--json]' +
+    '\n  export-native [<preset-or-recipe>] [--format|--target ' + exportNativeTheme.formats.join('|') + '] [--mode dark|light] [--preset <id>] [--recipe <file>] [--name <title>] [--slug <slug>] [--out <file>] [--json]' +
+    '\n  export-native [<preset-or-recipe>] --all <out-dir> [--mode dark|light] [--preset <id>] [--recipe <file>] [--name <title>] [--slug <slug>] [--json]' +
     '\n    Export static colors and design tokens for all ' + exportNativeTheme.formats.length + ' ecosystem formats (default: codex; auto mode resolves to dark).' +
-    '\n    Install paths: ~/.config/opencode/themes/, ~/.config/zed/themes/, ~/.config/tinted-theming/tinty/custom-schemes/base16/, ~/.config/ghostty/themes/, ~/.config/alacritty/themes/.' +
+    '\n    Use --all <out-dir> to write all ' + exportNativeTheme.formats.length + ' format files plus an INDEX.txt guide into a directory.' +
+    '\n    Install paths: ~/.config/opencode/themes/, ~/.config/zed/themes/, ~/.config/tinted-theming/tinty/custom-schemes/base16/, ~/.config/ghostty/themes/, ~/.config/alacritty/themes/, ~/.config/wezterm/colors/, ~/.config/kitty/themes/, ~/.warp/themes/.' +
     '\n  bench [--iterations <n>] [--json]    Run the zero-dependency performance & bundle benchmark suite (source checkout).' +
     '\n\nRecipe options\n' + themeFlags.map(f => '--' + f).join(' ') +
     '\n\nBuild supports --out <dir>, --target ' + TARGETS.join('|') + ' and --lean.' +
@@ -131,13 +133,16 @@ function wallpaperSource(value) {
   return 'data:image/' + type + ';base64,' + readFileSync(value).toString('base64');
 }
 
-const positionalCommands = new Set(['validate', 'audit', 'diff', 'init-theme', 'import-theme', 'import-bundle']);
+const positionalCommands = new Set(['validate', 'audit', 'diff', 'init-theme', 'import-theme', 'import-bundle', 'export-native']);
 const booleanFlags = new Set([
   'clean', 'clean-on-stop', 'json', 'markdown', 'exit-code', 'no-inject', 'no-color', 'dry-run', 'auto-relaunch', 'defer-codex-theme',
   'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'backup', 'no-backup', 'include-inline-assets',
   'strict', 'fix', 'fix-hint', 'force', 'all',
   ...bundleFlags,
 ]);
+const commandStringFlags = Object.freeze({
+  'export-native': new Set(['all']),
+});
 const PACKAGE_ROOT = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const DEFAULT_RECIPES_DIR = join(PACKAGE_ROOT, 'examples', 'recipes');
 const SLUG_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -149,13 +154,30 @@ const IMPORT_FORMAT_LABELS = Object.freeze({
   zed: 'Zed',
   base16: 'Base16',
   'css-vars': 'CSS variables',
+  ghostty: 'Ghostty',
+  kitty: 'Kitty',
+  alacritty: 'Alacritty',
 });
 
 function parseOptions(command, args) {
+  const stringOverrides = commandStringFlags[command];
   const schema = Object.fromEntries(commands[command].map(key => [key,
-    { type: booleanFlags.has(key) ? 'boolean' : 'string' }]));
+    { type: booleanFlags.has(key) && !stringOverrides?.has(key) ? 'boolean' : 'string' }]));
   const allowPositionals = positionalCommands.has(command);
-  const { values, positionals } = parseArgs({ args, options: schema, allowPositionals });
+  let values;
+  let positionals;
+  try {
+    ({ values, positionals } = parseArgs({ args, options: schema, allowPositionals }));
+  } catch (error) {
+    if (
+      command === 'export-native'
+      && error?.code === 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE'
+      && /'--all\b/.test(error.message)
+    ) {
+      throw new TypeError("Option '--all <out-dir>' requires an output directory path.");
+    }
+    throw error;
+  }
   if (values.wallpaper !== undefined) values.wallpaper = wallpaperSource(values.wallpaper);
   const options = optionsFromFlags(values);
   if (allowPositionals) options._ = positionals;
@@ -1602,7 +1624,107 @@ const NATIVE_FORMAT_METADATA = Object.freeze({
     extension: '.alacritty.toml',
     installPath: '~/.config/alacritty/themes/',
   }),
+  wezterm: Object.freeze({
+    ecosystem: 'WezTerm Terminal',
+    extension: '.wezterm.toml',
+    installPath: '~/.config/wezterm/colors/',
+  }),
+  kitty: Object.freeze({
+    ecosystem: 'Kitty Terminal',
+    extension: '.kitty.conf',
+    installPath: '~/.config/kitty/themes/',
+  }),
+  warp: Object.freeze({
+    ecosystem: 'Warp Terminal',
+    extension: '.warp.yaml',
+    installPath: '~/.warp/themes/',
+  }),
 });
+
+function resolveExportNativePositional(rawInput) {
+  if (typeof rawInput !== 'string' || !rawInput.trim()) {
+    throw new TypeError('Expected a non-empty preset ID, theme slug, or recipe file path.');
+  }
+  if (CONTROL_CHARS_RE.test(rawInput)) {
+    throw new TypeError('Theme argument contains invalid control characters.');
+  }
+  const input = rawInput.trim();
+  const isBareSlug = SLUG_ID_RE.test(input) && !FORBIDDEN_IDS.has(input);
+
+  if (isBareSlug && Object.hasOwn(BUILTIN_PRESETS, input)) {
+    return { basePreset: input };
+  }
+
+  if (isBareSlug) {
+    const page = THEME_PAGES.find(entry => entry.slug === input || entry.id === input);
+    if (page) {
+      if (page.preset && Object.hasOwn(BUILTIN_PRESETS, page.id)) {
+        return { basePreset: page.id };
+      }
+      const recipeFile = join(DEFAULT_RECIPES_DIR, `${page.id}.json`);
+      const loaded = readRecipeJsonFile(recipeFile);
+      if (!loaded.ok) throw new Error(loaded.message);
+      return { recipe: loaded.file };
+    }
+
+    const directRecipeFile = join(DEFAULT_RECIPES_DIR, `${input}.json`);
+    if (existsSync(directRecipeFile)) {
+      const loaded = readRecipeJsonFile(directRecipeFile);
+      if (!loaded.ok) throw new Error(loaded.message);
+      return { recipe: loaded.file };
+    }
+  }
+
+  const loaded = readRecipeJsonFile(input);
+  if (!loaded.ok) {
+    if (isBareSlug && loaded.code === 'READ_ERROR') {
+      throw new Error(`Unknown preset/theme "${input}" and failed to read recipe file ${input}.`);
+    }
+    throw new Error(loaded.message);
+  }
+  return { recipe: loaded.file };
+}
+
+function resolveSafeOutputFile(outDir, filename) {
+  if (typeof filename !== 'string' || !filename.trim() || CONTROL_CHARS_RE.test(filename)) {
+    throw new Error(`Invalid generated export filename: ${String(filename)}`);
+  }
+  if (filename === '.' || filename === '..' || filename.includes('/') || filename.includes('\\') || isAbsolute(filename)) {
+    throw new Error(`Refusing unsafe export filename outside output directory: ${filename}`);
+  }
+  const baseDir = resolve(outDir);
+  const fullPath = resolve(baseDir, filename);
+  const rel = relative(baseDir, fullPath);
+  if (!rel || rel.startsWith('..') || isAbsolute(rel) || rel.includes('/') || rel.includes('\\')) {
+    throw new Error(`Refusing path traversal outside output directory: ${filename}`);
+  }
+  return fullPath;
+}
+
+function formatNativeBatchIndex({ displayName, mode, entries }) {
+  const safeTitle = sanitizeCliText(displayName, 64) || 'Agent Bubbles Theme';
+  const wFmt = Math.max('FORMAT'.length, ...entries.map(e => e.format.length));
+  const wFile = Math.max('FILENAME'.length, ...entries.map(e => e.filename.length));
+  const wEco = Math.max('ECOSYSTEM'.length, ...entries.map(e => e.ecosystem.length));
+  const lines = [
+    `Agent Bubbles — Native Theme Export Bundle (${entries.length} formats)`,
+    `Theme: ${safeTitle} (${mode} mode)`,
+    '',
+    [
+      'FORMAT'.padEnd(wFmt),
+      'FILENAME'.padEnd(wFile),
+      'ECOSYSTEM'.padEnd(wEco),
+      'INSTALL PATH',
+    ].join('  '),
+    ...entries.map(entry => [
+      entry.format.padEnd(wFmt),
+      entry.filename.padEnd(wFile),
+      entry.ecosystem.padEnd(wEco),
+      entry.installPath,
+    ].join('  ')),
+  ];
+  return lines.join('\n') + '\n';
+}
 
 async function loadSupportedWebSites() {
   const controllerPath = join(PACKAGE_ROOT, 'extension', 'controller.mjs');
@@ -1657,6 +1779,10 @@ async function collectInfo() {
     extension: NATIVE_FORMAT_METADATA[id]?.extension ?? '',
     installPath: NATIVE_FORMAT_METADATA[id]?.installPath ?? '',
   }));
+  const importThemeFormats = IMPORT_THEME_FORMATS.filter(id => id !== 'auto').map(id => ({
+    id,
+    label: IMPORT_FORMAT_LABELS[id] ?? id,
+  }));
 
   return {
     name: pkg.name,
@@ -1683,6 +1809,7 @@ async function collectInfo() {
       recipes,
     },
     nativeExportFormats,
+    importThemeFormats,
     personas: {
       builtin: (manifest.personas ?? []).map(p => p.id),
       additional: (manifest.modelBindings ?? []).map(m => m.id),
@@ -1696,6 +1823,7 @@ function formatInfoReport(info) {
     .join(', ');
   const webSites = info.targets.web.map(s => s.name).join(', ');
   const formats = info.nativeExportFormats.map(f => f.id).join(', ');
+  const importFormats = (info.importThemeFormats ?? []).map(f => f.id).join(', ');
   const personas = `${info.personas.builtin.join(', ')}${info.personas.additional.length ? ` (+ ${info.personas.additional.join(', ')})` : ''}`;
   return [
     `Agent Bubbles v${info.version} (ThemeRecipe v${info.schemaVersion} · ${info.license})`,
@@ -1704,6 +1832,7 @@ function formatInfoReport(info) {
     `Web targets:   generic SDK + ${info.targets.web.length} extension sites (${webSites})`,
     `Theme catalog: ${info.catalog.total} themes (${info.catalog.presetsCount} built-in presets + ${info.catalog.recipesCount} example recipes)`,
     `Native export: ${info.nativeExportFormats.length} formats (${formats})`,
+    `Theme import:  ${info.importThemeFormats.length} formats (${importFormats})`,
     `Personas:      ${personas}`,
   ].join('\n');
 }
@@ -1723,7 +1852,7 @@ function catalog() {
 }
 
 async function main([command, ...args]) {
-  if (!command || ['-h', '--help', 'help'].includes(command) || args.includes('--help')) return help();
+  if (!command || ['-h', '--help', 'help'].includes(command) || args.includes('--help') || args.includes('-h')) return help();
   if (!Object.hasOwn(commands, command)) throw new Error('Unknown command: ' + command);
   const options = parseOptions(command, args);
   switch (command) {
@@ -2276,7 +2405,7 @@ async function main([command, ...args]) {
     case 'import-theme': {
       const fileArg = requireSinglePositional(
         options._,
-        'agent-bubbles import-theme <file> [--format auto|vscode|zed|base16|css-vars] [--theme-index <n>] [--name <title>] [--out <file>] [--force] [--json]',
+        `agent-bubbles import-theme <file> [--format ${IMPORT_THEME_FORMATS.join('|')}] [--theme-index <n>] [--name <title>] [--out <file>] [--force] [--json]`,
       );
       const asJson = Boolean(options.json);
       const format = options.format ?? 'auto';
@@ -2420,7 +2549,31 @@ async function main([command, ...args]) {
       break;
     }
     case 'export-native': {
-      const { target, format, out, json, name, slug, ...theme } = options;
+      const { _: positionals = [], target, format, out, all, json, name, slug, ...theme } = options;
+      if (positionals.length > 1) {
+        throw new Error(
+          'Usage: agent-bubbles export-native [<preset-or-recipe>] [--format <fmt> | --all <out-dir>] [--mode dark|light] [--name <title>] [--slug <slug>] [--out <file>] [--json]',
+        );
+      }
+      if (positionals.length === 1) {
+        if (theme.basePreset !== undefined || theme.recipe !== undefined || theme.skin !== undefined) {
+          throw new TypeError(
+            `Conflicting positional theme "${sanitizeCliText(positionals[0], 64)}" with --preset/--recipe/--skin. Pass either a positional theme or flags, not both.`,
+          );
+        }
+        Object.assign(theme, resolveExportNativePositional(positionals[0]));
+      }
+      if (all !== undefined) {
+        if (typeof all !== 'string' || !all.trim() || CONTROL_CHARS_RE.test(all)) {
+          throw new TypeError('Expected a non-empty output directory path for --all <out-dir>.');
+        }
+        if (target !== undefined || format !== undefined) {
+          throw new TypeError('Conflicting --all with --format/--target. Pass --all <out-dir> to export all formats, or --format/--target for a single format.');
+        }
+        if (out !== undefined) {
+          throw new TypeError('Conflicting --all with --out. Pass the output directory directly to --all <out-dir>.');
+        }
+      }
       if (target !== undefined && format !== undefined && target !== format) {
         throw new TypeError(`Conflicting --target "${target}" and --format "${format}". Pass only one or matching values.`);
       }
@@ -2434,6 +2587,98 @@ async function main([command, ...args]) {
       }
       const compiledRecipe = resolveCompileRecipe(theme);
       const recipeInput = rawMeta ? { ...compiledRecipe, meta: rawMeta } : compiledRecipe;
+
+      if (all !== undefined) {
+        const outDir = resolve(all);
+        assertOutsideAppBundle(outDir);
+        const existingDir = lstatSync(outDir, { throwIfNoEntry: false });
+        if (existingDir?.isSymbolicLink()) {
+          throw new Error('Refusing to write through symbolic link: ' + all);
+        }
+        if (existingDir && !existingDir.isDirectory()) {
+          throw new Error('Cannot export all formats because target is not a directory: ' + all);
+        }
+
+        const planned = [];
+        const seenFilenames = new Set();
+        let resolvedMode = null;
+        let resolvedColors = null;
+        for (const fmt of exportNativeTheme.formats) {
+          const exported = exportNativeTheme(recipeInput, {
+            target: fmt,
+            ...(name !== undefined && { name }),
+            ...(slug !== undefined && { slug }),
+          });
+          if (seenFilenames.has(exported.filename)) {
+            throw new Error(`Duplicate generated filename in batch export: ${exported.filename}`);
+          }
+          seenFilenames.add(exported.filename);
+          const fullPath = resolveSafeOutputFile(outDir, exported.filename);
+          const meta = NATIVE_FORMAT_METADATA[fmt];
+          resolvedMode ??= exported.mode;
+          resolvedColors ??= exported.colors;
+          planned.push({
+            format: exported.format,
+            ecosystem: meta?.ecosystem ?? fmt,
+            filename: exported.filename,
+            path: fullPath,
+            mime: exported.mime,
+            installPath: meta?.installPath ?? '',
+            text: exported.text,
+            bytes: Buffer.byteLength(exported.text, 'utf8'),
+          });
+        }
+
+        const nonEmpty = value => (typeof value === 'string' && value.trim() ? value.trim() : null);
+        const displayName = nonEmpty(name)
+          ?? nonEmpty(rawMeta?.name)
+          ?? (nonEmpty(slug) ? titleFromSlug(slug.trim()) : null)
+          ?? (nonEmpty(rawMeta?.id) ? titleFromSlug(rawMeta.id.trim()) : null)
+          ?? titleFromSlug(compiledRecipe.basePreset);
+        const indexPath = resolveSafeOutputFile(outDir, 'INDEX.txt');
+        const indexText = formatNativeBatchIndex({ displayName, mode: resolvedMode, entries: planned });
+
+        for (const dest of [...planned.map(item => item.path), indexPath]) {
+          assertOutsideAppBundle(dest);
+          const existingFile = lstatSync(dest, { throwIfNoEntry: false });
+          if (existingFile?.isSymbolicLink()) {
+            throw new Error('Refusing to write through symbolic link: ' + dest);
+          }
+          if (existingFile?.isDirectory()) {
+            throw new Error('Cannot write file because target is a directory: ' + dest);
+          }
+        }
+
+        mkdirSync(outDir, { recursive: true });
+        assertOutsideAppBundle(outDir);
+        for (const item of planned) {
+          writeTextSafely(item.path, item.text, { overwrite: true });
+        }
+        writeTextSafely(indexPath, indexText, { overwrite: true });
+
+        const files = planned.map(({ text: _text, ...summary }) => summary);
+        if (json) {
+          console.log(JSON.stringify({
+            ok: true,
+            outDir,
+            mode: resolvedMode,
+            count: files.length,
+            indexFile: indexPath,
+            colors: resolvedColors,
+            files,
+          }, null, 2));
+        } else {
+          const wFmt = Math.max(...files.map(f => f.format.length));
+          const wFile = Math.max(...files.map(f => f.filename.length));
+          console.log(`Exported ${files.length} native theme formats (${resolvedMode} mode) to ${outDir}:`);
+          for (const item of files) {
+            console.log(`  ${item.format.padEnd(wFmt)}  ${item.filename.padEnd(wFile)}  -> ${item.installPath}`);
+          }
+          console.log(`Index: ${indexPath}`);
+        }
+        break;
+      }
+
       const exported = exportNativeTheme(recipeInput, {
         ...(resolvedFormat !== undefined && { target: resolvedFormat }),
         ...(name !== undefined && { name }),

@@ -113,7 +113,10 @@ export type NativeThemeTarget =
   | 'tailwind'
   | 'base16'
   | 'ghostty'
-  | 'alacritty';
+  | 'alacritty'
+  | 'wezterm'
+  | 'kitty'
+  | 'warp';
 export type NativeThemeFormat = NativeThemeTarget;
 
 // ---------------------------------------------------------------------------
@@ -602,7 +605,14 @@ export interface FormatRecipeDiffTextOptions {
 // External Theme Importer Types (`agent-bubbles/import-theme`)
 // ---------------------------------------------------------------------------
 
-export type DetectedImportThemeFormat = 'vscode' | 'zed' | 'base16' | 'css-vars';
+export type DetectedImportThemeFormat =
+  | 'vscode'
+  | 'zed'
+  | 'base16'
+  | 'css-vars'
+  | 'ghostty'
+  | 'kitty'
+  | 'alacritty';
 export type ImportThemeFormat = 'auto' | DetectedImportThemeFormat;
 
 export type ImportThemeErrorCode =
@@ -1587,11 +1597,11 @@ export interface NativeThemePalette {
 export interface ExportNativeThemeOptions {
   /** Export target format. Takes precedence over `format` if both are supplied. Defaults to `'codex'`. */
   target?: NativeThemeTarget;
-  /** Alias for `target` (`'codex' | 'opencode' | 'vscode' | 'zed' | 'css-vars' | 'tailwind' | 'base16' | 'ghostty' | 'alacritty'`). */
+  /** Alias for `target` (`'codex' | 'opencode' | 'vscode' | 'zed' | 'css-vars' | 'tailwind' | 'base16' | 'ghostty' | 'alacritty' | 'wezterm' | 'kitty' | 'warp'`). */
   format?: NativeThemeTarget;
   /** Appearance mode (`'light' | 'dark'`). Defaults to the recipe's mode (`'auto'` resolves to `'dark'`). */
   mode?: ResolvedColorMode;
-  /** Optional display name used in Zed, Base16, Ghostty, Alacritty, and CSS header comments/titles. */
+  /** Optional display name used in Zed, Base16, Ghostty, Alacritty, WezTerm, Kitty, Warp, and CSS header comments/titles. */
   name?: string;
   /** Optional URL-safe slug used in filenames and `[data-theme="<slug>"]` CSS variable selectors. */
   slug?: string;

@@ -38,6 +38,19 @@ const ALL_NATIVE_FORMATS = [
   'base16',
   'ghostty',
   'alacritty',
+  'wezterm',
+  'kitty',
+  'warp',
+];
+
+const ALL_IMPORT_FORMATS = [
+  'vscode',
+  'zed',
+  'base16',
+  'css-vars',
+  'ghostty',
+  'kitty',
+  'alacritty',
 ];
 
 function runCli(args, { cwd = repoRoot } = {}) {
@@ -51,10 +64,10 @@ function makeTempDir(t, prefix = 'ab-wave5-cli-') {
 }
 
 // ---------------------------------------------------------------------------
-// 1. `agent-bubbles export-native` across all 9 ecosystem formats
+// 1. `agent-bubbles export-native` across all 12 ecosystem formats
 // ---------------------------------------------------------------------------
 
-test('export-native supports all 9 formats via --format and --target with --preset, --recipe, --mode, --json and --out', t => {
+test('export-native supports all 12 formats via --format and --target with --preset, --recipe, --mode, --json and --out', t => {
   assert.deepEqual([...exportNativeTheme.formats], ALL_NATIVE_FORMATS);
   const dir = makeTempDir(t);
   const mochaFile = join(examplesDir, 'catppuccin-mocha.json');
@@ -79,7 +92,7 @@ test('export-native supports all 9 formats via --format and --target with --pres
       assert.deepEqual(payload.colors, expected.colors);
 
       // Verify metadata preservation for named recipe files on non-legacy formats
-      if (['vscode', 'zed', 'css-vars', 'tailwind', 'base16', 'ghostty', 'alacritty'].includes(format)) {
+      if (['vscode', 'zed', 'css-vars', 'tailwind', 'base16', 'ghostty', 'alacritty', 'wezterm', 'kitty', 'warp'].includes(format)) {
         assert.match(payload.filename, /^agent-bubbles-catppuccin-mocha-(?:dark|light)\./);
       }
 
@@ -152,6 +165,33 @@ test('export-native supports all 9 formats via --format and --target with --pres
   assert.match(alacrittyOut.stdout, /^\[colors\.normal\]$/m);
   assert.match(alacrittyOut.stdout, /^\[colors\.bright\]$/m);
 
+  const weztermOut = runCli([
+    'export-native', '--format', 'wezterm', '--mode', 'dark', '--recipe', mochaFile,
+  ]);
+  assert.equal(weztermOut.status, 0, weztermOut.stderr);
+  assert.match(weztermOut.stdout, /^\[colors\]$/m);
+  assert.match(weztermOut.stdout, /^ansi = \[$/m);
+  assert.match(weztermOut.stdout, /^brights = \[$/m);
+  assert.match(weztermOut.stdout, /^\[metadata\]$/m);
+
+  const kittyOut = runCli([
+    'export-native', '--format', 'kitty', '--mode', 'dark', '--recipe', mochaFile,
+  ]);
+  assert.equal(kittyOut.status, 0, kittyOut.stderr);
+  assert.match(kittyOut.stdout, /^foreground #[0-9a-f]{6}$/m);
+  assert.match(kittyOut.stdout, /^background #[0-9a-f]{6}$/m);
+  assert.match(kittyOut.stdout, /^color0 #[0-9a-f]{6}$/m);
+  assert.match(kittyOut.stdout, /^color15 #[0-9a-f]{6}$/m);
+
+  const warpOut = runCli([
+    'export-native', '--format', 'warp', '--mode', 'light', '--recipe', mochaFile,
+  ]);
+  assert.equal(warpOut.status, 0, warpOut.stderr);
+  assert.match(warpOut.stdout, /^details: lighter$/m);
+  assert.match(warpOut.stdout, /^terminal_colors:$/m);
+  assert.match(warpOut.stdout, /^  normal:$/m);
+  assert.match(warpOut.stdout, /^  bright:$/m);
+
   // Combined --out + --json writes file and reports out path in JSON payload
   const comboOut = join(dir, 'combo', 'tokens.css');
   const comboRes = runCli([
@@ -173,8 +213,15 @@ test('export-native refuses .app bundles, symlinks, directories, conflicting fla
   assert.match(directRes.stderr, /application bundle/i);
   assert.equal(existsSync(directApp), false);
 
-  // 1b. Direct .app bundle refusal & symlink refusal for terminal formats (base16, ghostty, alacritty)
-  for (const [fmt, ext] of [['base16', '.base16.yaml'], ['ghostty', '.ghostty'], ['alacritty', '.alacritty.toml']]) {
+  // 1b. Direct .app bundle refusal & symlink refusal for terminal formats (base16, ghostty, alacritty, wezterm, kitty, warp)
+  for (const [fmt, ext] of [
+    ['base16', '.base16.yaml'],
+    ['ghostty', '.ghostty'],
+    ['alacritty', '.alacritty.toml'],
+    ['wezterm', '.wezterm.toml'],
+    ['kitty', '.kitty.conf'],
+    ['warp', '.warp.yaml'],
+  ]) {
     const appTarget = join(dir, 'TerminalHost.app', 'Contents', 'Resources', `theme${ext}`);
     const appRes = runCli(['export-native', '--format', fmt, '--preset', 'cyber-neon', '--out', appTarget]);
     assert.equal(appRes.status, 1, `${fmt} must refuse .app target`);
@@ -228,7 +275,7 @@ test('export-native refuses .app bundles, symlinks, directories, conflicting fla
   const badFmt = runCli(['export-native', '--format', 'sublime', '--preset', 'imessage']);
   assert.equal(badFmt.status, 1);
   assert.match(badFmt.stderr, /unsupported native theme target/i);
-  assert.match(badFmt.stderr, /vscode.*zed.*css-vars.*tailwind.*base16.*ghostty.*alacritty/i);
+  assert.match(badFmt.stderr, /vscode.*zed.*css-vars.*tailwind.*base16.*ghostty.*alacritty.*wezterm.*kitty.*warp/i);
 
   const conflict = runCli(['export-native', '--target', 'codex', '--format', 'vscode', '--preset', 'imessage']);
   assert.equal(conflict.status, 1);
@@ -472,7 +519,7 @@ test('doctor --fix-hint CLI outputs human hints and structured JSON cleanly whil
 // 3. `agent-bubbles info [--json]` & `--help`
 // ---------------------------------------------------------------------------
 
-test('agent-bubbles info prints concise environment, targets, dynamic theme catalog, and 9 native export formats', () => {
+test('agent-bubbles info prints concise environment, targets, dynamic theme catalog, 12 native export and 7 import formats', () => {
   const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
   const expectedPresets = Object.keys(BUILTIN_PRESETS).length;
   const expectedRecipes = readdirSync(examplesDir).filter(f => f.endsWith('.json')).sort();
@@ -527,6 +574,17 @@ test('agent-bubbles info prints concise environment, targets, dynamic theme cata
   assert.match(byId.ghostty.installPath, /ghostty\/themes/);
   assert.equal(byId.alacritty.extension, '.alacritty.toml');
   assert.match(byId.alacritty.installPath, /alacritty\/themes/);
+  assert.equal(byId.wezterm.extension, '.wezterm.toml');
+  assert.match(byId.wezterm.installPath, /wezterm\/colors/);
+  assert.equal(byId.kitty.extension, '.kitty.conf');
+  assert.match(byId.kitty.installPath, /kitty\/themes/);
+  assert.equal(byId.warp.extension, '.warp.yaml');
+  assert.match(byId.warp.installPath, /\.warp\/themes/);
+
+  assert.deepEqual(info.importThemeFormats.map(f => f.id), ALL_IMPORT_FORMATS);
+  for (const fmt of info.importThemeFormats) {
+    assert.ok(typeof fmt.label === 'string' && fmt.label.length > 0, `${fmt.id} label`);
+  }
   assert.deepEqual(info.personas.builtin, ['gemini', 'claude', 'chatgpt', 'deepseek']);
   assert.deepEqual(info.personas.additional, ['qwen', 'grok', 'kimi']);
 
@@ -549,10 +607,14 @@ test('agent-bubbles info prints concise environment, targets, dynamic theme cata
   );
   assert.match(
     humanRes.stdout,
-    /Native export:\s+9 formats \(codex, opencode, vscode, zed, css-vars, tailwind, base16, ghostty, alacritty\)/,
+    /Native export:\s+12 formats \(codex, opencode, vscode, zed, css-vars, tailwind, base16, ghostty, alacritty, wezterm, kitty, warp\)/,
+  );
+  assert.match(
+    humanRes.stdout,
+    /Theme import:\s+7 formats \(vscode, zed, base16, css-vars, ghostty, kitty, alacritty\)/,
   );
 
-  // Help mentions all 9 export-native formats, themes --preview, doctor --fix-hint, diff, info, and bench
+  // Help mentions all 12 export-native formats, --all <out-dir>, all 7 import formats, themes --preview, doctor --fix-hint, diff, info, and bench
   const helpRes = runCli(['--help']);
   assert.equal(helpRes.status, 0);
   assert.match(helpRes.stdout, /\binfo\b/);
@@ -561,7 +623,17 @@ test('agent-bubbles info prints concise environment, targets, dynamic theme cata
   assert.match(helpRes.stdout, /\bbench\b/);
   assert.match(helpRes.stdout, /--fix-hint/);
   assert.match(helpRes.stdout, /--preview/);
-  assert.match(helpRes.stdout, /codex\|opencode\|vscode\|zed\|css-vars\|tailwind\|base16\|ghostty\|alacritty/);
+  assert.match(helpRes.stdout, /codex\|opencode\|vscode\|zed\|css-vars\|tailwind\|base16\|ghostty\|alacritty\|wezterm\|kitty\|warp/);
+  assert.match(helpRes.stdout, /export-native \[<preset-or-recipe>\] --all <out-dir>/);
+  assert.match(helpRes.stdout, /auto\|vscode\|zed\|base16\|css-vars\|ghostty\|kitty\|alacritty/);
+  assert.match(helpRes.stdout, /wezterm\/colors/);
+  assert.match(helpRes.stdout, /kitty\/themes/);
+  assert.match(helpRes.stdout, /\.warp\/themes/);
+
+  const exportHelpRes = runCli(['export-native', '--help']);
+  assert.equal(exportHelpRes.status, 0);
+  assert.match(exportHelpRes.stdout, /--all <out-dir>/);
+  assert.match(exportHelpRes.stdout, /12 ecosystem formats/);
 });
 
 // ---------------------------------------------------------------------------

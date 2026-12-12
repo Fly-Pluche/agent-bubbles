@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 import { BUILTIN_PRESETS, normalizeRecipe, REGISTRY } from '../src/core/recipe.mjs';
 import { validateRecipe, VALIDATION_LIMITS } from '../src/core/validate.mjs';
+import { exportNativeTheme } from '../src/core/native-theme.mjs';
+import { IMPORT_THEME_FORMATS } from '../src/core/import-theme.mjs';
 import { TARGETS } from '../src/adapters/hosts.mjs';
 import { THEME_PAGES, loadThemePage } from '../playground/theme-pages.mjs';
 import { browserRequired, openTestPage } from './chromium.mjs';
@@ -610,9 +612,22 @@ test('types/index.d.ts parses cleanly and matches all main and subpath runtime e
     ...REGISTRY.scopes,
     ...REGISTRY.restraints,
     ...TARGETS,
+    ...exportNativeTheme.formats,
+    ...IMPORT_THEME_FORMATS,
   ]) {
     assert.ok(dts.includes(`'${value}'`), `types/index.d.ts missing union literal '${value}'`);
   }
+
+  // Exact union parity for NativeThemeTarget (12 formats) and DetectedImportThemeFormat (7 formats).
+  const nativeTargetUnion = /export\s+type\s+NativeThemeTarget\s*=([\s\S]*?);/.exec(dts);
+  assert.ok(nativeTargetUnion, 'types/index.d.ts missing NativeThemeTarget union');
+  const declaredNativeTargets = [...nativeTargetUnion[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+  assert.deepEqual(declaredNativeTargets, [...exportNativeTheme.formats]);
+
+  const importFormatUnion = /export\s+type\s+DetectedImportThemeFormat\s*=([\s\S]*?);/.exec(dts);
+  assert.ok(importFormatUnion, 'types/index.d.ts missing DetectedImportThemeFormat union');
+  const declaredImportFormats = [...importFormatUnion[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+  assert.deepEqual(declaredImportFormats, IMPORT_THEME_FORMATS.filter(f => f !== 'auto'));
 });
 
 // ---------------------------------------------------------------------------

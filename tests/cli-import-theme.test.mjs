@@ -73,7 +73,10 @@ test('public SDK (agent-bubbles) and subpath (agent-bubbles/import-theme) expose
     assert.equal(mainSdk[name], importThemeCore[name], `agent-bubbles.${name} must match src/core/import-theme.mjs`);
   }
 
-  assert.deepEqual([...mainSdk.IMPORT_THEME_FORMATS], ['auto', 'vscode', 'zed', 'base16', 'css-vars']);
+  assert.deepEqual(
+    [...mainSdk.IMPORT_THEME_FORMATS],
+    ['auto', 'vscode', 'zed', 'base16', 'css-vars', 'ghostty', 'kitty', 'alacritty'],
+  );
   assert.equal(Object.isFrozen(mainSdk.IMPORT_THEME_FORMATS), true);
 
   const sampleCss = ':root { --bg: #111622; --accent: #7aa2f7; --text: #e2e8f0; }';
@@ -107,14 +110,20 @@ test('public SDK (agent-bubbles) and subpath (agent-bubbles/import-theme) expose
     assert.match(dts, new RegExp(`^export\\s+declare\\s+(?:function|const)\\s+${runtimeExport}\\b`, 'm'), `Missing declare for ${runtimeExport}`);
   }
   assert.match(dts, /'\.\/import-theme':\s*ImportThemeSubpathModule;/);
+  const detectedMatch = /export type DetectedImportThemeFormat =([\s\S]*?);/.exec(dts);
+  assert.ok(detectedMatch, 'Missing DetectedImportThemeFormat union in types/index.d.ts');
+  for (const fmt of ['vscode', 'zed', 'base16', 'css-vars', 'ghostty', 'kitty', 'alacritty']) {
+    assert.ok(detectedMatch[1].includes(`'${fmt}'`), `DetectedImportThemeFormat missing '${fmt}'`);
+  }
 
-  // Help mentions import-theme and all of its flags
+  // Help mentions import-theme and all of its flags (including all 7 formats + auto)
   for (const helpArgs of [['--help'], ['import-theme', '--help']]) {
     const helpRes = runCli(helpArgs);
     assert.equal(helpRes.status, 0);
     assert.match(helpRes.stdout, /\bimport-theme\b/);
     assert.match(helpRes.stdout, /import-theme <file>/);
-    assert.match(helpRes.stdout, /--format auto\|vscode\|zed\|base16\|css-vars/);
+    assert.match(helpRes.stdout, /--format auto\|vscode\|zed\|base16\|css-vars\|ghostty\|kitty\|alacritty/);
+    assert.match(helpRes.stdout, /Ghostty, Kitty, Alacritty/);
     assert.match(helpRes.stdout, /--theme-index <n>/);
     assert.match(helpRes.stdout, /--name <title>/);
     assert.match(helpRes.stdout, /--out <file>/);
@@ -475,6 +484,185 @@ test('agent-bubbles import-theme imports CSS :root, Tailwind v4 @theme, and expo
   assert.equal(reimportRes.status, 0, reimportRes.stderr);
   assert.equal(JSON.parse(reimportRes.stdout).ok, true);
   assertGeneratedRecipePassesValidateAndAudit(reimportedOut);
+});
+
+// ---------------------------------------------------------------------------
+// 5b. End-to-End Ghostty, Kitty, and Alacritty Import + Export Round-Trip
+// ---------------------------------------------------------------------------
+
+test('agent-bubbles import-theme imports Ghostty, Kitty, and Alacritty files via auto-detect and explicit --format', t => {
+  const dir = makeTempDir(t);
+
+  // 1. Ghostty dark theme (auto-detect + explicit --format ghostty)
+  const ghosttyPath = join(dir, 'nord-night.ghostty');
+  writeFileSync(ghosttyPath, `# Nord Night Ghostty
+background = #2e3440
+foreground = #eceff4
+cursor-color = #88c0d0
+cursor-text = #2e3440
+selection-background = #434c5e
+selection-foreground = #eceff4
+palette = 0=#3b4252
+palette = 1=#bf616a
+palette = 2=#a3be8c
+palette = 4=#81a1c1
+palette = 7=#e5e9f0
+palette = 15=#eceff4
+`);
+
+  const ghosttyAutoOut = join(dir, 'ghostty-auto.recipe.json');
+  const ghosttyAutoRes = runCli(['import-theme', ghosttyPath, '--out', ghosttyAutoOut, '--json'], { cwd: dir });
+  assert.equal(ghosttyAutoRes.status, 0, ghosttyAutoRes.stderr);
+  const ghosttyAuto = JSON.parse(ghosttyAutoRes.stdout);
+  assert.equal(ghosttyAuto.ok, true);
+  assert.equal(ghosttyAuto.format, 'ghostty');
+  assert.equal(ghosttyAuto.mode, 'dark');
+  assert.equal(ghosttyAuto.out, ghosttyAutoOut);
+  assert.match(ghosttyAuto.recipe.meta.description, /Imported from Ghostty/);
+  assertGeneratedRecipePassesValidateAndAudit(ghosttyAutoOut);
+
+  const ghosttyExplicitOut = join(dir, 'ghostty-explicit.recipe.json');
+  const ghosttyExplicitRes = runCli([
+    'import-theme', ghosttyPath, '--format', 'ghostty', '--name', 'Nord Ghostty', '--out', ghosttyExplicitOut,
+  ], { cwd: dir });
+  assert.equal(ghosttyExplicitRes.status, 0, ghosttyExplicitRes.stderr);
+  assert.match(ghosttyExplicitRes.stdout, /Source: ghostty/);
+  assert.match(ghosttyExplicitRes.stdout, /Nord Ghostty/);
+  assertGeneratedRecipePassesValidateAndAudit(ghosttyExplicitOut);
+
+  // 2. Kitty light theme (auto-detect + explicit --format kitty)
+  const kittyPath = join(dir, 'solar-paper.kitty.conf');
+  writeFileSync(kittyPath, `## name: Solar Paper Light
+foreground #1e2430
+background #fbf7ee
+selection_foreground #1e2430
+selection_background #dce8f8
+cursor #2563eb
+cursor_text_color #ffffff
+active_tab_foreground #ffffff
+active_tab_background #2563eb
+inactive_tab_foreground #5c6472
+inactive_tab_background #efe9dc
+color0 #1e2430
+color1 #b91c1c
+color2 #15803d
+color4 #2563eb
+color7 #e5dfd3
+color15 #ffffff
+`);
+
+  const kittyAutoOut = join(dir, 'kitty-auto.recipe.json');
+  const kittyAutoRes = runCli(['import-theme', kittyPath, '--out', kittyAutoOut, '--json'], { cwd: dir });
+  assert.equal(kittyAutoRes.status, 0, kittyAutoRes.stderr);
+  const kittyAuto = JSON.parse(kittyAutoRes.stdout);
+  assert.equal(kittyAuto.ok, true);
+  assert.equal(kittyAuto.format, 'kitty');
+  assert.equal(kittyAuto.mode, 'light');
+  assert.equal(kittyAuto.name, 'Solar Paper Light');
+  assert.match(kittyAuto.recipe.meta.description, /Imported from Kitty/);
+  assertGeneratedRecipePassesValidateAndAudit(kittyAutoOut);
+
+  const kittyExplicitRes = runCli([
+    'import-theme', kittyPath, '--format', 'kitty', '--json',
+  ], { cwd: dir });
+  assert.equal(kittyExplicitRes.status, 0, kittyExplicitRes.stderr);
+  const kittyExplicit = JSON.parse(kittyExplicitRes.stdout);
+  assert.equal(kittyExplicit.ok, true);
+  assert.equal(kittyExplicit.format, 'kitty');
+  assert.equal(kittyExplicit.mode, 'light');
+
+  // 3. Alacritty TOML theme with 0x hex & single quotes (auto-detect + explicit --format alacritty)
+  const alacrittyPath = join(dir, 'cyber-dusk.alacritty.toml');
+  writeFileSync(alacrittyPath, `# Cyber Dusk Alacritty
+
+[colors.primary]
+background = '0x111524'
+foreground = '0xeef2ff'
+
+[colors.cursor]
+text = '#111524'
+cursor = '#8b7dff'
+
+[colors.selection]
+text = '#eef2ff'
+background = '#2c2b56'
+
+[colors.normal]
+black = '#1e2438'
+red = '#ff7b8a'
+green = '#5ee6a8'
+yellow = '#ffd17a'
+blue = '#7cc0ff'
+magenta = '#c39bff'
+cyan = '#5eead4'
+white = '#eef2ff'
+
+[colors.bright]
+black = '#8f98b2'
+red = '#ff9aa6'
+green = '#84efc0'
+yellow = '#ffe09f'
+blue = '#a3d3ff'
+magenta = '#d6baff'
+cyan = '#86f2e1'
+white = '#ffffff'
+`);
+
+  const alacrittyAutoOut = join(dir, 'alacritty-auto.recipe.json');
+  const alacrittyAutoRes = runCli(['import-theme', alacrittyPath, '--out', alacrittyAutoOut, '--json'], { cwd: dir });
+  assert.equal(alacrittyAutoRes.status, 0, alacrittyAutoRes.stderr);
+  const alacrittyAuto = JSON.parse(alacrittyAutoRes.stdout);
+  assert.equal(alacrittyAuto.ok, true);
+  assert.equal(alacrittyAuto.format, 'alacritty');
+  assert.equal(alacrittyAuto.mode, 'dark');
+  assert.match(alacrittyAuto.recipe.meta.description, /Imported from Alacritty/);
+  assertGeneratedRecipePassesValidateAndAudit(alacrittyAutoOut);
+
+  const alacrittyExplicitOut = join(dir, 'alacritty-explicit.recipe.json');
+  const alacrittyExplicitRes = runCli([
+    'import-theme', alacrittyPath, '--format', 'alacritty', '--name', 'Cyber Dusk', '--out', alacrittyExplicitOut,
+  ], { cwd: dir });
+  assert.equal(alacrittyExplicitRes.status, 0, alacrittyExplicitRes.stderr);
+  assert.match(alacrittyExplicitRes.stdout, /Source: alacritty/);
+  assert.match(alacrittyExplicitRes.stdout, /Cyber Dusk/);
+  assertGeneratedRecipePassesValidateAndAudit(alacrittyExplicitOut);
+});
+
+test('CLI round-trip: export-native --format ghostty|kitty|alacritty -> import-theme (auto & explicit) passes validate & audit', t => {
+  const dir = makeTempDir(t);
+
+  for (const format of ['ghostty', 'kitty', 'alacritty']) {
+    for (const mode of ['dark', 'light']) {
+      const exportedPath = join(dir, `rt-${format}-${mode}.theme`);
+      const exportRes = runCli([
+        'export-native', 'starship', '--format', format, '--mode', mode, '--out', exportedPath,
+      ], { cwd: dir });
+      assert.equal(exportRes.status, 0, `export ${format}/${mode}: ${exportRes.stderr}`);
+
+      // Auto-detect round-trip
+      const autoOut = join(dir, `rt-${format}-${mode}-auto.recipe.json`);
+      const autoRes = runCli(['import-theme', exportedPath, '--out', autoOut, '--json'], { cwd: dir });
+      assert.equal(autoRes.status, 0, `import auto ${format}/${mode}: ${autoRes.stderr}`);
+      const autoPayload = JSON.parse(autoRes.stdout);
+      assert.equal(autoPayload.ok, true);
+      assert.equal(autoPayload.format, format);
+      assert.equal(autoPayload.mode, mode);
+      assert.equal(autoPayload.contrast.ok, true);
+      assertGeneratedRecipePassesValidateAndAudit(autoOut);
+
+      // Explicit --format round-trip
+      const explicitOut = join(dir, `rt-${format}-${mode}-explicit.recipe.json`);
+      const explicitRes = runCli([
+        'import-theme', exportedPath, '--format', format, '--out', explicitOut, '--json',
+      ], { cwd: dir });
+      assert.equal(explicitRes.status, 0, `import explicit ${format}/${mode}: ${explicitRes.stderr}`);
+      const explicitPayload = JSON.parse(explicitRes.stdout);
+      assert.equal(explicitPayload.ok, true);
+      assert.equal(explicitPayload.format, format);
+      assert.equal(explicitPayload.mode, mode);
+      assertGeneratedRecipePassesValidateAndAudit(explicitOut);
+    }
+  }
 });
 
 // ---------------------------------------------------------------------------

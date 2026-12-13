@@ -1,30 +1,124 @@
 name: CI
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   check:
+    name: Full E2E, Studio & Packaging (Ubuntu)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
       CI: 'true'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
         with:
           node-version: '22'
+
       - name: Locate Chrome for rendered integration tests
         run: |
-          browser=$(command -v google-chrome)
+          set -euo pipefail
+          browser="$(command -v google-chrome)"
           "$browser" --version
           echo "CHROME_BINARY=$browser" >> "$GITHUB_ENV"
-      - run: npm run check
-      - run: npm run validate:recipes
-      - run: npm test
-      - run: npm run package:extension
-      - run: npm run package:extension:firefox
+
+      - name: Syntax check
+        run: npm run check
+
+      - name: Validate example recipes
+        run: npm run validate:recipes
+
+      - name: Run full test suite (sequential)
+        run: node --test --test-concurrency=1 tests/*.test.mjs
+
+      - name: Build Online Studio
+        run: npm run build:studio
+
+      - name: Smoke-verify Online Studio platform artifacts
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'EOF'
+          import assert from 'node:assert/strict';
+          import { existsSync, readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+
+          const dir = process.env.STUDIO_DIR || 'dist-studio';
+          const requiredFiles = [
+            'index.html',
+            'market/index.html',
+            'catalog.json',
+            'sitemap.xml',
+            'robots.txt',
+            'manifest.webmanifest',
+            'icon.svg',
+            '.nojekyll',
+          ];
+
+          for (const rel of requiredFiles) {
+            const full = join(dir, rel);
+            assert.ok(existsSync(full), `Missing Studio build artifact: ${full}`);
+          }
+
+          const indexHtml = readFileSync(join(dir, 'index.html'), 'utf8');
+          assert.ok(indexHtml.includes('data-studio-mode="online"'), 'index.html must be in online Studio mode');
+          assert.ok(indexHtml.includes('manifest.webmanifest'), 'index.html must link manifest.webmanifest');
+
+          const marketHtml = readFileSync(join(dir, 'market/index.html'), 'utf8');
+          assert.ok(marketHtml.includes('Theme market'), 'market/index.html must render Theme market metadata');
+
+          const catalog = JSON.parse(readFileSync(join(dir, 'catalog.json'), 'utf8'));
+          assert.equal(catalog.schemaVersion, 1, 'catalog.json schemaVersion must equal 1');
+          assert.ok(typeof catalog.themeCount === 'number' && catalog.themeCount >= 30, `catalog.json themeCount must be >= 30 (got ${catalog.themeCount})`);
+          assert.ok(Array.isArray(catalog.themes) && catalog.themes.length === catalog.themeCount, 'catalog.json themes array length must match themeCount');
+          for (const theme of catalog.themes) {
+            assert.ok(typeof theme.slug === 'string' && theme.slug.length > 0, 'Every catalog theme must have a slug');
+            assert.equal(theme.accessibility?.passed, true, `Catalog theme ${theme.slug} failed accessibility audit`);
+          }
+
+          const sitemap = readFileSync(join(dir, 'sitemap.xml'), 'utf8');
+          assert.ok(sitemap.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), 'sitemap.xml must start with XML 1.0 header');
+          assert.ok(sitemap.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'), 'sitemap.xml missing urlset root');
+          assert.ok(sitemap.trimEnd().endsWith('</urlset>'), 'sitemap.xml missing closing urlset tag');
+          const locCount = (sitemap.match(/<loc>/g) || []).length;
+          assert.ok(locCount >= catalog.themeCount + 2, `sitemap.xml expected >= ${catalog.themeCount + 2} <loc> entries (got ${locCount})`);
+
+          const robots = readFileSync(join(dir, 'robots.txt'), 'utf8');
+          assert.ok(robots.includes('User-agent: *'), 'robots.txt missing User-agent directive');
+          assert.ok(robots.includes('Sitemap: '), 'robots.txt missing Sitemap directive');
+
+          const manifest = JSON.parse(readFileSync(join(dir, 'manifest.webmanifest'), 'utf8'));
+          assert.ok(typeof manifest.name === 'string' && manifest.name.length > 0, 'manifest.webmanifest missing name');
+          assert.ok(typeof manifest.start_url === 'string' && manifest.start_url.length > 0, 'manifest.webmanifest missing start_url');
+          assert.ok(Array.isArray(manifest.icons) && manifest.icons.some(icon => icon.src === './icon.svg'), 'manifest.webmanifest must reference ./icon.svg');
+
+          const iconSvg = readFileSync(join(dir, 'icon.svg'), 'utf8').trim();
+          assert.ok(iconSvg.startsWith('<svg') && iconSvg.endsWith('</svg>'), 'icon.svg must be a valid SVG document');
+
+          console.log(`Online Studio smoke check passed (${catalog.themeCount} themes, ${locCount} sitemap URLs).`);
+          EOF
+
+      - name: Package Chromium MV3 extension
+        run: npm run package:extension
+
+      - name: Package Firefox MV3 extension
+        run: npm run package:extension:firefox
+
       - name: Upload extension zip artifact
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
@@ -32,6 +126,7 @@ jobs:
           name: agent-bubbles-extension
           path: dist/agent-bubbles-extension.zip
           if-no-files-found: error
+
       - name: Upload Firefox extension zip artifact
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
@@ -39,4 +134,50 @@ jobs:
           name: agent-bubbles-extension-firefox
           path: dist/agent-bubbles-extension-firefox.zip
           if-no-files-found: error
-      - run: npm pack --dry-run
+
+      - name: Verify npm package tarball
+        run: npm pack --dry-run
+
+  cross-os:
+    name: Cross-OS Compatibility (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            suites: tests/harmony.test.mjs tests/native-theme.test.mjs tests/import-theme.test.mjs tests/contrast.test.mjs tests/diff-and-starters.test.mjs tests/sdk-types-schema.test.mjs tests/cli-harmony.test.mjs tests/cli-superpowers.test.mjs tests/a11y-security-audit.test.mjs tests/package-contents.test.mjs
+          - os: windows-latest
+            suites: tests/harmony.test.mjs tests/import-theme.test.mjs tests/contrast.test.mjs tests/sdk-types-schema.test.mjs tests/a11y-security-audit.test.mjs tests/package-contents.test.mjs
+    env:
+      CI: 'true'
+    steps:
+      - name: Preserve LF line endings on Windows
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Syntax check
+        run: npm run check
+
+      - name: Validate example recipes
+        run: npm run validate:recipes
+
+      - name: Run core, CLI, SDK & packaging test suite
+        env:
+          TEST_SUITES: ${{ matrix.suites }}
+        run: |
+          node --input-type=module -e "import { spawnSync } from 'node:child_process'; const suites = process.env.TEST_SUITES.trim().split(' ').filter(Boolean); const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...suites], { stdio: 'inherit' }); process.exit(r.status ?? 1);"

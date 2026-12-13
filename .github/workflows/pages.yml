@@ -14,18 +14,97 @@ concurrency:
 
 jobs:
   build:
+    name: Build & Verify Online Studio
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm run build:studio
-      - uses: actions/upload-pages-artifact@v3
+
+      - name: Build Online Studio
+        run: npm run build:studio
+
+      - name: Verify Online Studio platform artifacts
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'EOF'
+          import assert from 'node:assert/strict';
+          import { existsSync, readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+
+          const dir = process.env.STUDIO_DIR || 'dist-studio';
+          const requiredFiles = [
+            'index.html',
+            'market/index.html',
+            'catalog.json',
+            'sitemap.xml',
+            'robots.txt',
+            'manifest.webmanifest',
+            'icon.svg',
+            '.nojekyll',
+          ];
+
+          for (const rel of requiredFiles) {
+            const full = join(dir, rel);
+            assert.ok(existsSync(full), `Missing Online Studio artifact: ${full}`);
+          }
+
+          const indexHtml = readFileSync(join(dir, 'index.html'), 'utf8');
+          assert.ok(indexHtml.includes('<html lang="en" data-studio-mode="online">'), 'dist-studio/index.html missing online Studio marker');
+          assert.ok(indexHtml.includes('manifest.webmanifest'), 'dist-studio/index.html missing web manifest link');
+
+          const marketHtml = readFileSync(join(dir, 'market/index.html'), 'utf8');
+          assert.ok(marketHtml.includes('<title>') && marketHtml.includes('Theme market'), 'dist-studio/market/index.html missing Theme market metadata');
+
+          const catalog = JSON.parse(readFileSync(join(dir, 'catalog.json'), 'utf8'));
+          assert.equal(catalog.schemaVersion, 1, 'dist-studio/catalog.json schemaVersion must equal 1');
+          assert.ok(typeof catalog.themeCount === 'number' && catalog.themeCount >= 30, `dist-studio/catalog.json themeCount must be >= 30 (got ${catalog.themeCount})`);
+          assert.ok(Array.isArray(catalog.themes) && catalog.themes.length === catalog.themeCount, 'dist-studio/catalog.json themes length must match themeCount');
+          for (const theme of catalog.themes) {
+            assert.ok(typeof theme.slug === 'string' && theme.slug.length > 0, 'Catalog entry missing slug');
+            assert.ok(typeof theme.urls?.try === 'string' && theme.urls.try.length > 0, `Catalog entry ${theme.slug} missing try URL`);
+            assert.equal(theme.accessibility?.passed, true, `Catalog entry ${theme.slug} did not pass WCAG audit`);
+          }
+
+          const sitemap = readFileSync(join(dir, 'sitemap.xml'), 'utf8');
+          assert.ok(sitemap.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), 'dist-studio/sitemap.xml must start with XML 1.0 header');
+          assert.ok(sitemap.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'), 'dist-studio/sitemap.xml missing urlset root');
+          assert.ok(sitemap.trimEnd().endsWith('</urlset>'), 'dist-studio/sitemap.xml missing closing urlset tag');
+          const locCount = (sitemap.match(/<loc>/g) || []).length;
+          assert.ok(locCount >= catalog.themeCount + 2, `dist-studio/sitemap.xml expected >= ${catalog.themeCount + 2} <loc> entries (got ${locCount})`);
+
+          const robots = readFileSync(join(dir, 'robots.txt'), 'utf8');
+          assert.ok(robots.includes('User-agent: *'), 'dist-studio/robots.txt missing User-agent directive');
+          assert.ok(robots.includes('Allow: /'), 'dist-studio/robots.txt missing Allow directive');
+          assert.ok(robots.includes('Sitemap: '), 'dist-studio/robots.txt missing Sitemap directive');
+
+          const manifest = JSON.parse(readFileSync(join(dir, 'manifest.webmanifest'), 'utf8'));
+          assert.ok(typeof manifest.name === 'string' && manifest.name.length > 0, 'dist-studio/manifest.webmanifest missing name');
+          assert.ok(typeof manifest.short_name === 'string' && manifest.short_name.length > 0, 'dist-studio/manifest.webmanifest missing short_name');
+          assert.ok(typeof manifest.start_url === 'string' && manifest.start_url.length > 0, 'dist-studio/manifest.webmanifest missing start_url');
+          assert.ok(Array.isArray(manifest.icons) && manifest.icons.some(icon => icon.src === './icon.svg'), 'dist-studio/manifest.webmanifest missing ./icon.svg icon');
+
+          const iconSvg = readFileSync(join(dir, 'icon.svg'), 'utf8').trim();
+          assert.ok(iconSvg.startsWith('<svg') && iconSvg.endsWith('</svg>'), 'dist-studio/icon.svg must be a valid SVG document');
+
+          console.log(`Verified Online Studio artifacts: ${catalog.themeCount} themes, ${locCount} sitemap entries, manifest & icon OK.`);
+          EOF
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
         with:
           path: dist-studio
 
   deploy:
+    name: Deploy to GitHub Pages
     needs: build
     runs-on: ubuntu-latest
     permissions:

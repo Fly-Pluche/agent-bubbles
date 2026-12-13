@@ -1,0 +1,153 @@
+name: Validate Theme PR
+
+on:
+  pull_request:
+    paths:
+      - 'examples/recipes/**'
+      - 'playground/theme-pages.mjs'
+      - 'playground/covers/**'
+      - 'schemas/recipe.schema.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-theme-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-themes:
+    name: Validate Community Theme Recipes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      CI: 'true'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Syntax check
+        run: npm run check
+
+      - name: Validate example recipes (CLI strict)
+        run: npm run validate:recipes
+
+      - name: Audit recipe schema, WCAG 2.1 AA+ contrast, XSS safety & share round-trip
+        run: |
+          set -euo pipefail
+          export GITHUB_STEP_SUMMARY="${GITHUB_STEP_SUMMARY:-}"
+          node --input-type=module <<'EOF'
+          import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { auditRecipeContrast } from './src/core/contrast.mjs';
+          import { decodeShareRecipe, encodeShareRecipe } from './src/core/share.mjs';
+          import { validateRecipe } from './src/core/validate.mjs';
+
+          const recipesDir = process.env.RECIPES_DIR || 'examples/recipes';
+          const files = readdirSync(recipesDir)
+            .filter(name => name.endsWith('.json'))
+            .sort();
+
+          if (files.length === 0) {
+            throw new Error(`No recipe JSON files found in ${recipesDir}`);
+          }
+
+          const escapeCell = value => String(value).replaceAll('|', '\\|').replace(/[\r\n]+/g, ' ');
+          const rows = [];
+          const failures = [];
+
+          for (const file of files) {
+            const fullPath = join(recipesDir, file);
+            let raw;
+            try {
+              raw = JSON.parse(readFileSync(fullPath, 'utf8'));
+            } catch (error) {
+              failures.push(`${file}: invalid JSON (${error.message})`);
+              rows.push(`| \`${escapeCell(file)}\` | FAIL (invalid JSON) | — | — | — | FAIL |`);
+              continue;
+            }
+
+            const validation = validateRecipe(raw, { strict: true });
+            const schemaOk = validation.valid && validation.errors.length === 0;
+
+            let darkAudit = { ok: false, grade: 'FAIL', minRatio: 0 };
+            let lightAudit = { ok: false, grade: 'FAIL', minRatio: 0 };
+            if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+              try {
+                darkAudit = auditRecipeContrast(raw, { mode: 'dark' });
+                lightAudit = auditRecipeContrast(raw, { mode: 'light' });
+              } catch {
+                // Keep FAIL audit defaults for malformed recipes.
+              }
+            }
+
+            let shareOk = false;
+            let shareInfo = 'FAIL';
+            try {
+              const encoded = await encodeShareRecipe(raw);
+              const decoded = await decodeShareRecipe(encoded.token);
+              shareOk = Boolean(encoded.token) &&
+                JSON.stringify(decoded.recipe) === JSON.stringify(encoded.recipe);
+              shareInfo = shareOk ? `PASS (${encoded.token.length} chars)` : 'FAIL (mismatch)';
+            } catch (error) {
+              shareInfo = `FAIL (${error.message})`;
+            }
+
+            const allPass = schemaOk && darkAudit.ok && lightAudit.ok && shareOk;
+            if (!allPass) {
+              const reasons = [];
+              if (!schemaOk) reasons.push(`schema/security (${validation.errors.map(e => `${e.path}:${e.code}`).join(', ')})`);
+              if (!darkAudit.ok) reasons.push(`dark WCAG ${darkAudit.minRatio.toFixed(2)}:1 (${darkAudit.grade})`);
+              if (!lightAudit.ok) reasons.push(`light WCAG ${lightAudit.minRatio.toFixed(2)}:1 (${lightAudit.grade})`);
+              if (!shareOk) reasons.push(`share round-trip (${shareInfo})`);
+              failures.push(`${file}: ${reasons.join('; ')}`);
+            }
+
+            const schemaCell = schemaOk
+              ? `PASS (${validation.warnings.length} warn)`
+              : `FAIL (${validation.errors.length} err)`;
+            const darkCell = `${darkAudit.ok ? 'PASS' : 'FAIL'} ${darkAudit.grade} (${darkAudit.minRatio.toFixed(2)}:1)`;
+            const lightCell = `${lightAudit.ok ? 'PASS' : 'FAIL'} ${lightAudit.grade} (${lightAudit.minRatio.toFixed(2)}:1)`;
+
+            rows.push(
+              `| \`${escapeCell(file)}\` | ${escapeCell(schemaCell)} | ${escapeCell(darkCell)} | ${escapeCell(lightCell)} | ${escapeCell(shareInfo)} | ${allPass ? 'PASS' : 'FAIL'} |`,
+            );
+          }
+
+          const passedCount = files.length - failures.length;
+          const summaryLines = [
+            '## Theme PR Validation Report',
+            '',
+            `- **Recipes audited:** ${files.length}`,
+            `- **Passed:** ${passedCount} / ${files.length}`,
+            `- **Checks:** Strict JSON Schema & XSS safety (\`validateRecipe\`), Dark & Light WCAG 2.1 AA+ contrast (\`auditRecipeContrast\`), Share link round-trip (\`encodeShareRecipe\` / \`decodeShareRecipe\`)`,
+            '',
+            '| Recipe | Schema & XSS (Strict) | Dark WCAG 2.1 | Light WCAG 2.1 | Share Round-Trip | Status |',
+            '| --- | --- | --- | --- | --- | --- |',
+            ...rows,
+            '',
+          ];
+
+          if (failures.length > 0) {
+            summaryLines.push('### Failures', '', ...failures.map(item => `- ${item}`), '');
+          }
+
+          const summary = summaryLines.join('\n');
+          if (process.env.GITHUB_STEP_SUMMARY) {
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n', 'utf8');
+          }
+          console.log(summary);
+
+          if (failures.length > 0) {
+            process.exitCode = 1;
+          }
+          EOF

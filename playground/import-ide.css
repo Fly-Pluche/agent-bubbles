@@ -102,6 +102,11 @@
 }
 #import-ide-dialog .im-close:hover { border-color: var(--im-accent); }
 
+#import-ide-dialog,
+#import-ide-dialog * {
+  box-sizing: border-box;
+}
+
 /* Scrollable body */
 #import-ide-dialog .im-body {
   flex: 1 1 auto;
@@ -111,6 +116,7 @@
   overscroll-behavior: contain;
   padding: 13px 20px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 11px;
   min-width: 0;
 }
@@ -336,6 +342,7 @@
 /* Paste textarea & format detection toolbar */
 #import-ide-dialog .im-input-section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 7px;
   min-width: 0;
 }
@@ -474,6 +481,7 @@
 /* Live Conversion Preview Card */
 #import-ide-dialog .im-preview-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 9px;
   padding: 11px 13px;
   border-radius: 14px;
@@ -590,6 +598,7 @@
 /* Result preview state */
 #import-ide-dialog .im-result {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 9px;
   min-width: 0;
 }
@@ -633,6 +642,7 @@
 
 #import-ide-dialog .im-swatches-section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 5px;
   min-width: 0;
 }
@@ -683,6 +693,7 @@
 /* Live Mini Chat Bubble Preview */
 #import-ide-dialog .im-mini-stage {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 7px;
   padding: 10px 11px;
   border-radius: 11px;
@@ -713,6 +724,7 @@
 /* Auto-contrast & conversion warnings */
 #import-ide-dialog .im-warnings {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   padding: 8px 11px;
   border-radius: 10px;
@@ -806,16 +818,32 @@
   #import-ide-dialog .im-header { padding: 12px 14px 10px; }
   #import-ide-dialog .im-body { padding: 11px 14px; gap: 10px; }
   #import-ide-dialog .im-footer { padding: 10px 14px; }
-  #import-ide-dialog .im-input-controls { width: 100%; }
-  #import-ide-dialog .im-inline-select { flex: 1 1 140px; }
-  #import-ide-dialog .im-inline-select .im-select { flex: 1 1 auto; }
-  #import-ide-dialog .im-variant-wrap .im-select { max-width: none; }
+  #import-ide-dialog .im-input-controls { width: 100%; max-width: 100%; }
+  #import-ide-dialog .im-inline-select {
+    display: flex;
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  #import-ide-dialog .im-inline-select .im-select {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #import-ide-dialog .im-variant-wrap .im-select { max-width: 100%; }
 }
 
 @media (max-width: 400px) {
+  #import-ide-dialog .im-body { padding: 10px 11px; }
   #import-ide-dialog .im-dropzone { padding: 9px 11px; }
   #import-ide-dialog .im-drop-actions { width: 100%; justify-content: flex-start; }
   #import-ide-dialog .im-filename { max-width: 100%; }
+  #import-ide-dialog .im-select-label { white-space: normal; flex: none; }
+  #import-ide-dialog .im-wcag-badge { white-space: normal; max-width: 100%; }
   #import-ide-dialog .im-sample-btn,
   #import-ide-dialog .im-format-chip { font-size: .7rem; padding: 3px 8px; }
   #import-ide-dialog .im-footer-actions { width: 100%; }

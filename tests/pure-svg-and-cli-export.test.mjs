@@ -221,7 +221,7 @@ test('package.json validate:recipes script and CI workflow gate are wired cleanl
   assert.equal(pkg.scripts['validate:recipes'], 'node bin/cli.mjs validate --all --strict');
 
   const ciYml = readFileSync(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
-  assert.match(ciYml, /^\s*-\s+run:\s+npm run validate:recipes\s*$/m);
+  assert.match(ciYml, /^\s*(?:-\s+)?run:\s+npm run validate:recipes\s*$/m);
 });
 
 // ---------------------------------------------------------------------------

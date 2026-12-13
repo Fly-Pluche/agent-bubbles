@@ -195,6 +195,11 @@
   background: var(--sh-tint);
 }
 
+#shortcuts-dialog,
+#shortcuts-dialog * {
+  box-sizing: border-box;
+}
+
 /* Body */
 #shortcuts-dialog .ab-sh-body {
   flex: 1 1 auto;
@@ -204,6 +209,7 @@
   overscroll-behavior: contain;
   padding: 16px 20px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   min-width: 0;
   scrollbar-width: thin;
@@ -229,7 +235,10 @@
 #shortcuts-dialog .ab-sh-cat-title {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 7px;
+  min-width: 0;
+  max-width: 100%;
   margin: 0 0 9px;
   padding-bottom: 8px;
   border-bottom: 1px solid color-mix(in srgb, var(--sh-line) 75%, transparent);
@@ -238,6 +247,7 @@
   letter-spacing: .06em;
   text-transform: uppercase;
   color: var(--sh-muted);
+  overflow-wrap: anywhere;
 }
 
 #shortcuts-dialog .ab-sh-cat-dot {
@@ -253,6 +263,7 @@
   margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   min-width: 0;
 }
@@ -346,7 +357,10 @@
 #shortcuts-dialog .ab-sh-chord {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 3px;
+  max-width: 100%;
+  min-width: 0;
 }
 
 #shortcuts-dialog .ab-sh-key-sep {
@@ -388,6 +402,7 @@
     color-mix(in srgb, var(--sh-wash) 44%, var(--sh-panel))
   );
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 9px;
 }
 
@@ -397,6 +412,8 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
+  min-width: 0;
+  max-width: 100%;
   padding-bottom: 8px;
   border-bottom: 1px solid color-mix(in srgb, var(--sh-line) 75%, transparent);
 }
@@ -522,7 +539,9 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 #shortcuts-dialog .ab-sh-pack-btn {
@@ -530,6 +549,7 @@
   align-items: center;
   justify-content: center;
   min-height: 30px;
+  max-width: 100%;
   padding: 5px 11px;
   border-radius: 9px;
   border: 1px solid var(--sh-line);
@@ -537,6 +557,9 @@
   color: var(--sh-ink);
   font-size: .76rem;
   font-weight: 650;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
   transition: border-color .12s ease, background-color .12s ease;
 }
@@ -732,6 +755,32 @@
   }
   #shortcuts-dialog .ab-sh-footer {
     padding: 10px 14px;
+  }
+}
+
+@media (max-width: 400px) {
+  #shortcuts-dialog .ab-sh-body {
+    padding: 10px 10px;
+  }
+  #shortcuts-dialog .ab-sh-section {
+    padding: 9px 10px;
+  }
+  #shortcuts-dialog .ab-sh-wcag-badge {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #shortcuts-dialog .ab-sh-kbd {
+    white-space: normal;
+    max-width: 100%;
+  }
+  #shortcuts-dialog .ab-sh-pack-summary {
+    flex-basis: 100%;
+  }
+  #shortcuts-dialog .ab-sh-pack-actions {
+    width: 100%;
+  }
+  #shortcuts-dialog .ab-sh-pack-btn {
+    flex: 1 1 auto;
   }
 }
 

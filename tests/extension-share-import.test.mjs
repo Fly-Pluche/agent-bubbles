@@ -700,3 +700,393 @@ test('built extension popup updates live mini-chat preview across themes & modes
   assert.equal(decodedCustom.recipe.surface.shape, 'sharp');
   assert.equal(decodedCustom.recipe.surface.accent, '#00e5ff');
 });
+
+test('built extension popup OKLCH Seed Color generator updates live preview & AAA WCAG badge, persists Save & Apply across reload, copies #r= link, and has zero EN/ZH overflow', {
+  ...browserRequired,
+  timeout: 60_000,
+}, async t => {
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'ab-ext-seed-popup-')));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const out = join(tmp, 'dist-extension');
+  await buildExtension({ out });
+
+  const mimeTypes = {
+    '.html': 'text/html; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.mjs': 'text/javascript; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.json': 'application/json',
+  };
+
+  // External mock script (strict CSP script-src 'self') persisting chrome.storage.local in window.localStorage
+  // so reopening popup.html simulates a real Chrome/Firefox popup reload from storage.
+  const mockChromeScript = `
+(() => {
+  const PERSIST_KEY = '__ab_test_ext_store__';
+  const readStore = () => {
+    try {
+      return JSON.parse(localStorage.getItem(PERSIST_KEY) || '{}');
+    } catch {
+      return {};
+    }
+  };
+  const writeStore = next => {
+    localStorage.setItem(PERSIST_KEY, JSON.stringify(next));
+  };
+  const activeTab = { id: 77, url: 'https://chatgpt.com/c/seed-demo', status: 'complete' };
+  const appliedRecipes = [];
+  globalThis.__TEST_APPLIED__ = appliedRecipes;
+  globalThis.__TEST_READ_STORE__ = readStore;
+  globalThis.__TEST_WRITE_STORE__ = writeStore;
+  window.chrome = {
+    tabs: {
+      async query() {
+        return [activeTab];
+      },
+    },
+    storage: {
+      local: {
+        async get(key) {
+          const bag = readStore();
+          return key in bag ? { [key]: structuredClone(bag[key]) } : {};
+        },
+        async set(obj) {
+          const bag = readStore();
+          Object.assign(bag, structuredClone(obj));
+          writeStore(bag);
+        },
+      },
+    },
+    scripting: {
+      async insertCSS() {},
+      async removeCSS() {},
+      async executeScript({ func, args = [] }) {
+        if (!func) return [{ result: undefined }];
+        if (func.name === 'probePageRuntime') {
+          return [{ result: { active: false, hasMount: true, activePreset: null } }];
+        }
+        if (func.name === 'mountPageRecipe') {
+          appliedRecipes.push(structuredClone(args[0]));
+          return [{ result: { ok: true, missingMount: false, active: true } }];
+        }
+        if (func.name === 'unmountPageRuntime') {
+          return [{ result: { hadRuntime: true, active: false } }];
+        }
+        return [{ result: undefined }];
+      },
+    },
+  };
+})();
+`;
+
+  const rawPopupHtml = readFileSync(join(out, 'popup/popup.html'), 'utf8');
+  const testBootHtml = rawPopupHtml.replace(
+    '<script type="module" src="popup.mjs"></script>',
+    '<script src="test-mock-chrome.js"></script>\n  <script type="module" src="popup.mjs"></script>'
+  );
+
+  const server = createServer((req, res) => {
+    const pathname = new URL(req.url, 'http://127.0.0.1').pathname;
+    if (pathname === '/favicon.ico') {
+      res.writeHead(204).end();
+      return;
+    }
+    if (pathname === '/popup/test-seed-boot.html') {
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy': STRICT_MV3_CSP,
+      });
+      res.end(testBootHtml);
+      return;
+    }
+    if (pathname === '/popup/test-mock-chrome.js') {
+      res.writeHead(200, {
+        'Content-Type': 'text/javascript; charset=utf-8',
+        'Content-Security-Policy': STRICT_MV3_CSP,
+      });
+      res.end(mockChromeScript);
+      return;
+    }
+    const filePath = resolve(out, pathname.replace(/^\/+/, ''));
+    if (!filePath.startsWith(out + '/') || !existsSync(filePath)) {
+      res.writeHead(404).end('Not found');
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': mimeTypes[extname(filePath)] || 'application/octet-stream',
+      'Content-Security-Policy': STRICT_MV3_CSP,
+    });
+    res.end(readFileSync(filePath));
+  });
+  await new Promise(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
+  t.after(() => new Promise(resolveClose => server.close(resolveClose)));
+  const { port } = server.address();
+  const bootUrl = `http://127.0.0.1:${port}/popup/test-seed-boot.html`;
+
+  // Session 1: Interactive OKLCH Seed Color synthesis, live preview, AAA badge, Escape, EN/ZH layout, Copy #r=, and Save & Apply.
+  const { evaluate, waitFor, errors } = await openTestPage(t, bootUrl, { monitor: true });
+  await waitFor('document.getElementById("host-compat-badge")?.dataset.compat === "supported"');
+
+  const firstRun = await evaluate(`(async () => {
+    const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+    const tick = (ms = 25) => new Promise(r => setTimeout(r, ms));
+    window.__SEED_SESSION_1__ = true;
+
+    const seedToggle = document.getElementById('seed-toggle');
+    const seedDrawer = document.getElementById('seed-drawer');
+    const picker = document.getElementById('seed-color-picker');
+    const hexInput = document.getElementById('seed-hex-input');
+    const randomBtn = document.getElementById('seed-random');
+    const saveApplyBtn = document.getElementById('seed-save-apply');
+    const copySeedBtn = document.getElementById('seed-copy-link');
+    const miniPreview = document.getElementById('theme-mini-preview');
+    const previewUser = document.getElementById('preview-user');
+    const previewSend = document.getElementById('preview-composer-send');
+    const wcagBadge = document.getElementById('preview-wcag-badge');
+    const selectedName = document.getElementById('selected-name');
+    const ftToggle = document.getElementById('finetune-toggle-btn');
+    const ftPanel = document.getElementById('finetune-panel');
+    const pasteToggle = document.getElementById('paste-toggle-btn');
+    const pastePanel = document.getElementById('paste-panel');
+
+    check(seedDrawer.hidden === true && seedToggle.getAttribute('aria-expanded') === 'false', 'Seed drawer should start hidden');
+    const initialTitle = selectedName.textContent;
+
+    // Opening Fine-tune then Seed Color closes Fine-tune cleanly; opening Paste closes Seed Color cleanly.
+    ftToggle.click();
+    await tick();
+    check(ftPanel.hidden === false, 'Fine-tune panel should open');
+    seedToggle.click();
+    await tick();
+    check(seedDrawer.hidden === false && seedToggle.getAttribute('aria-expanded') === 'true', 'Seed drawer should open');
+    check(ftPanel.hidden === true, 'Opening Seed drawer must close Fine-tune panel');
+
+    pasteToggle.click();
+    await tick();
+    check(pastePanel.hidden === false && seedDrawer.hidden === true, 'Opening Paste drawer must close Seed drawer');
+    check(selectedName.textContent === initialTitle, 'Closing Seed drawer must restore hero theme title');
+
+    // Reopen Seed Color drawer -> closes Paste panel and previews OKLCH theme live.
+    seedToggle.click();
+    await tick();
+    check(seedDrawer.hidden === false && pastePanel.hidden === true, 'Opening Seed drawer must close Paste panel');
+    check(selectedName.textContent.includes('#7C3AED'), 'Live seed preview should show default #7C3AED title, got ' + selectedName.textContent);
+
+    // Layout check in EN and ZH with Seed drawer open (zero horizontal overflow & fits within 600px popup height).
+    const checkViewport = label => {
+      check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, label + ': horizontal overflow');
+      check(seedDrawer.scrollWidth <= seedDrawer.clientWidth + 1, label + ': seed drawer horizontal overflow');
+      check(seedDrawer.scrollHeight <= 225, label + ': seed drawer natural height exceeds 600px popup budget (' + seedDrawer.scrollHeight + 'px)');
+      const footerBottom = document.querySelector('.footer').getBoundingClientRect().bottom;
+      const rootBottom = document.documentElement.getBoundingClientRect().bottom;
+      check(footerBottom <= rootBottom + 1, label + ': footer clipped below popup height (' + footerBottom + ' > ' + rootBottom + ')');
+    };
+    checkViewport('EN seed drawer');
+
+    document.querySelector('.lang-btn[data-lang="zh"]').click();
+    await tick();
+    check(document.getElementById('seed-toggle-label').textContent === '种子配色', 'ZH seed toggle label mismatch');
+    check(saveApplyBtn.textContent === '保存并应用', 'ZH Save & Apply label mismatch');
+    check(copySeedBtn.textContent === '复制 #r=', 'ZH Copy #r= label mismatch');
+    checkViewport('ZH seed drawer');
+
+    document.querySelector('.lang-btn[data-lang="en"]').click();
+    await tick();
+
+    // Bidirectional hex input <-> color picker sync, plus invalid hex resilience.
+    const beforeHexUserBg = getComputedStyle(previewUser).backgroundColor;
+    hexInput.value = 'not-a-color';
+    hexInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    check(hexInput.dataset.invalid === 'true', 'Invalid hex should set data-invalid=true');
+
+    hexInput.value = '#0ea5e9';
+    hexInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    check(hexInput.dataset.invalid === 'false' && picker.value === '#0ea5e9', 'Valid hex input must sync color picker');
+    const oceanUserBg = getComputedStyle(previewUser).backgroundColor;
+    check(oceanUserBg !== beforeHexUserBg, 'Changing seed hex must live-update mini-chat preview');
+
+    // Native color picker change syncs back to hex input.
+    picker.value = '#f59e0b';
+    picker.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    check(hexInput.value === '#f59e0b', 'Color picker input must sync hex text input');
+
+    // Brand seed dots: verify all 6 presets exist and clicking emerald updates picker, hex, and preview.
+    const dots = [...document.querySelectorAll('.seed-dot')];
+    check(dots.length === 6, 'Expected 6 brand seed dots, got ' + dots.length);
+    document.querySelector('.seed-dot[data-seed="#10b981"]').click();
+    await tick();
+    check(picker.value === '#10b981' && hexInput.value === '#10b981', 'Clicking emerald dot must set #10b981');
+    check(document.querySelector('.seed-dot[data-seed="#10b981"]').getAttribute('aria-pressed') === 'true', 'Active brand dot should set aria-pressed=true');
+
+    // Random Seed button generates a distinct valid 6-digit hex and updates preview.
+    const beforeRandomHex = hexInput.value;
+    randomBtn.click();
+    await tick();
+    check(/^#[0-9a-f]{6}$/.test(hexInput.value) && hexInput.value !== beforeRandomHex, 'Random Seed should generate a new valid hex');
+    check(picker.value === hexInput.value, 'Random Seed must sync color picker and hex input');
+
+    // Switch back to rose dot, then test Harmony rules & Vibes & AA -> AAA contrast upgrade!
+    document.querySelector('.seed-dot[data-seed="#f43f5e"]').click();
+    await tick();
+    const sendBeforeHarmony = getComputedStyle(previewSend).backgroundColor;
+    document.querySelector('.seed-pill[data-harmony="complementary"]').click();
+    await tick();
+    const sendAfterHarmony = getComputedStyle(previewSend).backgroundColor;
+    check(sendAfterHarmony !== sendBeforeHarmony, 'Switching Harmony rule must live-update preview secondary accent');
+
+    document.querySelector('.seed-pill[data-vibe="nordic"]').click();
+    await tick();
+    const aaGrade = wcagBadge.dataset.grade;
+    const aaRatio = Number(wcagBadge.dataset.ratio);
+    check(aaRatio >= 4.5, 'AA contrast should be >= 4.5:1, got ' + aaRatio);
+
+    // Switch AA -> AAA: live WCAG badge must upgrade to AAA with ratio >= 7.0:1!
+    document.querySelector('.seed-contrast-btn[data-contrast="AAA"]').click();
+    await tick();
+    const aaaGrade = wcagBadge.dataset.grade;
+    const aaaRatio = Number(wcagBadge.dataset.ratio);
+    check(aaaGrade === 'AAA' && aaaRatio >= 7.0, 'AAA contrast must show AAA >= 7.0:1, got ' + wcagBadge.textContent);
+
+    // Switch to Light mode while Seed drawer is open -> AAA contrast stays >= 7.0:1!
+    document.querySelector('.mode-btn[data-mode="light"]').click();
+    await tick();
+    check(miniPreview.dataset.previewMode === 'light', 'Mode switch should live-update Seed preview to light');
+    check(wcagBadge.dataset.grade === 'AAA' && Number(wcagBadge.dataset.ratio) >= 7.0, 'Light AAA contrast must stay >= 7.0:1, got ' + wcagBadge.textContent);
+    document.querySelector('.mode-btn[data-mode="dark"]').click();
+    await tick();
+
+    // Switch vibe to cyber -> sharp bubble shape in live preview.
+    document.querySelector('.seed-pill[data-vibe="cyber"]').click();
+    await tick();
+    check(miniPreview.dataset.surfaceShape === 'sharp', 'Cyber vibe should set surfaceShape=sharp');
+    check(wcagBadge.dataset.grade === 'AAA' && Number(wcagBadge.dataset.ratio) >= 7.0, 'Cyber AAA contrast must be >= 7.0:1, got ' + wcagBadge.textContent);
+
+    // Copy #r= link directly from Seed drawer.
+    const copiedLinks = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { async writeText(text) { copiedLinks.push(text); } },
+    });
+    copySeedBtn.click();
+    await tick(40);
+    check(copiedLinks.length === 1 && copiedLinks[0].startsWith(${JSON.stringify(`${STUDIO_BASE_URL}#r=v1.`)}), 'Seed Copy #r= must copy valid Studio share URL');
+    check(copySeedBtn.dataset.copied === 'true', 'Seed Copy #r= should show copied confirmation');
+
+    // Pressing Escape closes #seed-drawer cleanly and restores focus to #seed-toggle.
+    hexInput.focus();
+    hexInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await tick();
+    check(seedDrawer.hidden === true && seedToggle.getAttribute('aria-expanded') === 'false', 'Escape inside seed drawer should close it');
+    check(document.activeElement === seedToggle, 'Escape should restore focus to #seed-toggle');
+
+    // Reopen, pick Emerald + Triadic + Cyber + AAA, and click Save & Apply!
+    seedToggle.click();
+    await tick();
+    document.querySelector('.seed-dot[data-seed="#10b981"]').click();
+    document.querySelector('.seed-pill[data-harmony="triadic"]').click();
+    document.querySelector('.seed-pill[data-vibe="cyber"]').click();
+    document.querySelector('.seed-contrast-btn[data-contrast="AAA"]').click();
+    await tick();
+    check(wcagBadge.dataset.grade === 'AAA' && Number(wcagBadge.dataset.ratio) >= 7.0, 'Emerald Triadic Cyber AAA should be >= 7.0:1');
+
+    saveApplyBtn.click();
+    await tick(60);
+    check(seedDrawer.hidden === true, 'Save & Apply should close seed drawer');
+    const customCards = [...document.querySelectorAll('.custom-recipe-card')];
+    check(customCards.length === 1, 'Save & Apply should add 1 custom recipe card, got ' + customCards.length);
+    const savedId = customCards[0].dataset.themeId;
+    check(document.getElementById('custom-count').textContent === '1', 'Custom count badge should show 1');
+    check(selectedName.textContent === 'Cyber Triadic #10B981', 'Saved custom recipe title mismatch: ' + selectedName.textContent);
+    check(globalThis.__TEST_APPLIED__.length === 1, 'Save & Apply should apply theme on supported ChatGPT tab');
+    const storedAfterSave = globalThis.__TEST_READ_STORE__().agentBubblesExtensionState;
+    check(storedAfterSave.selectedThemeId === savedId, 'Saved custom recipe ID should persist as selectedThemeId');
+    check(storedAfterSave.siteThemes['https://chatgpt.com'] === savedId, 'Saved custom recipe should be remembered per-site for ChatGPT');
+    check(storedAfterSave.customRecipes.length === 1, 'Persisted customRecipes should contain 1 entry');
+
+    // Re-saving same seed+harmony+vibe updates active custom recipe in place without creating duplicates.
+    seedToggle.click();
+    await tick();
+    saveApplyBtn.click();
+    await tick(60);
+    check(document.querySelectorAll('.custom-recipe-card').length === 1, 'Re-saving identical seed should update active custom recipe cleanly');
+
+    return {
+      ok: true,
+      savedId,
+      aaGrade,
+      aaRatio,
+      aaaGrade,
+      aaaRatio,
+      copiedSeedUrl: copiedLinks[0],
+    };
+  })()`);
+
+  assert.equal(firstRun.ok, true);
+  assert.deepEqual(errors, []);
+
+  // Verify copied Seed Color #r= URL round-trip decodes cleanly as a valid recipe.
+  const decodedSeedShare = await parseRecipeOrShareInput(firstRun.copiedSeedUrl);
+  assert.equal(decodedSeedShare.source, 'share');
+  assert.equal(decodedSeedShare.recipe.basePreset, 'cyber-neon');
+  assert.equal(decodedSeedShare.recipe.surface.shape, 'sharp');
+
+  // Session 2: Real popup reload (cold restart of popup.mjs reading persisted storage) -> verify survival & 12-slot cap feedback.
+  await evaluate(`(() => { location.assign(${JSON.stringify(`${bootUrl}?reload=1`)}); return true; })()`);
+  await waitFor('window.__SEED_SESSION_1__ === undefined && document.querySelectorAll(".custom-recipe-card").length === 1 && document.getElementById("host-compat-badge")?.dataset.compat === "supported"');
+
+  const reloadRes = await evaluate(`(async () => {
+    const check = (ok, msg) => { if (!ok) throw new Error(msg); };
+    const tick = (ms = 25) => new Promise(r => setTimeout(r, ms));
+
+    const card = document.querySelector('.custom-recipe-card');
+    check(card?.dataset.themeId === ${JSON.stringify(firstRun.savedId)}, 'Reloaded custom recipe ID mismatch: ' + card?.dataset.themeId);
+    check(card.querySelector('.theme-item').getAttribute('aria-checked') === 'true', 'Reloaded custom recipe must remain selected');
+    check(document.getElementById('selected-name').textContent === 'Cyber Triadic #10B981', 'Reloaded hero title mismatch');
+    check(document.getElementById('custom-count').textContent === '1', 'Reloaded custom count should remain 1');
+    check(document.getElementById('site-theme-hint').hidden === false && document.getElementById('site-theme-hint').textContent === 'Last used on ChatGPT', 'Per-site hint should persist after reload');
+    const wcagBadge = document.getElementById('preview-wcag-badge');
+    check(wcagBadge.dataset.grade === 'AAA' && Number(wcagBadge.dataset.ratio) >= 7.0, 'Reloaded saved AAA recipe must maintain AAA >= 7.0:1, got ' + wcagBadge.textContent);
+    check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'Popup overflow after reload');
+
+    // Fill remaining 11 custom slots via Paste JSON, then verify Seed Save & Apply shows clean limit-reached feedback.
+    const pasteToggle = document.getElementById('paste-toggle-btn');
+    const pasteInput = document.getElementById('paste-input');
+    const pasteApply = document.getElementById('paste-apply-btn');
+    for (let idx = 2; idx <= 12; idx++) {
+      pasteToggle.click();
+      await tick(15);
+      pasteInput.value = JSON.stringify({ meta: { name: 'Fill Slot ' + idx }, basePreset: 'imessage' });
+      pasteApply.click();
+      await tick(25);
+    }
+    check(document.querySelectorAll('.custom-recipe-card').length === 12, 'Library should now have 12 custom recipes');
+
+    document.getElementById('seed-toggle').click();
+    await tick();
+    document.querySelector('.seed-dot[data-seed="#f59e0b"]').click();
+    await tick();
+    document.getElementById('seed-save-apply').click();
+    await tick(40);
+    const feedback = document.getElementById('import-feedback');
+    check(feedback.hidden === false && feedback.dataset.tone === 'error' && feedback.textContent.includes('12/12'), 'Full 12-slot library must show clean limit-reached error feedback, got ' + feedback.textContent);
+    check(document.getElementById('seed-drawer').hidden === false, 'Seed drawer should stay open when library is full so user keeps their color');
+    check(document.querySelectorAll('.custom-recipe-card').length === 12, 'Library must remain capped at 12 slots');
+
+    // Global Escape from document.body closes seed drawer cleanly.
+    document.body.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await tick();
+    check(document.getElementById('seed-drawer').hidden === true, 'Global Escape should close seed drawer');
+
+    return { ok: true, reloadedWcag: wcagBadge.textContent };
+  })()`);
+
+  assert.equal(reloadRes.ok, true);
+  assert.deepEqual(errors, []);
+});

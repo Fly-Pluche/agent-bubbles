@@ -47,6 +47,8 @@ const RECIPE_VALIDATOR_FILES = [
   'src/core/detect.mjs',
   'src/core/share.mjs',
   'src/core/contrast.mjs',
+  'src/core/validate.mjs',
+  'src/core/harmony.mjs',
   'src/personas/assets.mjs',
   'src/modules/mascot/matcher.mjs',
 ];

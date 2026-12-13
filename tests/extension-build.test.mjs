@@ -73,8 +73,29 @@ test('buildExtension creates a self-contained MV3 package with strict manifest, 
     'assets/scenes/pixel-starlight.svg',
     'src/core/recipe.mjs',
     'src/core/contrast.mjs',
+    'src/core/validate.mjs',
+    'src/core/harmony.mjs',
   ]) {
     assert.ok(fileSet.has(required), 'Missing built file: ' + required);
+  }
+
+  // Verify self-contained harmony module imports and synthesizes cleanly from both Chromium and Firefox builds.
+  const firefoxOut = join(tmp, 'dist-extension-firefox');
+  const firefoxResult = await buildExtension({ target: 'firefox', out: firefoxOut });
+  assert.ok(firefoxResult.files.includes('src/core/harmony.mjs'), 'Firefox build missing src/core/harmony.mjs');
+  assert.ok(firefoxResult.files.includes('src/core/validate.mjs'), 'Firefox build missing src/core/validate.mjs');
+  for (const [label, dir] of [['chromium', out], ['firefox', firefoxOut]]) {
+    const builtHarmony = await import(pathToFileURL(join(dir, 'src/core/harmony.mjs')).href);
+    const synth = builtHarmony.generateHarmonyTheme({
+      seed: '#7c3aed',
+      harmony: 'triadic',
+      vibe: 'cyber',
+      mode: 'dark',
+      contrastTarget: 'AAA',
+    });
+    assert.equal(synth.seed, '#7c3aed', `${label} harmony seed mismatch`);
+    assert.ok(synth.contrast.dark.minRatio >= 7.0, `${label} harmony dark AAA ratio < 7.0`);
+    assert.ok(synth.contrast.light.minRatio >= 7.0, `${label} harmony light AAA ratio < 7.0`);
   }
 
   // Verify manifest permissions and strict security boundaries.
@@ -190,6 +211,9 @@ test('built popup has no remote code, eval or inline scripts and generates all 3
     'theme-search', 'search-clear', 'filter-bar', 'pinned-count', 'custom-count', 'mode-switch',
     'finetune-toggle-btn', 'finetune-panel', 'finetune-opacity', 'finetune-blur',
     'finetune-zen', 'finetune-mascot-off', 'finetune-reset',
+    'seed-toggle', 'seed-drawer', 'seed-color-picker', 'seed-hex-input', 'seed-random',
+    'seed-harmony-group', 'seed-vibe-group', 'seed-contrast-group',
+    'seed-save-apply', 'seed-copy-link',
   ]) {
     assert.ok(popupHtml.includes(`id="${id}"`), 'Missing expected popup element id: ' + id);
   }

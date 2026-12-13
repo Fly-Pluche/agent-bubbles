@@ -80,7 +80,7 @@
 
     <section class="mode-bar">
       <div class="mode-group">
-        <span class="mode-label" id="mode-label">Mode</span>
+        <span class="mode-label sr-only" id="mode-label">Mode</span>
         <div class="mode-switch" id="mode-switch" role="radiogroup" aria-labelledby="mode-label">
           <button type="button" class="mode-btn" role="radio" data-mode="auto" aria-checked="true" tabindex="0">Auto</button>
           <button type="button" class="mode-btn" role="radio" data-mode="dark" aria-checked="false" tabindex="-1">Dark</button>
@@ -89,8 +89,17 @@
       </div>
       <div class="finetune-controls">
         <button type="button" class="finetune-quick-reset" id="finetune-quick-reset" aria-label="Reset all Fine-tune overrides" hidden>Reset</button>
+        <button type="button" class="seed-toggle" id="seed-toggle" aria-expanded="false" aria-controls="seed-drawer" aria-label="Toggle OKLCH Seed Color generator">
+          <svg class="seed-toggle-icon" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+            <circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.35"></circle>
+            <circle cx="8" cy="5.1" r="1.15" fill="currentColor"></circle>
+            <circle cx="5.4" cy="9.4" r="1.15" fill="currentColor"></circle>
+            <circle cx="10.6" cy="9.4" r="1.15" fill="currentColor"></circle>
+          </svg>
+          <span class="seed-toggle-label" id="seed-toggle-label">Seed Color</span>
+        </button>
         <button type="button" class="finetune-toggle" id="finetune-toggle-btn" aria-expanded="false" aria-controls="finetune-panel">
-          <svg class="finetune-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+          <svg class="finetune-icon" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
             <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
             <circle cx="5.5" cy="4.5" r="1.5" fill="currentColor"></circle>
             <circle cx="10.5" cy="8" r="1.5" fill="currentColor"></circle>
@@ -123,6 +132,90 @@
         <button type="button" class="finetune-pill" id="finetune-zen" aria-pressed="false">Zen: Auto</button>
         <button type="button" class="finetune-pill" id="finetune-mascot-off" aria-pressed="false">Companion: Auto</button>
         <button type="button" class="finetune-reset" id="finetune-reset" disabled>Reset</button>
+      </div>
+    </section>
+
+    <section class="seed-drawer" id="seed-drawer" aria-label="OKLCH Seed Color quick generator" hidden>
+      <div class="seed-drawer-head">
+        <div class="seed-drawer-heading">
+          <span class="seed-drawer-title" id="seed-drawer-title">OKLCH Seed</span>
+          <div class="seed-harmony-swatches" id="seed-harmony-swatches" role="img" aria-label="4 harmonized OKLCH accents">
+            <span class="seed-harmony-dot" data-slot="accent"></span>
+            <span class="seed-harmony-dot" data-slot="secondary"></span>
+            <span class="seed-harmony-dot" data-slot="tertiary"></span>
+            <span class="seed-harmony-dot" data-slot="companion"></span>
+          </div>
+        </div>
+        <div class="seed-head-tools">
+          <div class="seed-contrast-switch" id="seed-contrast-group" role="radiogroup" aria-label="WCAG contrast target">
+            <button type="button" class="seed-contrast-btn" role="radio" data-contrast="AA" aria-checked="true" tabindex="0">AA</button>
+            <button type="button" class="seed-contrast-btn" role="radio" data-contrast="AAA" aria-checked="false" tabindex="-1">AAA</button>
+          </div>
+          <button type="button" class="seed-close-btn" id="seed-close" aria-label="Close Seed Color drawer">×</button>
+        </div>
+      </div>
+
+      <div class="seed-input-row">
+        <input type="color" class="seed-color-picker" id="seed-color-picker" value="#7c3aed" aria-label="Pick seed color">
+        <input
+          type="text"
+          class="seed-hex-input"
+          id="seed-hex-input"
+          value="#7c3aed"
+          maxlength="9"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="#7c3aed"
+          aria-label="Seed HEX color"
+        >
+        <div class="seed-dots" id="seed-dots" role="group" aria-label="Brand seed presets">
+          <button type="button" class="seed-dot" data-seed="#7c3aed" aria-label="Violet (#7c3aed)" aria-pressed="true"></button>
+          <button type="button" class="seed-dot" data-seed="#0ea5e9" aria-label="Ocean (#0ea5e9)" aria-pressed="false"></button>
+          <button type="button" class="seed-dot" data-seed="#10b981" aria-label="Emerald (#10b981)" aria-pressed="false"></button>
+          <button type="button" class="seed-dot" data-seed="#f43f5e" aria-label="Rose (#f43f5e)" aria-pressed="false"></button>
+          <button type="button" class="seed-dot" data-seed="#f59e0b" aria-label="Amber (#f59e0b)" aria-pressed="false"></button>
+          <button type="button" class="seed-dot" data-seed="#ec4899" aria-label="Sakura (#ec4899)" aria-pressed="false"></button>
+        </div>
+        <button type="button" class="seed-random-btn" id="seed-random" aria-label="Generate random OKLCH seed color">
+          <svg class="seed-random-icon" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+            <rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.35"></rect>
+            <circle cx="5.7" cy="5.7" r="0.95" fill="currentColor"></circle>
+            <circle cx="10.3" cy="5.7" r="0.95" fill="currentColor"></circle>
+            <circle cx="8" cy="8" r="0.95" fill="currentColor"></circle>
+            <circle cx="5.7" cy="10.3" r="0.95" fill="currentColor"></circle>
+            <circle cx="10.3" cy="10.3" r="0.95" fill="currentColor"></circle>
+          </svg>
+          <span id="seed-random-label">Random</span>
+        </button>
+      </div>
+
+      <div class="seed-group">
+        <span class="seed-field-label" id="seed-harmony-label">Harmony</span>
+        <div class="seed-pill-grid" id="seed-harmony-group" role="radiogroup" aria-labelledby="seed-harmony-label">
+          <button type="button" class="seed-pill" role="radio" data-harmony="analogous" aria-checked="true" tabindex="0">Analogous</button>
+          <button type="button" class="seed-pill" role="radio" data-harmony="complementary" aria-checked="false" tabindex="-1">Complementary</button>
+          <button type="button" class="seed-pill" role="radio" data-harmony="triadic" aria-checked="false" tabindex="-1">Triadic</button>
+          <button type="button" class="seed-pill" role="radio" data-harmony="split-complementary" aria-checked="false" tabindex="-1">Split-Comp</button>
+          <button type="button" class="seed-pill" role="radio" data-harmony="monochrome" aria-checked="false" tabindex="-1">Monochrome</button>
+          <button type="button" class="seed-pill" role="radio" data-harmony="tetradic" aria-checked="false" tabindex="-1">Tetradic</button>
+        </div>
+      </div>
+
+      <div class="seed-group">
+        <span class="seed-field-label" id="seed-vibe-label">Vibe</span>
+        <div class="seed-pill-grid" id="seed-vibe-group" role="radiogroup" aria-labelledby="seed-vibe-label">
+          <button type="button" class="seed-pill" role="radio" data-vibe="midnight" aria-checked="true" tabindex="0">Midnight</button>
+          <button type="button" class="seed-pill" role="radio" data-vibe="glass" aria-checked="false" tabindex="-1">Glass</button>
+          <button type="button" class="seed-pill" role="radio" data-vibe="nordic" aria-checked="false" tabindex="-1">Nordic</button>
+          <button type="button" class="seed-pill" role="radio" data-vibe="pastel" aria-checked="false" tabindex="-1">Pastel</button>
+          <button type="button" class="seed-pill" role="radio" data-vibe="editorial" aria-checked="false" tabindex="-1">Editorial</button>
+          <button type="button" class="seed-pill" role="radio" data-vibe="cyber" aria-checked="false" tabindex="-1">Cyber</button>
+        </div>
+      </div>
+
+      <div class="seed-actions">
+        <button type="button" class="btn btn-primary btn-seed-save" id="seed-save-apply">Save &amp; Apply</button>
+        <button type="button" class="btn-seed-copy" id="seed-copy-link">Copy #r=</button>
       </div>
     </section>
 

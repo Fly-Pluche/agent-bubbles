@@ -1,4 +1,11 @@
 import { auditRecipeContrast } from '../src/core/contrast.mjs';
+import {
+  HARMONY_RULES,
+  HARMONY_VIBES,
+  generateHarmonyTheme,
+  oklchToHex,
+  srgbToOklch,
+} from '../src/core/harmony.mjs';
 import { THEMES } from './catalog.mjs';
 import {
   DEFAULT_QUICK_OVERRIDES,
@@ -12,6 +19,7 @@ import {
   classifyTabCompatibility,
   copyTextWithFallback,
   countActiveQuickOverrides,
+  createCustomRecipeId,
   deleteCustomRecipe,
   getActiveTab,
   getSiteTheme,
@@ -38,6 +46,17 @@ import {
 
 const FILTER_IDS = Object.freeze(['all', 'pinned', 'custom', 'dark', 'light', 'atmospheric', 'minimal']);
 const MODE_IDS = Object.freeze(['auto', 'dark', 'light']);
+const SEED_CONTRAST_TARGETS = Object.freeze(['AA', 'AAA']);
+const SEED_HEX_RE = /^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const SEED_PRESETS = Object.freeze([
+  Object.freeze({ hex: '#7c3aed', nameEn: 'Violet', nameZh: '紫罗兰' }),
+  Object.freeze({ hex: '#0ea5e9', nameEn: 'Ocean', nameZh: '海天蓝' }),
+  Object.freeze({ hex: '#10b981', nameEn: 'Emerald', nameZh: '翡翠绿' }),
+  Object.freeze({ hex: '#f43f5e', nameEn: 'Rose', nameZh: '玫瑰红' }),
+  Object.freeze({ hex: '#f59e0b', nameEn: 'Amber', nameZh: '琥珀金' }),
+  Object.freeze({ hex: '#ec4899', nameEn: 'Sakura', nameZh: '樱花粉' }),
+]);
+const SEED_PRESET_BY_HEX = new Map(SEED_PRESETS.map(preset => [preset.hex, preset]));
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const CATALOG_BY_ID = new Map(THEMES.map(theme => [theme.id, theme]));
 const AVATAR_BY_PERSONA = new Map();
@@ -101,6 +120,28 @@ const dom = {
   modeSwitch: document.getElementById('mode-switch'),
   modeButtons: [...document.querySelectorAll('.mode-btn')],
   finetuneQuickReset: document.getElementById('finetune-quick-reset'),
+  seedToggle: document.getElementById('seed-toggle'),
+  seedToggleLabel: document.getElementById('seed-toggle-label'),
+  seedDrawer: document.getElementById('seed-drawer'),
+  seedDrawerTitle: document.getElementById('seed-drawer-title'),
+  seedHarmonySwatches: document.getElementById('seed-harmony-swatches'),
+  seedClose: document.getElementById('seed-close'),
+  seedContrastGroup: document.getElementById('seed-contrast-group'),
+  seedContrastButtons: [...document.querySelectorAll('.seed-contrast-btn')],
+  seedColorPicker: document.getElementById('seed-color-picker'),
+  seedHexInput: document.getElementById('seed-hex-input'),
+  seedDotsGroup: document.getElementById('seed-dots'),
+  seedDotButtons: [...document.querySelectorAll('.seed-dot')],
+  seedRandom: document.getElementById('seed-random'),
+  seedRandomLabel: document.getElementById('seed-random-label'),
+  seedHarmonyLabel: document.getElementById('seed-harmony-label'),
+  seedHarmonyGroup: document.getElementById('seed-harmony-group'),
+  seedHarmonyButtons: [...document.querySelectorAll('.seed-pill[data-harmony]')],
+  seedVibeLabel: document.getElementById('seed-vibe-label'),
+  seedVibeGroup: document.getElementById('seed-vibe-group'),
+  seedVibeButtons: [...document.querySelectorAll('.seed-pill[data-vibe]')],
+  seedSaveApply: document.getElementById('seed-save-apply'),
+  seedCopyLink: document.getElementById('seed-copy-link'),
   finetuneToggleBtn: document.getElementById('finetune-toggle-btn'),
   finetuneToggleLabel: document.getElementById('finetune-toggle-label'),
   finetuneBadge: document.getElementById('finetune-badge'),
@@ -151,6 +192,16 @@ const ui = {
   modeOverride: 'auto',
   quickOverrides: { ...DEFAULT_QUICK_OVERRIDES },
   finetuneOpen: false,
+  seedOpen: false,
+  seedHex: '#7c3aed',
+  seedHexText: '#7c3aed',
+  seedHexInvalid: false,
+  seedHarmony: 'analogous',
+  seedVibe: 'midnight',
+  seedContrast: 'AA',
+  seedSynth: null,
+  seedCopied: false,
+  seedCopiedTimer: null,
   reapplyPending: false,
   activeFilter: 'all',
   searchQuery: '',
@@ -174,6 +225,90 @@ function prefersReducedMotion() {
 
 function validateStoredRecipe(raw) {
   return parseImportedRecipe(JSON.stringify(raw));
+}
+
+function normalizeSeedHexInput(raw) {
+  if (typeof raw !== 'string') return { ok: false, hex: '' };
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 64 || !SEED_HEX_RE.test(trimmed)) {
+    return { ok: false, hex: '' };
+  }
+  const digits = trimmed.startsWith('#') ? trimmed.slice(1) : trimmed;
+  const full = digits.length === 3
+    ? digits[0] + digits[0] + digits[1] + digits[1] + digits[2] + digits[2]
+    : digits;
+  return { ok: true, hex: '#' + full.toLowerCase() };
+}
+
+function pickRandomSeedHex(currentHex) {
+  let currentHue = null;
+  const parsed = normalizeSeedHexInput(currentHex);
+  if (parsed.ok) {
+    const cur = srgbToOklch(parsed.hex);
+    if (cur.c > 0.02) currentHue = cur.h;
+  }
+  let hue = Math.random() * 360;
+  if (currentHue !== null) {
+    hue = (currentHue + 45 + Math.random() * 270) % 360;
+  }
+  const lightness = 0.48 + Math.random() * 0.18;
+  const chroma = 0.16 + Math.random() * 0.08;
+  const candidate = oklchToHex({ l: lightness, c: chroma, h: hue });
+  if (parsed.ok && candidate === parsed.hex) {
+    return oklchToHex({ l: 0.56, c: 0.21, h: (hue + 90) % 360 });
+  }
+  return candidate;
+}
+
+function extractModelBindingAccents(recipe, isDark) {
+  const bindings = recipe?.mascot?.modelBindings;
+  if (!Array.isArray(bindings) || bindings.length < 2) return null;
+  const pick = entry => {
+    if (!entry || typeof entry !== 'object') return null;
+    const candidate = isDark ? (entry.accentDark || entry.accent) : entry.accent;
+    return typeof candidate === 'string' && /^#[0-9a-f]{6}$/i.test(candidate) ? candidate : null;
+  };
+  const primary = pick(bindings[0]);
+  const secondary = pick(bindings[1]);
+  if (!primary) return null;
+  return { primary, secondary: secondary || primary };
+}
+
+function synthesizeSeedPreview() {
+  const mode = MODE_IDS.includes(ui.modeOverride) ? ui.modeOverride : 'auto';
+  ui.seedSynth = generateHarmonyTheme({
+    seed: ui.seedHex,
+    harmony: ui.seedHarmony,
+    vibe: ui.seedVibe,
+    mode,
+    contrastTarget: ui.seedContrast,
+  });
+  return ui.seedSynth;
+}
+
+function buildSeedPreviewItem(synth) {
+  const effectiveMode = ui.modeOverride === 'light' || ui.modeOverride === 'dark'
+    ? ui.modeOverride
+    : (synth.recipe.mode === 'light' ? 'light' : 'dark');
+  const pal = synth.palette[effectiveMode] || synth.palette.dark;
+  const visuals = resolveCustomVisuals(synth.recipe);
+  const copy = getCopy(ui.lang);
+  const title = ui.lang === 'zh'
+    ? `${copy.seedVibes[synth.vibe] || synth.vibe} · ${copy.seedHarmonies[synth.harmony] || synth.harmony} ${synth.seed.toUpperCase()}`
+    : synth.recipe.meta.name;
+  return {
+    id: '__seed_preview__',
+    title,
+    titleZh: title,
+    swatches: [pal.background, pal.secondary, pal.accent, pal.surface],
+    tags: [],
+    recipe: synth.recipe,
+    previewMode: effectiveMode,
+    harmonyPalette: pal,
+    ...visuals,
+    isCustom: true,
+    isSeedPreview: true,
+  };
 }
 
 function getValidThemeIds() {
@@ -341,9 +476,17 @@ function resolveCustomVisuals(recipe) {
 }
 
 function toCustomThemeItem(entry) {
-  const swatches = deriveRecipeSwatches(entry.recipe, CATALOG_BY_ID);
+  const baseSwatches = deriveRecipeSwatches(entry.recipe, CATALOG_BY_ID);
   const visuals = resolveCustomVisuals(entry.recipe);
-  const previewMode = resolveEffectiveMode({ swatches, recipe: entry.recipe }, 'auto');
+  const previewMode = resolveEffectiveMode({ swatches: baseSwatches, recipe: entry.recipe }, 'auto');
+  const swatches = [...baseSwatches];
+  if (entry.recipe?.surface?.colorSource === 'follow-model') {
+    const accents = extractModelBindingAccents(entry.recipe, previewMode === 'dark');
+    if (accents) {
+      swatches[1] = accents.secondary;
+      swatches[2] = accents.primary;
+    }
+  }
   const title = entry.name || getCopy(ui.lang).customThemeTitle;
   return {
     id: entry.id,
@@ -487,16 +630,21 @@ function resolvePreviewTokens(item, modeOverride, quickOverrides = null) {
   const assistantCfg = { ...surf, ...(surf.assistant || {}) };
   const composerCfg = { ...surf, ...(surf.composer || {}) };
 
-  const accentFor = cfg => {
+  const bindingAccents = item.isCustom && !item.isSeedPreview && surf.colorSource === 'follow-model'
+    ? extractModelBindingAccents(effectiveRecipe, isDark)
+    : null;
+
+  const accentFor = (cfg, fallbackAccent = sw2) => {
     if (cfg.colorSource === 'custom' && typeof cfg.accent === 'string') return cfg.accent;
     if (cfg.colorSource === 'neutral') return isDark ? '#adb3be' : '#737b89';
     if (surf.colorSource === 'custom' && typeof surf.accent === 'string') return surf.accent;
-    return sw2;
+    return fallbackAccent;
   };
 
-  const userAccent = accentFor(userCfg);
-  const assistantAccent = accentFor(assistantCfg);
-  const composerAccent = accentFor(composerCfg);
+  const pal = item.isSeedPreview && item.harmonyPalette ? item.harmonyPalette : null;
+  const userAccent = pal ? pal.accent : accentFor(userCfg, bindingAccents?.primary ?? sw2);
+  const assistantAccent = pal ? pal.secondary : accentFor(assistantCfg, bindingAccents?.secondary ?? sw2);
+  const composerAccent = pal ? pal.secondary : accentFor(composerCfg, bindingAccents?.secondary ?? sw2);
   const minPreviewOpacity = overrides.opacity !== null ? 0 : 0.34;
   const userOpacity = clamp(Number(userCfg.opacity ?? 0.94), minPreviewOpacity, 1);
   const assistantOpacity = clamp(Number(assistantCfg.opacity ?? 0.92), minPreviewOpacity, 1);
@@ -509,15 +657,21 @@ function resolvePreviewTokens(item, modeOverride, quickOverrides = null) {
   const isZen = overrides.zen === true;
   const mascotHidden = effectiveRecipe?.mascot?.enabled === false;
 
-  const heroBg0 = isDark
-    ? (!naturalLight ? sw0 : mixHex(userAccent, '#111524', 0.18))
-    : (naturalLight ? sw0 : mixHex(userAccent, '#f6f8fd', 0.16));
-  const heroBg1 = isDark
-    ? (!naturalLight ? sw3 : mixHex(assistantAccent, '#1a2033', 0.22))
-    : (naturalLight ? sw3 : mixHex(assistantAccent, '#ffffff', 0.08));
-  const heroBorder = isDark
-    ? (!naturalLight ? sw1 : mixHex(userAccent, '#3a425c', 0.48))
-    : (naturalLight ? sw1 : mixHex(userAccent, '#c6cfe0', 0.42));
+  const heroBg0 = pal
+    ? pal.background
+    : isDark
+      ? (!naturalLight ? sw0 : mixHex(userAccent, '#111524', 0.18))
+      : (naturalLight ? sw0 : mixHex(userAccent, '#f6f8fd', 0.16));
+  const heroBg1 = pal
+    ? pal.surface
+    : isDark
+      ? (!naturalLight ? sw3 : mixHex(assistantAccent, '#1a2033', 0.22))
+      : (naturalLight ? sw3 : mixHex(assistantAccent, '#ffffff', 0.08));
+  const heroBorder = pal
+    ? pal.border
+    : isDark
+      ? (!naturalLight ? sw1 : mixHex(userAccent, '#3a425c', 0.48))
+      : (naturalLight ? sw1 : mixHex(userAccent, '#c6cfe0', 0.42));
 
   const stageBgSolid = isDark
     ? mixHex(heroBg0, '#090b14', 0.72)
@@ -528,7 +682,9 @@ function resolvePreviewTokens(item, modeOverride, quickOverrides = null) {
     : rgba(mixHex(userAccent, '#64748b', 0.42), 0.26);
 
   let userSolid;
-  if (userCfg.colorSource === 'custom') {
+  if (pal) {
+    userSolid = pal.userBubble;
+  } else if (userCfg.colorSource === 'custom') {
     userSolid = userAccent;
   } else if (userCfg.colorSource === 'neutral') {
     userSolid = isDark ? mixHex(userAccent, '#222738', 0.24) : mixHex(userAccent, '#ffffff', 0.18);
@@ -549,7 +705,9 @@ function resolvePreviewTokens(item, modeOverride, quickOverrides = null) {
   );
 
   let assistantSolid;
-  if (assistantCfg.colorSource === 'custom') {
+  if (pal) {
+    assistantSolid = pal.assistantBubble;
+  } else if (assistantCfg.colorSource === 'custom') {
     assistantSolid = assistantAccent;
   } else if (isDark) {
     assistantSolid = !naturalLight ? sw3 : mixHex(assistantAccent, '#1e2334', 0.16);
@@ -564,7 +722,9 @@ function resolvePreviewTokens(item, modeOverride, quickOverrides = null) {
   );
 
   let composerSolid;
-  if (composerCfg.colorSource === 'custom') {
+  if (pal) {
+    composerSolid = pal.composer;
+  } else if (composerCfg.colorSource === 'custom') {
     composerSolid = composerAccent;
   } else if (isDark) {
     composerSolid = mixHex(heroBg0, assistantSolid, 0.45);
@@ -743,9 +903,9 @@ function renderStatus() {
 
 function renderHero() {
   const copy = getCopy(ui.lang);
-  const item = currentSelection();
+  const item = ui.seedOpen && ui.seedSynth ? buildSeedPreviewItem(ui.seedSynth) : currentSelection();
   const [sw0, sw1, sw2, sw3] = item.swatches;
-  const preview = resolvePreviewTokens(item, ui.modeOverride, ui.quickOverrides);
+  const preview = resolvePreviewTokens(item, ui.modeOverride, item.isSeedPreview ? null : ui.quickOverrides);
   const ink = contrastInk(preview.heroBg0);
   const isLightCanvas = ink === '#111622';
   const showScene = Boolean(item.scene) && !preview.isZen;
@@ -843,8 +1003,8 @@ function renderHero() {
   dom.applyBtn.style.setProperty('--btn-bg', sw2);
   dom.applyBtn.style.setProperty('--btn-ink', contrastInk(sw2));
 
-  dom.selectedLabel.textContent = copy.selectedLabel;
-  const siteHint = currentSiteThemeHint();
+  dom.selectedLabel.textContent = item.isSeedPreview ? copy.seedPreviewLabel : copy.selectedLabel;
+  const siteHint = item.isSeedPreview ? null : currentSiteThemeHint();
   if (siteHint) {
     const hintText = copy.siteThemeHint(siteHint.hostLabel);
     dom.siteThemeHint.textContent = hintText;
@@ -861,9 +1021,11 @@ function renderHero() {
   dom.previewComposerText.textContent = copy.previewComposer;
 
   dom.heroTags.replaceChildren();
-  const tagList = item.isCustom
-    ? [copy.customBadge, item.recipe.basePreset]
-    : (item.tags || []).map(tag => copy.tags[tag] || tag);
+  const tagList = item.isSeedPreview
+    ? ['OKLCH', copy.seedHarmonies[ui.seedHarmony] || ui.seedHarmony, copy.seedVibes[ui.seedVibe] || ui.seedVibe, ui.seedContrast]
+    : item.isCustom
+      ? [copy.customBadge, item.recipe.basePreset]
+      : (item.tags || []).map(tag => copy.tags[tag] || tag);
   if (preview.isZen) tagList.push(copy.finetuneZenTag);
   if (preview.mascotHidden && !preview.isZen) tagList.push(copy.finetuneMascotHiddenTag);
   for (const label of tagList) {
@@ -881,6 +1043,7 @@ function renderActions() {
 
   dom.applyBtn.disabled = !supported || isBusy;
   dom.removeBtn.disabled = !supported || isBusy;
+  dom.seedSaveApply.disabled = isBusy;
 
   if (ui.busy === 'apply') {
     dom.applyBtn.textContent = copy.applying;
@@ -963,6 +1126,104 @@ function renderFineTune() {
   dom.finetuneReset.setAttribute('aria-label', copy.finetuneResetAria);
   dom.finetuneReset.title = copy.finetuneResetAria;
   dom.finetuneReset.disabled = activeCount === 0;
+}
+
+function renderSeedDrawer() {
+  const copy = getCopy(ui.lang);
+  dom.seedToggleLabel.textContent = copy.seedToggle;
+  dom.seedToggle.setAttribute('aria-expanded', String(ui.seedOpen));
+  dom.seedToggle.setAttribute('aria-label', copy.seedToggleAria);
+  dom.seedToggle.title = copy.seedToggleAria;
+
+  dom.popup.dataset.seedOpen = String(ui.seedOpen);
+  dom.seedDrawer.hidden = !ui.seedOpen;
+  dom.seedDrawer.setAttribute('aria-label', copy.seedDrawerAria);
+  dom.seedDrawerTitle.textContent = copy.seedDrawerTitle;
+  dom.seedClose.setAttribute('aria-label', copy.seedCloseAria);
+  dom.seedClose.title = copy.seedCloseAria;
+
+  dom.seedColorPicker.value = ui.seedHex;
+  dom.seedColorPicker.setAttribute('aria-label', copy.seedPickerAria);
+  dom.seedColorPicker.title = copy.seedPickerAria;
+  if (document.activeElement !== dom.seedHexInput) {
+    dom.seedHexInput.value = ui.seedHexText;
+  }
+  dom.seedHexInput.dataset.invalid = String(ui.seedHexInvalid);
+  dom.seedHexInput.setAttribute('aria-invalid', String(ui.seedHexInvalid));
+  dom.seedHexInput.setAttribute('aria-label', copy.seedHexAria);
+
+  dom.seedDotsGroup.setAttribute('aria-label', copy.seedPresetsAria);
+  for (const btn of dom.seedDotButtons) {
+    const hex = (btn.dataset.seed || '').toLowerCase();
+    const preset = SEED_PRESET_BY_HEX.get(hex);
+    const name = preset ? (ui.lang === 'zh' ? preset.nameZh : preset.nameEn) : hex;
+    const active = !ui.seedHexInvalid && hex === ui.seedHex;
+    const label = copy.seedPresetAria(name, hex);
+    btn.setAttribute('aria-pressed', String(active));
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+  }
+
+  dom.seedRandomLabel.textContent = copy.seedRandom;
+  dom.seedRandom.setAttribute('aria-label', copy.seedRandomAria);
+  dom.seedRandom.title = copy.seedRandomAria;
+
+  dom.seedContrastGroup.setAttribute('aria-label', copy.seedContrastAria);
+  for (const btn of dom.seedContrastButtons) {
+    const target = btn.dataset.contrast;
+    const checked = target === ui.seedContrast;
+    btn.setAttribute('aria-checked', String(checked));
+    btn.tabIndex = checked ? 0 : -1;
+    btn.setAttribute('aria-label', copy.seedContrastOptionAria(target));
+    btn.title = copy.seedContrastOptionAria(target);
+  }
+
+  dom.seedHarmonyLabel.textContent = copy.seedHarmonyLabel;
+  dom.seedHarmonyGroup.setAttribute('aria-label', copy.seedHarmonyAria);
+  for (const btn of dom.seedHarmonyButtons) {
+    const rule = btn.dataset.harmony;
+    const checked = rule === ui.seedHarmony;
+    btn.textContent = copy.seedHarmonies[rule] || rule;
+    btn.setAttribute('aria-checked', String(checked));
+    btn.tabIndex = checked ? 0 : -1;
+    btn.title = copy.seedHarmonyFull[rule] || btn.textContent;
+  }
+
+  dom.seedVibeLabel.textContent = copy.seedVibeLabel;
+  dom.seedVibeGroup.setAttribute('aria-label', copy.seedVibeAria);
+  for (const btn of dom.seedVibeButtons) {
+    const vibe = btn.dataset.vibe;
+    const checked = vibe === ui.seedVibe;
+    btn.textContent = copy.seedVibes[vibe] || vibe;
+    btn.setAttribute('aria-checked', String(checked));
+    btn.tabIndex = checked ? 0 : -1;
+  }
+
+  const synth = ui.seedSynth;
+  const effectiveMode = ui.modeOverride === 'light' || ui.modeOverride === 'dark'
+    ? ui.modeOverride
+    : (synth?.recipe?.mode === 'light' ? 'light' : 'dark');
+  const pal = synth?.palette?.[effectiveMode] || synth?.palette?.dark || null;
+
+  dom.seedHarmonySwatches.setAttribute('aria-label', copy.seedSwatchesAria);
+  if (pal) {
+    dom.seedHarmonySwatches.style.setProperty('--seed-sw-accent', pal.accent);
+    dom.seedHarmonySwatches.style.setProperty('--seed-sw-secondary', pal.secondary);
+    dom.seedHarmonySwatches.style.setProperty('--seed-sw-tertiary', pal.tertiary);
+    dom.seedHarmonySwatches.style.setProperty('--seed-sw-companion', pal.companion);
+    dom.seedHarmonySwatches.title = `${pal.accent} · ${pal.secondary} · ${pal.tertiary} · ${pal.companion}`;
+    dom.seedSaveApply.style.setProperty('--btn-bg', pal.accent);
+    dom.seedSaveApply.style.setProperty('--btn-ink', contrastInk(pal.accent));
+  }
+
+  dom.seedSaveApply.textContent = copy.seedSaveApply;
+  dom.seedSaveApply.disabled = Boolean(ui.busy);
+
+  const seedName = synth?.recipe?.meta?.name || ui.seedHex.toUpperCase();
+  dom.seedCopyLink.dataset.copied = String(ui.seedCopied);
+  dom.seedCopyLink.textContent = ui.seedCopied ? copy.seedCopyCopied : copy.seedCopyLink;
+  dom.seedCopyLink.setAttribute('aria-label', copy.seedCopyAria(seedName));
+  dom.seedCopyLink.title = copy.seedCopyAria(seedName);
 }
 
 function renderSearchControls() {
@@ -1293,6 +1554,7 @@ function renderAll() {
   renderActions();
   renderModeSwitch();
   renderFineTune();
+  renderSeedDrawer();
   renderSearchControls();
   renderFilters();
   renderCatalog();
@@ -1438,19 +1700,175 @@ async function runApply() {
 async function setModeOverride(nextMode) {
   if (!MODE_IDS.includes(nextMode) || nextMode === ui.modeOverride) return;
   ui.modeOverride = nextMode;
+  if (ui.seedOpen) {
+    synthesizeSeedPreview();
+    renderSeedDrawer();
+  }
   renderModeSwitch();
   renderHero();
   await saveState(resolveExtensionApi(), { modeOverride: nextMode }, { validThemeIds: CATALOG_BY_ID });
-  if (ui.tabState.active && ui.tabState.tabInfo?.supported && !ui.busy) {
+  if (!ui.seedOpen && ui.tabState.active && ui.tabState.tabInfo?.supported && !ui.busy) {
     await runApply();
   }
 }
 
+function setSeedOpen(nextOpen, { restoreToggleFocus = false } = {}) {
+  ui.seedOpen = Boolean(nextOpen);
+  if (ui.seedOpen) {
+    if (ui.finetuneOpen) {
+      ui.finetuneOpen = false;
+      renderFineTune();
+    }
+    if (ui.pasteOpen) {
+      ui.pasteOpen = false;
+      renderPastePanel();
+    }
+    if (ui.seedHexInvalid) {
+      ui.seedHexText = ui.seedHex;
+      ui.seedHexInvalid = false;
+    }
+    synthesizeSeedPreview();
+  }
+  renderSeedDrawer();
+  renderHero();
+  renderStudioLink();
+  if (!ui.seedOpen && restoreToggleFocus) {
+    dom.seedToggle.focus();
+  }
+}
+
+function applySeedHex(hex, { syncInput = true } = {}) {
+  ui.seedHex = hex;
+  ui.seedHexInvalid = false;
+  if (syncInput) {
+    ui.seedHexText = hex;
+    dom.seedHexInput.value = hex;
+  }
+  dom.seedColorPicker.value = hex;
+  if (ui.importNotice?.source === 'seed-hex') {
+    ui.importNotice = null;
+    renderImportFeedback();
+  }
+  synthesizeSeedPreview();
+  renderSeedDrawer();
+  renderHero();
+}
+
+function setSeedHarmony(nextHarmony) {
+  if (!HARMONY_RULES.includes(nextHarmony) || nextHarmony === ui.seedHarmony) return;
+  ui.seedHarmony = nextHarmony;
+  synthesizeSeedPreview();
+  renderSeedDrawer();
+  renderHero();
+}
+
+function setSeedVibe(nextVibe) {
+  if (!HARMONY_VIBES.includes(nextVibe) || nextVibe === ui.seedVibe) return;
+  ui.seedVibe = nextVibe;
+  synthesizeSeedPreview();
+  renderSeedDrawer();
+  renderHero();
+}
+
+function setSeedContrast(nextContrast) {
+  if (!SEED_CONTRAST_TARGETS.includes(nextContrast) || nextContrast === ui.seedContrast) return;
+  ui.seedContrast = nextContrast;
+  synthesizeSeedPreview();
+  renderSeedDrawer();
+  renderHero();
+}
+
+async function runSeedSaveAndApply() {
+  if (ui.busy) return;
+  const copy = getCopy(ui.lang);
+  if (ui.seedHexInvalid) {
+    ui.importNotice = { tone: 'error', text: copy.seedHexInvalid, source: 'seed-hex' };
+    renderImportFeedback();
+    dom.seedHexInput.focus();
+    return;
+  }
+  const synth = synthesizeSeedPreview();
+  const normalized = validateStoredRecipe(synth.recipe);
+  const name = synth.recipe.meta.name;
+  const candidateId = createCustomRecipeId(name, []);
+  const existing = ui.customRecipes.find(entry => entry.id === candidateId) ?? null;
+
+  const added = addCustomRecipe(ui.customRecipes, {
+    name,
+    recipe: normalized,
+    ...(existing ? { id: existing.id } : {}),
+  });
+  if (!added.ok) {
+    ui.importNotice = {
+      tone: 'error',
+      text: added.reason === 'limit-reached'
+        ? copy.customLimitReached(MAX_CUSTOM_RECIPES)
+        : copy.importErrors['read-failed'],
+    };
+    renderImportFeedback();
+    return;
+  }
+
+  ui.userChangedSelection = true;
+  ui.customRecipes = added.list;
+  ui.selectedId = added.entry.id;
+  ui.highlightedId = added.entry.id;
+  ui.renamingCustomId = null;
+  if (ui.activeFilter === 'pinned') {
+    ui.activeFilter = 'all';
+  }
+  ui.seedOpen = false;
+  ui.importNotice = {
+    tone: 'ok',
+    text: added.updated ? copy.seedUpdated(added.entry.name) : copy.seedSaved(added.entry.name),
+  };
+  renderAll();
+  await saveState(resolveExtensionApi(), {
+    customRecipes: ui.customRecipes,
+    selectedThemeId: added.entry.id,
+  }, { validThemeIds: CATALOG_BY_ID });
+
+  if (ui.tabState.tabInfo?.supported && !ui.busy) {
+    await runApply();
+    ui.importNotice = {
+      tone: 'ok',
+      text: ui.tabState.active
+        ? (added.updated ? copy.seedUpdatedAndApplied(added.entry.name) : copy.seedSavedAndApplied(added.entry.name))
+        : (added.updated ? copy.seedUpdated(added.entry.name) : copy.seedSaved(added.entry.name)),
+    };
+    renderImportFeedback();
+  }
+}
+
+async function runSeedCopyShareLink() {
+  const copy = getCopy(ui.lang);
+  if (ui.seedHexInvalid) {
+    ui.importNotice = { tone: 'error', text: copy.seedHexInvalid, source: 'seed-hex' };
+    renderImportFeedback();
+    dom.seedHexInput.focus();
+    return;
+  }
+  const synth = ui.seedSynth || synthesizeSeedPreview();
+  await copyRecipeShareUrl({
+    recipe: synth.recipe,
+    label: synth.recipe.meta.name,
+    seedCopy: true,
+  });
+}
+
 function setFineTuneOpen(nextOpen, { restoreToggleFocus = false } = {}) {
   ui.finetuneOpen = Boolean(nextOpen);
-  if (ui.finetuneOpen && ui.pasteOpen) {
-    ui.pasteOpen = false;
-    renderPastePanel();
+  if (ui.finetuneOpen) {
+    if (ui.pasteOpen) {
+      ui.pasteOpen = false;
+      renderPastePanel();
+    }
+    if (ui.seedOpen) {
+      ui.seedOpen = false;
+      renderSeedDrawer();
+      renderHero();
+      renderStudioLink();
+    }
   }
   renderFineTune();
   if (!ui.finetuneOpen && restoreToggleFocus) {
@@ -1493,9 +1911,17 @@ function formatImportError(error, copy) {
 
 function setPasteOpen(nextOpen, { focusInput = false, restoreToggleFocus = false } = {}) {
   ui.pasteOpen = Boolean(nextOpen);
-  if (ui.pasteOpen && ui.finetuneOpen) {
-    ui.finetuneOpen = false;
-    renderFineTune();
+  if (ui.pasteOpen) {
+    if (ui.finetuneOpen) {
+      ui.finetuneOpen = false;
+      renderFineTune();
+    }
+    if (ui.seedOpen) {
+      ui.seedOpen = false;
+      renderSeedDrawer();
+      renderHero();
+      renderStudioLink();
+    }
   }
   renderPastePanel();
   if (ui.pasteOpen && focusInput) {
@@ -1653,7 +2079,7 @@ async function runDeleteCustomRecipe(id) {
   }, { validThemeIds: CATALOG_BY_ID });
 }
 
-async function copyRecipeShareUrl({ recipe, label, customId = null }) {
+async function copyRecipeShareUrl({ recipe, label, customId = null, seedCopy = false }) {
   const copy = getCopy(ui.lang);
   try {
     const shared = await buildStudioShareUrl(recipe, STUDIO_BASE_URL);
@@ -1667,6 +2093,15 @@ async function copyRecipeShareUrl({ recipe, label, customId = null }) {
           ui.copiedCustomId = null;
           ui.copiedCustomTimer = null;
           renderCatalog();
+        }, 1800);
+      } else if (seedCopy) {
+        if (ui.seedCopiedTimer) clearTimeout(ui.seedCopiedTimer);
+        ui.seedCopied = true;
+        renderSeedDrawer();
+        ui.seedCopiedTimer = setTimeout(() => {
+          ui.seedCopied = false;
+          ui.seedCopiedTimer = null;
+          renderSeedDrawer();
         }, 1800);
       } else {
         if (ui.shareCopiedTimer) clearTimeout(ui.shareCopiedTimer);
@@ -1696,6 +2131,10 @@ async function copyRecipeShareUrl({ recipe, label, customId = null }) {
 }
 
 async function runCopyShareLink() {
+  if (ui.seedOpen && ui.seedSynth) {
+    await copyRecipeShareUrl({ recipe: ui.seedSynth.recipe, label: ui.seedSynth.recipe.meta.name });
+    return;
+  }
   const selection = currentSelection();
   const label = themeDisplayName(selection);
   const effectiveRecipe = applyPopupOverrides(selection.recipe, {
@@ -1763,6 +2202,118 @@ dom.finetuneQuickReset.addEventListener('click', () => {
   resetQuickOverrides();
 });
 
+dom.seedToggle.addEventListener('click', () => {
+  setSeedOpen(!ui.seedOpen);
+});
+
+dom.seedClose.addEventListener('click', () => {
+  setSeedOpen(false, { restoreToggleFocus: true });
+});
+
+dom.seedDrawer.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    setSeedOpen(false, { restoreToggleFocus: true });
+  }
+});
+
+function handleSeedColorPicker() {
+  const parsed = normalizeSeedHexInput(dom.seedColorPicker.value);
+  if (!parsed.ok) return;
+  applySeedHex(parsed.hex, { syncInput: true });
+}
+
+dom.seedColorPicker.addEventListener('input', handleSeedColorPicker);
+dom.seedColorPicker.addEventListener('change', handleSeedColorPicker);
+
+dom.seedHexInput.addEventListener('input', () => {
+  ui.seedHexText = dom.seedHexInput.value;
+  const parsed = normalizeSeedHexInput(ui.seedHexText);
+  if (parsed.ok) {
+    applySeedHex(parsed.hex, { syncInput: false });
+  } else {
+    ui.seedHexInvalid = true;
+    dom.seedHexInput.dataset.invalid = 'true';
+    dom.seedHexInput.setAttribute('aria-invalid', 'true');
+  }
+});
+
+dom.seedHexInput.addEventListener('blur', () => {
+  if (!ui.seedHexInvalid) {
+    ui.seedHexText = ui.seedHex;
+    dom.seedHexInput.value = ui.seedHex;
+  }
+});
+
+dom.seedHexInput.addEventListener('keydown', event => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    event.stopPropagation();
+    const parsed = normalizeSeedHexInput(dom.seedHexInput.value);
+    if (parsed.ok) {
+      applySeedHex(parsed.hex, { syncInput: true });
+    } else {
+      ui.seedHexInvalid = true;
+      dom.seedHexInput.dataset.invalid = 'true';
+      dom.seedHexInput.setAttribute('aria-invalid', 'true');
+      ui.importNotice = { tone: 'error', text: getCopy(ui.lang).seedHexInvalid, source: 'seed-hex' };
+      renderImportFeedback();
+    }
+  }
+});
+
+dom.seedDotsGroup.addEventListener('click', event => {
+  const dot = event.target.closest('.seed-dot');
+  if (!dot) return;
+  const parsed = normalizeSeedHexInput(dot.dataset.seed);
+  if (parsed.ok) {
+    applySeedHex(parsed.hex, { syncInput: true });
+  }
+});
+
+dom.seedRandom.addEventListener('click', () => {
+  applySeedHex(pickRandomSeedHex(ui.seedHex), { syncInput: true });
+});
+
+dom.seedContrastGroup.addEventListener('click', event => {
+  const btn = event.target.closest('.seed-contrast-btn');
+  if (!btn) return;
+  setSeedContrast(btn.dataset.contrast);
+});
+
+dom.seedContrastGroup.addEventListener('keydown', event => {
+  handleHorizontalRadioKeydown(event, dom.seedContrastButtons, btn => setSeedContrast(btn.dataset.contrast));
+});
+
+dom.seedHarmonyGroup.addEventListener('click', event => {
+  const btn = event.target.closest('.seed-pill[data-harmony]');
+  if (!btn) return;
+  setSeedHarmony(btn.dataset.harmony);
+});
+
+dom.seedHarmonyGroup.addEventListener('keydown', event => {
+  handleHorizontalRadioKeydown(event, dom.seedHarmonyButtons, btn => setSeedHarmony(btn.dataset.harmony));
+});
+
+dom.seedVibeGroup.addEventListener('click', event => {
+  const btn = event.target.closest('.seed-pill[data-vibe]');
+  if (!btn) return;
+  setSeedVibe(btn.dataset.vibe);
+});
+
+dom.seedVibeGroup.addEventListener('keydown', event => {
+  handleHorizontalRadioKeydown(event, dom.seedVibeButtons, btn => setSeedVibe(btn.dataset.vibe));
+});
+
+dom.seedSaveApply.addEventListener('click', () => {
+  runSeedSaveAndApply();
+});
+
+dom.seedCopyLink.addEventListener('click', () => {
+  runSeedCopyShareLink();
+});
+
 dom.finetuneToggleBtn.addEventListener('click', () => {
   setFineTuneOpen(!ui.finetuneOpen);
 });
@@ -1815,7 +2366,10 @@ dom.searchInput.addEventListener('input', () => {
 dom.searchInput.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     event.stopPropagation();
-    if (ui.pasteOpen) {
+    if (ui.seedOpen) {
+      event.preventDefault();
+      setSeedOpen(false);
+    } else if (ui.pasteOpen) {
       event.preventDefault();
       setPasteOpen(false);
     } else if (ui.finetuneOpen) {
@@ -1887,7 +2441,7 @@ document.addEventListener('keydown', event => {
     target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable
   );
 
-  if (event.key === '/' && !inEditable) {
+  if (event.key === '/' && !inEditable && !ui.seedOpen) {
     event.preventDefault();
     dom.searchInput.focus();
     dom.searchInput.select();
@@ -1898,6 +2452,11 @@ document.addEventListener('keydown', event => {
     if (ui.renamingCustomId) {
       event.preventDefault();
       cancelRenameCustomRecipe({ restoreFocus: true });
+      return;
+    }
+    if (ui.seedOpen) {
+      event.preventDefault();
+      setSeedOpen(false, { restoreToggleFocus: true });
       return;
     }
     if (ui.pasteOpen) {
@@ -1920,7 +2479,7 @@ document.addEventListener('keydown', event => {
     return;
   }
 
-  if (inEditable) return;
+  if (inEditable || ui.seedOpen) return;
 
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     if (target instanceof HTMLElement && !target.isConnected) return;

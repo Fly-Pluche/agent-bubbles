@@ -45,6 +45,17 @@
 - **分享合集链接**：点「分享合集」可将当前已收藏主题生成可预览的公开列表链接（`?list=slug1,slug2`）。链接只含经过校验与去重的公开主题编号，且始终使用公开规范地址（不含 `localhost`）；打开他人分享链接不会同步、覆盖或合并接收方原有收藏。
 - **投稿主题**：「投稿主题」打开流程说明与 GitHub 表单链接，不会自动发布或上传文件；投稿前请先清除私有数据。
 
+### 5. 主题市场 Pro 发现体验：实时 WCAG 徽章、对比度排序、一键复制 CLI 与可分享筛选链接
+
+![主题市场按「最高对比度 (WCAG)」排序：每张卡片的实时 WCAG 2.1 徽章、复制 CLI 按钮、/ 键搜索与开发者经典横幅](theme-market.png)
+
+- **全部 30 张卡片的实时 WCAG 2.1 对比度徽章**：每张卡片直接调用 `auditRecipeContrast` 计算当前预览模式下的 `AAA` / `AA` 评级与最低对比度（如 `AAA 8.2:1`），悬停可查看对应模式与最薄弱的配色角色；切换明暗筛选后徽章同步更新。
+- **两种新排序**：在「编辑推荐」「最新收录」之外新增 **「最高对比度 (WCAG)」**（按实测最低对比度从高到低）与 **「名称 A → Z」**。
+- **一键复制 CLI**：每张卡片都有 **「复制 CLI」** 按钮，一键复制该主题的命令行片段（浅色预览时自动附带 `--mode light`），剪贴板不可用时回退为可选中的文本框。
+- **键盘搜索**：在页面任意非输入区按 **`/`** 聚焦搜索框，按 **`Escape`** 清空搜索。
+- **可分享的筛选链接**：搜索词、分类、排序与明暗筛选实时同步到 URL 参数 **`?q=`**、**`?cat=`**、**`?sort=`**、**`?mode=`**，复制地址即可把同一视图分享给他人（与 `?list=`、`?compare=` 互不干扰）。
+- **高对比度与减少动态效果**：市场完整适配 `@media (forced-colors: active)`（仅色块保留 `forced-color-adjust: none`）、`@media (prefers-contrast: more)` 与 `@media (prefers-reduced-motion: reduce)`，并提供清晰的键盘焦点环。
+
 ---
 
 ## English
@@ -89,6 +100,17 @@ Open any theme card to launch its live Try page (`/themes/<slug>/`):
 - **Creator profiles & local bookmarks**: Click an author credit to inspect their profile strip (public name, GitHub link, authored count, **Share author**, and **Browse remixes**). Bookmarks stay local in this browser and origin (falling back to session-only if storage is blocked).
 - **Collection sharing**: Select **Share collection** to generate an explicit, previewable link (`?list=slug1,slug2`) using the canonical public URL (never `localhost`). Links carry only validated, deduplicated public catalog slugs—never private data—and opening a shared list never modifies or merges the recipient's own bookmarks.
 - **Submit a theme**: Opens the public GitHub submission guide; nothing is uploaded automatically.
+
+### 5. Theme Market Pro Discovery: Live WCAG Badges, Contrast Sorting, 1-Click Copy CLI & Shareable Filter URLs
+
+![Theme Market with live WCAG 2.1 badges and Copy CLI buttons on every card, / search, and the Developer Classics banner](theme-market.en.png)
+
+- **Live WCAG 2.1 contrast badges on all 30 cards**: Each card runs `auditRecipeContrast` for the active preview mode and shows the `AAA` / `AA` grade with the minimum ratio (e.g. `AAA 8.2:1`); hover for the mode and weakest color role. Badges update when you switch the Dark/Light filter.
+- **Two new sort orders**: Alongside **Recommended** and **Newest**, sort by **Highest Contrast (WCAG)** (measured minimum ratio, high to low) or **A → Z**.
+- **1-click Copy CLI**: Every card has a **Copy CLI** button that copies the theme's command-line snippet (adding `--mode light` when previewing light mode), with a selectable-text fallback when the clipboard is unavailable.
+- **Keyboard search**: Press **`/`** anywhere outside a text field to focus search, and **`Escape`** to clear it.
+- **Shareable filter URLs**: Search, category, sort, and mode filters stay in sync with **`?q=`**, **`?cat=`**, **`?sort=`**, and **`?mode=`**, so copying the address shares the exact view (independent of `?list=` and `?compare=`).
+- **High contrast & reduced motion**: The market supports `@media (forced-colors: active)` (swatch-only `forced-color-adjust: none`), `@media (prefers-contrast: more)`, and `@media (prefers-reduced-motion: reduce)`, with visible keyboard focus rings.
 
 ---
 

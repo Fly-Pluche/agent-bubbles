@@ -2,11 +2,11 @@
 
 Embed **Agent Bubbles** directly into any web chat application, Next.js 15 / React 19 / Vercel AI SDK / Vue 3 / Svelte 5 / SolidJS / Astro / Tailwind v4 app, self-hosted LLM UI, Node.js build pipeline, or desktop host integration using **zero-dependency ES modules** (`Node.js >= 22.13.0`, standard browser ESM), full **TypeScript declarations** ([`types/index.d.ts`](../types/index.d.ts)), and **JSON Schema Draft 2020-12** ([`schemas/recipe.schema.json`](../schemas/recipe.schema.json)).
 
-- [1. Quickstart & Framework Starters (13-Entry Official Catalog)](#1-quickstart--framework-starters-13-entry-official-catalog)
+- [1. Quickstart & Framework Starters (16-Entry Official Catalog)](#1-quickstart--framework-starters-16-entry-official-catalog)
 - [2. `<agent-bubbles-chat>` Web Component (<10 Lines of HTML)](#2-agent-bubbles-chat-web-component-10-lines-of-html)
 - [3. CSS Isolation, Markup & Custom Properties](#3-css-isolation-markup--custom-properties)
 - [4. Engine Runtime API (`createBubbleEngine`)](#4-engine-runtime-api-createbubbleengine)
-- [5. Recipes, Schema Validation, Contrast Auditing, Diff & Universal Theme Importer](#5-recipes-schema-validation-contrast-auditing-diff--universal-theme-importer)
+- [5. Recipes, Schema Validation, Contrast Auditing, Diff, Universal Theme Importer & OKLCH Harmony](#5-recipes-schema-validation-contrast-auditing-diff-universal-theme-importer--oklch-harmony)
 - [6. Build-Time Compilation, Pure-SVG Builds & Host Integration (Node.js)](#6-build-time-compilation-pure-svg-builds--host-integration-nodejs)
 - [7. Portable Share Links, 12-Format Native Theme Export & Static `catalog.json` API](#7-portable-share-links-12-format-native-theme-export--static-catalogjson-api)
 - [8. Custom Personas, Model Routing & Standalone Effects](#8-custom-personas-model-routing--standalone-effects)
@@ -16,13 +16,13 @@ Embed **Agent Bubbles** directly into any web chat application, Next.js 15 / Rea
 
 ---
 
-## 1. Quickstart & Framework Starters (13-Entry Official Catalog)
+## 1. Quickstart & Framework Starters (16-Entry Official Catalog)
 
-> **Important (Browser vs. Node imports)**: The root entrypoint `'agent-bubbles'` ([`src/index.mjs`](../src/index.mjs)) re-exports Node-side compilers and desktop adapters (`node:fs`, `node:os`). In **browser apps**, import the dedicated **browser-safe subpaths** (`agent-bubbles/engine`, `agent-bubbles/web-component`, `agent-bubbles/recipe`, `agent-bubbles/validate`, `agent-bubbles/contrast`, `agent-bubbles/diff`, `agent-bubbles/import-theme`, `agent-bubbles/share`, `agent-bubbles/native-theme`, `agent-bubbles/presets`, `agent-bubbles/theme.css`, etc.). See the [complete exports table](#11-complete-package-exports-reference) and the [13-entry Official Examples & Starter Kits catalog](../examples/README.md).
+> **Important (Browser vs. Node imports)**: The root entrypoint `'agent-bubbles'` ([`src/index.mjs`](../src/index.mjs)) re-exports Node-side compilers and desktop adapters (`node:fs`, `node:os`). In **browser apps**, import the dedicated **browser-safe subpaths** (`agent-bubbles/engine`, `agent-bubbles/web-component`, `agent-bubbles/recipe`, `agent-bubbles/validate`, `agent-bubbles/contrast`, `agent-bubbles/diff`, `agent-bubbles/import-theme`, `agent-bubbles/harmony`, `agent-bubbles/share`, `agent-bubbles/native-theme`, `agent-bubbles/presets`, `agent-bubbles/theme.css`, etc.). See the [complete exports table](#11-complete-package-exports-reference) and the [16-entry Official Examples & Starter Kits catalog](../examples/README.md).
 
 ### Ready-to-Use Ecosystem Starters
 
-Browse the full [13-entry catalog](../examples/README.md) (including vanilla [Web Embed](../examples/web-embed/README.md), [`<agent-bubbles-chat>` Web Component demo](../examples/web-component-demo/README.md), [23 portable JSON recipes](../examples/recipes/), and [Node host integration](../examples/codex-theme-host-integration.mjs)):
+Browse the full [16-entry catalog](../examples/README.md) (including vanilla [Web Embed](../examples/web-embed/README.md), [`<agent-bubbles-chat>` Web Component demo](../examples/web-component-demo/README.md), [23 portable JSON recipes](../examples/recipes/), and [Node host integration](../examples/codex-theme-host-integration.mjs)):
 
 | Stack | Starter Directory | Highlights |
 | --- | --- | --- |
@@ -35,6 +35,9 @@ Browse the full [13-entry catalog](../examples/README.md) (including vanilla [We
 | **Astro 4 / 5 Islands** | [`examples/astro-starter/`](../examples/astro-starter/README.md) | Zero-framework `<AgentBubblesChat.astro>` wrapper around `<agent-bubbles-chat>` with typed `Props`, View Transitions compatibility, zero-CLS host styles, and no `client:load` JS framework overhead. |
 | **Tailwind CSS v4 `@theme`** | [`examples/tailwind-v4-starter/`](../examples/tailwind-v4-starter/README.md) | Pure-Node token generator (`generate-tokens.mjs`) emitting WCAG-verified `@theme` + `:root` semantic utilities (`bg-chat-user`, `text-chat-ink`, `rounded-chat`, `backdrop-blur-chat`) plus interactive zero-CDN demo. |
 | **Open WebUI / LibreChat / LobeChat** | [`examples/open-webui-theme/`](../examples/open-webui-theme/README.md) | Pure-Node CSS theme generator (`generate.mjs`) outputting WCAG-checked `--ab-*` tokens, platform bridges, and pure-SVG scoped core CSS for all **30 catalog themes** or custom recipe JSONs. |
+| **HTMX / Alpine.js / SSR HTML** | [`examples/htmx-alpine-starter/`](../examples/htmx-alpine-starter/README.md) | Zero-build server-rendered HTML starter using `<agent-bubbles-chat>` with HTMX swaps and Alpine.js state, no bundler required. |
+| **Dotfiles / Terminal & Editor Ricing** | [`examples/dotfiles-rice-workflow/`](../examples/dotfiles-rice-workflow/README.md) | `sync-rice.mjs` turns one OKLCH seed color (`generateHarmonyTheme`) into a WCAG AA recipe, a `SUMMARY.md`, and all 12 native editor/terminal configs. |
+| **Raycast / Alfred / `fzf` (`catalog.json`)** | [`examples/catalog-api-consumer/`](../examples/catalog-api-consumer/README.md) | Node CLI that reads a local or GitHub Pages `catalog.json` and emits searchable theme lists with WCAG grades, `#r=` hashes, and CLI snippets. |
 
 ### Step 1 — Load the Theme Stylesheet
 
@@ -122,6 +125,7 @@ For zero-boilerplate HTML integration, `agent-bubbles/web-component` ([`src/web-
 | `zen` | `true` \| `false` (or boolean attribute `zen`) | Quiet mode hiding particles, ornaments, and badges. |
 | `scope` | `bubbles+composer` \| `bubbles-only` \| `composer-only` | Styled regions inside the element. |
 | `backdrop` | `none` \| `snowfall` \| `sakura-rain` \| `starlight` \| `starship` \| `whale-fall` \| `tokyo-rain` \| `kyoto-autumn` \| `firefly-forest` \| `liquid-glass` | Optional backdrop particle override. |
+| `aria-label` (or `label`) | Any string | Accessible name for the Shadow DOM `role="region"` landmark wrapping the chat (falls back to a built-in default label). |
 
 ### Programmatic API, Events & Custom Tag Names
 
@@ -217,7 +221,7 @@ createBubbleEngine(root, options = {})
 
 ---
 
-## 5. Recipes, Schema Validation, Contrast Auditing, Diff & Universal Theme Importer
+## 5. Recipes, Schema Validation, Contrast Auditing, Diff, Universal Theme Importer & OKLCH Harmony
 
 Import from browser-safe subpaths:
 - `agent-bubbles/recipe` ([`src/core/recipe.mjs`](../src/core/recipe.mjs))
@@ -300,6 +304,59 @@ if (!result.valid) {
   const ratio = contrastRatio(readableAccent, '#141932');
   const vars = resolveSurfaceVars(result.normalized, 'dark', readableAccent);
 }
+```
+
+### OKLCH Seed Color Harmony Engine (`agent-bubbles/harmony`)
+
+[`src/core/harmony.mjs`](../src/core/harmony.mjs) is a zero-dependency, browser-safe synthesizer that turns one seed HEX color into a complete dual-mode recipe. Hues are derived in the perceptual **OKLCH** color space, then every foreground/background pair is tuned until it meets the requested **WCAG 2.1** target in **both dark and light** modes across all 4 built-in personas. The output passes `validateRecipe(recipe, { strict: true })`.
+
+| Export | Signature | Description |
+| --- | --- | --- |
+| `HARMONY_RULES` | `readonly HarmonyRule[]` | `analogous`, `complementary`, `triadic`, `split-complementary`, `monochrome`, `tetradic` |
+| `HARMONY_VIBES` | `readonly HarmonyVibe[]` | `midnight`, `glass`, `nordic`, `pastel`, `editorial`, `cyber` (preset, surface, and typing FX profile) |
+| `srgbToOklch(hex)` | `(string) => { l, c, h }` | Converts a 3- or 6-digit sRGB HEX to OKLCH (`l` in `[0, 1]`, `c >= 0`, `h` in degrees). |
+| `oklchToHex(color)` | `({ l, c, h? }) => string` | Converts OKLCH back to an sRGB HEX string (out-of-gamut colors are mapped into sRGB by binary-search chroma reduction). |
+| `deriveHarmonyHues(seedHue, rule?)` | `(number, HarmonyRule) => HarmonyHues` | Returns `{ rule, seedHue, primary, secondary, accent, companion, hues }` for a rule (default `analogous`). |
+| `generateHarmonyTheme(options)` | `(HarmonyThemeOptions) => HarmonyThemeResult` | `options`: `seed` (required), `harmony` (default `analogous`), `vibe` (default `midnight`), `mode` (default `dark`), `contrastTarget` `'AA'` (4.5:1, default) or `'AAA'` (7.0:1), optional `name` / `slug`. Returns `{ recipe, seed, harmony, vibe, mode, contrastTarget, palette: { dark, light }, swatches: { dark, light }, contrast: { dark, light } }`. |
+| `generateHarmonyVariants(seed, options?)` | `(string, HarmonyVariantsOptions) => HarmonyThemeResult[]` | Synthesizes one result per rule (all 6 by default, or a non-empty `harmonies` subset) with shared `vibe` / `mode` / `contrastTarget`. |
+
+```js
+import {
+  HARMONY_RULES,
+  srgbToOklch,
+  oklchToHex,
+  deriveHarmonyHues,
+  generateHarmonyTheme,
+  generateHarmonyVariants,
+} from 'agent-bubbles/harmony';
+
+srgbToOklch('#7c3aed');                 // { l: 0.541..., c: 0.246..., h: 293.0... }
+oklchToHex({ l: 0.6, c: 0.15, h: 280 }); // '#7173d7'
+deriveHarmonyHues(293, 'triadic');      // { primary: 293, secondary: 53, accent: 173, companion: 353, ... }
+
+const result = generateHarmonyTheme({ seed: '#7c3aed', harmony: 'triadic', vibe: 'glass', contrastTarget: 'AAA' });
+result.contrast.dark.grade;   // 'AAA' (min 7.81:1)
+result.contrast.light.grade;  // 'AAA' (min 7.78:1)
+result.swatches.dark;         // 8 labeled swatches (background, surface, userBubble, accent, ...) with HEX + OKLCH
+
+// Compare all 6 rules for one seed (what Studio's Seed Color Harmony Lab renders as a 3x2 grid)
+const variants = generateHarmonyVariants('#7c3aed', { vibe: 'nordic', contrastTarget: 'AA' });
+console.log(variants.map(v => `${v.harmony}: ${v.contrast.dark.grade}/${v.contrast.light.grade}`));
+console.log(HARMONY_RULES.length); // 6
+```
+
+The same engine powers the **`agent-bubbles generate-theme`** CLI and Studio's **Seed Color Harmony Lab** (`#open-harmony-lab`, `⌘K` "Seed Color Harmony Lab"):
+
+```bash
+# Dual-mode truecolor ANSI preview (honors NO_COLOR / --no-color)
+npx agent-bubbles generate-theme --seed "#7c3aed" --harmony triadic --vibe glass --contrast AAA --preview
+
+# Write the strict-valid recipe, or export it to all 12 native formats + INDEX.txt
+npx agent-bubbles generate-theme "#0ea5e9" --harmony analogous --vibe nordic --out ocean.json
+npx agent-bubbles generate-theme --seed "#f97316" --harmony split-complementary --vibe cyber --export-all ./my-rice
+
+# Machine-readable output
+npx agent-bubbles generate-theme --seed "#22c55e" --harmony monochrome --json
 ```
 
 ### Built-in Presets & Registry Catalog (`BUILTIN_PRESETS` / `REGISTRY`)
@@ -659,6 +716,7 @@ Verified against [`package.json`](../package.json) `exports`:
 | `agent-bubbles/contrast` | Browser & Node | [`src/core/contrast.mjs`](../src/core/contrast.mjs) | `auditRecipeContrast`, `contrastRatio`, `parseHexColor`, `relativeLuminance`, `suggestReadableAccent` |
 | `agent-bubbles/diff` | Browser & Node | [`src/core/diff.mjs`](../src/core/diff.mjs) | `RECIPE_DIFF_LAYERS`, `diffRecipes`, `summarizeRecipeDiff`, `applyRecipeDiff`, `formatRecipeDiffText` |
 | `agent-bubbles/import-theme` | Browser & Node | [`src/core/import-theme.mjs`](../src/core/import-theme.mjs) | `IMPORT_THEME_FORMATS` (`auto`, `vscode`, `zed`, `base16`, `css-vars`, `ghostty`, `kitty`, `alacritty`), `detectImportFormat`, `importExternalTheme` |
+| `agent-bubbles/harmony` | Browser & Node | [`src/core/harmony.mjs`](../src/core/harmony.mjs) | `HARMONY_RULES`, `HARMONY_VIBES`, `srgbToOklch`, `oklchToHex`, `deriveHarmonyHues`, `generateHarmonyTheme`, `generateHarmonyVariants` |
 | `agent-bubbles/presets` | Browser & Node | [`src/presets/index.mjs`](../src/presets/index.mjs) | `BUILTIN_PRESETS` |
 | `agent-bubbles/registry` | Browser & Node | [`src/core/registry.mjs`](../src/core/registry.mjs) | `REGISTRY`, `freezeCatalog` |
 | `agent-bubbles/share` | Browser & Node | [`src/core/share.mjs`](../src/core/share.mjs) | `encodeShareRecipe`, `decodeShareRecipe`, `SHARE_VERSION`, `MAX_SHARE_TOKEN_CHARS`, `MAX_DECOMPRESSED_BYTES`, `MAX_JSON_DEPTH` |

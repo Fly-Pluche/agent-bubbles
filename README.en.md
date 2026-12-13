@@ -2,7 +2,7 @@
 
 <h1>Agent Bubbles</h1>
 
-<p><strong>Zero-dependency, modular AI chat theme engine. One portable JSON recipe across 12 AI web chats, cross-browser extensions, desktop AI clients, 13 official framework starters &amp; demos, 12 IDE/terminal/CSS export ecosystems, and 7-format external theme importing.</strong></p>
+<p><strong>Zero-dependency, modular AI chat theme engine. One portable JSON recipe across 12 AI web chats, cross-browser extensions, desktop AI clients, 16 official framework starters &amp; demos, 12 IDE/terminal/CSS export ecosystems, 7-format external theme importing, and a zero-dependency OKLCH color-harmony engine that turns one seed color into a guaranteed WCAG AA/AAA dark + light theme.</strong></p>
 
 <h2><a href="https://fly-pluche.github.io/agent-bubbles/market/">Try 30 live themes — no install →</a></h2>
 
@@ -19,6 +19,7 @@
   <a href="#quick-start">Quickstart</a> ·
   <a href="#browser-extension">Browser extension</a> ·
   <a href="#ai-theme-designer">Studio &amp; IDE Importer</a> ·
+  <a href="#harmony">OKLCH Seed Harmony</a> ·
   <a href="#recipes">30 themes</a> ·
   <a href="#desktop">Desktop &amp; CLI</a> ·
   <a href="docs/sdk.md">Web SDK</a> ·
@@ -33,6 +34,8 @@
   <img src="https://img.shields.io/static/v1?label=Desktop&message=Antigravity%20%C2%B7%20Codex%20%C2%B7%20DSH&color=2B7FFF&labelColor=363636" alt="Antigravity · Codex · DSH">
   <img src="https://img.shields.io/static/v1?label=Exports&message=12%20IDE%20%2F%20Terminal%20%2F%20CSS&color=EC4899&labelColor=363636" alt="12 IDE / Terminal / CSS Export Formats">
   <img src="https://img.shields.io/static/v1?label=Imports&message=7%20IDE%20%2F%20Terminal&color=F59E0B&labelColor=363636" alt="7 IDE / Terminal Import Formats">
+  <img src="https://img.shields.io/static/v1?label=Harmony&message=OKLCH%20%C2%B7%20WCAG%20AA%2FAAA&color=14B8A6&labelColor=363636" alt="OKLCH Harmony · WCAG AA/AAA">
+  <img src="https://img.shields.io/static/v1?label=Starters&message=16%20Official&color=F97316&labelColor=363636" alt="16 Official Starters">
   <img src="https://img.shields.io/static/v1?label=Node.js&message=%3E%3D%2022.13.0&color=339933&labelColor=363636&logo=nodedotjs&logoColor=white" alt="Node.js >= 22.13.0">
   <img src="https://img.shields.io/static/v1?label=deps&message=zero&color=6366F1&labelColor=363636" alt="zero dependencies">
   <a href="LICENSE"><img src="https://img.shields.io/static/v1?label=license&message=MIT&color=10B981&labelColor=363636" alt="MIT License"></a>
@@ -43,12 +46,12 @@
 <table>
   <tr>
     <td width="52%" align="center" valign="top">
-      <a href="https://fly-pluche.github.io/agent-bubbles/market/"><img src="docs/theme-market.en.png" width="350" alt="Agent Bubbles 30-theme market highlighting all 10 Developer Classics with bespoke SVG covers and Command Palette"></a><br>
-      <sub><strong>30-theme market · 10 Developer Classics, Compare Arena &amp; Pro Try Pages</strong><br><strong>2–3 theme Compare Arena (<code>?compare=</code>)</strong>, live Typing FX switcher / WCAG badge / 1-click Quick-Use snippets / <code>[</code><code>]</code><code>J</code><code>K</code> gallery nav, <code>⌘K</code> palette &amp; static <code>catalog.json</code> API · <a href="https://fly-pluche.github.io/agent-bubbles/market/">Open market</a> · <a href="docs/market.md">Guide</a></sub>
+      <a href="https://fly-pluche.github.io/agent-bubbles/market/"><img src="docs/theme-market.en.png" width="350" alt="Agent Bubbles 30-theme market sorted by Highest Contrast (WCAG) with live WCAG 2.1 badges and Copy CLI buttons on every card, / search, and the Developer Classics banner"></a><br>
+      <sub><strong>30-theme market · Pro Discovery with live WCAG badges &amp; 1-click Copy CLI</strong><br>Live <strong>WCAG 2.1 contrast badges</strong> on all 30 cards, <strong>Highest Contrast (WCAG)</strong> &amp; <strong>A → Z</strong> sorting, 1-click <strong>Copy CLI</strong>, <code>/</code> search with shareable <code>?q</code>/<code>?cat</code>/<code>?sort</code>/<code>?mode</code> filter URLs, plus the <strong>2–3 theme Compare Arena (<code>?compare=</code>)</strong>, live Typing FX switcher / WCAG badge / 1-click Quick-Use snippets / <code>[</code><code>]</code><code>J</code><code>K</code> gallery nav, <code>⌘K</code> palette &amp; static <code>catalog.json</code> API · <a href="https://fly-pluche.github.io/agent-bubbles/market/">Open market</a> · <a href="docs/market.md">Guide</a></sub>
     </td>
     <td width="48%" align="center" valign="top">
-      <a href="#browser-extension"><img src="docs/extension-preview.en.png" width="396" alt="Whale Fall active in the Chrome/Edge/Firefox MV3 extension popup showing the live mini-chat preview, Fine-Tune sliders, and #r= share controls"></a><br>
-      <sub><strong>Chrome / Edge / Firefox extension (MV3 · experimental)</strong><br><strong>12 AI web chat hosts</strong>, live mini-chat preview, collapsible Fine-Tune Mini-Studio &amp; <code>#r=</code> share paste/copy with zero extra permissions. Simulated chat shown. <a href="#browser-extension">Setup</a> · <a href="docs/extension.md">Supported sites</a></sub>
+      <a href="#browser-extension"><img src="docs/extension-preview.en.png" width="396" alt="Chrome/Edge/Firefox MV3 extension popup showing the active-tab host compatibility pill, live WCAG contrast pill in the mini-chat preview, the 7-pill filter bar, and the saved custom recipes library"></a><br>
+      <sub><strong>Chrome / Edge / Firefox Extension Pro (MV3 · experimental)</strong><br><strong>12 AI web chat hosts</strong> with an active-tab <strong>host compatibility pill</strong> (e.g. <code>ChatGPT · Ready</code>), a <strong>live WCAG 2.1 contrast pill</strong> in the mini-chat preview, a <strong>12-theme Saved Custom Recipes library</strong> (Rename / Copy <code>#r=</code> / Delete) and full keyboard navigation, with zero extra permissions. <a href="#browser-extension">Setup</a> · <a href="docs/extension.md">Supported sites</a></sub>
     </td>
   </tr>
 </table>
@@ -60,10 +63,11 @@
 | Goal | Fastest path | Highlights |
 | --- | --- | --- |
 | **Try & compare 30 themes online** | Open the [theme market](https://fly-pluche.github.io/agent-bubbles/market/), [Developer Classics](https://fly-pluche.github.io/agent-bubbles/themes/catppuccin-mocha/), [compare three chats](https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1), or [Night Sakura](https://fly-pluche.github.io/agent-bubbles/themes/sakura/) | 30 instant-try themes (**10 Developer Classics** + 20 original/flagship themes); **Try Page Pro Showcase** with **live Typing FX quick-switcher (`#try-fx`)**, **live WCAG 2.1 contrast badge (`#try-wcag`)**, **1-click Quick-Use snippet dialog** (CLI / Web Component / Extension `#r=`), **`[`/`]` & `j`/`k` 30-theme keyboard nav**, and **Before / After split curtain**; Market **Theme Compare Arena (`?compare=`)**, universal `⌘K` palette, **5-aspect PNG Share Cards + 1-click Copy PNG**, and static **`catalog.json` API / PWA** ([Market guide](docs/market.md) · [What gets shared](docs/share-cards.md)) |
+| **Generate a WCAG AA/AAA theme from one seed color** | Open **Seed Color Harmony Lab** in Online Studio (`⌘K`), or run `npx agent-bubbles generate-theme --seed "#7c3aed" --harmony triadic --vibe glass --contrast AAA --preview` | Zero-dependency **OKLCH perceptual color-harmony engine**: **6 harmony rules** (analogous / complementary / triadic / split-complementary / monochrome / tetradic) × **6 aesthetic vibes** (Midnight / Glass / Nordic / Pastel / Editorial / Cyber) with **guaranteed WCAG 2.1 AA (4.5:1) or AAA (7.0:1)** in both dark and light across all 4 built-in personas; `--export-all <dir>` writes all 12 editor/terminal formats for a one-shot dotfiles rice ([OKLCH Seed Harmony](#harmony) · [SDK guide](docs/sdk.md)) |
 | **Dual Dark+Light, CVD sim, 7-format import & 12-format export** | Open [Online Studio](https://fly-pluche.github.io/agent-bubbles/) and use **Dark + Light**, **Vision (CVD)**, **Import IDE / Terminal**, **Export colors**, **Mix & Diff**, **AI theme**, or press `?` | Live **Side-by-Side Dark & Light Dual-Mode Preview** with dual WCAG pills; **Live CVD Color-Vision Accessibility Simulator** (Protanopia, Deuteranopia, Tritanopia, Achromatopsia / Monochrome via CSP-safe same-document SVG `<feColorMatrix>`, working over Dual Preview); **4×3 Export Hub (12 formats)** (VS Code/Cursor/Windsurf, Zed, Tailwind v4, CSS Variables, Ghostty, Alacritty, **WezTerm**, **Kitty**, **Warp**, Base16 YAML, Codex, OpenCode); **7-format drag-and-drop Importer** (adds **Ghostty, Kitty, Alacritty** with **6 one-click samples** & **180/180 terminal round-trip symmetry**, auto WCAG AA+ upgrade); interactive **Mix & Diff**, **`?` Shortcuts**, **`.ab-pack.json` packs**, and **1-click README Badge** ([Native export](docs/native-themes.md) · [AI theme guide](docs/ai-themes.md)) |
-| **Use on 12 web AI chats** | `npm run build:extension` (add `-- --target firefox` for Firefox; `package:extension` for verified zip) → load unpacked | Chrome / Edge / Firefox MV3 extension (built from source, not on browser stores) supporting **ChatGPT, Gemini**, plus experimental **Claude, DeepSeek, Perplexity, Grok, Qwen, Mistral, Poe, Kimi, Copilot & Meta AI**, with **Live Mini-Chat Preview, Fine-Tune Mini-Studio & `#r=` paste/copy** using only `activeTab`/`scripting`/`storage` ([Extension guide](docs/extension.md)) |
+| **Use on 12 web AI chats** | `npm run build:extension` (add `-- --target firefox` for Firefox; `package:extension` for verified zip) → load unpacked | Chrome / Edge / Firefox MV3 extension (built from source, not on browser stores) supporting **ChatGPT, Gemini**, plus experimental **Claude, DeepSeek, Perplexity, Grok, Qwen, Mistral, Poe, Kimi, Copilot & Meta AI**, with **Live Mini-Chat Preview + live WCAG pill, 12-theme Saved Custom Recipes library, active-tab host compatibility pill, full keyboard nav (`/` · `↑`/`↓` · `Enter` · `Esc`), Fine-Tune Mini-Studio & `#r=` paste/copy** using only `activeTab`/`scripting`/`storage` ([Extension guide](docs/extension.md)) |
 | **Use on desktop clients & terminal CLI** | Clone repo → `npm run preview` (or `node bin/cli.mjs themes --preview catppuccin-mocha`) | Local Studio Setup Pro adds **SHA-256 Portable Setup Bundles**, **read-only `autostart-status` health**, **Saved Recipe Diff**, **Named Backup Snapshot Selector**, and **Inline Doctor Fix-Hints**; CLI adds **24-bit truecolor ANSI `themes --preview <id>`** (honoring `NO_COLOR`), **12-format `export-native`** + **`export-native <preset> --all <dir>` batch export** (12 files + `INDEX.txt`), and **7-format `import-theme`** ([Desktop setup](docs/setup.md) · [Compatibility](docs/desktop-compatibility.md) · [AI setup](#agent-setup)) |
-| **Embed in modern frameworks or self-hosted chat UIs** | Browse the [13-entry examples catalog](examples/README.md): [Next.js 15 App Router](examples/nextjs-app-router/README.md), [Vercel AI SDK (`useChat`)](examples/vercel-ai-sdk-starter/README.md), [React 19](examples/react-starter/README.md), [Vue 3](examples/vue-starter/README.md), [Svelte 5](examples/svelte-starter/README.md), [SolidJS](examples/solid-starter/README.md), [Astro](examples/astro-starter/README.md), [Tailwind v4](examples/tailwind-v4-starter/README.md), [Open WebUI](examples/open-webui-theme/README.md), or `<agent-bubbles-chat>` | Zero-dependency ESM, full [TypeScript types](types/index.d.ts), [JSON Schema 2020-12](schemas/recipe.schema.json), 12-format `exportNativeTheme`, 7-format `importExternalTheme`, `diffRecipes`, `validateRecipe` / `auditRecipeContrast`, static **`catalog.json` API**, pure-SVG `--mascot builtin-svg --lean` builds, and hardened core/CDP runtime (prototype-pollution guards, terminal `destroyed` lifecycle, zero leaked CDP timers, 500-mutation fuzz + 20-cycle zero-leak Chromium proof; [SDK guide](docs/sdk.md) · [Benchmarks](docs/benchmarks.md)) |
+| **Embed in modern frameworks, self-hosted chat UIs, or rice your dotfiles** | Browse the [16-entry examples catalog](examples/README.md): [HTMX / Alpine.js](examples/htmx-alpine-starter/README.md), [Dotfiles rice workflow](examples/dotfiles-rice-workflow/README.md), [`catalog.json` API consumer (Raycast / Alfred / fzf)](examples/catalog-api-consumer/README.md), [Next.js 15 App Router](examples/nextjs-app-router/README.md), [Vercel AI SDK (`useChat`)](examples/vercel-ai-sdk-starter/README.md), [React 19](examples/react-starter/README.md), [Vue 3](examples/vue-starter/README.md), [Svelte 5](examples/svelte-starter/README.md), [SolidJS](examples/solid-starter/README.md), [Astro](examples/astro-starter/README.md), [Tailwind v4](examples/tailwind-v4-starter/README.md), [Open WebUI](examples/open-webui-theme/README.md), or `<agent-bubbles-chat>` | Zero-dependency ESM, full [TypeScript types](types/index.d.ts), [JSON Schema 2020-12](schemas/recipe.schema.json), OKLCH `generateHarmonyTheme` (`agent-bubbles/harmony`), 12-format `exportNativeTheme`, 7-format `importExternalTheme`, `diffRecipes`, `validateRecipe` / `auditRecipeContrast`, static **`catalog.json` API**, pure-SVG `--mascot builtin-svg --lean` builds, and hardened core/CDP runtime (prototype-pollution guards, terminal `destroyed` lifecycle, zero leaked CDP timers, 500-mutation fuzz + 20-cycle zero-leak Chromium proof; [SDK guide](docs/sdk.md) · [Benchmarks](docs/benchmarks.md)) |
 
 **Sharing & privacy scope.** The theme market has no sign-in, backend, or analytics—bookmarks stay local to your browser, and shared collection (`?list=…`) or 2–3 theme comparison (`?compare=…`) links carry only validated public catalog IDs. Studio & extension `#r=v1.…` share links and default `export-bundle` desktop bundles strip wallpapers and custom portraits (export `recipe.json` or pass `--include-inline-assets` to keep images) while preserving custom model names and matching rules—review before sharing; sample conversations, typed text, and simulated state never leave your device in links or share cards.
 
@@ -116,9 +120,13 @@ Build the zero-dependency Manifest V3 extension from source (not listed on brows
 - **Experimental hosts** (verified offline against synthetic HTML fixtures): **Claude** (`claude.ai`), **DeepSeek** (`chat.deepseek.com`), **Perplexity** (`www.perplexity.ai`), **Grok** (`grok.com`), **Qwen** (`chat.qwen.ai`), **Mistral** (`chat.mistral.ai`), **Poe** (`poe.com`), **Kimi** (`www.kimi.com`), **Copilot** (`copilot.microsoft.com`), **Meta AI** (`www.meta.ai`)
 
 **Upgraded Mini-Studio Popup UX & Zero-Extra-Permissions Guarantee:**
+- **Active-Tab Host Compatibility Pill**: The popup header shows the current tab's state at a glance — `ChatGPT · Ready`, `Claude · Active`, `Gemini · Open chat`, `Generic page`, or `Restricted page` — before you apply anything.
+- **Live WCAG 2.1 Contrast Pill**: The Mini-Chat Preview shows a live `AAA` / `AA` / `FAIL` grade with the minimum ratio, updating with every theme, mode, and Fine-Tune change.
+- **12-Theme Saved Custom Recipes Library**: Pasted `#r=` links and imported `recipe.json` files are saved to a local library (up to 12, with automatic migration of the legacy single custom slot) with inline XSS-safe **Rename**, **Copy `#r=`**, and **Delete**; the filter bar now has 7 pills (`All`, `Pinned`, `Custom`, `Dark`, `Light`, `Atmospheric`, `Minimal`).
+- **Full Keyboard Navigation**: `/` focuses search, `ArrowDown` / `ArrowUp` move between themes, `Enter` applies, and `Escape` clears the search.
 - **Live Mini-Chat Preview**: The hero card renders a real-time mini conversation (user bubble, assistant bubble, mini composer pill, and companion portrait) that updates live as you pick themes, switch Dark/Light, or drag Fine-Tune sliders.
 - **Collapsible Fine-Tune Mini-Studio**: Click **Fine-tune** beside the Quick Mode toggle (`Auto` / `Dark` / `Light`) to dial in **Bubble Opacity (`0–100%`)**, **Glass Blur (`0–24 px`)**, **Zen Mode**, and **Hide Companion** right inside the popup—complete with an active-override badge and 1-click **Reset**.
-- **`#r=` Share Link Paste/Copy & 2×2 Footer**: Alongside live search (`/`), 6 category pills (`All`, `Pinned`, `Dark`, `Light`, `Atmospheric`, `Minimal`), `★` pinned favorites, and per-site memory (`Last used on <Host>`), the 2×2 footer lets you **Import `recipe.json`**, **Paste `#r=` / JSON**, **Copy `#r=` Link** (preserving active Mode & Fine-Tune overrides), or jump to **Customize in Studio ↗**.
+- **`#r=` Share Link Paste/Copy & 2×2 Footer**: Alongside live search (`/`), 6 category pills (`All`, `Pinned`, `Dark`, `Light`, `Atmospheric`, `Minimal`) plus the `Custom` library pill, `★` pinned favorites, and per-site memory (`Last used on <Host>`), the 2×2 footer lets you **Import `recipe.json`**, **Paste `#r=` / JSON**, **Copy `#r=` Link** (preserving active Mode & Fine-Tune overrides), or jump to **Customize in Studio ↗**.
 - **Minimal permissions**: expanding to 12 hosts still declares strictly `activeTab`, `scripting`, and `storage` only—**no** `host_permissions`, **no** `<all_urls>`, **no** background service worker, **no** network calls (`connect-src 'none'`). Themes apply and clear transiently only on explicit click.
 
 ```sh
@@ -142,8 +150,10 @@ See the full [browser extension guide](docs/extension.md).
 
 <a id="ai-theme-designer" name="ai-theme-designer"></a>
 
-### ✨ Studio Powerhouse: Dual Dark+Light, CVD Simulator, 7-Format Importer, 12-Format Export Hub & AI Designer
+### ✨ Studio Powerhouse: OKLCH Seed Harmony, Dual Dark+Light, CVD Simulator, 7-Format Importer, 12-Format Export Hub & AI Designer
 
+- **OKLCH Seed Color Harmony Lab**: Open it from the toolbar (`#open-harmony-lab`) or search `⌘K` for **"Seed Color Harmony Lab"**. Pick a seed with the color picker or HEX field (live OKLCH readout), start from **8 brand seeds** or **Random Seed**, choose one of **6 vibes** and **AA / AAA**, then compare **all 6 harmony rules side by side in a live 3×2 grid** (each card shows dark + light swatch tracks with live ratios). **Apply to Studio** joins the Undo stack; **Copy `#r=` Link** and **Download JSON** share the result.
+- **Enterprise High-Contrast & Keyboard Accessibility**: Studio, the Market, and every dialog support `@media (forced-colors: active)` (only swatches opt out via `forced-color-adjust: none`), `@media (prefers-contrast: more)`, and `@media (prefers-reduced-motion: reduce)`, with visible keyboard focus rings; `<agent-bubbles-chat>` renders its Shadow DOM as a `role="region"` landmark with a customizable `aria-label`.
 - **Live Side-by-Side Dark & Light Dual-Mode Preview (`Dark + Light`)**: Click **Dark + Light** in Studio's preview bar (or trigger via `⌘K`) to render both Dark and Light modes simultaneously with synced typing, samples, model/status, Zen mode, and independent live **WCAG 2.1 contrast pills** on both panes—mounting zero companion DOM when toggled off.
 - **Live CVD Color-Vision Accessibility Simulator (`#vision-mode`)**: Simulate **Protanopia** (no red / L-cone), **Deuteranopia** (no green / M-cone), **Tritanopia** (no blue / S-cone), and **Achromatopsia / Monochrome** (Rec.709 luminance grayscale) directly inside Studio using Machado et al. (2009) linear-sRGB matrices rendered via **same-document SVG `<feColorMatrix>` filters** (zero `innerHTML`, strict CSP compliant). Works seamlessly over both single preview and **Dual Dark + Light Preview**, displays a live User-vs-Assistant separation & ΔE badge (`#vision-pill`), integrates with `⌘K` and `?`, and never mutates your recipe or exports.
 - **7-Format IDE & Terminal Theme Importer (`Import IDE / Terminal`)**: Drag-and-drop or paste **VS Code / Cursor JSONC**, **Zed v0.2.0**, **Base16/Base24 YAML/JSON**, **CSS `:root` / Tailwind CSS v4 `@theme`**, **Ghostty**, **Kitty**, or **Alacritty TOML** directly in Studio (with **6 one-click sample themes** and **180/180 terminal round-trip symmetry** across all 30 themes × 3 terminal formats × Dark/Light) to synthesize a WCAG AA+ upgraded `ThemeRecipe v2` in 1 second with live swatch/contrast preview and single-step undo (also via `agent-bubbles import-theme` CLI and `agent-bubbles/import-theme` SDK).
@@ -159,6 +169,35 @@ See the full [browser extension guide](docs/extension.md).
 - **Quick Edit, Transparency Reference & AI Theme Designer**: Edit user bubbles, assistant replies, and the composer independently with undo (`↶` / `Ctrl/Cmd+Z`); **AI theme** builds a local allowlisted prompt for any external AI (with preview diff before apply) or optional on-device `window.LanguageModel` when already available—zero cloud calls, no API keys, and zero chat history sent ([AI theme guide](docs/ai-themes.md)).
 
 ![Agent Bubbles Customizer Studio showcasing Tokyo Rain in live Side-by-Side Dark & Light Dual-Mode Preview with live WCAG contrast pills (AAA 9.1:1 / AA 4.8:1), alongside ⌘K Command Palette, ? shortcuts, Mix & Diff, Import IDE / Terminal, Export Colors, and Surprise me.](docs/hero-studio.png)
+
+---
+
+<a id="harmony" name="harmony"></a>
+
+### 🎨 OKLCH Seed Color Harmony Engine: One HEX → a Guaranteed WCAG AA/AAA Theme
+
+The zero-dependency `agent-bubbles/harmony` module derives hues in the perceptual OKLCH color space and turns any seed color into a ready-to-use dark + light recipe: **6 harmony rules** (`analogous` / `complementary` / `triadic` / `split-complementary` / `monochrome` / `tetradic`) × **6 aesthetic vibes** (`midnight` / `glass` / `nordic` / `pastel` / `editorial` / `cyber`), with **WCAG 2.1 AA (4.5:1)** or **AAA (7.0:1)** guaranteed in both modes across all 4 built-in personas. Every output passes `validateRecipe` in strict mode.
+
+```sh
+# Dual-mode truecolor ANSI preview (honors NO_COLOR / --no-color)
+npx agent-bubbles generate-theme --seed "#7c3aed" --harmony triadic --vibe glass --contrast AAA --preview
+
+# Write the recipe JSON
+npx agent-bubbles generate-theme "#0ea5e9" --harmony analogous --vibe nordic --out ocean.json
+
+# One-shot dotfiles rice: all 12 editor/terminal formats + INDEX.txt
+npx agent-bubbles generate-theme --seed "#f97316" --harmony split-complementary --vibe cyber --export-all ./my-rice
+```
+
+```js
+import { generateHarmonyTheme, generateHarmonyVariants } from 'agent-bubbles/harmony';
+
+const { recipe, contrast } = generateHarmonyTheme({ seed: '#7c3aed', harmony: 'triadic', vibe: 'glass', contrastTarget: 'AAA' });
+console.log(contrast.dark.grade, contrast.light.grade); // 'AAA' 'AAA'
+const allSix = generateHarmonyVariants('#7c3aed', { contrastTarget: 'AA' }); // one result per harmony rule
+```
+
+Studio's **Seed Color Harmony Lab** is the visual front end for the same engine; see the [SDK guide](docs/sdk.md) for the full API.
 
 ---
 
@@ -242,6 +281,17 @@ Switch to **100% original MIT vector SVGs** (`--mascot builtin-svg --lean`, zero
 
 ## 🖥️ Desktop & CLI Power Tools
 
+### Cross-Platform Install: npx / Nix / Homebrew / Scoop
+
+Zero runtime dependencies; Node.js 22.13+ is all you need. The repository ships a [Nix Flake](https://github.com/Fly-Pluche/agent-bubbles/blob/main/flake.nix), a [Homebrew Formula](https://github.com/Fly-Pluche/agent-bubbles/blob/main/packaging/homebrew/agent-bubbles.rb), and a [Scoop Manifest](https://github.com/Fly-Pluche/agent-bubbles/blob/main/packaging/scoop/agent-bubbles.json) (see the [packaging guide](https://github.com/Fly-Pluche/agent-bubbles/blob/main/packaging/README.md)):
+
+```sh
+npx agent-bubbles doctor                               # any platform, no install
+nix run github:Fly-Pluche/agent-bubbles -- doctor      # NixOS / nix-darwin / Linux / macOS
+brew install --HEAD ./packaging/homebrew/agent-bubbles.rb   # macOS / Linuxbrew (from a repo checkout)
+scoop install .\packaging\scoop\agent-bubbles.json          # Windows (from a repo checkout)
+```
+
 ### Desktop Management, Portable SHA-256 Bundles, Autostart Health & Backup/Restore
 
 Use `doctor --fix-hint` to inspect installed apps, debug connections, and print OS-specific copy-pasteable fix commands; `autostart-status` for cross-platform read-only login watcher health checks; `export-bundle` / `import-bundle` to migrate multi-host desktop recipes across machines via SHA-256 verified bundles (with `--dry-run` diffs and automatic backups); `setup --backup` to auto-detect, snapshot, and apply in one step; `launch` to start or reuse desktop clients; and `watch` to recover across reloads and new windows.
@@ -259,7 +309,7 @@ node bin/cli.mjs backup
 node bin/cli.mjs restore
 ```
 
-### Truecolor Terminal Preview, 7-Format Importer, Diff, 12-Format Batch Export & Benchmarks CLI
+### Truecolor Terminal Preview, OKLCH Seed Harmony, 7-Format Importer, Diff, 12-Format Batch Export & Benchmarks CLI
 
 ```sh
 # Browse all 7 built-in presets and 23 example recipes with live WCAG grades
@@ -273,6 +323,10 @@ node bin/cli.mjs themes --preview tokyo-rain --mode light --no-color
 node bin/cli.mjs import-theme tokyo-night.color-theme.jsonc --out my-tokyo.json
 node bin/cli.mjs import-theme catppuccin-mocha.ghostty --out mocha-from-ghostty.json
 node bin/cli.mjs import-theme nord-frost.kitty.conf --format kitty --out nord-from-kitty.json
+
+# Generate a WCAG AA/AAA dual-mode recipe from one seed color (6 harmony rules x 6 vibes); add --preview / --out / --export-all
+node bin/cli.mjs generate-theme --seed "#7c3aed" --harmony triadic --vibe glass --contrast AAA --preview
+node bin/cli.mjs generate-theme --seed "#22c55e" --harmony monochrome --vibe editorial --export-all ./forest-rice
 
 # Diff any two recipes, built-in presets, or catalog themes layer-by-layer (--markdown / --json / --exit-code)
 node bin/cli.mjs diff catppuccin-mocha one-dark-pro
@@ -328,9 +382,9 @@ node bin/cli.mjs uninstall-codex-theme
 ---
 
 <details>
-<summary>⚙️ Developer Ecosystem & SDK: 13 Official Starters (Next.js 15 / Vercel AI SDK / React 19 / Vue 3 / Svelte 5 / SolidJS / Astro / Tailwind v4 / Open WebUI), <code>&lt;agent-bubbles-chat&gt;</code>, <code>importExternalTheme</code> &amp; Self-Hosting</summary>
+<summary>⚙️ Developer Ecosystem & SDK: 16 Official Starters (Next.js 15 / Vercel AI SDK / React 19 / Vue 3 / Svelte 5 / SolidJS / Astro / Tailwind v4 / HTMX / Open WebUI / Dotfiles / catalog API), <code>&lt;agent-bubbles-chat&gt;</code>, <code>generateHarmonyTheme</code>, <code>importExternalTheme</code> &amp; Self-Hosting</summary>
 
-### 13 Official Examples, Modern Framework Starters & Self-Hosted Chat UI Generator
+### 16 Official Examples, Modern Framework Starters & Self-Hosted Chat UI Generator
 
 Browse the full index at [examples/README.md](examples/README.md) (all zero runtime dependencies, zero CDN, browser-safe):
 
@@ -343,6 +397,9 @@ Browse the full index at [examples/README.md](examples/README.md) (all zero runt
 - **Astro 4 / 5 Island Starter**: [examples/astro-starter/](examples/astro-starter/README.md) — zero-framework `<AgentBubblesChat.astro>` wrapper around `<agent-bubbles-chat>` with View Transitions & Starlight/MDX support.
 - **Tailwind CSS v4 `@theme` Starter**: [examples/tailwind-v4-starter/](examples/tailwind-v4-starter/README.md) — pure-Node generator and interactive zero-CDN demo emitting semantic utilities (`bg-chat-user`, `text-chat-ink`, `backdrop-blur-chat`) from all 30 themes.
 - **Open WebUI / LibreChat / LobeChat Theme Generator**: [examples/open-webui-theme/](examples/open-webui-theme/README.md) — generate pure-CSS theme stylesheets from any of the 30 themes in one command.
+- **HTMX / Alpine.js Zero-Build Starter**: [examples/htmx-alpine-starter/](examples/htmx-alpine-starter/README.md) — server-rendered HTML using `<agent-bubbles-chat>` with no bundler step.
+- **Dotfiles Rice Workflow**: [examples/dotfiles-rice-workflow/](examples/dotfiles-rice-workflow/README.md) — `sync-rice.mjs` turns one OKLCH seed color into a WCAG AA recipe, a `SUMMARY.md`, and all 12 native configs.
+- **`catalog.json` API Consumer**: [examples/catalog-api-consumer/](examples/catalog-api-consumer/README.md) — read a local or GitHub Pages `catalog.json` and emit theme lists for Raycast / Alfred / `fzf`.
 - **Vanilla Web Embed, Web Component, 23 JSON Recipes & Host Integration**: [web-embed](examples/web-embed/README.md) · [web-component-demo](examples/web-component-demo/README.md) · [23 JSON recipes](examples/recipes/) · [codex-theme-host-integration.mjs](examples/codex-theme-host-integration.mjs).
 
 ### Embed in <10 Lines of HTML: `<agent-bubbles-chat>` Web Component
@@ -371,6 +428,7 @@ import { importExternalTheme } from 'agent-bubbles/import-theme';
 import { validateRecipe } from 'agent-bubbles/validate';
 import { auditRecipeContrast } from 'agent-bubbles/contrast';
 import { diffRecipes, formatRecipeDiffText } from 'agent-bubbles/diff';
+import { generateHarmonyTheme } from 'agent-bubbles/harmony';
 
 const recipe = {
   schemaVersion: 2,
@@ -386,6 +444,9 @@ console.log(formatRecipeDiffText(diff, { format: 'markdown' }));
 
 // Parse 7 external formats (VS Code / Zed / Base16 / Tailwind / Ghostty / Kitty / Alacritty) with automatic WCAG AA+ upgrade
 const imported = importExternalTheme('@theme { --color-chat-canvas: #0f1722; --color-chat-accent: #34d399; }');
+
+// Or synthesize a dual-mode WCAG AAA recipe from a single seed color
+const { recipe: seeded } = generateHarmonyTheme({ seed: '#7c3aed', harmony: 'triadic', vibe: 'glass', contrastTarget: 'AAA' });
 
 const chat = createBubbleEngine(document.querySelector('#chat'), { recipe: check.normalized }).mount();
 chat.setZen(true); // Or press Alt+Shift+Z outside an editor

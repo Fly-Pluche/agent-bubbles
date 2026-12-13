@@ -61,9 +61,15 @@ CI 在 `push` 时也会自动构建并上传归档产物。解压后同样可通
    - `https://copilot.microsoft.com`（Copilot，实验性，基于合成布局验证）
    - `https://www.meta.ai`（Meta AI，实验性，基于合成布局验证）
 2. 点击工具栏中的 **Agent Bubbles** 图标打开弹窗：
+
+   ![扩展弹窗：当前站点兼容徽章、迷你聊天预览中的实时 WCAG 徽章、7 项筛选栏与已保存自定义配方库](extension-preview.png)
+
+   - **当前标签页站点兼容徽章（Host Compatibility Pill）**：弹窗顶部实时显示当前标签页状态——`ChatGPT · 就绪`、`Claude · 已生效`、`<站点> · 已刷新`、`<站点> · 加载中`、`<站点> · 未开对话`、`普通网页`（不在 12 个支持站点内）或 `受限页面`（浏览器内部页），应用前即可判断能否生效。
+   - **实时 WCAG 2.1 对比度徽章**：迷你聊天预览卡内实时显示当前主题在生效模式下的 `AAA` / `AA` / `FAIL` 评级与最低对比度，切换主题、深浅模式或微调滑块时同步更新。
    - **实时迷你聊天预览（Live Mini-Chat Preview）**：顶部预览卡内置实时同步的用户气泡、助手气泡、迷你输入框与角色徽章——切换 30 套主题、切换深浅模式或拖动微调滑块时即时反映气泡颜色、圆角、边框、不透明度与毛玻璃模糊效果。
    - **外观快速覆盖与折叠式微调迷你工作台（Fine-Tune Mini-Studio）**：一键切换 `自动 / 深色 / 浅色`，点右侧 **「微调」** 展开滑块与快捷开关，直接调节 **气泡不透明度（0–100%）**、**毛玻璃模糊（0–24 px）**、**专注模式（Zen）** 与 **隐藏角色（Hide Companion）**（带生效项计数徽章与一键 **恢复默认**，所有微调均会同步写入实际应用与复制出的 `#r=` 分享链接）。
-   - **实时搜索（按 `/` 快速聚焦）与 6 分类筛选**：按中/英文名称、风格标签、预设、动效或 ID 即时筛选全部 30 套主题，支持 `全部`、`置顶`、`深色`、`浅色`、`氛围`、`极简` 筛选胶囊与 `★` 置顶收藏。
+   - **实时搜索、全键盘导航与 7 项筛选**：按中/英文名称、风格标签、预设、动效或 ID 即时筛选全部 30 套主题，支持 `全部`、`置顶`、`自定`、`深色`、`浅色`、`氛围`、`极简` 筛选胶囊与 `★` 置顶收藏；按 **`/`** 聚焦搜索，**`↓` / `↑`** 在主题间移动，**`Enter`** 应用，**`Esc`** 依次关闭重命名 / 粘贴抽屉 / 微调面板或清空搜索。
+   - **12 套已保存自定义配方库（Saved Custom Recipes）**：粘贴的 `#r=` 链接与导入的 `recipe.json` 自动保存到本地配方库（最多 12 套，标题显示 `自定义配方库 · n/12`，旧版单槽自定义配方自动迁移），每条支持内联 **重命名**（纯文本渲染，防 XSS）、**复制 `#r=`** 与 **删除**；库满时会提示先删除旧配方。
    - **按站点记忆主题**：扩展会记住你在每个受支持站点上次应用的主题，再次打开弹窗时自动选中并在预览卡显示「上次在 `<站点>` 使用」。
    - **2×2 底部工具栏（`recipe.json`、`#r=` 粘贴/复制与 Studio 直达）**：
      - **导入 `recipe.json`**：载入本地 Studio 导出的配方文件。
@@ -152,9 +158,15 @@ CI also builds and uploads extension packages on `push`. Unzipped archives can b
    - `https://copilot.microsoft.com` (Copilot — experimental, verified with synthetic layouts)
    - `https://www.meta.ai` (Meta AI — experimental, verified with synthetic layouts)
 2. Click the **Agent Bubbles** toolbar icon:
+
+   ![Extension popup with the active-tab host compatibility pill, live WCAG pill in the mini-chat preview, the 7-pill filter bar, and the saved custom recipes library](extension-preview.en.png)
+
+   - **Active-Tab Host Compatibility Pill**: The popup header shows the current tab's state — `ChatGPT · Ready`, `Claude · Active`, `<Host> · Reloaded`, `<Host> · Loading`, `<Host> · Open chat`, `Generic page` (not one of the 12 supported sites), or `Restricted page` (browser-internal pages) — so you know whether a theme can apply before you click.
+   - **Live WCAG 2.1 Contrast Pill**: The Mini-Chat Preview shows the active theme's `AAA` / `AA` / `FAIL` grade and minimum ratio for the effective mode, updating with every theme, mode, and Fine-Tune change.
    - **Live Mini-Chat Preview**: The hero card embeds a live mini conversation (user bubble, assistant bubble, mini composer pill, and companion portrait) that updates instantaneously as you browse all 30 themes, toggle color modes, or adjust Fine-Tune sliders.
    - **Quick Mode & Collapsible Fine-Tune Mini-Studio**: Switch `Auto` / `Dark` / `Light` in one click, or expand **Fine-tune** to adjust **Bubble Opacity (`0–100%`)**, **Glass Blur (`0–24 px`)**, **Zen Mode**, and **Hide Companion** right inside the popup (complete with an active-override badge and **Reset** button; active overrides apply live and flow cleanly into copied `#r=` share links).
-   - **Live search (`/` shortcut) & 6 category pills**: Filter all 30 themes instantaneously by English/Chinese title, tags, mood, preset, effect, or ID across `All`, `Pinned`, `Dark`, `Light`, `Atmospheric`, and `Minimal`, with `★` pinned favorites kept at the top of the grid.
+   - **Live search, full keyboard navigation & 7 filter pills**: Filter all 30 themes instantaneously by English/Chinese title, tags, mood, preset, effect, or ID across `All`, `Pinned`, `Custom`, `Dark`, `Light`, `Atmospheric`, and `Minimal`, with `★` pinned favorites kept at the top of the grid. Press **`/`** to focus search, **`ArrowDown` / `ArrowUp`** to move between themes, **`Enter`** to apply, and **`Escape`** to close the rename / paste / Fine-Tune panels or clear the search.
+   - **12-Theme Saved Custom Recipes Library**: Pasted `#r=` links and imported `recipe.json` files are saved to a local library (up to 12, titled `Saved Custom · n/12`, with automatic migration of the legacy single custom slot). Each entry offers inline **Rename** (rendered as plain text, XSS-safe), **Copy `#r=`**, and **Delete**; when the library is full you are asked to delete one first.
    - **Per-site theme memory**: Remembers the last theme you applied on each supported origin and surfaces a `Last used on <Host>` hint in the hero card.
    - **2×2 Footer Actions (`recipe.json`, `#r=` Paste/Copy & Studio)**:
      - **Import `recipe.json`**: Load a local Studio recipe file.

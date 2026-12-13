@@ -2,7 +2,7 @@
 
 <h1>Agent Bubbles</h1>
 
-<p><strong>零依赖、可组合的 AI 对话主题引擎。一份便携 JSON 配方，打通 12 大网页 AI 聊天、跨浏览器扩展、三大桌面客户端、13 项现代前端框架与模板、12 大编辑器与终端配色导出生态，以及 7 格式外部主题一键导入。</strong></p>
+<p><strong>零依赖、可组合的 AI 对话主题引擎。一份便携 JSON 配方，打通 12 大网页 AI 聊天、跨浏览器扩展、三大桌面客户端、16 项现代前端框架与模板、12 大编辑器与终端配色导出生态、7 格式外部主题一键导入，以及「一个种子色 → 保证 WCAG AA/AAA 的深浅双模主题」的零依赖 OKLCH 配色和谐引擎。</strong></p>
 
 <h2><a href="https://fly-pluche.github.io/agent-bubbles/market/">立即免安装试玩 30 套主题 →</a></h2>
 
@@ -19,6 +19,7 @@
   <a href="#quick-start">快速开始</a> ·
   <a href="#browser-extension">浏览器扩展</a> ·
   <a href="#ai-theme-designer">Studio 与主题导入</a> ·
+  <a href="#harmony">OKLCH 种子配色</a> ·
   <a href="#recipes">30 套主题库</a> ·
   <a href="#desktop">桌面与 CLI</a> ·
   <a href="docs/sdk.md">Web SDK</a> ·
@@ -33,6 +34,8 @@
   <img src="https://img.shields.io/static/v1?label=Desktop&message=Antigravity%20%C2%B7%20Codex%20%C2%B7%20DSH&color=2B7FFF&labelColor=363636" alt="Antigravity · Codex · DSH">
   <img src="https://img.shields.io/static/v1?label=Exports&message=12%20IDE%20%2F%20Terminal%20%2F%20CSS&color=EC4899&labelColor=363636" alt="12 IDE / Terminal / CSS Export Formats">
   <img src="https://img.shields.io/static/v1?label=Imports&message=7%20IDE%20%2F%20Terminal&color=F59E0B&labelColor=363636" alt="7 IDE / Terminal Import Formats">
+  <img src="https://img.shields.io/static/v1?label=Harmony&message=OKLCH%20%C2%B7%20WCAG%20AA%2FAAA&color=14B8A6&labelColor=363636" alt="OKLCH Harmony · WCAG AA/AAA">
+  <img src="https://img.shields.io/static/v1?label=Starters&message=16%20Official&color=F97316&labelColor=363636" alt="16 Official Starters">
   <img src="https://img.shields.io/static/v1?label=Node.js&message=%3E%3D%2022.13.0&color=339933&labelColor=363636&logo=nodedotjs&logoColor=white" alt="Node.js >= 22.13.0">
   <img src="https://img.shields.io/static/v1?label=deps&message=zero&color=6366F1&labelColor=363636" alt="zero dependencies">
   <a href="LICENSE"><img src="https://img.shields.io/static/v1?label=license&message=MIT&color=10B981&labelColor=363636" alt="MIT License"></a>
@@ -43,12 +46,12 @@
 <table>
   <tr>
     <td width="52%" align="center" valign="top">
-      <a href="https://fly-pluche.github.io/agent-bubbles/market/"><img src="docs/theme-market.png" width="350" alt="Agent Bubbles 30 套主题市场：10 套开发者经典配色定制矢量封面与命令面板"></a><br>
-      <sub><strong>30 套主题市场 · 含 10 套开发者经典、同屏对比台与 Pro 试玩页</strong><br>支持 <strong>2–3 套主题实时同屏对比（<code>?compare=</code>）</strong>、试玩页实时打字特效切换 / WCAG 徽章 / 一键 Quick-Use 代码 / <code>[</code><code>]</code><code>J</code><code>K</code> 键盘切题、<code>⌘K</code> 命令面板与 <code>catalog.json</code> 静态 API · <a href="https://fly-pluche.github.io/agent-bubbles/market/">打开市场</a> · <a href="docs/market.md">说明</a></sub>
+      <a href="https://fly-pluche.github.io/agent-bubbles/market/"><img src="docs/theme-market.png" width="350" alt="Agent Bubbles 30 套主题市场按最高对比度（WCAG）排序：每张卡片的实时 WCAG 2.1 徽章、一键复制 CLI 按钮、/ 键搜索与开发者经典横幅"></a><br>
+      <sub><strong>30 套主题市场 Pro 发现体验 · 实时 WCAG 徽章 + 一键复制 CLI</strong><br>每张卡片实时 <strong>WCAG 2.1 对比度徽章</strong>、<strong>「最高对比度 (WCAG)」/「名称 A → Z」排序</strong>、1 键 <strong>复制 CLI 命令</strong>、<code>/</code> 键搜索与 <code>?q</code>/<code>?cat</code>/<code>?sort</code>/<code>?mode</code> 可分享筛选链接；另含 <strong>2–3 套主题实时同屏对比（<code>?compare=</code>）</strong>、试玩页实时打字特效切换 / WCAG 徽章 / 一键 Quick-Use 代码 / <code>[</code><code>]</code><code>J</code><code>K</code> 键盘切题、<code>⌘K</code> 命令面板与 <code>catalog.json</code> 静态 API · <a href="https://fly-pluche.github.io/agent-bubbles/market/">打开市场</a> · <a href="docs/market.md">说明</a></sub>
     </td>
     <td width="48%" align="center" valign="top">
-      <a href="#browser-extension"><img src="docs/extension-preview.png" width="396" alt="深海鲸落在 Chrome/Edge/Firefox MV3 扩展弹窗中的预览，展示实时迷你聊天预览、微调滑块与 #r= 分享栏"></a><br>
-      <sub><strong>Chrome / Edge / Firefox 扩展（MV3 · 实验版）</strong><br>支持 <strong>12 大网页 AI 聊天</strong>，内置实时迷你聊天预览、折叠式微调迷你工作台与 <code>#r=</code> 链接粘贴/复制，零额外权限。图中使用模拟对话。<a href="#browser-extension">安装步骤</a> · <a href="docs/extension.md">支持的网站</a></sub>
+      <a href="#browser-extension"><img src="docs/extension-preview.png" width="396" alt="Chrome/Edge/Firefox MV3 扩展弹窗：当前标签页站点兼容徽章、迷你聊天预览中的实时 WCAG 对比度徽章、7 项分类筛选栏与已保存自定义配方库"></a><br>
+      <sub><strong>Chrome / Edge / Firefox 扩展 Pro（MV3 · 实验版）</strong><br>支持 <strong>12 大网页 AI 聊天</strong>：当前标签页<strong>站点兼容徽章</strong>（如 <code>ChatGPT · 就绪</code>）、迷你预览内<strong>实时 WCAG 2.1 对比度徽章</strong>、<strong>12 套已保存自定义配方库</strong>（重命名 / 复制 <code>#r=</code> / 删除）与全键盘导航，零额外权限。图中使用模拟对话。<a href="#browser-extension">安装步骤</a> · <a href="docs/extension.md">支持的网站</a></sub>
     </td>
   </tr>
 </table>
@@ -60,10 +63,11 @@
 | 想做什么 | 怎么开始 | 亮点 |
 | --- | --- | --- |
 | **在线试玩与同屏对比 30 套主题** | 打开[主题市场](https://fly-pluche.github.io/agent-bubbles/market/)、[开发者经典](https://fly-pluche.github.io/agent-bubbles/themes/catppuccin-mocha/)、[三端同屏](https://fly-pluche.github.io/agent-bubbles/themes/frost/?compare=1)或[夜樱物语](https://fly-pluche.github.io/agent-bubbles/themes/sakura/) | 30 套免安装试玩（含 **10 套开发者经典配色** + 20 套原创与旗舰主题）；试玩页升级 **Pro 展示体验**（**实时打字特效快切 `#try-fx`**、**实时 WCAG 2.1 对比度徽章 `#try-wcag`**、**1 键 Quick-Use 接入代码弹窗**支持 CLI / Web Component / 扩展 `#r=`、**`[`/`]` 与 `J`/`K` 键盘逛 30 套主题**及 **Before / After 前后对比滑帘**）；市场内置 **Theme Compare Arena 实时对比台（`?compare=`）**、全站 `⌘K` 命令面板、**5 画幅 PNG 分享卡 + 一键复制图片**与公开 **`catalog.json` / PWA**（[市场说明](docs/market.md) · [分享范围](docs/share-cards.md)） |
+| **一个种子色生成 WCAG AA/AAA 主题** | 在线 Studio 点「**OKLCH 种子配色实验室**」（`⌘K`），或运行 `npx agent-bubbles generate-theme --seed "#7c3aed" --harmony triadic --vibe glass --contrast AAA --preview` | 零依赖 **OKLCH 感知配色和谐引擎**：**6 种配色规则**（类似 / 互补 / 三角 / 分裂互补 / 单色 / 四角）× **6 种审美基调**（Midnight / Glass / Nordic / Pastel / Editorial / Cyber），深浅双模均**保证 WCAG 2.1 AA（4.5:1）或 AAA（7.0:1）**，覆盖全部 4 位内置人偶；`--export-all <dir>` 一次写出 12 种编辑器/终端配色，适合 dotfiles 一键换肤（[OKLCH 种子配色](#harmony) · [SDK 指南](docs/sdk.md)） |
 | **Studio 深浅双模 / 色觉无障碍 / 7 导入 / 12 导出** | 打开[在线 Studio](https://fly-pluche.github.io/agent-bubbles/)，使用「**深浅同屏（Dark + Light）**」「**色觉模拟（CVD）**」「**导入编辑器 / 终端主题**」「**导出配色**」「**主题混搭与对比**」「**AI 设计主题**」或按 `?` | **实时深浅双模同屏预览（Dark + Light）**配双栏 WCAG 徽章；新增 **实时色觉障碍无障碍模拟器（CVD）**（红色盲 / 绿色盲 / 蓝色盲 / 全色盲灰度，基于同文档严格 CSP 安全 SVG `<feColorMatrix>`，同步作用于深浅双模预览）；**4×3 导出中心（12 大生态格式）**（VS Code/Cursor/Windsurf、Zed、Tailwind v4、CSS Variables、Ghostty、Alacritty、**WezTerm**、**Kitty**、**Warp**、Base16 YAML、Codex、OpenCode）；**7 格式拖放导入器**（新增 **Ghostty / Kitty / Alacritty**，附 **6 个一键示例**与 **180/180 终端往返对称**，自动升至 WCAG AA+）；交互式 **Mix & Diff**、**`?` 快捷键一览**、**`.ab-pack.json` 合集**与 **1 键 README 徽章**（[原生配色](docs/native-themes.md) · [AI 主题](docs/ai-themes.md)） |
-| **用在 12 大网页 AI 聊天** | `npm run build:extension`（Firefox 加 `-- --target firefox`；`package:extension` 打校验 zip）→ 开发者模式加载 | Chrome / Edge / Firefox MV3 扩展（从源码构建，未上架商店），覆盖 **ChatGPT、Gemini** 及实验性 **Claude、DeepSeek、Perplexity、Grok、Qwen、Mistral、Poe、Kimi、Copilot、Meta AI**，自带**实时迷你预览、微调滑块与 `#r=` 链接粘贴/复制**，严格仅 `activeTab`/`scripting`/`storage` 三权限（[扩展说明](docs/extension.md)） |
+| **用在 12 大网页 AI 聊天** | `npm run build:extension`（Firefox 加 `-- --target firefox`；`package:extension` 打校验 zip）→ 开发者模式加载 | Chrome / Edge / Firefox MV3 扩展（从源码构建，未上架商店），覆盖 **ChatGPT、Gemini** 及实验性 **Claude、DeepSeek、Perplexity、Grok、Qwen、Mistral、Poe、Kimi、Copilot、Meta AI**，自带**实时迷你预览 + 实时 WCAG 对比度徽章、12 套已保存自定义配方库、当前站点兼容徽章、全键盘导航（`/` · `↑`/`↓` · `Enter` · `Esc`）、微调滑块与 `#r=` 链接粘贴/复制**，严格仅 `activeTab`/`scripting`/`storage` 三权限（[扩展说明](docs/extension.md)） |
 | **用在三大桌面客户端与终端 CLI** | 克隆仓库 → `npm run preview`（或 `node bin/cli.mjs themes --preview catppuccin-mocha`） | 本地 Studio Setup Pro 内置 **SHA-256 跨机便携配置包**、**只读自启动巡检（`autostart-status`）**、**已保存配方差异对比**、**命名备份快照选择器**与 **内联 Doctor 修复建议**；CLI 支持 **24 位真彩 ANSI 终端预览（`themes --preview <id>`）**、**12 格式 `export-native`** + **`export-native <preset> --all <dir>` 一键全格式批量导出**（含 `INDEX.txt`）与 **7 格式 `import-theme`**（[桌面说明](docs/setup.md) · [兼容性](docs/desktop-compatibility.md) · [交给 AI 安装](#agent-setup)） |
-| **嵌入现代前端框架或自托管 Chat UI** | 查看 [13 项官方示例目录](examples/README.md)：[Next.js 15 App Router](examples/nextjs-app-router/README.md)、[Vercel AI SDK (`useChat`)](examples/vercel-ai-sdk-starter/README.md)、[React 19](examples/react-starter/README.md)、[Vue 3](examples/vue-starter/README.md)、[Svelte 5](examples/svelte-starter/README.md)、[SolidJS](examples/solid-starter/README.md)、[Astro](examples/astro-starter/README.md)、[Tailwind v4](examples/tailwind-v4-starter/README.md)、[Open WebUI](examples/open-webui-theme/README.md) 或 `<agent-bubbles-chat>` | 零依赖原生 ESM、完整 [TypeScript 类型](types/index.d.ts)、[JSON Schema 2020-12](schemas/recipe.schema.json)、12 格式 `exportNativeTheme`、7 格式 `importExternalTheme`、`diffRecipes`、`validateRecipe` / `auditRecipeContrast`、静态 **`catalog.json` API**、纯 SVG `--mascot builtin-svg --lean` 构建，以及内核/CDP 全面加固（防原型污染、终态 `destroyed`、零泄漏 CDP 计时器、500 次 Fuzz + 20 轮 Chromium 零泄漏验证，见 [SDK 指南](docs/sdk.md) · [性能基准](docs/benchmarks.md)） |
+| **嵌入现代前端框架、自托管 Chat UI 或 dotfiles 换肤** | 查看 [16 项官方示例目录](examples/README.md)：[HTMX / Alpine.js](examples/htmx-alpine-starter/README.md)、[Dotfiles 一键换肤](examples/dotfiles-rice-workflow/README.md)、[`catalog.json` API 消费者（Raycast / Alfred / fzf）](examples/catalog-api-consumer/README.md)、[Next.js 15 App Router](examples/nextjs-app-router/README.md)、[Vercel AI SDK (`useChat`)](examples/vercel-ai-sdk-starter/README.md)、[React 19](examples/react-starter/README.md)、[Vue 3](examples/vue-starter/README.md)、[Svelte 5](examples/svelte-starter/README.md)、[SolidJS](examples/solid-starter/README.md)、[Astro](examples/astro-starter/README.md)、[Tailwind v4](examples/tailwind-v4-starter/README.md)、[Open WebUI](examples/open-webui-theme/README.md) 或 `<agent-bubbles-chat>` | 零依赖原生 ESM、完整 [TypeScript 类型](types/index.d.ts)、[JSON Schema 2020-12](schemas/recipe.schema.json)、OKLCH `generateHarmonyTheme`（`agent-bubbles/harmony`）、12 格式 `exportNativeTheme`、7 格式 `importExternalTheme`、`diffRecipes`、`validateRecipe` / `auditRecipeContrast`、静态 **`catalog.json` API**、纯 SVG `--mascot builtin-svg --lean` 构建，以及内核/CDP 全面加固（防原型污染、终态 `destroyed`、零泄漏 CDP 计时器、500 次 Fuzz + 20 轮 Chromium 零泄漏验证，见 [SDK 指南](docs/sdk.md) · [性能基准](docs/benchmarks.md)） |
 
 **分享与隐私边界。** 主题市场无登录、无后端或统计上报，收藏保存在当前浏览器本地，可生成仅含公开主题编号的合集链接（`?list=…`）与 2–3 套主题同屏对比链接（`?compare=…`）。Studio 与扩展的 `#r=v1.…` 分享链接及默认 `export-bundle` 跨机迁移包自动省略壁纸与自定义头像（保留图片请导出 `recipe.json` 或显式传 `--include-inline-assets`），但包含自定义模型名与匹配规则，分享前请核对；示例对话、打字内容与模拟状态不会随链接或展示卡外传。
 
@@ -116,9 +120,13 @@ node bin/cli.mjs launch --target codex
 - **实验性支持**（基于隔离合成布局验证）：**Claude**（`claude.ai`）、**DeepSeek**（`chat.deepseek.com`）、**Perplexity**（`www.perplexity.ai`）、**Grok**（`grok.com`）、**Qwen**（`chat.qwen.ai`）、**Mistral**（`chat.mistral.ai`）、**Poe**（`poe.com`）、**Kimi**（`www.kimi.com`）、**Copilot**（`copilot.microsoft.com`）、**Meta AI**（`www.meta.ai`）
 
 **全新弹窗迷你工作台与零额外权限承诺：**
+- **当前标签页站点兼容徽章（Host Compatibility Pill）**：打开弹窗即显示当前页面状态，如 `ChatGPT · 就绪`、`Claude · 已生效`、`Gemini · 未开对话`、`普通网页` 或 `受限页面`，应用前就知道能否生效。
+- **实时 WCAG 2.1 对比度徽章**：迷你聊天预览右上角随主题、深浅模式与微调实时显示 `AAA` / `AA` / `FAIL` 评级与最低对比度。
+- **12 套已保存自定义配方库（Saved Custom Recipes）**：粘贴的 `#r=` 链接与导入的 `recipe.json` 自动入库（最多 12 套，兼容迁移旧版单槽配方），支持内联 XSS 安全重命名、复制 `#r=` 与删除；筛选栏共 7 项（全部 / 置顶 / 自定 / 深色 / 浅色 / 氛围 / 极简）。
+- **全键盘导航**：`/` 聚焦搜索、`↓` / `↑` 在主题间移动、`Enter` 应用、`Esc` 清空搜索。
 - **实时迷你聊天预览（Live Mini-Chat Preview）**：顶部预览卡内嵌实时渲染的用户/助手气泡、迷你输入框与角色，切换主题、深浅模式或微调滑块所见即所得。
 - **折叠式微调迷你工作台（Fine-Tune Mini-Studio）**：外观切换旁点 **「微调」** 展开滑块，直接在弹窗内调节 **气泡不透明度（0–100%）**、**毛玻璃模糊（0–24 px）**、**专注模式（Zen）** 与 **隐藏角色**，带生效计数徽章与一键恢复默认。
-- **`#r=` 分享链接一键粘贴/复制与 2×2 底部工具栏**：除实时搜索（`/`）、6 分类筛选、`★` 置顶收藏与按站点记忆外，底部 2×2 工具栏支持 **导入 `recipe.json`**、**粘贴 `#r=` / JSON**、**复制 `#r=` 链接**（完整携带当前外观与微调参数）及 **在 Studio 微调 ↗**。
+- **`#r=` 分享链接一键粘贴/复制与 2×2 底部工具栏**：除实时搜索（`/`）、6 分类筛选（另加「自定义」配方库筛选）、`★` 置顶收藏与按站点记忆外，底部 2×2 工具栏支持 **导入 `recipe.json`**、**粘贴 `#r=` / JSON**、**复制 `#r=` 链接**（完整携带当前外观与微调参数）及 **在 Studio 微调 ↗**。
 - **最小权限边界**：扩展至 12 个站点仍严格仅声明 `activeTab`、`scripting`、`storage` 三项权限——**无** `host_permissions`、**无** `<all_urls>`、**无**后台 Service Worker、**无**网络请求（`connect-src 'none'`），仅在你手动点击时作用于当前活动标签页。
 
 ```sh
@@ -142,8 +150,10 @@ npm run package:extension -- --target firefox  # 可选：dist/agent-bubbles-ext
 
 <a id="ai-theme-designer" name="ai-theme-designer"></a>
 
-### ✨ Studio 高效工作台：深浅双模、色觉无障碍模拟、7 格式导入、12 格式导出与 AI 设计
+### ✨ Studio 高效工作台：OKLCH 种子配色、深浅双模、色觉无障碍模拟、7 格式导入、12 格式导出与 AI 设计
 
+- **OKLCH 种子配色实验室（Seed Color Harmony Lab）**：工具栏 `#open-harmony-lab` 或 `⌘K` 搜索「OKLCH 种子配色实验室」，取色器 / HEX 输入与实时 OKLCH 读数、**8 个品牌种子色**与随机种子、**6 种审美基调**、**AA / AAA** 切换，并用 **3×2 网格同屏对比全部 6 种配色规则**（每张卡片均展示深浅双轨色板与实时对比度）；支持接入撤销栈的 **应用到 Studio**、**复制 `#r=` 链接**与 **下载 JSON**。
+- **企业级高对比度与键盘无障碍**：Studio、主题市场与各弹窗完整适配 `@media (forced-colors: active)`（仅色块保留 `forced-color-adjust: none`）、`@media (prefers-contrast: more)` 与 `@media (prefers-reduced-motion: reduce)`，并提供清晰的键盘焦点环；`<agent-bubbles-chat>` 的 Shadow DOM 语义区域为 `role="region"`，可用 `aria-label` 属性自定义。
 - **深浅双模同屏实时预览（Side-by-Side Dark & Light Dual-Mode Preview）**：在 Studio 预览栏点击 **「深浅同屏 / Dark + Light」**（或 `⌘K` 直达），左右并排同时渲染同一配方的深色与浅色外观，打字输入、模型与状态、专注模式及示例切换实时同步，双栏各自独立展示 **WCAG 2.1 实时对比度徽章**，关闭时零额外伴随 DOM 开销。
 - **实时色觉障碍无障碍模拟器（Live CVD Simulator）**：预览栏内置色觉下拉选择器（`#vision-mode`，同步接入 `⌘K` 与 `?` 快捷键），基于 Machado et al. (2009) 线性 sRGB 矩阵与 Rec.709 亮度权重，通过同文档 SVG `<feColorMatrix>` 滤镜（零 `innerHTML`、严格 CSP 合规）实时模拟 **红色盲（Protanopia）**、**绿色盲（Deuteranopia）**、**蓝色盲（Tritanopia）** 与 **全色盲 / 灰度（Achromatopsia / Monochrome）**；无缝作用于单栏与 **深浅双模同屏预览**，实时展示气泡区分度与 ΔE 徽章（`#vision-pill`），仅影响预览、绝不改动配方与导出内容。
 - **7 格式编辑器与终端主题导入器（Import IDE / Terminal）**：在 Studio 点击「**导入编辑器 / 终端主题**」（或 `⌘K` 直达），拖放或粘贴 **VS Code / Cursor JSONC**、**Zed v0.2.0**、**Base16/Base24 YAML/JSON**、**CSS `:root` / Tailwind CSS v4 `@theme`**、**Ghostty**、**Kitty** 或 **Alacritty TOML**（内置 **6 个一键示例**），零依赖解析并自动将对比度提升至 **WCAG AA+**，通过 **180/180 终端导出↔导入往返对称验证**（30 套主题 × 3 终端格式 × 双模式），一键应用且支持单步撤销（CLI 同步提供 `agent-bubbles import-theme` 与 SDK `agent-bubbles/import-theme`）。
@@ -159,6 +169,35 @@ npm run package:extension -- --target firefox  # 可选：dist/agent-bubbles-ext
 - **快速调节、透底参照与 AI 设计主题**：分别修改用户气泡、助手回复与输入框材质并支持撤销（`↶` / `Ctrl/Cmd+Z`）；「**AI 设计主题**」默认在本地构造受限提示词供外部 AI 生成 JSON（先看差异再手动应用），仅在浏览器已就绪 `window.LanguageModel` 时提供端侧一键生成，零云端请求、无需 API Key。详见[AI 主题设计器说明](docs/ai-themes.md)。
 
 ![Agent Bubbles 客制化工作台：展示东京雨夜（Tokyo Rain）实时深浅双模同屏预览（Dark + Light）与双栏实时 WCAG 对比度徽章（AAA 9.1:1 / AA 4.8:1），搭配 ⌘K 命令面板、? 快捷键、Mix & Diff、Import IDE / Terminal、Export Colors 与 Surprise me](docs/hero-studio.png)
+
+---
+
+<a id="harmony" name="harmony"></a>
+
+### 🎨 OKLCH 种子配色和谐引擎：一个 HEX → 保证 WCAG AA/AAA 的完整主题
+
+零依赖的 `agent-bubbles/harmony` 在 OKLCH 感知色彩空间中推导色相，把任意种子色变成可直接使用的深浅双模配方：**6 种配色规则**（`analogous` / `complementary` / `triadic` / `split-complementary` / `monochrome` / `tetradic`）× **6 种审美基调**（`midnight` / `glass` / `nordic` / `pastel` / `editorial` / `cyber`），在深色与浅色模式、全部 4 位内置人偶上均保证 **WCAG 2.1 AA（4.5:1）** 或 **AAA（7.0:1）**，输出配方通过 `validateRecipe` 严格校验。
+
+```sh
+# 真彩 ANSI 深浅双模预览（自动遵守 NO_COLOR / --no-color）
+npx agent-bubbles generate-theme --seed "#7c3aed" --harmony triadic --vibe glass --contrast AAA --preview
+
+# 写出配方 JSON
+npx agent-bubbles generate-theme "#0ea5e9" --harmony analogous --vibe nordic --out ocean.json
+
+# dotfiles 一键换肤：配方 + 全部 12 种编辑器/终端配色 + INDEX.txt
+npx agent-bubbles generate-theme --seed "#f97316" --harmony split-complementary --vibe cyber --export-all ./my-rice
+```
+
+```js
+import { generateHarmonyTheme, generateHarmonyVariants } from 'agent-bubbles/harmony';
+
+const { recipe, contrast } = generateHarmonyTheme({ seed: '#7c3aed', harmony: 'triadic', vibe: 'glass', contrastTarget: 'AAA' });
+console.log(contrast.dark.grade, contrast.light.grade); // 'AAA' 'AAA'
+const allSix = generateHarmonyVariants('#7c3aed', { contrastTarget: 'AA' }); // 6 种配色规则各一份结果
+```
+
+Studio 中的「**OKLCH 种子配色实验室**」提供同一引擎的可视化版本；完整 API 见 [SDK 指南](docs/sdk.md)。
 
 ---
 
@@ -242,6 +281,17 @@ npm run package:extension -- --target firefox  # 可选：dist/agent-bubbles-ext
 
 ## 🖥️ 桌面端与 CLI 工具箱
 
+### 跨平台安装：npx / Nix / Homebrew / Scoop
+
+零运行时依赖，只需 Node.js 22.13+。仓库自带 [Nix Flake](https://github.com/Fly-Pluche/agent-bubbles/blob/main/flake.nix)、[Homebrew Formula](https://github.com/Fly-Pluche/agent-bubbles/blob/main/packaging/homebrew/agent-bubbles.rb) 与 [Scoop Manifest](https://github.com/Fly-Pluche/agent-bubbles/blob/main/packaging/scoop/agent-bubbles.json) 模板（详见[打包指南](https://github.com/Fly-Pluche/agent-bubbles/blob/main/packaging/README.md)）：
+
+```sh
+npx agent-bubbles doctor                               # 任意平台，免安装
+nix run github:Fly-Pluche/agent-bubbles -- doctor      # NixOS / nix-darwin / Linux / macOS
+brew install --HEAD ./packaging/homebrew/agent-bubbles.rb   # macOS / Linuxbrew（在仓库目录内）
+scoop install .\packaging\scoop\agent-bubbles.json          # Windows（在仓库目录内）
+```
+
 ### 桌面客户端管理、跨机便携迁移包、自启动巡检与备份还原
 
 用 `doctor --fix-hint` 检查已安装客户端、调试连接并生成按系统定制的可复制修复命令；用 `autostart-status` 跨平台只读巡检登录服务与已保存配方健康度；用 `export-bundle` / `import-bundle` 在多台电脑之间通过 SHA-256 校验包无痛迁移多宿主配置（支持 `--dry-run` 差异预览与自动备份）；用 `setup --backup` 一步完成检测、SHA-256 备份并应用主题；`launch` 启动或复用桌面客户端，`watch` 在刷新与新窗口后自动恢复。
@@ -259,7 +309,7 @@ node bin/cli.mjs backup
 node bin/cli.mjs restore
 ```
 
-### 终端真彩预览、7 格式外部导入、配方对比、12 格式批量导出与基准测试 CLI
+### 终端真彩预览、OKLCH 种子配色、7 格式外部导入、配方对比、12 格式批量导出与基准测试 CLI
 
 ```sh
 # 浏览全部 7 套内置预设与 23 套示例配方及其 WCAG 对比度评级
@@ -273,6 +323,10 @@ node bin/cli.mjs themes --preview tokyo-rain --mode light --no-color
 node bin/cli.mjs import-theme tokyo-night.color-theme.jsonc --out my-tokyo.json
 node bin/cli.mjs import-theme catppuccin-mocha.ghostty --out mocha-from-ghostty.json
 node bin/cli.mjs import-theme nord-frost.kitty.conf --format kitty --out nord-from-kitty.json
+
+# 用一个种子色生成 WCAG AA/AAA 双模配方（6 种配色规则 × 6 种基调），可加 --preview / --out / --export-all
+node bin/cli.mjs generate-theme --seed "#7c3aed" --harmony triadic --vibe glass --contrast AAA --preview
+node bin/cli.mjs generate-theme --seed "#22c55e" --harmony monochrome --vibe editorial --export-all ./forest-rice
 
 # 逐层对比任意两份配方文件、预设或目录主题（支持 --markdown / --json / --exit-code）
 node bin/cli.mjs diff catppuccin-mocha one-dark-pro
@@ -328,9 +382,9 @@ node bin/cli.mjs uninstall-codex-theme
 ---
 
 <details>
-<summary>⚙️ 开发者生态与 SDK：13 项官方模板（Next.js 15 / Vercel AI SDK / React 19 / Vue 3 / Svelte 5 / SolidJS / Astro / Tailwind v4 / Open WebUI）、<code>&lt;agent-bubbles-chat&gt;</code>、<code>importExternalTheme</code> 与自托管</summary>
+<summary>⚙️ 开发者生态与 SDK：16 项官方模板（Next.js 15 / Vercel AI SDK / React 19 / Vue 3 / Svelte 5 / SolidJS / Astro / Tailwind v4 / HTMX / Open WebUI / Dotfiles / catalog API）、<code>&lt;agent-bubbles-chat&gt;</code>、<code>generateHarmonyTheme</code>、<code>importExternalTheme</code> 与自托管</summary>
 
-### 13 项开箱即用的官方示例、现代前端框架模板与自托管 Chat UI 生成器
+### 16 项开箱即用的官方示例、现代前端框架模板与自托管 Chat UI 生成器
 
 完整目录索引见 [examples/README.md](examples/README.md)（全部零运行时依赖、零 CDN、浏览器安全）：
 
@@ -343,6 +397,9 @@ node bin/cli.mjs uninstall-codex-theme
 - **Astro 4 / 5 Island Starter**：[examples/astro-starter/](examples/astro-starter/README.md) — 零前端框架水合开销的 `<AgentBubblesChat.astro>` 组件，原生兼容 View Transitions 与 Starlight/MDX。
 - **Tailwind CSS v4 `@theme` Starter**：[examples/tailwind-v4-starter/](examples/tailwind-v4-starter/README.md) — 纯 Node 生成器与零 CDN 演示页，将 30 套主题输出为 `bg-chat-user`、`text-chat-ink`、`backdrop-blur-chat` 等语义工具类。
 - **Open WebUI / LibreChat / LobeChat 主题生成器**：[examples/open-webui-theme/](examples/open-webui-theme/README.md) — 一条命令将 30 套主题转为自托管 LLM 网页端的纯 CSS 样式表。
+- **HTMX / Alpine.js 零构建 Starter**：[examples/htmx-alpine-starter/](examples/htmx-alpine-starter/README.md) — 服务端渲染 HTML 直接使用 `<agent-bubbles-chat>`，无需任何打包步骤。
+- **Dotfiles 一键换肤工作流**：[examples/dotfiles-rice-workflow/](examples/dotfiles-rice-workflow/README.md) — `sync-rice.mjs` 用一个 OKLCH 种子色生成 WCAG AA 配方、`SUMMARY.md` 与全部 12 种原生配色。
+- **`catalog.json` API 消费者**：[examples/catalog-api-consumer/](examples/catalog-api-consumer/README.md) — 读取本地或 GitHub Pages 上的 `catalog.json`，为 Raycast / Alfred / `fzf` 输出主题列表。
 - **原生 Web 嵌入、Web Component、23 套配方与宿主集成**：[web-embed](examples/web-embed/README.md) · [web-component-demo](examples/web-component-demo/README.md) · [23 套 JSON 配方](examples/recipes/) · [codex-theme-host-integration.mjs](examples/codex-theme-host-integration.mjs)。
 
 ### 10 行 HTML 嵌入：`<agent-bubbles-chat>` Web Component
@@ -371,6 +428,7 @@ import { importExternalTheme } from 'agent-bubbles/import-theme';
 import { validateRecipe } from 'agent-bubbles/validate';
 import { auditRecipeContrast } from 'agent-bubbles/contrast';
 import { diffRecipes, formatRecipeDiffText } from 'agent-bubbles/diff';
+import { generateHarmonyTheme } from 'agent-bubbles/harmony';
 
 const recipe = {
   schemaVersion: 2,
@@ -386,6 +444,9 @@ console.log(formatRecipeDiffText(diff, { format: 'markdown' }));
 
 // 也可零依赖解析 7 种外部主题（VS Code / Zed / Base16 / Tailwind / Ghostty / Kitty / Alacritty）并自动升级 WCAG AA+
 const imported = importExternalTheme('@theme { --color-chat-canvas: #0f1722; --color-chat-accent: #34d399; }');
+
+// 或用一个种子色合成深浅双模均达 WCAG AAA 的配方
+const { recipe: seeded } = generateHarmonyTheme({ seed: '#7c3aed', harmony: 'triadic', vibe: 'glass', contrastTarget: 'AAA' });
 
 const chat = createBubbleEngine(document.querySelector('#chat'), { recipe: check.normalized }).mount();
 chat.setZen(true); // 也可在编辑框外按 Alt+Shift+Z 切换专注模式

@@ -33,7 +33,7 @@
   - `node bin/cli.mjs launch --target <host>`：启动前即校验 `--app-path` 与 `--wait`（500–120000 ms），区分 Antigravity 与 Antigravity Insiders 进程，并在子进程启动失败（如 `ENOENT` / `EACCES`）时立即报错，不再盲等超时。
   - `node bin/cli.mjs watch --target codex,dsh`：精准区分**「CDP 端口可达但尚无匹配的聊天窗口（`reachable-no-window`）」**与**「端口不可达（`unreachable`）」**——前者明确输出已跳过的非聊天目标数量且绝不盲目触发冷启动重启；后者按退避间隔重试并按需支持 Antigravity `--auto-relaunch` 与 `--defer-codex-theme`。
 
-### 3. 主题终端真彩预览、7 格式外部导入、配方对比、12 格式批量导出与基准测试 CLI
+### 3. 主题终端真彩预览、OKLCH 种子配色、7 格式外部导入、配方对比、12 格式批量导出与基准测试 CLI
 
 除桌面连接外，CLI 还内置面向主题作者、终端用户、设计系统与 CI 的零依赖工具集：
 
@@ -42,6 +42,7 @@
 | `node bin/cli.mjs info [--json]` | 输出版本、运行环境、桌面与 12 网页宿主、30 套主题目录、**12 种原生配色导出格式**及 **7 种外部主题导入格式**元数据。 |
 | `node bin/cli.mjs themes [--preview <id>] [--mode dark\|light] [--no-color] [--json]` | 列出全部 7 套内置预设与 23 套示例配方（共 30 套）及实时 WCAG 评级；传入 `--preview <id>`（如 `catppuccin-mocha` 或 `tokyo-rain`）直接在终端渲染 **24 位真彩 ANSI 色板卡片与模拟聊天气泡预览**，自动遵守 `NO_COLOR` 环境变量与 `--no-color` 降级为纯文本。 |
 | `node bin/cli.mjs import-theme <file> [--format auto\|vscode\|zed\|base16\|css-vars\|ghostty\|kitty\|alacritty] [--theme-index <n>] [--name <title>] [--out <file>] [--force] [--json]` | 将 **7 种外部主题格式**（VS Code/Cursor JSONC、Zed v0.2.0、Base16/Base24 YAML/JSON、CSS `:root` / Tailwind v4 `@theme`、Ghostty、Kitty、Alacritty TOML）一键转换为带 `$schema` 关联、自动提升至 WCAG AA+ 对比度的 `ThemeRecipe v2` 配方（180/180 终端往返对称验证）。 |
+| `node bin/cli.mjs generate-theme [--seed] <#hex> [--harmony analogous\|complementary\|triadic\|split-complementary\|monochrome\|tetradic] [--vibe midnight\|glass\|nordic\|pastel\|editorial\|cyber] [--mode dark\|light] [--contrast AA\|AAA] [--name <title>] [--slug <slug>] [--out <file.json>] [--export-all <out-dir>] [--preview] [--no-color] [--json]` | 用一个种子 HEX 色经 **OKLCH 感知配色和谐引擎**（`agent-bubbles/harmony`）合成通过严格校验的深浅双模配方：6 种配色规则 × 6 种审美基调，深浅两种模式均保证 **WCAG 2.1 AA（4.5:1）或 AAA（7.0:1）**；`--preview` 输出双模真彩 ANSI 预览（遵守 `NO_COLOR`），`--out` 写出配方，`--export-all <dir>` 一次写出全部 12 种原生配色 + `INDEX.txt`。 |
 | `node bin/cli.mjs diff <a.json\|preset\|theme> <b.json\|preset\|theme> [--markdown] [--json] [--exit-code]` | 逐层结构化对比任意两份配方文件、内置预设或目录主题；支持 `--markdown` 摘要、`--json` 结构输出，以及供 CI / Git Hook 使用的 `--exit-code`（存在差异时退出码 `1`）。 |
 | `node bin/cli.mjs validate <file> [--strict] [--json]` | 按 `ThemeRecipe v2` 规则与 JSON Schema 校验单个配方文件，同时附带 WCAG 对比度检查。 |
 | `node bin/cli.mjs validate --all [--strict] [--dir <dir>] [--json]` | 批量校验 `examples/recipes/`（或 `--dir` 指定目录）下的全部 `*.json` 配方（CI 通过 `npm run validate:recipes` 运行此门禁）。 |
@@ -52,6 +53,15 @@
 | `node bin/cli.mjs export-bundle / import-bundle` | 导出或验证并导入带 SHA-256 校验与自动备份的跨机多宿主桌面配置包（支持 `--dry-run` 差异预览、`--target <csv>` 与 `--json`）。 |
 | `node bin/cli.mjs autostart-status [--target <host>] [--user-dir <dir>] [--json]` | 跨平台只读检查桌面登录自启动服务与已保存配方的健康状态。 |
 | `node bin/cli.mjs bench [--iterations <n>] [--json]` | 运行零依赖性能与产物体积基准套件（源码目录内；等价于 `npm run bench` / `node scripts/benchmark.mjs`，详见[基准报告](benchmarks.md)）。 |
+
+**跨平台安装方式。** 除 Git 克隆外，也可以用 `npx agent-bubbles <命令>` 免安装运行，或使用仓库自带的打包模板（详见[打包指南](https://github.com/Fly-Pluche/agent-bubbles/blob/main/packaging/README.md)）：
+
+```sh
+npx agent-bubbles doctor                                    # 任意平台
+nix run github:Fly-Pluche/agent-bubbles -- doctor           # Nix Flake（NixOS / nix-darwin / Linux / macOS）
+brew install --HEAD ./packaging/homebrew/agent-bubbles.rb   # Homebrew（macOS / Linuxbrew，在仓库目录内）
+scoop install .\packaging\scoop\agent-bubbles.json          # Scoop（Windows，在仓库目录内）
+```
 
 ### 4. 从网页或首次使用
 
@@ -95,7 +105,7 @@ For a closed app, select **Launch & apply** on macOS for any of the three apps, 
   - `node bin/cli.mjs launch --target <host>`: validates `--app-path` and `--wait` (`500..120000` ms) upfront, distinguishes Antigravity vs. Antigravity Insiders processes, and surfaces spawn errors (`ENOENT`/`EACCES`) immediately instead of polling until timeout.
   - `node bin/cli.mjs watch --target codex,dsh`: distinguishes **`reachable-no-window`** (CDP reachable on port, 0 matching chat targets—emits skipped-target diagnostics and skips blind cold-start relaunches) from **`unreachable`** (endpoint down, exponential backoff + optional Antigravity `--auto-relaunch` / `--defer-codex-theme`).
 
-### 3. Truecolor Terminal Preview, 7-Format Importer, Diff, 12-Format Batch Export & Benchmark CLI
+### 3. Truecolor Terminal Preview, OKLCH Seed Harmony, 7-Format Importer, Diff, 12-Format Batch Export & Benchmark CLI
 
 Alongside desktop commands, the CLI ships zero-dependency tools for theme authors, terminal users, design systems, and CI pipelines:
 
@@ -104,6 +114,7 @@ Alongside desktop commands, the CLI ships zero-dependency tools for theme author
 | `node bin/cli.mjs info [--json]` | Prints version, Node/OS info, desktop + 12 web chat targets, 30-theme catalog metadata, all **12 native export formats**, and all **7 external import formats**. |
 | `node bin/cli.mjs themes [--preview <id>] [--mode dark\|light] [--no-color] [--json]` | Lists all 7 built-in presets and 23 example recipes (30 themes) with live WCAG contrast grades; pass `--preview <id>` (e.g., `catppuccin-mocha` or `tokyo-rain`) to render a **24-bit truecolor ANSI swatch card and simulated chat-bubble preview** right in your terminal (honors `NO_COLOR` and `--no-color`). |
 | `node bin/cli.mjs import-theme <file> [--format auto\|vscode\|zed\|base16\|css-vars\|ghostty\|kitty\|alacritty] [--theme-index <n>] [--name <title>] [--out <file>] [--force] [--json]` | Converts any of **7 external formats** (VS Code/Cursor JSONC, Zed v0.2.0, Base16/Base24 YAML/JSON, CSS `:root` / Tailwind v4 `@theme`, Ghostty, Kitty, Alacritty TOML) into a schema-linked, automatically WCAG AA+ upgraded `ThemeRecipe v2` (180/180 terminal round-trip symmetry verified). |
+| `node bin/cli.mjs generate-theme [--seed] <#hex> [--harmony analogous\|complementary\|triadic\|split-complementary\|monochrome\|tetradic] [--vibe midnight\|glass\|nordic\|pastel\|editorial\|cyber] [--mode dark\|light] [--contrast AA\|AAA] [--name <title>] [--slug <slug>] [--out <file.json>] [--export-all <out-dir>] [--preview] [--no-color] [--json]` | Synthesizes a strict-valid dual-mode recipe from one seed HEX via the **OKLCH color-harmony engine** (`agent-bubbles/harmony`): 6 harmony rules × 6 aesthetic vibes with **WCAG 2.1 AA (4.5:1) or AAA (7.0:1)** guaranteed in both dark and light. `--preview` prints a dual-mode truecolor ANSI preview (honors `NO_COLOR`), `--out` writes the recipe, and `--export-all <dir>` writes all 12 native formats + `INDEX.txt`. |
 | `node bin/cli.mjs diff <a.json\|preset\|theme> <b.json\|preset\|theme> [--markdown] [--json] [--exit-code]` | Compares any two recipe files, built-in presets, or catalog themes layer-by-layer; supports Markdown, structured JSON, and `--exit-code` (exits `1` when different) for CI gates. |
 | `node bin/cli.mjs validate <file> [--strict] [--json]` | Validates a recipe JSON against `ThemeRecipe v2` constraints and runs a WCAG contrast check. |
 | `node bin/cli.mjs validate --all [--strict] [--dir <dir>] [--json]` | Batch-validates every `*.json` recipe in `examples/recipes/` (or `--dir`). Wired into CI as `npm run validate:recipes`. |
@@ -114,6 +125,15 @@ Alongside desktop commands, the CLI ships zero-dependency tools for theme author
 | `node bin/cli.mjs export-bundle / import-bundle` | Exports or verifies and imports SHA-256 portable multi-host desktop configuration bundles with `--dry-run` diffs and automatic backups. |
 | `node bin/cli.mjs autostart-status [--target <host>] [--user-dir <dir>] [--json]` | Performs a read-only cross-platform autostart service and saved-recipe health inspection. |
 | `node bin/cli.mjs bench [--iterations <n>] [--json]` | Runs the zero-dependency performance & bundle benchmark suite from a source checkout (equivalent to `npm run bench` / `node scripts/benchmark.mjs`; see [benchmarks](benchmarks.md)). |
+
+**Cross-platform install.** Besides cloning, you can run any command with `npx agent-bubbles <command>`, or use the packaging templates shipped in the repository (see the [packaging guide](https://github.com/Fly-Pluche/agent-bubbles/blob/main/packaging/README.md)):
+
+```sh
+npx agent-bubbles doctor                                    # any platform
+nix run github:Fly-Pluche/agent-bubbles -- doctor           # Nix Flake (NixOS / nix-darwin / Linux / macOS)
+brew install --HEAD ./packaging/homebrew/agent-bubbles.rb   # Homebrew (macOS / Linuxbrew, from a checkout)
+scoop install .\packaging\scoop\agent-bubbles.json          # Scoop (Windows, from a checkout)
+```
 
 ### 4. Online or First Use
 

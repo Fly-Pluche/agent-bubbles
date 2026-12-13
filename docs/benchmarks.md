@@ -44,13 +44,13 @@ console.log(report.hotPaths, report.bundles);
 
 | Field | Measured Value |
 | --- | --- |
-| Package | `agent-bubbles@0.1.0` (commit `9cb3baa`) |
+| Package | `agent-bubbles@0.1.0` (commit `4f98f9c`) |
 | Node.js | `v22.22.1` |
 | OS / Architecture | `darwin arm64` (macOS, Apple M2, 8 cores) |
 | Command | `npm run bench` (`node scripts/benchmark.mjs`) |
-| Base Iterations | `2000` (with proportional scaling for async share codec, 30-theme catalog sweep, and full bundle builds) |
+| Base Iterations | `2000` (with proportional scaling for async share codec, 30-theme catalog sweep, flagship engine sweeps, and full bundle builds) |
 | Bundle Comparison Preset | `qq-chibi` (exercises surface, `sparkles` typing FX, persona ornaments, and mascot assets) |
-| Total Suite Wall Time | `2105.1 ms` |
+| Total Suite Wall Time | `3215.2 ms` |
 
 ---
 
@@ -60,11 +60,20 @@ All micro-benchmarks rotate across the full **30-theme catalog** (`THEME_PAGES` 
 
 | Operation | Iterations | Mean (µs/op) | Throughput (ops/sec) | Notes |
 | --- | ---: | ---: | ---: | --- |
-| `normalizeRecipe (strict)` | 2,000 | 14.36 | 69,656.1 | Rotating across 30 catalog recipes |
-| `validateRecipe (strict)` | 2,000 | 26.86 | 37,224.7 | Strict schema + prototype/URL/ReDoS safety across 30 recipes |
-| `auditRecipeContrast (dark+light)` | 2,000 | 58.23 | 17,173.2 | WCAG 2.1 luminance & contrast across user, assistant, composer, nameplate |
-| `encodeShareRecipe + decodeShareRecipe` | 400 | 342.90 | 2,916.3 | Native `deflate-raw` round-trip; avg share hash **760.6 B** (range **688–798 B**) |
-| `Full 30-theme catalog validate + contrast sweep` | 100 | 2,117.31 | 472.3 | **2.117 ms/sweep** (30/30 strict valid, 30/30 WCAG AA+, min **4.80:1**) |
+| `normalizeRecipe (strict)` | 2,000 | 16.73 | 59,783.9 | Rotating across 30 catalog recipes |
+| `validateRecipe (strict)` | 2,000 | 31.43 | 31,818.8 | Strict schema + prototype/URL/ReDoS safety across 30 recipes |
+| `auditRecipeContrast (dark+light)` | 2,000 | 77.16 | 12,960.6 | WCAG 2.1 luminance & contrast across user, assistant, composer, nameplate |
+| `encodeShareRecipe + decodeShareRecipe` | 400 | 425.86 | 2,348.2 | Native `deflate-raw` round-trip; avg share hash **760.6 B** (range **688–798 B**) |
+| `Full 30-theme catalog validate + contrast sweep` | 100 | 2,463.49 | 405.9 | **2.463 ms/sweep** (30/30 strict valid, 30/30 WCAG AA+, min **4.80:1**) |
+
+### Flagship Engines (OKLCH Harmony, 12-Format Export & 7-Format Import)
+
+| Workload | Iterations | Mean Latency | Throughput | Notes |
+| --- | ---: | ---: | ---: | --- |
+| `generateHarmonyTheme (AA, dark+light)` | 80 | 658.17 µs/op | 1,519.4 ops/sec | Rotating 6 rules × 6 vibes (6/6 WCAG AA, min **5.57:1**) |
+| `generateHarmonyTheme (AAA, dark+light)` | 80 | 892.09 µs/op | 1,121.0 ops/sec | Rotating 6 rules × 6 vibes (6/6 WCAG AAA, min **7.32:1**) |
+| `exportNativeTheme (all 12 formats)` | 100 | 1.906 ms/sweep | 524.7 sweeps/sec | `catppuccin-mocha`, all 12 formats, 16 KB total |
+| `importExternalTheme (all 7 formats, auto-detect)` | 80 | 1.263 ms/sweep | 791.6 sweeps/sec | 7/7 auto-detected, 7/7 WCAG AA+, min **4.66:1** |
 
 ### Highlights
 
@@ -112,7 +121,7 @@ All invariants below are continuously verified by [`tests/a11y-security-audit.te
 | Gate | Scope Audited | Enforced Invariant | Status |
 | --- | --- | --- | :---: |
 | **Browser-Safety Graph** | `src/core/{recipe,engine,contrast,validate,share}.mjs`, `src/web-component.mjs`, all `playground/*.mjs` (**27**, incl. `harmony-lab.mjs` → `src/core/harmony.mjs`, `vision-sim.mjs`, `dual-preview.mjs`, `market-compare.mjs`, `theme-mixer.mjs` → `src/core/diff.mjs`, `import-ide.mjs` → `src/core/import-theme.mjs`, `shortcuts-help.mjs`), all browser `extension/*.mjs` (**4**) — **88 transitive source modules** (+ build-generated extension `catalog.mjs`) | Strictly **0** `node:*` imports anywhere in the transitive browser dependency graph; build-only `extension/icons.mjs` is never imported by browser code or shipped in extension builds. | PASS |
-| **Static Security Sink Audit** | All **121** `.mjs` files across `src/` (**89**), `playground/` (**27**), and `extension/` (**5**) | Strictly **0** `eval(`, `new Function(`, `document.write(`, `outerHTML`, or `insertAdjacentHTML`; strictly **0** `innerHTML` in `src/`, `extension/`, `vision-sim.mjs`, `dual-preview.mjs`, and `market-compare.mjs`; the 3 audited static dialog/card templates in `playground/` allow only verified static/enum expressions with zero untrusted input. | PASS |
+| **Static Security Sink Audit** | All `.mjs` files across `src/`, `playground/`, `extension/`, and `bin/` | Strictly **0** `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write(`, `eval(`, or `new Function(` sinks anywhere in the repository (enforced permanently with comment/string-safe scanning and self-tests). | PASS |
 | **MV3 Least-Privilege & CSP** | Both `buildExtension({ target: 'chromium' })` and `buildExtension({ target: 'firefox' })` builds (covering all **12 AI web chat hosts** and **30 themes**) | Exact permissions `["activeTab", "scripting", "storage"]`; **0** `host_permissions`, **0** `<all_urls>`, **0** `content_scripts`, **0** background service workers; strict CSP (`default-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'`, zero `unsafe-eval`/`unsafe-inline`); Firefox declares `data_collection_permissions.required: ["none"]`. | PASS |
 | **WCAG 2.1 AA Contrast** | All **7** built-in presets, all **30** `THEME_PAGES`, and all **23** `examples/recipes/*.json` | **100% pass** (`ok: true`, `minRatio >= 4.5`) in **both** `dark` and `light` modes across user bubble, assistant bubble, composer, nameplate, and custom accents; lowest catalog contrast ratio is **4.80:1**. All 23 example recipes pass `validateRecipe(..., { strict: true })` with 0 errors and 0 warnings. | PASS |
 | **Reduced Motion Compliance** | All **9** `src/modules/**/*.css`, **17** `playground/*.css` (incl. `harmony-lab.css`, `vision-sim.css`, `dual-preview.css`, `market-compare.css`, `import-ide.css`, `shortcuts-help.css`), and `extension/popup.css` | Every stylesheet with `@keyframes` / `animation` respects `prefers-reduced-motion` via explicit `@media (prefers-reduced-motion: ...)` rules (`backdrop.css`, `mascot.css`, `typing-fx.css`, `command-palette.css`, `vision-sim.css`, `dual-preview.css`, `market-compare.css`, `theme-mixer.css`, `import-ide.css`, `shortcuts-help.css`, `popup.css`, etc.) or runtime `manageLayer()` layer hiding (`flagship.css` / `ornaments.css`), verified alongside `signals.mjs`. | PASS |

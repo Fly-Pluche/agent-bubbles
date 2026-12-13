@@ -312,6 +312,11 @@ node bin/cli.mjs restore
 ### 终端真彩预览、OKLCH 种子配色、7 格式外部导入、配方对比、12 格式批量导出与基准测试 CLI
 
 ```sh
+# 一键应用任意 30 套主题、本地配方 JSON 或 #r= 分享链接（支持 --mode / --typing-fx / --dry-run / --json）
+node bin/cli.mjs apply catppuccin-mocha --dry-run
+node bin/cli.mjs apply tokyo-night-storm --mode light --typing-fx aurora-ribbon
+node bin/cli.mjs --version
+
 # 浏览全部 7 套内置预设与 23 套示例配方及其 WCAG 对比度评级
 node bin/cli.mjs themes
 

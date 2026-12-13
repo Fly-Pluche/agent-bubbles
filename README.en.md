@@ -312,6 +312,11 @@ node bin/cli.mjs restore
 ### Truecolor Terminal Preview, OKLCH Seed Harmony, 7-Format Importer, Diff, 12-Format Batch Export & Benchmarks CLI
 
 ```sh
+# One-command apply for any of the 30 catalog themes, local recipe JSON, or #r= share tokens (--mode / --typing-fx / --dry-run / --json)
+node bin/cli.mjs apply catppuccin-mocha --dry-run
+node bin/cli.mjs apply tokyo-night-storm --mode light --typing-fx aurora-ribbon
+node bin/cli.mjs --version
+
 # Browse all 7 built-in presets and 23 example recipes with live WCAG grades
 node bin/cli.mjs themes
 

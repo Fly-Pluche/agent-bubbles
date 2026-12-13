@@ -171,12 +171,31 @@ test('examples/web-component-demo is zero-CDN, standalone, and documents a <10-l
   for (const id of classicIds) {
     assert.ok(html.includes(`value="${id}"`), `Demo dropdown missing developer classic: ${id}`);
   }
+  for (const fx of ['aurora-ribbon', 'matrix-glyph', 'ink-ripple']) {
+    assert.ok(html.includes(`value="${fx}"`), `Demo typing FX dropdown missing: ${fx}`);
+  }
+  for (const label of ['Gemini 4', 'Claude Opus 4', 'GPT-5 / o3', 'DeepSeek R1']) {
+    assert.ok(html.includes(`data-model-label="${label}"`), `Demo missing 2026 model switcher button: ${label}`);
+  }
   assert.doesNotMatch(html, /https?:\/\/(?:cdn\.|unpkg\.|esm\.sh|fonts\.googleapis)/i, 'Demo must not rely on external CDNs');
+  assert.doesNotMatch(html, /\.innerHTML\b|\beval\s*\(|\bnew\s+Function\s*\(|\bdocument\.write\s*\(|\binsertAdjacentHTML\s*\(/i,
+    'Web component demo must contain zero innerHTML or dynamic code execution sinks');
 
   const htmlFence = /```html\n([\s\S]*?)```/.exec(readme);
   assert.ok(htmlFence, 'README must include a ```html quick-start snippet');
   const snippetLines = htmlFence[1].trim().split('\n');
   assert.ok(snippetLines.length < 10, `Quick-start HTML snippet should be <10 lines, got ${snippetLines.length}`);
+
+  // Also verify examples/web-embed/index.html is zero-CDN, zero-innerHTML, and wires OKLCH harmony quick-try.
+  const embedHtml = readFileSync(new URL('../examples/web-embed/index.html', import.meta.url), 'utf8');
+  assert.match(embedHtml, /import\s+\{\s*generateHarmonyTheme\s*\}\s+from\s+['"]\.\.\/\.\.\/src\/core\/harmony\.mjs['"]/);
+  assert.match(embedHtml, /id="seed-color"/);
+  assert.match(embedHtml, /id="harmony-select"/);
+  assert.match(embedHtml, /id="vibe-select"/);
+  assert.match(embedHtml, /id="apply-seed-btn"/);
+  assert.doesNotMatch(embedHtml, /https?:\/\/(?:cdn\.|unpkg\.|esm\.sh|fonts\.googleapis)/i, 'Web embed demo must not rely on external CDNs');
+  assert.doesNotMatch(embedHtml, /\.innerHTML\b|\beval\s*\(|\bnew\s+Function\s*\(|\bdocument\.write\s*\(|\binsertAdjacentHTML\s*\(/i,
+    'Web embed demo must contain zero innerHTML or dynamic code execution sinks');
 });
 
 // ---------------------------------------------------------------------------
@@ -330,7 +349,56 @@ test('<agent-bubbles-chat> mounts on web-component-demo, reacts to attributes & 
   assert.equal(attrFlow.zenOff.typingHidden, false);
   assert.ok(attrFlow.eventCount >= 10, `Expected >=10 ab-change events, got ${attrFlow.eventCount}`);
 
-  // 3. Programmatic API (setTheme, applyRecipe, setStatus, setModel, auditContrast)
+  // 3. Programmatic API + live 2026 Model Persona Switcher & modern Typing FX controls
+  const modelAndFxFlow = await evaluate(`(() => {
+    const chat = document.getElementById('chat');
+    const fxSelect = document.getElementById('fx-select');
+    const fxSnapshots = [];
+    for (const fx of ['aurora-ribbon', 'matrix-glyph', 'ink-ripple']) {
+      fxSelect.value = fx;
+      fxSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      fxSnapshots.push({
+        fx,
+        active: chat.getRecipe().typingFx.effect,
+        slotAttr: chat.querySelector('[data-ab-slot="typing-fx"]')?.getAttribute('data-ab-typing'),
+      });
+    }
+
+    const modelSnapshots = [];
+    for (const label of ['Claude Opus 4', 'GPT-5 / o3', 'DeepSeek R1', 'Gemini 4']) {
+      const btn = document.querySelector('#model-switcher button[data-model-label="' + label + '"]');
+      btn.click();
+      modelSnapshots.push({
+        label,
+        persona: chat.getRecipe().persona,
+        personaAttr: chat.getAttribute('data-ab-persona'),
+        pressed: btn.getAttribute('aria-pressed'),
+        badge: document.getElementById('model-badge').textContent,
+        contrastOk: chat.auditContrast().ok,
+      });
+    }
+    return { fxSnapshots, modelSnapshots };
+  })()`);
+  assert.deepEqual(
+    modelAndFxFlow.fxSnapshots.map(s => [s.fx, s.active, s.slotAttr]),
+    [
+      ['aurora-ribbon', 'aurora-ribbon', 'aurora-ribbon'],
+      ['matrix-glyph', 'matrix-glyph', 'matrix-glyph'],
+      ['ink-ripple', 'ink-ripple', 'ink-ripple'],
+    ],
+  );
+  assert.deepEqual(
+    modelAndFxFlow.modelSnapshots.map(s => [s.label, s.persona, s.personaAttr, s.pressed, s.contrastOk]),
+    [
+      ['Claude Opus 4', 'claude', 'claude', 'true', true],
+      ['GPT-5 / o3', 'chatgpt', 'chatgpt', 'true', true],
+      ['DeepSeek R1', 'deepseek', 'deepseek', 'true', true],
+      ['Gemini 4', 'gemini', 'gemini', 'true', true],
+    ],
+  );
+  assert.match(modelAndFxFlow.modelSnapshots[1].badge, /GPT-5 \/ o3 → chatgpt/);
+
+  // Programmatic API (setTheme, applyRecipe, setStatus, setModel, auditContrast)
   const progApi = await evaluate(`(() => {
     const chat = document.getElementById('chat');
     chat.setTheme('dracula-prism');
@@ -463,4 +531,112 @@ test('<agent-bubbles-chat> mounts on web-component-demo, reacts to attributes & 
   assert.equal(lifecycle.afterReconnect.hostStyleRestored, true);
 
   assert.deepEqual(errors, [], `Expected zero console/page/HTTP errors, got: ${errors.join('; ')}`);
+});
+
+test('examples/web-embed/index.html runs OKLCH Seed Color Quick-Try and preset switching in headless Chromium with zero errors', browserRequired, async t => {
+  const server = createServer(async (req, res) => {
+    const pathname = new URL(req.url, 'http://127.0.0.1').pathname;
+    const rel = pathname.endsWith('/') ? pathname + 'index.html' : pathname;
+    const full = resolve(repoRoot, '.' + rel);
+    if (!full.startsWith(repoRoot + sep) && full !== repoRoot) {
+      res.writeHead(403).end('Forbidden');
+      return;
+    }
+    try {
+      const body = await readFile(full);
+      res.writeHead(200, { 'Content-Type': mimeTypes[extname(full)] || 'application/octet-stream' });
+      res.end(body);
+    } catch {
+      res.writeHead(404).end('Not found');
+    }
+  });
+
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  t.after(() => new Promise(done => server.close(done)));
+  const { port } = server.address();
+  const url = `http://127.0.0.1:${port}/examples/web-embed/index.html`;
+
+  const { evaluate, waitFor, errors } = await openTestPage(t, url, { monitor: true });
+  await waitFor(`document.getElementById('chat')?.getAttribute('data-ab-runtime') === 'mounted'`);
+
+  const harmonyFlow = await evaluate(`(() => {
+    const chat = document.getElementById('chat');
+    const cyanDot = document.querySelector('#seed-presets button[data-seed="#0ea5e9"]');
+    cyanDot.click();
+    const afterSeed = {
+      seedHex: document.getElementById('seed-hex').textContent,
+      swatchCount: document.querySelectorAll('#seed-swatches .swatch-chip').length,
+      harmonySource: document.getElementById('harmony-badge').dataset.source,
+      harmonyValid: document.getElementById('harmony-badge').dataset.valid,
+      harmonyText: document.getElementById('harmony-badge').textContent,
+      recipeValid: document.getElementById('validation-badge').dataset.valid,
+      mode: chat.getAttribute('data-ab-mode'),
+    };
+
+    const harmonySelect = document.getElementById('harmony-select');
+    harmonySelect.value = 'complementary';
+    harmonySelect.dispatchEvent(new Event('change', { bubbles: true }));
+
+    const vibeSelect = document.getElementById('vibe-select');
+    vibeSelect.value = 'cyber';
+    vibeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+
+    const afterCyber = {
+      skin: chat.getAttribute('data-ab-skin'),
+      palette: chat.getAttribute('data-ab-palette'),
+      fx: document.getElementById('fx-select').value,
+      harmonyValid: document.getElementById('harmony-badge').dataset.valid,
+      recipeValid: document.getElementById('validation-badge').dataset.valid,
+    };
+
+    // Toggle to light mode while in OKLCH seed mode and verify swatches/contrast refresh cleanly.
+    document.getElementById('mode-toggle').click();
+    const afterLightSeed = {
+      mode: chat.getAttribute('data-ab-mode'),
+      harmonySource: document.getElementById('harmony-badge').dataset.source,
+      harmonyValid: document.getElementById('harmony-badge').dataset.valid,
+      recipeValid: document.getElementById('validation-badge').dataset.valid,
+      swatchCount: document.querySelectorAll('#seed-swatches .swatch-chip').length,
+    };
+
+    // Switch back to a named preset and confirm preset mode resumes cleanly.
+    const themeSelect = document.getElementById('theme-select');
+    themeSelect.value = 'tokyo-rain';
+    themeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    const afterPreset = {
+      palette: chat.getAttribute('data-ab-palette'),
+      harmonySource: document.getElementById('harmony-badge').dataset.source,
+      swatchCount: document.querySelectorAll('#seed-swatches .swatch-chip').length,
+      recipeValid: document.getElementById('validation-badge').dataset.valid,
+    };
+
+    return { afterSeed, afterCyber, afterLightSeed, afterPreset };
+  })()`);
+
+  assert.equal(harmonyFlow.afterSeed.seedHex, '#0ea5e9');
+  assert.equal(harmonyFlow.afterSeed.swatchCount, 4);
+  assert.equal(harmonyFlow.afterSeed.harmonySource, 'harmony');
+  assert.equal(harmonyFlow.afterSeed.harmonyValid, 'true');
+  assert.match(harmonyFlow.afterSeed.harmonyText, /^OKLCH (?:AA|AAA)\b/);
+  assert.equal(harmonyFlow.afterSeed.recipeValid, 'true');
+  assert.equal(harmonyFlow.afterSeed.mode, 'dark');
+
+  assert.equal(harmonyFlow.afterCyber.skin, 'cyber-neon');
+  assert.equal(harmonyFlow.afterCyber.palette, 'cyber');
+  assert.equal(harmonyFlow.afterCyber.fx, 'matrix-glyph');
+  assert.equal(harmonyFlow.afterCyber.harmonyValid, 'true');
+  assert.equal(harmonyFlow.afterCyber.recipeValid, 'true');
+
+  assert.equal(harmonyFlow.afterLightSeed.mode, 'light');
+  assert.equal(harmonyFlow.afterLightSeed.harmonySource, 'harmony');
+  assert.equal(harmonyFlow.afterLightSeed.harmonyValid, 'true');
+  assert.equal(harmonyFlow.afterLightSeed.recipeValid, 'true');
+  assert.equal(harmonyFlow.afterLightSeed.swatchCount, 4);
+
+  assert.equal(harmonyFlow.afterPreset.palette, 'tokyo-rain');
+  assert.equal(harmonyFlow.afterPreset.harmonySource, 'preset');
+  assert.equal(harmonyFlow.afterPreset.swatchCount, 0);
+  assert.equal(harmonyFlow.afterPreset.recipeValid, 'true');
+
+  assert.deepEqual(errors, [], `Expected zero console/page/HTTP errors in web-embed OKLCH flow, got: ${errors.join('; ')}`);
 });

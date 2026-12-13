@@ -1,9 +1,9 @@
 // Browser-safe metadata and avatar slots. Custom images are only used as <img> sources.
 export const PERSONAS = Object.freeze(Object.fromEntries([
-  ['gemini', 'Gemini', 'Starlight Cat', '星辰猫耳', '#5B6CFF', '#8FA3FF', ['antigravity', 'gemini', 'google', 'gemini-4', 'gemini-3']],
+  ['gemini', 'Gemini', 'Starlight Cat', '星辰猫耳', '#5B6CFF', '#8FA3FF', ['antigravity', 'gemini', 'google', 'gemma', 'vertex', 'gemini-2.5', 'gemini-3', 'gemini-4']],
   ['claude', 'Claude', 'Apricot Blossom', '暖橙书花', '#D97757', '#E89578', ['claude-code', 'claude', 'anthropic', 'sonnet', 'opus', 'haiku']],
-  ['chatgpt', 'ChatGPT', 'Silver Dragon', '银白龙角', '#10A37F', '#38C9A4', ['codex', 'chatgpt', 'openai', 'gpt', 'o1', 'o3', 'o4']],
-  ['deepseek', 'DeepSeek', 'Azure Whale', '湛蓝鲸鱼', '#2E6BFF', '#6AA1FF', ['deepseek', 'ds', 'r1', 'v3']],
+  ['chatgpt', 'ChatGPT', 'Silver Dragon', '银白龙角', '#10A37F', '#38C9A4', ['codex', 'chatgpt', 'openai', 'gpt', 'gpt-5', 'gpt-4.1', 'gpt-4o', 'o1', 'o3', 'o4', 'o4-mini']],
+  ['deepseek', 'DeepSeek', 'Azure Whale', '湛蓝鲸鱼', '#2E6BFF', '#6AA1FF', ['deepseek', 'deep-seek', 'deep seek', 'deepseek-r1', 'deepseek-v3', 'ds', 'r1', 'v3']],
 ].map(([id, name, character, characterZh, accent, accentDark, harnesses]) => [id, Object.freeze({
   id, name, label: `${name} · ${character}`, labelZh: `${name} · ${characterZh}`,
   accent, accentDark, harnesses: Object.freeze(harnesses),

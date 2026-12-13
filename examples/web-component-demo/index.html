@@ -134,6 +134,43 @@
       border-color: var(--accent);
       background: color-mix(in srgb, var(--accent) 22%, transparent);
     }
+    .model-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+    }
+    .model-bar-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .model-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .model-pill {
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--ink);
+      background: var(--chip-bg);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px 11px;
+      cursor: pointer;
+    }
+    .model-pill[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 24%, transparent);
+    }
     .chat-frame {
       border-radius: 18px;
       border: 1px solid var(--line);
@@ -309,6 +346,7 @@
           <option value="pixel-pop">Pixel Pop</option>
           <option value="aurora-ribbon">Aurora Ribbon</option>
           <option value="matrix-glyph">Matrix Glyph</option>
+          <option value="ink-ripple">Ink Ripple</option>
           <option value="none">None</option>
         </select>
       </label>
@@ -316,10 +354,10 @@
       <label>
         Model
         <select id="model-select">
-          <option value="claude">Claude</option>
-          <option value="gemini" selected>Gemini</option>
-          <option value="chatgpt">ChatGPT</option>
-          <option value="deepseek">DeepSeek</option>
+          <option value="Gemini 4" data-persona="gemini" selected>Gemini 4</option>
+          <option value="Claude Opus 4" data-persona="claude">Claude Opus 4</option>
+          <option value="GPT-5 / o3" data-persona="chatgpt">GPT-5 / o3</option>
+          <option value="DeepSeek R1" data-persona="deepseek">DeepSeek R1</option>
         </select>
       </label>
 
@@ -334,6 +372,17 @@
 
       <button type="button" id="mode-toggle" aria-pressed="true">☾ Dark</button>
       <button type="button" id="zen-toggle" aria-pressed="false">Zen</button>
+    </section>
+
+    <section class="model-bar" aria-label="2026 Model Persona Switcher">
+      <span class="model-bar-label">2026 Model Persona Switcher</span>
+      <div class="model-pills" id="model-switcher" role="group" aria-label="Flagship 2026 models">
+        <button type="button" class="model-pill" data-model-label="Gemini 4" data-persona="gemini" aria-pressed="true">Gemini 4</button>
+        <button type="button" class="model-pill" data-model-label="Claude Opus 4" data-persona="claude" aria-pressed="false">Claude Opus 4</button>
+        <button type="button" class="model-pill" data-model-label="GPT-5 / o3" data-persona="chatgpt" aria-pressed="false">GPT-5 / o3</button>
+        <button type="button" class="model-pill" data-model-label="DeepSeek R1" data-persona="deepseek" aria-pressed="false">DeepSeek R1</button>
+      </div>
+      <span id="model-badge" class="pill" aria-live="polite">Gemini 4 → gemini</span>
     </section>
 
     <!-- 2. Declarative <agent-bubbles-chat> wrapping plain chat DOM -->
@@ -405,6 +454,13 @@
 
     const $ = id => document.getElementById(id);
     const chat = $('chat');
+    const DEFAULT_MODEL_LABELS = {
+      gemini: 'Gemini 4',
+      claude: 'Claude Opus 4',
+      chatgpt: 'GPT-5 / o3',
+      deepseek: 'DeepSeek R1',
+    };
+    let activeModelLabel = DEFAULT_MODEL_LABELS.gemini;
 
     function syncReadouts(detail) {
       const recipe = detail?.recipe || chat.getRecipe();
@@ -422,9 +478,22 @@
         $('theme-select').value = chat.theme;
       }
       $('fx-select').value = recipe.typingFx.effect;
-      if ($('model-select').querySelector(`option[value="${CSS.escape(recipe.persona)}"]`)) {
-        $('model-select').value = recipe.persona;
+
+      const resolvedPersona = recipe.persona === 'auto' ? 'gemini' : recipe.persona;
+      const matchingOption = $('model-select').querySelector(`option[data-persona="${CSS.escape(resolvedPersona)}"]`);
+      if (matchingOption) {
+        $('model-select').value = matchingOption.value;
+        if (DEFAULT_MODEL_LABELS[resolvedPersona] && activeModelLabel !== matchingOption.value) {
+          activeModelLabel = matchingOption.value;
+        }
       }
+      for (const btn of $('model-switcher').querySelectorAll('button[data-persona]')) {
+        btn.setAttribute('aria-pressed', String(btn.dataset.persona === resolvedPersona));
+      }
+      const modelBadge = $('model-badge');
+      modelBadge.dataset.ok = 'true';
+      modelBadge.textContent = `${activeModelLabel} → ${resolvedPersona}`;
+
       $('mascot-select').value = recipe.mascot.enabled ? recipe.mascot.assetPack : 'off';
       $('palette-meta').textContent = `palette: ${recipe.surface.palette} · backdrop: ${recipe.backdrop.effect}`;
 
@@ -453,7 +522,14 @@
       chat.setAttribute('typing-fx', event.target.value);
     });
     $('model-select').addEventListener('change', event => {
-      chat.setModel(event.target.value);
+      activeModelLabel = event.target.value;
+      chat.setModel(activeModelLabel);
+    });
+    $('model-switcher').addEventListener('click', event => {
+      const btn = event.target.closest('button[data-model-label]');
+      if (!btn) return;
+      activeModelLabel = btn.dataset.modelLabel;
+      chat.setModel(activeModelLabel);
     });
     $('mascot-select').addEventListener('change', event => {
       chat.setAttribute('mascot', event.target.value);

@@ -56,9 +56,29 @@ python3 -m http.server 4173
 
 Features shown in [`index.html`](./index.html):
 - Live theme switcher across flagship mixes (`starship`, `tokyo-rain`, `whale-fall`, `sakura-glass`, `liquid-glass`, `kyoto-autumn`) and built-in presets
-- Caret-anchored live typing effects (`sparkles`, `sakura-burst`, `frost-melt`, `neon-pulse`, `bubble-rise`, `maple-fall`, `prism`, `pixel-pop`)
-- Dark / Light mode toggle, persona switching (`gemini`, `claude`, `chatgpt`, `deepseek`), and Zen mode
+- **OKLCH Seed Color Quick-Try** powered by browser-safe `generateHarmonyTheme()` (`../../src/core/harmony.mjs`) with live harmony rules, vibes, swatch preview, and WCAG AA/AAA contrast readouts
+- Caret-anchored live typing effects (`sparkles`, `sakura-burst`, `frost-melt`, `neon-pulse`, `bubble-rise`, `maple-fall`, `prism`, `pixel-pop`, `aurora-ribbon`, `matrix-glyph`, `ink-ripple`)
+- Dark / Light mode toggle, 2026 persona switching (`Gemini 4`, `Claude Opus 4`, `GPT-5 / o3`, `DeepSeek R1`), and Zen mode
 - Live strict validation badge powered by browser-safe `validateRecipe()`
+
+## OKLCH Seed-Color Theme Synthesis
+
+Synthesize a dual-mode WCAG-verified theme recipe directly from any brand hex color in the browser (zero dependencies):
+
+```js
+import { generateHarmonyTheme } from 'agent-bubbles/harmony';
+
+const { recipe, palette, contrast } = generateHarmonyTheme({
+  seed: '#7c3aed',
+  harmony: 'analogous', // complementary | triadic | split-complementary | monochrome | tetradic
+  vibe: 'midnight',     // glass | nordic | pastel | editorial | cyber
+  mode: 'dark',
+  contrastTarget: 'AA', // or 'AAA'
+});
+
+engine.applyRecipe({ recipe });
+console.log(contrast.dark.grade, contrast.dark.minRatio, palette.dark.accent);
+```
 
 ## Validating Custom Recipes & IDE Autocomplete
 

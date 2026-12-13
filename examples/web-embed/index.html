@@ -74,6 +74,7 @@
       color: var(--muted);
     }
     .status-pill[data-valid="true"] { color: #34d399; border-color: rgb(52 211 153 / 35%); }
+    html[data-demo-mode="light"] .status-pill[data-valid="true"] { color: #047857; border-color: rgb(4 120 87 / 32%); }
     .toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -105,6 +106,96 @@
     .toolbar button[aria-pressed="true"] {
       border-color: var(--accent);
       background: color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+    .harmony-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+      align-items: center;
+    }
+    .harmony-bar-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--ink);
+      margin-right: 2px;
+    }
+    .harmony-bar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .harmony-bar select,
+    .harmony-bar button {
+      font: inherit;
+      font-size: 0.82rem;
+      color: var(--ink);
+      background: var(--chip-bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+    .harmony-bar button.primary {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 22%, transparent);
+      font-weight: 600;
+    }
+    .seed-picker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px 3px 4px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--chip-bg);
+    }
+    #seed-color {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+    }
+    #seed-hex {
+      font: 0.78rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--ink);
+    }
+    .seed-presets {
+      display: inline-flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .seed-dot {
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border-radius: 999px;
+      border: 2px solid var(--line);
+      cursor: pointer;
+    }
+    .seed-dot[aria-pressed="true"] {
+      border-color: var(--ink);
+      transform: scale(1.1);
+    }
+    .swatch-strip {
+      display: inline-flex;
+      gap: 5px;
+      align-items: center;
+      margin-left: auto;
+    }
+    .swatch-chip {
+      width: 16px;
+      height: 16px;
+      border-radius: 5px;
+      border: 1px solid var(--line);
     }
     .notice {
       padding: 10px 14px;
@@ -247,6 +338,9 @@
           <option value="maple-fall">Maple Fall</option>
           <option value="prism">Prism</option>
           <option value="pixel-pop">Pixel Pop</option>
+          <option value="aurora-ribbon">Aurora Ribbon</option>
+          <option value="matrix-glyph">Matrix Glyph</option>
+          <option value="ink-ripple">Ink Ripple</option>
           <option value="none">None</option>
         </select>
       </label>
@@ -254,15 +348,55 @@
       <label>
         Persona
         <select id="persona-select">
-          <option value="gemini">Gemini</option>
-          <option value="claude">Claude</option>
-          <option value="chatgpt">ChatGPT</option>
-          <option value="deepseek">DeepSeek</option>
+          <option value="gemini">Gemini 4</option>
+          <option value="claude">Claude Opus 4</option>
+          <option value="chatgpt">GPT-5 / o3</option>
+          <option value="deepseek">DeepSeek R1</option>
         </select>
       </label>
 
       <button type="button" id="mode-toggle" aria-pressed="true">☾ Dark</button>
       <button type="button" id="zen-toggle" aria-pressed="false">Zen</button>
+    </section>
+
+    <section class="harmony-bar" aria-label="OKLCH Seed Color Quick-Try">
+      <span class="harmony-bar-title">OKLCH Seed Quick-Try</span>
+      <span class="seed-picker">
+        <input type="color" id="seed-color" value="#7c3aed" aria-label="OKLCH seed color">
+        <code id="seed-hex">#7c3aed</code>
+      </span>
+      <div class="seed-presets" id="seed-presets" role="group" aria-label="Quick seed colors">
+        <button type="button" class="seed-dot" data-seed="#7c3aed" style="background:#7c3aed" aria-label="Seed color Ultraviolet #7c3aed" aria-pressed="true"></button>
+        <button type="button" class="seed-dot" data-seed="#0ea5e9" style="background:#0ea5e9" aria-label="Seed color Sky Cyan #0ea5e9" aria-pressed="false"></button>
+        <button type="button" class="seed-dot" data-seed="#10b981" style="background:#10b981" aria-label="Seed color Emerald #10b981" aria-pressed="false"></button>
+        <button type="button" class="seed-dot" data-seed="#f97316" style="background:#f97316" aria-label="Seed color Sunset Amber #f97316" aria-pressed="false"></button>
+        <button type="button" class="seed-dot" data-seed="#ec4899" style="background:#ec4899" aria-label="Seed color Sakura Rose #ec4899" aria-pressed="false"></button>
+      </div>
+      <label>
+        Harmony
+        <select id="harmony-select">
+          <option value="analogous" selected>Analogous</option>
+          <option value="complementary">Complementary</option>
+          <option value="triadic">Triadic</option>
+          <option value="split-complementary">Split-Comp</option>
+          <option value="monochrome">Monochrome</option>
+          <option value="tetradic">Tetradic</option>
+        </select>
+      </label>
+      <label>
+        Vibe
+        <select id="vibe-select">
+          <option value="midnight" selected>Midnight</option>
+          <option value="glass">Glass</option>
+          <option value="nordic">Nordic</option>
+          <option value="pastel">Pastel</option>
+          <option value="editorial">Editorial</option>
+          <option value="cyber">Cyber</option>
+        </select>
+      </label>
+      <button type="button" id="apply-seed-btn" class="primary">Apply Seed</button>
+      <span class="swatch-strip" id="seed-swatches" aria-label="Synthesized OKLCH swatches"></span>
+      <span id="harmony-badge" class="status-pill" aria-live="polite">Preset: starship</span>
     </section>
 
     <!-- 2. Tag your existing chat markup with data-ab-role="user | assistant | composer" -->
@@ -324,6 +458,7 @@ fxSelect.onchange = e =&gt; engine.setTypingFx({ effect: e.target.value, anchor:
   <script type="module">
     import { createBubbleEngine } from '../../src/core/engine.mjs';
     import { validateRecipe } from '../../src/core/validate.mjs';
+    import { generateHarmonyTheme } from '../../src/core/harmony.mjs';
 
     const THEMES = {
       starship: {
@@ -383,7 +518,16 @@ fxSelect.onchange = e =&gt; engine.setTypingFx({ effect: e.target.value, anchor:
     };
 
     const $ = id => document.getElementById(id);
-    const state = { theme: 'starship', mode: 'dark', persona: 'gemini' };
+    const state = {
+      source: 'preset',
+      theme: 'starship',
+      mode: 'dark',
+      persona: 'gemini',
+      seed: '#7c3aed',
+      harmony: 'analogous',
+      vibe: 'midnight',
+      lastHarmony: null,
+    };
     const engine = createBubbleEngine($('chat'), { ...THEMES.starship, mode: state.mode, persona: state.persona }).mount();
 
     function syncValidationBadge(recipe) {
@@ -395,12 +539,83 @@ fxSelect.onchange = e =&gt; engine.setTypingFx({ effect: e.target.value, anchor:
         : `Invalid (${check.errors.length} errors)`;
     }
 
+    function renderHarmonySwatches(result) {
+      const strip = $('seed-swatches');
+      const modePalette = result?.palette?.[state.mode];
+      if (!modePalette) {
+        strip.replaceChildren();
+        return;
+      }
+      const roles = [
+        ['accent', 'Primary Accent'],
+        ['secondary', 'Secondary'],
+        ['tertiary', 'Tertiary'],
+        ['companion', 'Companion'],
+      ];
+      const nodes = roles.map(([key, label]) => {
+        const chip = document.createElement('span');
+        chip.className = 'swatch-chip';
+        chip.style.background = modePalette[key];
+        chip.title = `${label}: ${modePalette[key]}`;
+        chip.dataset.role = key;
+        chip.dataset.hex = modePalette[key];
+        return chip;
+      });
+      strip.replaceChildren(...nodes);
+    }
+
+    function syncSeedDots() {
+      const normalized = state.seed.toLowerCase();
+      for (const dot of $('seed-presets').querySelectorAll('button[data-seed]')) {
+        dot.setAttribute('aria-pressed', String(dot.dataset.seed.toLowerCase() === normalized));
+      }
+      $('seed-color').value = normalized;
+      $('seed-hex').textContent = normalized;
+    }
+
     function applyTheme(id) {
+      state.source = 'preset';
       state.theme = id;
+      state.lastHarmony = null;
       const next = { ...THEMES[id], mode: state.mode, persona: state.persona };
       engine.applyRecipe({ recipe: next });
       const current = engine.getRecipe();
       $('fx-select').value = current.typingFx.effect;
+      renderHarmonySwatches(null);
+      const badge = $('harmony-badge');
+      badge.dataset.valid = 'true';
+      badge.dataset.source = 'preset';
+      badge.textContent = `Preset: ${id}`;
+      syncValidationBadge(current);
+    }
+
+    function applySeedTheme() {
+      state.source = 'harmony';
+      state.seed = $('seed-color').value.toLowerCase();
+      state.harmony = $('harmony-select').value;
+      state.vibe = $('vibe-select').value;
+      syncSeedDots();
+
+      const result = generateHarmonyTheme({
+        seed: state.seed,
+        harmony: state.harmony,
+        vibe: state.vibe,
+        mode: state.mode,
+        contrastTarget: 'AA',
+      });
+      state.lastHarmony = result;
+
+      engine.applyRecipe({ recipe: { ...result.recipe, persona: state.persona } });
+      const current = engine.getRecipe();
+      $('fx-select').value = current.typingFx.effect;
+      renderHarmonySwatches(result);
+
+      const report = result.contrast[state.mode];
+      const badge = $('harmony-badge');
+      badge.dataset.valid = String(report.ok);
+      badge.dataset.source = 'harmony';
+      badge.dataset.seed = result.seed;
+      badge.textContent = `OKLCH ${report.grade} · ${report.minRatio.toFixed(2)}:1 (${result.vibe}/${result.harmony})`;
       syncValidationBadge(current);
     }
 
@@ -419,12 +634,31 @@ fxSelect.onchange = e =&gt; engine.setTypingFx({ effect: e.target.value, anchor:
       document.documentElement.dataset.demoMode = state.mode;
       event.currentTarget.setAttribute('aria-pressed', String(state.mode === 'dark'));
       event.currentTarget.textContent = state.mode === 'dark' ? '☾ Dark' : '☼ Light';
-      engine.setMode(state.mode);
+      if (state.source === 'harmony') {
+        applySeedTheme();
+      } else {
+        engine.setMode(state.mode);
+      }
     });
     $('zen-toggle').addEventListener('click', event => {
       const zen = engine.toggleZen();
       event.currentTarget.setAttribute('aria-pressed', String(zen));
     });
+    $('seed-color').addEventListener('input', event => {
+      state.seed = event.target.value.toLowerCase();
+      syncSeedDots();
+      applySeedTheme();
+    });
+    $('seed-presets').addEventListener('click', event => {
+      const dot = event.target.closest('button[data-seed]');
+      if (!dot) return;
+      state.seed = dot.dataset.seed.toLowerCase();
+      syncSeedDots();
+      applySeedTheme();
+    });
+    $('harmony-select').addEventListener('change', () => applySeedTheme());
+    $('vibe-select').addEventListener('change', () => applySeedTheme());
+    $('apply-seed-btn').addEventListener('click', () => applySeedTheme());
 
     let replyTimer;
     function sendMessage() {
@@ -470,6 +704,7 @@ fxSelect.onchange = e =&gt; engine.setTypingFx({ effect: e.target.value, anchor:
     });
 
     document.documentElement.dataset.demoMode = state.mode;
+    syncSeedDots();
     syncValidationBadge(engine.getRecipe());
     window.__AGENT_BUBBLES_DEMO__ = engine;
   </script>

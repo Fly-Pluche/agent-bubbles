@@ -2,14 +2,18 @@ import { PERSONAS } from '../../personas/assets.mjs';
 
 export const BUILTIN_MODEL_BINDINGS = Object.freeze(Object.values(PERSONAS).map(persona => Object.freeze({
   ...persona, character: persona.id,
-  match: persona.id === 'deepseek' ? [...persona.harnesses, 'deep-seek', 'deep seek'] : persona.harnesses,
+  match: persona.harnesses,
 })));
 
 export const EXTRA_MODEL_BINDINGS = Object.freeze([
-  { id: 'qwen', name: 'Qwen', character: 'qwen', match: ['qwen', '通义千问', 'qwq'], accent: '#7764cf', accentDark: '#b9a9ff' },
-  { id: 'grok', name: 'Grok', character: 'grok', match: ['grok', 'xai', 'x-ai'], accent: '#43566d', accentDark: '#b7c8dc' },
-  { id: 'kimi', name: 'Kimi', character: 'kimi', match: ['kimi', 'moonshot', '月之暗面'], accent: '#3479ab', accentDark: '#87c6fb' },
-]);
+  { id: 'qwen', name: 'Qwen', character: 'qwen', match: ['qwen', 'qwen3', 'qwen2.5', '通义千问', 'qwq'], accent: '#7764cf', accentDark: '#b9a9ff' },
+  { id: 'grok', name: 'Grok', character: 'grok', match: ['grok', 'grok-3', 'grok-4', 'xai', 'x-ai'], accent: '#43566d', accentDark: '#b7c8dc' },
+  { id: 'kimi', name: 'Kimi', character: 'kimi', match: ['kimi', 'kimi-k2', 'k2', 'moonshot', '月之暗面'], accent: '#3479ab', accentDark: '#87c6fb' },
+  { id: 'mistral', name: 'Mistral', character: 'mistral', match: ['mistral', 'codestral', 'devstral', 'pixtral', 'le-chat', 'le chat'], accent: '#b84b14', accentDark: '#ff9b5e' },
+  { id: 'llama', name: 'Llama', character: 'llama', match: ['llama', 'meta-ai', 'meta ai'], accent: '#1d63c4', accentDark: '#7eb6ff' },
+  { id: 'perplexity', name: 'Perplexity', character: 'perplexity', match: ['perplexity', 'sonar'], accent: '#11757c', accentDark: '#45c5ce' },
+  { id: 'copilot', name: 'Copilot', character: 'copilot', match: ['copilot', 'microsoft-copilot'], accent: '#4a55c6', accentDark: '#9fa8ff' },
+].map(entry => Object.freeze({ ...entry, match: Object.freeze(entry.match) })));
 
 export function validModelId(id) {
   return typeof id === 'string' && /^[a-z0-9][a-z0-9._-]{0,79}$/i.test(id) &&
@@ -91,8 +95,10 @@ function modelPattern(rule) {
     return checkedRegex(rule.slice(1, end), rule.slice(end + 1));
   }
   if (rule.length > maxPatternLength) throw unsafePattern();
-  const escaped = rule.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp('(?:^|[^a-z0-9])' + escaped + '(?=$|[^a-z])', 'i');
+  const trimmed = rule.trim();
+  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const trailing = /[0-9]$/.test(trimmed) ? '(?=$|[^a-z0-9])' : '(?=$|[^a-z])';
+  return new RegExp('(?:^|[^a-z0-9])' + escaped + trailing, 'i');
 }
 
 function modelEntries(bindings) {

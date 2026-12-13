@@ -218,6 +218,7 @@ test('ci.yml configures concurrency, Ubuntu full E2E/Studio/packaging job, and m
     'tests/contrast.test.mjs',
     'tests/diff-and-starters.test.mjs',
     'tests/sdk-types-schema.test.mjs',
+    'tests/cli-apply-and-version.test.mjs',
     'tests/cli-harmony.test.mjs',
     'tests/cli-superpowers.test.mjs',
     'tests/a11y-security-audit.test.mjs',
@@ -227,19 +228,20 @@ test('ci.yml configures concurrency, Ubuntu full E2E/Studio/packaging job, and m
     'tests/harmony.test.mjs',
     'tests/import-theme.test.mjs',
     'tests/contrast.test.mjs',
+    'tests/diff-and-starters.test.mjs',
     'tests/sdk-types-schema.test.mjs',
+    'tests/cli-apply-and-version.test.mjs',
+    'tests/cli-harmony.test.mjs',
+    'tests/cli-superpowers.test.mjs',
     'tests/a11y-security-audit.test.mjs',
     'tests/package-contents.test.mjs',
   ];
   const excludedWinSuites = [
-    'tests/cli-harmony.test.mjs',
-    'tests/cli-superpowers.test.mjs',
     'tests/native-theme.test.mjs',
-    'tests/diff-and-starters.test.mjs',
   ];
 
-  assert.deepEqual(macSuites, expectedMacSuites, 'macos-latest cross-os entry must run all 10 suites');
-  assert.deepEqual(winSuites, expectedWinSuites, 'windows-latest cross-os entry must run only path-neutral suites');
+  assert.deepEqual(macSuites, expectedMacSuites, 'macos-latest cross-os entry must run all 11 suites');
+  assert.deepEqual(winSuites, expectedWinSuites, 'windows-latest cross-os entry must run all 10 Windows-compatible suites');
   for (const forbidden of excludedWinSuites) {
     assert.ok(!winSuites.includes(forbidden), `windows-latest cross-os entry must exclude ${forbidden}`);
   }

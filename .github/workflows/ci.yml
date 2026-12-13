@@ -148,9 +148,9 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            suites: tests/harmony.test.mjs tests/native-theme.test.mjs tests/import-theme.test.mjs tests/contrast.test.mjs tests/diff-and-starters.test.mjs tests/sdk-types-schema.test.mjs tests/cli-harmony.test.mjs tests/cli-superpowers.test.mjs tests/a11y-security-audit.test.mjs tests/package-contents.test.mjs
+            suites: tests/harmony.test.mjs tests/native-theme.test.mjs tests/import-theme.test.mjs tests/contrast.test.mjs tests/diff-and-starters.test.mjs tests/sdk-types-schema.test.mjs tests/cli-apply-and-version.test.mjs tests/cli-harmony.test.mjs tests/cli-superpowers.test.mjs tests/a11y-security-audit.test.mjs tests/package-contents.test.mjs
           - os: windows-latest
-            suites: tests/harmony.test.mjs tests/import-theme.test.mjs tests/contrast.test.mjs tests/sdk-types-schema.test.mjs tests/a11y-security-audit.test.mjs tests/package-contents.test.mjs
+            suites: tests/harmony.test.mjs tests/import-theme.test.mjs tests/contrast.test.mjs tests/diff-and-starters.test.mjs tests/sdk-types-schema.test.mjs tests/cli-apply-and-version.test.mjs tests/cli-harmony.test.mjs tests/cli-superpowers.test.mjs tests/a11y-security-audit.test.mjs tests/package-contents.test.mjs
     env:
       CI: 'true'
     steps:

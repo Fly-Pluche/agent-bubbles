@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, normalize, relative, resolve } from 'node:path';
 import test from 'node:test';
@@ -32,9 +32,21 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const GENERATOR_SCRIPT = join(REPO_ROOT, 'examples', 'open-webui-theme', 'generate.mjs');
 
 function makeTempDir(t, prefix = 'ab-wave5-') {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
+}
+
+function trySymlinkSync(target, linkPath, type) {
+  try {
+    symlinkSync(target, linkPath, type);
+    return true;
+  } catch (err) {
+    if (process.platform === 'win32' && (err?.code === 'EPERM' || err?.code === 'EACCES')) {
+      return false;
+    }
+    throw err;
+  }
 }
 
 function loadAllCatalogRecipes() {
@@ -847,10 +859,11 @@ test('examples/open-webui-theme/generate.mjs emits valid CSS across flagship & D
   const realTarget = join(tempDir, 'real.css');
   writeFileSync(realTarget, '/* keep */');
   const linkPath = join(tempDir, 'link.css');
-  symlinkSync(realTarget, linkPath);
-  assert.throws(
-    () => execFileSync(process.execPath, [GENERATOR_SCRIPT, '--theme', 'catppuccin-mocha', '--out', linkPath], { cwd: REPO_ROOT, stdio: 'pipe' }),
-    'Symlink --out target must be refused',
-  );
-  assert.equal(readFileSync(realTarget, 'utf8'), '/* keep */');
+  if (trySymlinkSync(realTarget, linkPath)) {
+    assert.throws(
+      () => execFileSync(process.execPath, [GENERATOR_SCRIPT, '--theme', 'catppuccin-mocha', '--out', linkPath], { cwd: REPO_ROOT, stdio: 'pipe' }),
+      'Symlink --out target must be refused',
+    );
+    assert.equal(readFileSync(realTarget, 'utf8'), '/* keep */');
+  }
 });

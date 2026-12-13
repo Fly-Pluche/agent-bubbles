@@ -8,6 +8,9 @@ import { gzipSync } from 'node:zlib';
 import { TARGETS } from '../src/adapters/hosts.mjs';
 import { compileRuntimeScript, compileThemeCss } from '../src/core/compile.mjs';
 import { auditRecipeContrast } from '../src/core/contrast.mjs';
+import { generateHarmonyTheme } from '../src/core/harmony.mjs';
+import { importExternalTheme } from '../src/core/import-theme.mjs';
+import { exportNativeTheme } from '../src/core/native-theme.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
 import { decodeShareRecipe, encodeShareRecipe } from '../src/core/share.mjs';
 import { validateRecipe } from '../src/core/validate.mjs';
@@ -18,6 +21,187 @@ const PKG = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
 
 export const DEFAULT_ITERATIONS = 2000;
 export const BUNDLE_BASE_PRESET = 'qq-chibi';
+export const NATIVE_EXPORT_BENCH_THEME = 'catppuccin-mocha';
+
+export const HARMONY_BENCH_CASES = Object.freeze([
+  Object.freeze({ seed: '#7c3aed', harmony: 'triadic', vibe: 'midnight' }),
+  Object.freeze({ seed: '#0ea5e9', harmony: 'analogous', vibe: 'glass' }),
+  Object.freeze({ seed: '#10b981', harmony: 'split-complementary', vibe: 'nordic' }),
+  Object.freeze({ seed: '#f472b6', harmony: 'complementary', vibe: 'pastel' }),
+  Object.freeze({ seed: '#d97706', harmony: 'monochrome', vibe: 'editorial' }),
+  Object.freeze({ seed: '#06b6d4', harmony: 'tetradic', vibe: 'cyber' }),
+]);
+
+export const IMPORT_BENCH_SAMPLES = Object.freeze([
+  Object.freeze({
+    format: 'vscode',
+    label: 'VS Code JSONC',
+    input: [
+      '{',
+      '  // Realistic VS Code theme with JSONC comment & low-contrast accent for WCAG upgrade',
+      '  "name": "One Dark Bench",',
+      '  "type": "dark",',
+      '  "colors": {',
+      '    "editor.background": "#282c34",',
+      '    "editor.foreground": "#abb2bf",',
+      '    "sideBar.background": "#21252b",',
+      '    "activityBarBadge.background": "#5c6370",',
+      '    "button.background": "#528bff",',
+      '    "input.background": "#1d1f23",',
+      '    "panel.border": "#3e4451",',
+      '    "textLink.foreground": "#61afef",',
+      '    "chat.requestBackground": "#2c313c",',
+      '  }',
+      '}',
+    ].join('\n'),
+  }),
+  Object.freeze({
+    format: 'zed',
+    label: 'Zed Theme Family',
+    input: JSON.stringify({
+      $schema: 'https://zed.dev/schema/themes/v0.2.0.json',
+      name: 'Catppuccin Mocha Bench',
+      author: 'Benchmark',
+      themes: [
+        {
+          name: 'Catppuccin Mocha',
+          appearance: 'dark',
+          style: {
+            background: '#1e1e2e',
+            'surface.background': '#181825',
+            'elevated_surface.background': '#313244',
+            'editor.background': '#1e1e2e',
+            'editor.foreground': '#cdd6f4',
+            text: '#cdd6f4',
+            'text.muted': '#a6adc8',
+            'text.accent': '#cba6f7',
+            border: '#45475a',
+            'element.background': '#313244',
+            'element.selected': '#45475a',
+            'terminal.ansi.blue': '#89b4fa',
+            'terminal.ansi.magenta': '#cba6f7',
+          },
+        },
+      ],
+    }),
+  }),
+  Object.freeze({
+    format: 'base16',
+    label: 'Base16 YAML',
+    input: [
+      'system: "base16"',
+      'name: "Tokyo Night Storm Bench"',
+      'author: "Benchmark"',
+      'variant: "dark"',
+      'palette:',
+      '  base00: "#24283b"',
+      '  base01: "#1f2335"',
+      '  base02: "#292e42"',
+      '  base03: "#565f89"',
+      '  base04: "#a9b1d6"',
+      '  base05: "#c0caf5"',
+      '  base06: "#c0caf5"',
+      '  base07: "#d5d6db"',
+      '  base08: "#f7768e"',
+      '  base09: "#ff9e64"',
+      '  base0A: "#e0af68"',
+      '  base0B: "#9ece6a"',
+      '  base0C: "#7dcfff"',
+      '  base0D: "#7aa2f7"',
+      '  base0E: "#bb9af7"',
+      '  base0F: "#db4b4b"',
+    ].join('\n'),
+  }),
+  Object.freeze({
+    format: 'css-vars',
+    label: 'CSS Custom Properties',
+    input: [
+      '/* Rosé Pine Dawn Bench */',
+      ':root {',
+      '  color-scheme: light;',
+      '  --background: #faf4ed;',
+      '  --surface: #fffaf3;',
+      '  --foreground: #575279;',
+      '  --muted: #797593;',
+      '  --primary: #907aa9;',
+      '  --accent: #d7827e;',
+      '  --border: #dfdad9;',
+      '  --user-bubble: #f2e9e1;',
+      '  --assistant-bubble: #fffaf3;',
+      '}',
+    ].join('\n'),
+  }),
+  Object.freeze({
+    format: 'ghostty',
+    label: 'Ghostty Config',
+    input: [
+      '# Dracula Ghostty Bench',
+      'background = #282a36',
+      'foreground = #f8f8f2',
+      'cursor-color = #bd93f9',
+      'cursor-text = #282a36',
+      'selection-background = #44475a',
+      'selection-foreground = #f8f8f2',
+      'palette = 0=#21222c',
+      'palette = 1=#ff5555',
+      'palette = 2=#50fa7b',
+      'palette = 3=#f1fa8c',
+      'palette = 4=#bd93f9',
+      'palette = 5=#ff79c6',
+      'palette = 6=#8be9fd',
+      'palette = 7=#f8f8f2',
+    ].join('\n'),
+  }),
+  Object.freeze({
+    format: 'kitty',
+    label: 'Kitty Conf',
+    input: [
+      '# Nord Aurora Kitty Bench',
+      'foreground #d8dee9',
+      'background #2e3440',
+      'cursor #88c0d0',
+      'selection_foreground #2e3440',
+      'selection_background #88c0d0',
+      'active_border_color #81a1c1',
+      'color0 #3b4252',
+      'color1 #bf616a',
+      'color2 #a3be8c',
+      'color3 #ebcb8b',
+      'color4 #81a1c1',
+      'color5 #b48ead',
+      'color6 #88c0d0',
+      'color7 #e5e9f0',
+    ].join('\n'),
+  }),
+  Object.freeze({
+    format: 'alacritty',
+    label: 'Alacritty TOML',
+    input: [
+      '# Gruvbox Dark Alacritty Bench',
+      '[colors.primary]',
+      'background = "#282828"',
+      'foreground = "#ebdbb2"',
+      '',
+      '[colors.cursor]',
+      'text = "#282828"',
+      'cursor = "#fabd2f"',
+      '',
+      '[colors.selection]',
+      'text = "#ebdbb2"',
+      'background = "#504945"',
+      '',
+      '[colors.normal]',
+      'black = "#282828"',
+      'red = "#cc241d"',
+      'green = "#98971a"',
+      'yellow = "#d79921"',
+      'blue = "#458588"',
+      'magenta = "#b16286"',
+      'cyan = "#689d6a"',
+      'white = "#a89984"',
+    ].join('\n'),
+  }),
+]);
 
 export const BUNDLE_PROFILES = Object.freeze([
   Object.freeze({
@@ -149,6 +333,9 @@ export async function runBenchmarks(options = {}) {
   const contrastIters = rawIterations;
   const shareIters = Math.max(1, Math.min(rawIterations, Math.round(rawIterations * 0.2)));
   const sweepIters = Math.max(1, Math.min(rawIterations, Math.round(rawIterations * 0.05)));
+  const harmonyIters = Math.max(1, Math.min(rawIterations, Math.round(rawIterations * 0.04)));
+  const nativeExportIters = Math.max(1, Math.min(rawIterations, Math.round(rawIterations * 0.05)));
+  const importIters = Math.max(1, Math.min(rawIterations, Math.round(rawIterations * 0.04)));
   const compileIters = Math.max(1, Math.min(rawIterations, Math.round(rawIterations * 0.015)));
   const compileWarmup = Math.max(1, Math.min(4, Math.floor(compileIters / 4)));
 
@@ -229,7 +416,188 @@ export async function runBenchmarks(options = {}) {
     opsPerSec: catalogSweepBench.opsPerSec,
   };
 
-  // 6. compileThemeCss & compileRuntimeScript across 4 targets x 3 profiles
+  // 6. Flagship Engine Benchmarks: OKLCH Harmony (AA & AAA), 12-Format Native Export, 7-Format External Import
+  const harmonyCaseCount = HARMONY_BENCH_CASES.length;
+  const harmonyWarmup = Math.max(1, Math.min(6, Math.floor(harmonyIters / 4)));
+
+  function summarizeHarmonyTarget(contrastTarget) {
+    let passedCount = 0;
+    let minDarkRatio = Infinity;
+    let minLightRatio = Infinity;
+    for (const sample of HARMONY_BENCH_CASES) {
+      const res = generateHarmonyTheme({ ...sample, contrastTarget });
+      if (res.contrast.dark.ok && res.contrast.light.ok) passedCount += 1;
+      if (res.contrast.dark.minRatio < minDarkRatio) minDarkRatio = res.contrast.dark.minRatio;
+      if (res.contrast.light.minRatio < minLightRatio) minLightRatio = res.contrast.light.minRatio;
+    }
+    const bench = stripInternal(benchSync(i => {
+      const sample = HARMONY_BENCH_CASES[i % harmonyCaseCount];
+      const res = generateHarmonyTheme({ ...sample, contrastTarget });
+      return res.swatches.dark.length + res.swatches.light.length;
+    }, harmonyIters, harmonyWarmup));
+    const minRatio = Math.min(minDarkRatio, minLightRatio);
+    return {
+      contrastTarget,
+      caseCount: harmonyCaseCount,
+      passedCount,
+      minDarkRatio: round(minDarkRatio, 2),
+      minLightRatio: round(minLightRatio, 2),
+      minRatio: round(minRatio, 2),
+      ...bench,
+    };
+  }
+
+  const harmonyAA = summarizeHarmonyTarget('AA');
+  const harmonyAAA = summarizeHarmonyTarget('AAA');
+
+  const nativeExportEntry = catalog.find(item => item.id === NATIVE_EXPORT_BENCH_THEME);
+  if (!nativeExportEntry) {
+    throw new Error(`Benchmark theme "${NATIVE_EXPORT_BENCH_THEME}" not found in catalog.`);
+  }
+  const nativeExportRecipe = nativeExportEntry.raw;
+  const nativeFormats = [...exportNativeTheme.formats];
+  let nativeTotalBytes = 0;
+  for (const format of nativeFormats) {
+    const out = exportNativeTheme(nativeExportRecipe, { target: format, mode: 'dark' });
+    nativeTotalBytes += Buffer.byteLength(out.text, 'utf8');
+  }
+  const nativeExportWarmup = Math.max(1, Math.min(10, Math.floor(nativeExportIters / 5)));
+  const nativeExportBench = stripInternal(benchSync(() => {
+    let chars = 0;
+    for (let j = 0; j < nativeFormats.length; j++) {
+      chars += exportNativeTheme(nativeExportRecipe, { target: nativeFormats[j], mode: 'dark' }).text.length;
+    }
+    return chars;
+  }, nativeExportIters, nativeExportWarmup));
+
+  const nativeExportSweep = {
+    theme: NATIVE_EXPORT_BENCH_THEME,
+    mode: 'dark',
+    formatCount: nativeFormats.length,
+    formats: nativeFormats,
+    totalBytes: nativeTotalBytes,
+    iterations: nativeExportBench.iterations,
+    totalMs: nativeExportBench.totalMs,
+    msPerSweep: round(nativeExportBench.usPerOp / 1000, 3),
+    usPerOp: nativeExportBench.usPerOp,
+    opsPerSec: nativeExportBench.opsPerSec,
+    sweepsPerSec: nativeExportBench.opsPerSec,
+  };
+
+  let importAutoDetectedCount = 0;
+  let importValidCount = 0;
+  let importContrastPassedCount = 0;
+  let importWcagUpgradedCount = 0;
+  let importMinRatio = Infinity;
+  for (const sample of IMPORT_BENCH_SAMPLES) {
+    const res = importExternalTheme(sample.input);
+    if (!res.ok) {
+      throw new Error(`Benchmark import sample "${sample.format}" failed: ${res.error?.message || 'unknown error'}`);
+    }
+    if (res.format === sample.format) importAutoDetectedCount += 1;
+    importValidCount += 1;
+    if (res.contrast?.ok) importContrastPassedCount += 1;
+    if (typeof res.contrast?.minRatio === 'number' && res.contrast.minRatio < importMinRatio) {
+      importMinRatio = res.contrast.minRatio;
+    }
+    if (Array.isArray(res.warnings) && res.warnings.some(w => /contrast|wcag|upgraded|adjusted/i.test(w))) {
+      importWcagUpgradedCount += 1;
+    }
+  }
+  const importWarmup = Math.max(1, Math.min(6, Math.floor(importIters / 4)));
+  const importSweepBench = stripInternal(benchSync(() => {
+    let okCount = 0;
+    for (let j = 0; j < IMPORT_BENCH_SAMPLES.length; j++) {
+      const res = importExternalTheme(IMPORT_BENCH_SAMPLES[j].input);
+      if (res.ok) okCount += 1;
+    }
+    return okCount;
+  }, importIters, importWarmup));
+
+  const themeImportSweep = {
+    formatCount: IMPORT_BENCH_SAMPLES.length,
+    formats: IMPORT_BENCH_SAMPLES.map(sample => sample.format),
+    autoDetectedCount: importAutoDetectedCount,
+    validCount: importValidCount,
+    contrastPassedCount: importContrastPassedCount,
+    wcagUpgradedCount: importWcagUpgradedCount,
+    minRatio: round(importMinRatio, 2),
+    iterations: importSweepBench.iterations,
+    totalMs: importSweepBench.totalMs,
+    msPerSweep: round(importSweepBench.usPerOp / 1000, 3),
+    usPerOp: importSweepBench.usPerOp,
+    opsPerSec: importSweepBench.opsPerSec,
+    sweepsPerSec: importSweepBench.opsPerSec,
+  };
+
+  const engineBenchmarks = [
+    {
+      id: 'generateHarmonyThemeAA',
+      name: 'generateHarmonyTheme (AA, dark+light)',
+      unit: 'op',
+      iterations: harmonyAA.iterations,
+      totalMs: harmonyAA.totalMs,
+      usPerOp: harmonyAA.usPerOp,
+      opsPerSec: harmonyAA.opsPerSec,
+      caseCount: harmonyAA.caseCount,
+      passedCount: harmonyAA.passedCount,
+      minDarkRatio: harmonyAA.minDarkRatio,
+      minLightRatio: harmonyAA.minLightRatio,
+      minRatio: harmonyAA.minRatio,
+      notes: `Rotating ${harmonyAA.caseCount} rules × vibes (${harmonyAA.passedCount}/${harmonyAA.caseCount} WCAG AA, min ${harmonyAA.minRatio}:1)`,
+    },
+    {
+      id: 'generateHarmonyThemeAAA',
+      name: 'generateHarmonyTheme (AAA, dark+light)',
+      unit: 'op',
+      iterations: harmonyAAA.iterations,
+      totalMs: harmonyAAA.totalMs,
+      usPerOp: harmonyAAA.usPerOp,
+      opsPerSec: harmonyAAA.opsPerSec,
+      caseCount: harmonyAAA.caseCount,
+      passedCount: harmonyAAA.passedCount,
+      minDarkRatio: harmonyAAA.minDarkRatio,
+      minLightRatio: harmonyAAA.minLightRatio,
+      minRatio: harmonyAAA.minRatio,
+      notes: `Rotating ${harmonyAAA.caseCount} rules × vibes (${harmonyAAA.passedCount}/${harmonyAAA.caseCount} WCAG AAA, min ${harmonyAAA.minRatio}:1)`,
+    },
+    {
+      id: 'exportNativeThemeAll12',
+      name: 'exportNativeTheme (all 12 formats)',
+      unit: 'sweep',
+      iterations: nativeExportSweep.iterations,
+      totalMs: nativeExportSweep.totalMs,
+      usPerOp: nativeExportSweep.usPerOp,
+      msPerSweep: nativeExportSweep.msPerSweep,
+      opsPerSec: nativeExportSweep.opsPerSec,
+      sweepsPerSec: nativeExportSweep.sweepsPerSec,
+      theme: nativeExportSweep.theme,
+      mode: nativeExportSweep.mode,
+      formatCount: nativeExportSweep.formatCount,
+      totalBytes: nativeExportSweep.totalBytes,
+      notes: `${nativeExportSweep.msPerSweep} ms/sweep (${nativeExportSweep.theme}, ${nativeExportSweep.formatCount} formats, ${round(nativeExportSweep.totalBytes / 1024, 1)} KB total)`,
+    },
+    {
+      id: 'importExternalThemeAll7',
+      name: 'importExternalTheme (all 7 formats, auto-detect)',
+      unit: 'sweep',
+      iterations: themeImportSweep.iterations,
+      totalMs: themeImportSweep.totalMs,
+      usPerOp: themeImportSweep.usPerOp,
+      msPerSweep: themeImportSweep.msPerSweep,
+      opsPerSec: themeImportSweep.opsPerSec,
+      sweepsPerSec: themeImportSweep.sweepsPerSec,
+      formatCount: themeImportSweep.formatCount,
+      autoDetectedCount: themeImportSweep.autoDetectedCount,
+      validCount: themeImportSweep.validCount,
+      contrastPassedCount: themeImportSweep.contrastPassedCount,
+      wcagUpgradedCount: themeImportSweep.wcagUpgradedCount,
+      minRatio: themeImportSweep.minRatio,
+      notes: `${themeImportSweep.msPerSweep} ms/sweep (${themeImportSweep.autoDetectedCount}/${themeImportSweep.formatCount} auto-detected, ${themeImportSweep.contrastPassedCount}/${themeImportSweep.formatCount} WCAG AA+, min ${themeImportSweep.minRatio}:1)`,
+    },
+  ];
+
+  // 7. compileThemeCss & compileRuntimeScript across 4 targets x 3 profiles
   const bundles = [];
   for (const target of TARGETS) {
     let defaultCombinedBytes = 0;
@@ -357,6 +725,15 @@ export async function runBenchmarks(options = {}) {
       samples: hashSamples,
     },
     catalogSweep,
+    engineBenchmarks,
+    harmony: {
+      caseCount: harmonyCaseCount,
+      cases: HARMONY_BENCH_CASES.map(c => ({ ...c })),
+      aa: harmonyAA,
+      aaa: harmonyAAA,
+    },
+    nativeExportSweep,
+    themeImportSweep,
     bundles,
   };
 }
@@ -369,7 +746,7 @@ function fmtNum(n, digits = 0) {
 }
 
 export function formatMarkdownReport(result) {
-  const { meta, hotPaths, catalogSweep, bundles } = result;
+  const { meta, hotPaths, engineBenchmarks, catalogSweep, bundles } = result;
   const lines = [];
 
   lines.push(`# Agent Bubbles Benchmark Results`);
@@ -389,6 +766,25 @@ export function formatMarkdownReport(result) {
     lines.push(
       `| \`${row.name}\` | ${fmtNum(row.iterations)} | ${fmtNum(row.usPerOp, 2)} | ${fmtNum(row.opsPerSec, 1)} | ${row.notes} |`
     );
+  }
+
+  if (Array.isArray(engineBenchmarks) && engineBenchmarks.length > 0) {
+    lines.push('');
+    lines.push('## Flagship Engines (OKLCH Harmony, 12-Format Export & 7-Format Import)');
+    lines.push('');
+    lines.push('| Workload | Iterations | Mean Latency | Throughput | Notes |');
+    lines.push('| --- | ---: | ---: | ---: | --- |');
+    for (const row of engineBenchmarks) {
+      const meanText = row.unit === 'sweep'
+        ? `${fmtNum(row.msPerSweep, 3)} ms/sweep`
+        : `${fmtNum(row.usPerOp, 2)} µs/op`;
+      const throughputText = row.unit === 'sweep'
+        ? `${fmtNum(row.sweepsPerSec, 1)} sweeps/sec`
+        : `${fmtNum(row.opsPerSec, 1)} ops/sec`;
+      lines.push(
+        `| \`${row.name}\` | ${fmtNum(row.iterations)} | ${meanText} | ${throughputText} | ${row.notes} |`
+      );
+    }
   }
 
   lines.push('');

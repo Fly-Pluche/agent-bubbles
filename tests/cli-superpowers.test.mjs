@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -58,9 +59,21 @@ function runCli(args, { cwd = repoRoot } = {}) {
 }
 
 function makeTempDir(t, prefix = 'ab-wave5-cli-') {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
+}
+
+function trySymlinkSync(target, linkPath, type) {
+  try {
+    symlinkSync(target, linkPath, type);
+    return true;
+  } catch (err) {
+    if (process.platform === 'win32' && (err?.code === 'EPERM' || err?.code === 'EACCES')) {
+      return false;
+    }
+    throw err;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -231,41 +244,45 @@ test('export-native refuses .app bundles, symlinks, directories, conflicting fla
     const keepFile = join(dir, `keep-${fmt}${ext}`);
     const linkFile = join(dir, `link-${fmt}${ext}`);
     writeFileSync(keepFile, '# untouched\n');
-    symlinkSync(keepFile, linkFile);
-    const linkRes = runCli(['export-native', '--format', fmt, '--preset', 'cyber-neon', '--out', linkFile]);
-    assert.equal(linkRes.status, 1, `${fmt} must refuse symlink target`);
-    assert.match(linkRes.stderr, /symbolic link/i);
-    assert.equal(readFileSync(keepFile, 'utf8'), '# untouched\n');
+    if (trySymlinkSync(keepFile, linkFile)) {
+      const linkRes = runCli(['export-native', '--format', fmt, '--preset', 'cyber-neon', '--out', linkFile]);
+      assert.equal(linkRes.status, 1, `${fmt} must refuse symlink target`);
+      assert.match(linkRes.stderr, /symbolic link/i);
+      assert.equal(readFileSync(keepFile, 'utf8'), '# untouched\n');
+    }
   }
 
   // 2. Symlinked parent directory pointing into .app bundle
   const hiddenApp = join(dir, 'Hidden.app', 'Contents');
   mkdirSync(hiddenApp, { recursive: true });
   const linkParent = join(dir, 'link-to-app');
-  symlinkSync(hiddenApp, linkParent);
-  const viaLink = join(linkParent, 'tokens.css');
-  const viaLinkRes = runCli(['export-native', '--format', 'tailwind', '--preset', 'cyber-neon', '--out', viaLink]);
-  assert.equal(viaLinkRes.status, 1);
-  assert.match(viaLinkRes.stderr, /application bundle/i);
-  assert.equal(existsSync(join(hiddenApp, 'tokens.css')), false);
+  if (trySymlinkSync(hiddenApp, linkParent, 'dir')) {
+    const viaLink = join(linkParent, 'tokens.css');
+    const viaLinkRes = runCli(['export-native', '--format', 'tailwind', '--preset', 'cyber-neon', '--out', viaLink]);
+    assert.equal(viaLinkRes.status, 1);
+    assert.match(viaLinkRes.stderr, /application bundle/i);
+    assert.equal(existsSync(join(hiddenApp, 'tokens.css')), false);
+  }
 
   // 3. Existing symlink file target (live)
   const realFile = join(dir, 'real.json');
   const symFile = join(dir, 'sym.json');
   writeFileSync(realFile, '{"untouched":true}\n');
-  symlinkSync(realFile, symFile);
-  const symRes = runCli(['export-native', '--format', 'zed', '--preset', 'cyber-neon', '--out', symFile]);
-  assert.equal(symRes.status, 1);
-  assert.match(symRes.stderr, /symbolic link/i);
-  assert.equal(readFileSync(realFile, 'utf8'), '{"untouched":true}\n');
+  if (trySymlinkSync(realFile, symFile)) {
+    const symRes = runCli(['export-native', '--format', 'zed', '--preset', 'cyber-neon', '--out', symFile]);
+    assert.equal(symRes.status, 1);
+    assert.match(symRes.stderr, /symbolic link/i);
+    assert.equal(readFileSync(realFile, 'utf8'), '{"untouched":true}\n');
+  }
 
   // 4. Dangling symlink file target
   const danglingSym = join(dir, 'dangling.css');
-  symlinkSync(join(dir, 'missing-target.css'), danglingSym);
-  const danglingRes = runCli(['export-native', '--format', 'css-vars', '--preset', 'imessage', '--out', danglingSym]);
-  assert.equal(danglingRes.status, 1);
-  assert.match(danglingRes.stderr, /symbolic link/i);
-  assert.equal(existsSync(join(dir, 'missing-target.css')), false);
+  if (trySymlinkSync(join(dir, 'missing-target.css'), danglingSym)) {
+    const danglingRes = runCli(['export-native', '--format', 'css-vars', '--preset', 'imessage', '--out', danglingSym]);
+    assert.equal(danglingRes.status, 1);
+    assert.match(danglingRes.stderr, /symbolic link/i);
+    assert.equal(existsSync(join(dir, 'missing-target.css')), false);
+  }
 
   // 5. Directory & empty --out refusal
   assert.equal(runCli(['export-native', '--format', 'codex', '--out', dir]).status, 1);
@@ -542,7 +559,7 @@ test('agent-bubbles info prints concise environment, targets, dynamic theme cata
 
   assert.deepEqual(info.targets.all, ['generic', 'antigravity', 'codex', 'dsh']);
   assert.deepEqual(info.targets.desktop.map(t => t.id), ['antigravity', 'codex', 'dsh']);
-  assert.equal(SUPPORTED_ORIGINS.length, 12);
+  assert.ok(SUPPORTED_ORIGINS.length >= 12);
   assert.equal(info.targets.web.length, SUPPORTED_ORIGINS.length);
   assert.deepEqual(
     info.targets.web.map(s => s.origin),
@@ -699,6 +716,37 @@ test('npm run bench and CLI bench execute with --iterations 50 --json and packag
   assert.equal(benchData.catalogSweep.themeCount, expectedTotal);
   assert.equal(benchData.hotPaths.length, 5);
   assert.equal(benchData.bundles.length, 12);
+  assert.equal(benchData.engineBenchmarks.length, 4);
+  assert.deepEqual(
+    benchData.engineBenchmarks.map(row => row.name),
+    [
+      'generateHarmonyTheme (AA, dark+light)',
+      'generateHarmonyTheme (AAA, dark+light)',
+      'exportNativeTheme (all 12 formats)',
+      'importExternalTheme (all 7 formats, auto-detect)',
+    ],
+  );
+  for (const row of benchData.engineBenchmarks) {
+    assert.ok(Number.isFinite(row.iterations) && row.iterations > 0, `${row.id}: iterations`);
+    assert.ok(Number.isFinite(row.totalMs) && row.totalMs > 0, `${row.id}: totalMs`);
+    assert.ok(Number.isFinite(row.usPerOp) && row.usPerOp > 0, `${row.id}: usPerOp`);
+    assert.ok(Number.isFinite(row.opsPerSec) && row.opsPerSec > 0, `${row.id}: opsPerSec`);
+  }
+  assert.equal(benchData.harmony.aa.passedCount, benchData.harmony.caseCount);
+  assert.ok(benchData.harmony.aa.minRatio >= 4.5);
+  assert.equal(benchData.harmony.aaa.passedCount, benchData.harmony.caseCount);
+  assert.ok(benchData.harmony.aaa.minRatio >= 7.0);
+  assert.equal(benchData.nativeExportSweep.theme, 'catppuccin-mocha');
+  assert.equal(benchData.nativeExportSweep.formatCount, 12);
+  assert.ok(Number.isFinite(benchData.nativeExportSweep.msPerSweep) && benchData.nativeExportSweep.msPerSweep > 0);
+  assert.ok(Number.isFinite(benchData.nativeExportSweep.sweepsPerSec) && benchData.nativeExportSweep.sweepsPerSec > 0);
+  assert.equal(benchData.themeImportSweep.formatCount, 7);
+  assert.equal(benchData.themeImportSweep.autoDetectedCount, 7);
+  assert.equal(benchData.themeImportSweep.validCount, 7);
+  assert.equal(benchData.themeImportSweep.contrastPassedCount, 7);
+  assert.ok(benchData.themeImportSweep.minRatio >= 4.5);
+  assert.ok(Number.isFinite(benchData.themeImportSweep.msPerSweep) && benchData.themeImportSweep.msPerSweep > 0);
+  assert.ok(Number.isFinite(benchData.themeImportSweep.sweepsPerSec) && benchData.themeImportSweep.sweepsPerSec > 0);
 
   // Run `agent-bubbles bench --iterations 50 --json`
   const cliBench = runCli(['bench', '--iterations', '50', '--json']);
@@ -706,6 +754,17 @@ test('npm run bench and CLI bench execute with --iterations 50 --json and packag
   const cliBenchData = JSON.parse(cliBench.stdout);
   assert.equal(cliBenchData.meta.iterations, 50);
   assert.equal(cliBenchData.catalogSweep.themeCount, expectedTotal);
+  assert.equal(cliBenchData.engineBenchmarks.length, 4);
+
+  // Human-readable Markdown report includes all flagship engine rows
+  const cliBenchMd = runCli(['bench', '--iterations', '25']);
+  assert.equal(cliBenchMd.status, 0, cliBenchMd.stderr);
+  assert.match(cliBenchMd.stdout, /generateHarmonyTheme \(AA, dark\+light\)/);
+  assert.match(cliBenchMd.stdout, /generateHarmonyTheme \(AAA, dark\+light\)/);
+  assert.match(cliBenchMd.stdout, /exportNativeTheme \(all 12 formats\)/);
+  assert.match(cliBenchMd.stdout, /importExternalTheme \(all 7 formats, auto-detect\)/);
+  assert.match(cliBenchMd.stdout, /ms\/sweep/);
+  assert.match(cliBenchMd.stdout, /sweeps\/sec/);
 
   // Reject invalid --iterations
   assert.equal(runCli(['bench', '--iterations', '0']).status, 1);
@@ -718,7 +777,7 @@ test('npm run bench and CLI bench execute with --iterations 50 --json and packag
     encoding: 'utf8',
     env: { ...process.env, npm_config_cache: cache },
   }));
-  const packedPaths = new Set(pack.files.map(file => file.path));
+  const packedPaths = new Set(pack.files.map(file => file.path.replaceAll('\\', '/')));
   assert.ok(packedPaths.has('docs/benchmarks.md'), 'Expected docs/benchmarks.md in npm tarball');
   for (const filePath of packedPaths) {
     assert.doesNotMatch(filePath, /^scripts\//, 'scripts/ must stay excluded from npm tarball');

@@ -2,10 +2,10 @@
 import { parseArgs } from 'node:util';
 import { writeFile } from 'node:fs/promises';
 import {
-  closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync,
+  closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmdirSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { release as osRelease } from 'node:os';
-import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildArtifacts, compileThemeCss, getThemePackManifest, resolveCompileRecipe } from '../src/core/compile.mjs';
 import { auditRecipeContrast, contrastRatio, parseHexColor, suggestReadableAccent } from '../src/core/contrast.mjs';
@@ -13,18 +13,19 @@ import { diffRecipes, formatRecipeDiffText, summarizeRecipeDiff } from '../src/c
 import { HARMONY_RULES, HARMONY_VIBES, generateHarmonyTheme } from '../src/core/harmony.mjs';
 import { IMPORT_THEME_FORMATS, importExternalTheme } from '../src/core/import-theme.mjs';
 import { exportNativeTheme } from '../src/core/native-theme.mjs';
-import { BUILTIN_PRESETS, normalizeRecipe } from '../src/core/recipe.mjs';
-import { validateRecipe } from '../src/core/validate.mjs';
+import { BUILTIN_PRESETS, REGISTRY, normalizeRecipe } from '../src/core/recipe.mjs';
+import { decodeShareRecipe } from '../src/core/share.mjs';
+import { VALIDATION_LIMITS, validateRecipe } from '../src/core/validate.mjs';
 import { THEME_PAGES } from '../playground/theme-pages.mjs';
 import { matchModel } from '../src/modules/mascot/matcher.mjs';
-import { installToCodexTheme, uninstallFromCodexTheme } from '../src/adapters/antigravity/codex-theme.mjs';
+import { inspectIntegrationFile, installToCodexTheme, uninstallFromCodexTheme } from '../src/adapters/antigravity/codex-theme.mjs';
 import { assertOutsideAppBundle, atomicWrite } from '../src/adapters/atomic-write.mjs';
 import { createBackup, listBackups, restoreBackup } from '../src/adapters/backup.mjs';
 import { exportDesktopBundle, importDesktopBundle } from '../src/adapters/export-bundle.mjs';
-import { injectIntoHost } from '../src/adapters/cdp.mjs';
-import { defaultUserDir, desktopHost } from '../src/adapters/desktop-files.mjs';
+import { injectIntoHost, parsePort } from '../src/adapters/cdp.mjs';
+import { defaultUserDir, desktopHost, recipePathForTarget } from '../src/adapters/desktop-files.mjs';
 import { getHost, HOSTS, TARGETS } from '../src/adapters/hosts.mjs';
-import { moduleFlags, optionsFromFlags } from '../src/core/cli-flags.mjs';
+import { moduleFlags, optionsFromFlags, shellQuote } from '../src/core/cli-flags.mjs';
 import { runDoctor, formatDoctorReport } from '../src/adapters/doctor.mjs';
 import { launchHost, resolveLaunchCommand } from '../src/adapters/launch.mjs';
 import { getAutostartStatus, installAutostart, uninstallAutostart } from '../src/adapters/autostart.mjs';
@@ -37,6 +38,7 @@ const bundleFlags = ['lean', 'bundle-all-modules'];
 const commands = {
   list: [],
   info: ['json'],
+  apply: ['mode', 'target', 'typing-fx', 'user-dir', 'port', 'dry-run', 'no-backup', 'json'],
   themes: ['preview', 'mode', 'no-color', 'json'],
   doctor: ['target', 'port', 'port-file', 'user-dir', 'app-path', 'fix-hint', 'json'],
   setup: [...themeFlags, ...bundleFlags, 'target', 'user-dir', 'backup', 'app-path', 'dry-run', 'json'],
@@ -69,8 +71,11 @@ const commands = {
 };
 
 function help() {
-  console.log('agent-bubbles <command> [options]\n\n' + Object.keys(commands).join(' | ') +
-    '\n\n  info [--json]                        Show version, environment, targets, theme catalog, export and import formats.' +
+  console.log('agent-bubbles <command> [options]  (-v | --version | -h | --help)\n\n' + Object.keys(commands).join(' | ') +
+    '\n\n  -v, --version                        Print the installed package version and exit.' +
+    '\n  info [--json]                        Show version, environment, targets, theme catalog, export and import formats.' +
+    '\n  apply <slug-or-preset-or-recipe-file-or-#r-token> [--mode dark|light|auto] [--target antigravity|codex|dsh|all] [--typing-fx <fx>] [--user-dir <dir>] [--port <n>] [--dry-run] [--no-backup] [--json]' +
+    '\n    Resolve a built-in preset, catalog slug, #r=v1... share token, or local recipe JSON, back up existing config, and apply it to desktop host(s).' +
     '\n  themes [--preview <id>] [--mode dark|light] [--no-color] [--json]' +
     '\n    Browse built-in presets and example recipes with WCAG grades, or preview any theme in truecolor ANSI.' +
     '\n  doctor [--target <host>] [--fix-hint] [--json]  Check Node, installed apps, saved themes and connections.' +
@@ -139,7 +144,7 @@ function wallpaperSource(value) {
 }
 
 const positionalCommands = new Set([
-  'validate', 'audit', 'diff', 'init-theme', 'import-theme', 'generate-theme', 'import-bundle', 'export-native',
+  'apply', 'validate', 'audit', 'diff', 'init-theme', 'import-theme', 'generate-theme', 'import-bundle', 'export-native',
 ]);
 const booleanFlags = new Set([
   'clean', 'clean-on-stop', 'json', 'markdown', 'exit-code', 'no-inject', 'no-color', 'dry-run', 'auto-relaunch', 'defer-codex-theme',
@@ -2139,8 +2144,505 @@ function catalog() {
   console.log(['Agent Bubbles ' + m.version + ' · ThemeRecipe v' + m.schemaVersion, ...rows.map(([key, items]) => key + ': ' + ids(items))].join('\n'));
 }
 
+function readPackageVersion() {
+  return JSON.parse(readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8')).version;
+}
+
+const APPLY_USAGE = 'agent-bubbles apply <slug-or-preset-or-recipe-file-or-#r-token> [--mode dark|light|auto] [--target antigravity|codex|dsh|all] [--typing-fx <fx>] [--user-dir <dir>] [--port <n>] [--dry-run] [--no-backup] [--json]';
+const APPLY_DESKTOP_TARGETS = Object.freeze(['antigravity', 'codex', 'dsh']);
+const APPLY_COLOR_MODES = Object.freeze(['dark', 'light', 'auto']);
+
+function readBoundedRecipeFile(filePath, maxBytes = VALIDATION_LIMITS.maxTotalBytes) {
+  const resolved = resolve(filePath);
+  let fd;
+  try {
+    const preStat = statSync(resolved);
+    if (preStat.isDirectory()) {
+      return {
+        ok: false,
+        file: resolved,
+        code: 'IS_DIRECTORY',
+        message: `Cannot read recipe because path is a directory: ${sanitizeCliText(filePath, 120)}`,
+      };
+    }
+    if (!preStat.isFile()) {
+      return {
+        ok: false,
+        file: resolved,
+        code: 'INVALID_INPUT',
+        message: `Cannot read recipe because path is not a regular file: ${sanitizeCliText(filePath, 120)}`,
+      };
+    }
+    if (preStat.size > maxBytes) {
+      return {
+        ok: false,
+        file: resolved,
+        code: 'INPUT_TOO_LARGE',
+        message: `Recipe file ${sanitizeCliText(filePath, 120)} (${preStat.size} bytes) exceeds maximum size of ${maxBytes} bytes.`,
+      };
+    }
+
+    fd = openSync(resolved, 'r');
+    const st = fstatSync(fd);
+    if (st.isDirectory()) {
+      return {
+        ok: false,
+        file: resolved,
+        code: 'IS_DIRECTORY',
+        message: `Cannot read recipe because path is a directory: ${sanitizeCliText(filePath, 120)}`,
+      };
+    }
+    if (!st.isFile()) {
+      return {
+        ok: false,
+        file: resolved,
+        code: 'INVALID_INPUT',
+        message: `Cannot read recipe because path is not a regular file: ${sanitizeCliText(filePath, 120)}`,
+      };
+    }
+    if (st.size > maxBytes) {
+      return {
+        ok: false,
+        file: resolved,
+        code: 'INPUT_TOO_LARGE',
+        message: `Recipe file ${sanitizeCliText(filePath, 120)} (${st.size} bytes) exceeds maximum size of ${maxBytes} bytes.`,
+      };
+    }
+
+    const chunks = [];
+    let totalBytes = 0;
+    const buf = Buffer.allocUnsafe(Math.min(65536, maxBytes + 1));
+    while (true) {
+      const remaining = (maxBytes + 1) - totalBytes;
+      const bytesRead = readSync(fd, buf, 0, Math.min(buf.length, remaining), null);
+      if (bytesRead === 0) break;
+      totalBytes += bytesRead;
+      if (totalBytes > maxBytes) {
+        return {
+          ok: false,
+          file: resolved,
+          code: 'INPUT_TOO_LARGE',
+          message: `Recipe file ${sanitizeCliText(filePath, 120)} exceeds maximum size of ${maxBytes} bytes.`,
+        };
+      }
+      chunks.push(Buffer.from(buf.subarray(0, bytesRead)));
+    }
+    const text = Buffer.concat(chunks, totalBytes).toString('utf8');
+    try {
+      return { ok: true, file: resolved, data: JSON.parse(text) };
+    } catch (error) {
+      return {
+        ok: false,
+        file: resolved,
+        code: 'JSON_PARSE_ERROR',
+        message: `Invalid JSON in ${sanitizeCliText(filePath, 120)}: ${error.message}`,
+      };
+    }
+  } catch (error) {
+    if (error?.code === 'EISDIR') {
+      return {
+        ok: false,
+        file: resolved,
+        code: 'IS_DIRECTORY',
+        message: `Cannot read recipe because path is a directory: ${sanitizeCliText(filePath, 120)}`,
+      };
+    }
+    return {
+      ok: false,
+      file: resolved,
+      code: 'READ_ERROR',
+      message: `Failed to read ${sanitizeCliText(filePath, 120)}: ${error.message}`,
+    };
+  } finally {
+    if (fd !== undefined) {
+      try { closeSync(fd); } catch {}
+    }
+  }
+}
+
+async function resolveApplyTheme(rawInput) {
+  if (typeof rawInput !== 'string' || !rawInput.trim()) {
+    return { ok: false, code: 'MISSING_THEME', message: 'Usage: ' + APPLY_USAGE };
+  }
+  if (CONTROL_CHARS_RE.test(rawInput)) {
+    return { ok: false, code: 'INVALID_THEME', message: 'Theme argument contains invalid control characters.' };
+  }
+  const input = rawInput.trim();
+  const isBareSlug = SLUG_ID_RE.test(input) && !FORBIDDEN_IDS.has(input);
+  const manifest = getThemePackManifest();
+  const skinNames = new Map((manifest.skins ?? []).map(skin => [skin.id, skin.name]));
+
+  const resolvePreset = (presetId, matchedPage) => {
+    const validation = validateRecipe({ basePreset: presetId }, { strict: true });
+    if (!validation.valid || !validation.normalized) {
+      return {
+        ok: false,
+        code: 'INVALID_RECIPE',
+        message: `Invalid built-in preset "${presetId}": ${validation.errors[0]?.message ?? 'validation failed'}`,
+        errors: validation.errors,
+      };
+    }
+    return {
+      ok: true,
+      source: 'preset',
+      id: presetId,
+      slug: matchedPage?.slug ?? presetId,
+      title: matchedPage?.title ?? skinNames.get(presetId) ?? titleFromSlug(presetId),
+      file: null,
+      recipe: validation.normalized,
+    };
+  };
+
+  const resolveCatalogFile = (filePath, matchedPage, fallbackSlug) => {
+    const loaded = readBoundedRecipeFile(filePath, VALIDATION_LIMITS.maxTotalBytes);
+    if (!loaded.ok) return loaded;
+    const validation = validateRecipe(loaded.data, { strict: true });
+    if (!validation.valid || !validation.normalized) {
+      return {
+        ok: false,
+        code: 'INVALID_RECIPE',
+        file: loaded.file,
+        message: `Invalid catalog recipe "${fallbackSlug}": ${validation.errors[0]?.message ?? 'validation failed'}`,
+        errors: validation.errors,
+      };
+    }
+    const metaId = typeof loaded.data?.meta?.id === 'string' && loaded.data.meta.id.trim()
+      ? loaded.data.meta.id.trim()
+      : null;
+    const id = matchedPage?.id ?? metaId ?? fallbackSlug;
+    const slug = matchedPage?.slug ?? fallbackSlug;
+    const title = typeof loaded.data?.meta?.name === 'string' && loaded.data.meta.name.trim()
+      ? loaded.data.meta.name.trim()
+      : (matchedPage?.title ?? titleFromSlug(id));
+    return {
+      ok: true,
+      source: 'catalog',
+      id,
+      slug,
+      title,
+      file: loaded.file,
+      recipe: validation.normalized,
+    };
+  };
+
+  // Priority 1: Built-in preset ID
+  if (isBareSlug && Object.hasOwn(BUILTIN_PRESETS, input)) {
+    const page = THEME_PAGES.find(entry => entry.id === input || entry.slug === input) ?? null;
+    return resolvePreset(input, page);
+  }
+
+  // Priority 2: Catalog / gallery / classic recipe slug
+  if (isBareSlug) {
+    const page = THEME_PAGES.find(entry => entry.slug === input || entry.id === input) ?? null;
+    if (page) {
+      if (page.preset && Object.hasOwn(BUILTIN_PRESETS, page.id)) {
+        return resolvePreset(page.id, page);
+      }
+      return resolveCatalogFile(join(DEFAULT_RECIPES_DIR, `${page.id}.json`), page, page.slug);
+    }
+
+    const directRecipeFile = join(DEFAULT_RECIPES_DIR, `${input}.json`);
+    if (existsSync(directRecipeFile)) {
+      return resolveCatalogFile(directRecipeFile, null, input);
+    }
+
+    if (existsSync(DEFAULT_RECIPES_DIR)) {
+      const files = readdirSync(DEFAULT_RECIPES_DIR, { withFileTypes: true })
+        .filter(entry => !entry.isDirectory() && entry.name.endsWith('.json'))
+        .map(entry => entry.name)
+        .sort();
+      for (const file of files) {
+        const candidatePath = join(DEFAULT_RECIPES_DIR, file);
+        const loaded = readBoundedRecipeFile(candidatePath, VALIDATION_LIMITS.maxTotalBytes);
+        if (loaded.ok && loaded.data?.meta?.id === input) {
+          return resolveCatalogFile(candidatePath, null, input);
+        }
+      }
+    }
+  }
+
+  // Priority 3: #r=v1... or v1... share token
+  const looksLikeShareToken = /^#?r=/i.test(input)
+    || (/^v\d+\./i.test(input) && !/\.json$/i.test(input) && !input.includes('/') && !input.includes('\\') && !existsSync(resolve(input)));
+  if (looksLikeShareToken) {
+    let decoded;
+    try {
+      decoded = await decodeShareRecipe(input);
+    } catch (error) {
+      return {
+        ok: false,
+        code: 'INVALID_SHARE_TOKEN',
+        message: `Invalid share token: ${error?.message ?? 'failed to decode'}`,
+      };
+    }
+    const validation = validateRecipe(decoded.recipe, { strict: true });
+    if (!validation.valid || !validation.normalized) {
+      return {
+        ok: false,
+        code: 'INVALID_RECIPE',
+        message: `Decoded share recipe failed strict validation: ${validation.errors[0]?.message ?? 'validation failed'}`,
+        errors: validation.errors,
+      };
+    }
+    const baseId = validation.normalized.basePreset;
+    return {
+      ok: true,
+      source: 'share-token',
+      id: baseId,
+      slug: baseId,
+      title: `${titleFromSlug(baseId)} (Shared)`,
+      file: null,
+      omitted: decoded.omitted,
+      recipe: validation.normalized,
+    };
+  }
+
+  // Priority 4: Local .json recipe file path (bounded read + strict validateRecipe)
+  if (isBareSlug && !existsSync(resolve(input))) {
+    const safeInput = sanitizeCliText(input, 64);
+    return {
+      ok: false,
+      code: 'UNKNOWN_THEME',
+      message: `Unknown theme "${safeInput}".`,
+      suggestions: suggestThemeIds(safeInput),
+    };
+  }
+
+  const loaded = readBoundedRecipeFile(input, VALIDATION_LIMITS.maxTotalBytes);
+  if (!loaded.ok) return loaded;
+
+  const validation = validateRecipe(loaded.data, { strict: true });
+  if (!validation.valid || !validation.normalized) {
+    return {
+      ok: false,
+      code: 'INVALID_RECIPE',
+      file: loaded.file,
+      message: `Invalid recipe in ${sanitizeCliText(input, 120)}: ${validation.errors[0]?.message ?? 'validation failed'}`,
+      errors: validation.errors,
+    };
+  }
+
+  const rawMeta = loaded.data?.meta;
+  const stem = basename(loaded.file, extname(loaded.file));
+  const id = typeof rawMeta?.id === 'string' && rawMeta.id.trim()
+    ? rawMeta.id.trim()
+    : slugFromThemeName(stem, 'custom-recipe');
+  const title = typeof rawMeta?.name === 'string' && rawMeta.name.trim()
+    ? rawMeta.name.trim()
+    : titleFromSlug(id);
+  return {
+    ok: true,
+    source: 'file',
+    id,
+    slug: id,
+    title,
+    file: loaded.file,
+    recipe: validation.normalized,
+  };
+}
+
+function resolveApplyTargets(rawTarget) {
+  if (rawTarget === undefined) {
+    return { label: 'antigravity', targets: ['antigravity'] };
+  }
+  if (typeof rawTarget !== 'string' || !rawTarget.trim() || CONTROL_CHARS_RE.test(rawTarget)) {
+    throw Object.assign(
+      new TypeError('Invalid --target. Choose antigravity, codex, dsh, or all.'),
+      { code: 'INVALID_TARGET' },
+    );
+  }
+  const trimmed = rawTarget.trim().toLowerCase();
+  if (trimmed === 'all') {
+    return { label: 'all', targets: [...APPLY_DESKTOP_TARGETS] };
+  }
+  const parts = trimmed.split(',').map(part => part.trim());
+  const seen = new Set();
+  const targets = [];
+  for (const part of parts) {
+    if (!part || part === 'all' || FORBIDDEN_IDS.has(part) || !APPLY_DESKTOP_TARGETS.includes(part)) {
+      throw Object.assign(
+        new TypeError(`Invalid --target "${sanitizeCliText(rawTarget, 48)}". Choose antigravity, codex, dsh, or all.`),
+        { code: 'INVALID_TARGET' },
+      );
+    }
+    desktopHost(part);
+    if (!seen.has(part)) {
+      seen.add(part);
+      targets.push(part);
+    }
+  }
+  return { label: targets.join(','), targets };
+}
+
+function preflightApplyUserDir(resolvedUserDir, targets, { noBackup }) {
+  assertOutsideAppBundle(resolvedUserDir);
+  const userLst = lstatSync(resolvedUserDir, { throwIfNoEntry: false });
+  if (userLst?.isSymbolicLink()) {
+    throw Object.assign(new Error(`Refusing to write through symbolic link: ${resolvedUserDir}`), { code: 'UNSAFE_PATH' });
+  }
+  if (userLst && !userLst.isDirectory()) {
+    throw Object.assign(new Error(`Expected a directory at --user-dir: ${resolvedUserDir}`), { code: 'UNSAFE_PATH' });
+  }
+  if (!noBackup) {
+    const backupsDir = join(resolvedUserDir, 'backups');
+    assertOutsideAppBundle(backupsDir);
+    const backupsLst = lstatSync(backupsDir, { throwIfNoEntry: false });
+    if (backupsLst?.isSymbolicLink()) {
+      throw Object.assign(new Error(`Refusing to write through symbolic link: ${backupsDir}`), { code: 'UNSAFE_PATH' });
+    }
+    if (backupsLst && !backupsLst.isDirectory()) {
+      throw Object.assign(new Error(`Expected a directory at ${backupsDir}`), { code: 'UNSAFE_PATH' });
+    }
+  }
+  for (const hostId of targets) {
+    const recipePath = recipePathForTarget(resolvedUserDir, hostId);
+    assertOutsideAppBundle(recipePath);
+    const recipeLst = lstatSync(recipePath, { throwIfNoEntry: false });
+    if (recipeLst?.isSymbolicLink()) {
+      throw Object.assign(new Error(`Refusing to write through symbolic link: ${recipePath}`), { code: 'UNSAFE_PATH' });
+    }
+    if (recipeLst && !recipeLst.isFile()) {
+      throw Object.assign(new Error(`Expected a regular file at ${recipePath}`), { code: 'UNSAFE_PATH' });
+    }
+    if (hostId === 'antigravity') {
+      for (const type of ['css', 'js']) {
+        const hostFile = join(resolvedUserDir, `custom.${type}`);
+        assertOutsideAppBundle(hostFile);
+        const hostLst = lstatSync(hostFile, { throwIfNoEntry: false });
+        if (hostLst?.isSymbolicLink()) {
+          throw Object.assign(new Error(`Refusing to write through symbolic link: ${hostFile}`), { code: 'UNSAFE_PATH' });
+        }
+        if (hostLst && !hostLst.isFile()) {
+          throw Object.assign(new Error(`Expected a regular file at ${hostFile}`), { code: 'UNSAFE_PATH' });
+        }
+        if (hostLst) {
+          const inspected = inspectIntegrationFile(resolvedUserDir, type);
+          if (inspected.error) {
+            throw Object.assign(new Error(inspected.error), { code: 'CORRUPT_MARKERS' });
+          }
+        }
+      }
+    }
+  }
+}
+
+function writeSavedHostRecipesAtomically(resolvedUserDir, hostIds, recipe) {
+  if (!hostIds.length) return [];
+  mkdirSync(resolvedUserDir, { recursive: true });
+  assertOutsideAppBundle(resolvedUserDir);
+  const lock = join(resolvedUserDir, '.agent-bubbles.lock');
+  try {
+    mkdirSync(lock);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    throw new Error(`User directory is locked. Wait for the active operation. If interrupted, stop all writers, then remove the empty lock directory ${lock} and retry.`);
+  }
+  try {
+    const serialized = JSON.stringify(recipe, null, 2) + '\n';
+    const plans = hostIds.map(hostId => {
+      const destPath = recipePathForTarget(resolvedUserDir, hostId);
+      assertOutsideAppBundle(destPath);
+      const lst = lstatSync(destPath, { throwIfNoEntry: false });
+      if (lst?.isSymbolicLink()) {
+        throw new Error(`Refusing to write through symbolic link: ${destPath}`);
+      }
+      if (lst && !lst.isFile()) {
+        throw new Error(`Expected a regular file at ${destPath}`);
+      }
+      return {
+        target: hostId,
+        path: destPath,
+        existed: Boolean(lst),
+        priorBytes: lst ? readFileSync(destPath) : null,
+        priorMode: lst ? lst.mode : 0o600,
+      };
+    });
+    const written = [];
+    try {
+      for (const plan of plans) {
+        atomicWrite(plan.path, serialized, plan.priorMode);
+        written.push(plan);
+      }
+    } catch (error) {
+      for (const plan of written.reverse()) {
+        if (plan.existed) atomicWrite(plan.path, plan.priorBytes, plan.priorMode);
+        else rmSync(plan.path, { force: true });
+      }
+      throw error;
+    }
+    return written.map(plan => ({ target: plan.target, path: plan.path }));
+  } finally {
+    rmdirSync(lock);
+  }
+}
+
+function emitApplyError(failure, asJson) {
+  const safeMsg = sanitizeCliText(failure.message ?? failure.error, 400) || 'Failed to apply theme.';
+  const code = failure.code ?? 'APPLY_ERROR';
+  const suggestions = Array.isArray(failure.suggestions) && failure.suggestions.length ? failure.suggestions : null;
+  const errors = Array.isArray(failure.errors) && failure.errors.length ? failure.errors : null;
+  if (asJson) {
+    console.log(JSON.stringify({
+      ok: false,
+      code,
+      error: safeMsg,
+      ...(failure.file !== undefined && { file: failure.file }),
+      ...(suggestions && { suggestions }),
+      ...(errors && { errors }),
+    }, null, 2));
+  } else {
+    console.error('agent-bubbles: ' + safeMsg);
+    if (suggestions) {
+      console.error('Did you mean: ' + suggestions.join(', '));
+      console.error('Run `agent-bubbles themes` to list all available presets and example recipes.');
+    }
+    if (errors) {
+      for (const e of errors) console.error(`  - [${e.code}] ${e.path}: ${e.message}`);
+    }
+  }
+}
+
+function formatApplySummary(payload) {
+  const lines = [
+    payload.dryRun
+      ? `Dry-run apply: ${payload.theme} (${payload.slug})`
+      : `Applied theme: ${payload.theme} (${payload.slug})`,
+    `Source: ${payload.source} · Mode: ${payload.mode} · Typing FX: ${payload.typingFx} · Target: ${payload.target}`,
+    `Contrast: WCAG ${payload.contrast.grade} · min ${payload.contrast.minRatio.toFixed(2)}:1 (${payload.contrast.modes.join(', ')}) — ${payload.contrast.ok ? 'PASS' : 'WARN'}`,
+    `User dir: ${payload.userDir}`,
+  ];
+  if (payload.dryRun) {
+    lines.push(`Backup: ${payload.backupPlanned ? 'planned (pass --no-backup to skip)' : 'skipped (--no-backup)'}`);
+  } else if (payload.backup) {
+    lines.push(`Backup created: ${payload.backup.path} (${payload.backup.fileCount} file(s))`);
+  } else {
+    lines.push('Backup: skipped (--no-backup)');
+  }
+  lines.push(payload.dryRun ? 'Planned actions:' : 'Actions:');
+  for (const action of payload.actions) {
+    if (action.type === 'backup') {
+      lines.push(`  - [backup:${action.status}] ${action.path ?? action.reason ?? ''}`.trimEnd());
+    } else if (action.type === 'save-recipe') {
+      lines.push(`  - [${action.target}:${action.status}] save recipe -> ${action.path}`);
+    } else if (action.type === 'apply-codex-theme') {
+      lines.push(`  - [${action.target}:${action.status}] apply host integration -> ${action.paths.join(', ')}`);
+    } else if (action.type === 'cdp-inject') {
+      lines.push(`  - [${action.target}:${action.status}] live CDP inject on port ${action.port}`);
+    }
+  }
+  if (payload.nextCommands?.length) {
+    lines.push('Next steps:');
+    for (const cmd of payload.nextCommands) lines.push(`  ${cmd}`);
+  }
+  return lines.join('\n');
+}
+
 async function main([command, ...args]) {
   if (!command || ['-h', '--help', 'help'].includes(command) || args.includes('--help') || args.includes('-h')) return help();
+  if (['--version', '-v'].includes(command)) {
+    console.log(readPackageVersion());
+    return;
+  }
   if (!Object.hasOwn(commands, command)) throw new Error('Unknown command: ' + command);
   const options = parseOptions(command, args);
   switch (command) {
@@ -2148,6 +2650,275 @@ async function main([command, ...args]) {
     case 'info': {
       const data = await collectInfo();
       console.log(options.json ? JSON.stringify(data, null, 2) : formatInfoReport(data));
+      break;
+    }
+    case 'apply': {
+      const asJson = Boolean(options.json);
+      const dryRun = Boolean(options.dryRun);
+      const noBackup = Boolean(options.noBackup);
+      try {
+        const positionals = options._ ?? [];
+        if (positionals.length === 0 || !positionals[0].trim()) {
+          emitApplyError({ code: 'MISSING_THEME', message: 'Usage: ' + APPLY_USAGE }, asJson);
+          process.exitCode = 1;
+          break;
+        }
+        if (positionals.length > 1) {
+          emitApplyError({ code: 'INVALID_ARGS', message: 'Usage: ' + APPLY_USAGE }, asJson);
+          process.exitCode = 1;
+          break;
+        }
+
+        const modeOverride = options.mode;
+        if (modeOverride !== undefined && !APPLY_COLOR_MODES.includes(modeOverride)) {
+          emitApplyError({
+            code: 'INVALID_MODE',
+            message: `Invalid --mode "${sanitizeCliText(modeOverride, 32)}". Expected one of: ${APPLY_COLOR_MODES.join(', ')}.`,
+          }, asJson);
+          process.exitCode = 1;
+          break;
+        }
+
+        const typingFxOverride = options.typingFx?.effect;
+        if (typingFxOverride !== undefined && !REGISTRY.typingFx.includes(typingFxOverride)) {
+          emitApplyError({
+            code: 'INVALID_TYPING_FX',
+            message: `Invalid --typing-fx "${sanitizeCliText(typingFxOverride, 32)}". Expected one of: ${REGISTRY.typingFx.join(', ')}.`,
+          }, asJson);
+          process.exitCode = 1;
+          break;
+        }
+
+        const { label: targetLabel, targets } = resolveApplyTargets(options.target);
+
+        let port;
+        if (options.port !== undefined) {
+          try {
+            port = parsePort(options.port);
+          } catch (error) {
+            emitApplyError({ code: 'INVALID_PORT', message: error.message }, asJson);
+            process.exitCode = 1;
+            break;
+          }
+          if (targets.length > 1) {
+            emitApplyError({
+              code: 'INVALID_OPTIONS',
+              message: '--port can only be used with a single --target host (antigravity, codex, or dsh).',
+            }, asJson);
+            process.exitCode = 1;
+            break;
+          }
+        }
+
+        if (options.userDir !== undefined && (typeof options.userDir !== 'string' || !options.userDir.trim() || CONTROL_CHARS_RE.test(options.userDir))) {
+          emitApplyError({
+            code: 'INVALID_USER_DIR',
+            message: 'Expected a non-empty directory path without control characters for --user-dir.',
+          }, asJson);
+          process.exitCode = 1;
+          break;
+        }
+        const hasCustomUserDir = options.userDir !== undefined;
+        const resolvedUserDir = resolve(options.userDir ?? defaultUserDir());
+
+        const resolved = await resolveApplyTheme(positionals[0]);
+        if (!resolved.ok) {
+          emitApplyError(resolved, asJson);
+          process.exitCode = 1;
+          break;
+        }
+
+        const finalRecipe = normalizeRecipe({
+          ...resolved.recipe,
+          ...(modeOverride !== undefined && { mode: modeOverride }),
+          ...(typingFxOverride !== undefined && { typingFx: { ...resolved.recipe.typingFx, effect: typingFxOverride } }),
+        }, { strict: true });
+        const finalValidation = validateRecipe(finalRecipe, { strict: true });
+        if (!finalValidation.valid || !finalValidation.normalized) {
+          emitApplyError({
+            code: 'INVALID_RECIPE',
+            message: `Resolved recipe failed strict validation: ${finalValidation.errors[0]?.message ?? 'validation failed'}`,
+            errors: finalValidation.errors,
+          }, asJson);
+          process.exitCode = 1;
+          break;
+        }
+
+        preflightApplyUserDir(resolvedUserDir, targets, { noBackup });
+
+        const contrastReport = auditRecipeContrast(finalRecipe);
+        const contrast = {
+          ok: contrastReport.ok,
+          grade: contrastReport.grade,
+          minRatio: Number(contrastReport.minRatio.toFixed(2)),
+          modes: contrastReport.modes,
+        };
+
+        const configPaths = {};
+        const savedRecipes = {};
+        for (const hostId of targets) {
+          const recipePath = recipePathForTarget(resolvedUserDir, hostId);
+          savedRecipes[hostId] = recipePath;
+          configPaths[hostId] = hostId === 'antigravity'
+            ? {
+                recipe: recipePath,
+                customCss: join(resolvedUserDir, 'custom.css'),
+                customJs: join(resolvedUserDir, 'custom.js'),
+              }
+            : { recipe: recipePath };
+        }
+
+        const userDirArg = hasCustomUserDir
+          ? ' --user-dir ' + shellQuote(resolvedUserDir, process.platform === 'win32')
+          : '';
+        const primaryTarget = targets[0];
+        const nextCommands = [
+          `agent-bubbles launch --target ${primaryTarget}${userDirArg}`,
+          `agent-bubbles watch --target ${targets.join(',')}${userDirArg}`,
+        ];
+
+        if (dryRun) {
+          const actions = [];
+          if (!noBackup) {
+            actions.push({ type: 'backup', status: 'planned', path: join(resolvedUserDir, 'backups') });
+          } else {
+            actions.push({ type: 'backup', status: 'skipped', reason: '--no-backup' });
+          }
+          for (const hostId of targets) {
+            actions.push({ type: 'save-recipe', target: hostId, status: 'planned', path: savedRecipes[hostId] });
+            if (hostId === 'antigravity') {
+              actions.push({
+                type: 'apply-codex-theme',
+                target: 'antigravity',
+                status: 'planned',
+                paths: [configPaths.antigravity.customCss, configPaths.antigravity.customJs],
+              });
+            }
+          }
+          if (port !== undefined) {
+            actions.push({ type: 'cdp-inject', target: primaryTarget, status: 'planned', port });
+          }
+          const payload = {
+            ok: true,
+            dryRun: true,
+            theme: resolved.title,
+            id: resolved.id,
+            slug: resolved.slug,
+            source: resolved.source,
+            ...(resolved.file && { sourceFile: resolved.file }),
+            ...(resolved.omitted?.length && { omitted: resolved.omitted }),
+            mode: finalRecipe.mode,
+            typingFx: finalRecipe.typingFx.effect,
+            target: targetLabel,
+            targets,
+            userDir: resolvedUserDir,
+            contrast,
+            recipe: finalRecipe,
+            configPaths,
+            savedRecipes,
+            backup: null,
+            backupPlanned: !noBackup,
+            actions,
+            nextCommands,
+          };
+          console.log(asJson ? JSON.stringify(payload, null, 2) : formatApplySummary(payload));
+          break;
+        }
+
+        const actions = [];
+        let backupResult = null;
+        if (!noBackup) {
+          backupResult = createBackup({ userDir: resolvedUserDir });
+          actions.push({
+            type: 'backup',
+            status: 'applied',
+            id: backupResult.id,
+            path: backupResult.path,
+            fileCount: backupResult.fileCount,
+          });
+        } else {
+          actions.push({ type: 'backup', status: 'skipped', reason: '--no-backup' });
+        }
+
+        if (targets.includes('antigravity')) {
+          const appliedAntigravity = installToCodexTheme({ userDir: resolvedUserDir, recipe: finalRecipe, studio: true });
+          actions.push({
+            type: 'save-recipe',
+            target: 'antigravity',
+            status: 'applied',
+            path: savedRecipes.antigravity,
+          });
+          actions.push({
+            type: 'apply-codex-theme',
+            target: 'antigravity',
+            status: 'applied',
+            paths: [configPaths.antigravity.customCss, configPaths.antigravity.customJs],
+            changed: appliedAntigravity.changed,
+          });
+        }
+
+        const nonAntigravityTargets = targets.filter(hostId => hostId !== 'antigravity');
+        if (nonAntigravityTargets.length) {
+          const writtenOther = writeSavedHostRecipesAtomically(resolvedUserDir, nonAntigravityTargets, finalRecipe);
+          for (const item of writtenOther) {
+            actions.push({
+              type: 'save-recipe',
+              target: item.target,
+              status: 'applied',
+              path: item.path,
+            });
+          }
+        }
+
+        let injectionResult = null;
+        let ok = true;
+        if (port !== undefined) {
+          injectionResult = await injectIntoHost({ target: primaryTarget, port, recipe: finalRecipe });
+          const injectionOk = injectionResult.failed.length === 0 && injectionResult.updated.length > 0;
+          ok = injectionOk;
+          actions.push({
+            type: 'cdp-inject',
+            target: primaryTarget,
+            status: injectionOk ? 'applied' : 'failed',
+            port,
+            updated: injectionResult.updated.length,
+            skipped: injectionResult.skipped.length,
+            failed: injectionResult.failed.length,
+          });
+        }
+
+        const payload = {
+          ok,
+          dryRun: false,
+          theme: resolved.title,
+          id: resolved.id,
+          slug: resolved.slug,
+          source: resolved.source,
+          ...(resolved.file && { sourceFile: resolved.file }),
+          ...(resolved.omitted?.length && { omitted: resolved.omitted }),
+          mode: finalRecipe.mode,
+          typingFx: finalRecipe.typingFx.effect,
+          target: targetLabel,
+          targets,
+          userDir: resolvedUserDir,
+          contrast,
+          recipe: finalRecipe,
+          configPaths,
+          savedRecipes,
+          backup: backupResult
+            ? { id: backupResult.id, path: backupResult.path, fileCount: backupResult.fileCount }
+            : null,
+          backupPlanned: !noBackup,
+          actions,
+          ...(injectionResult && { injection: injectionResult }),
+          nextCommands,
+        };
+        console.log(asJson ? JSON.stringify(payload, null, 2) : formatApplySummary(payload));
+        if (!ok) process.exitCode = 1;
+      } catch (error) {
+        emitApplyError({ code: error?.code ?? 'APPLY_ERROR', message: error?.message ?? String(error) }, asJson);
+        process.exitCode = 1;
+      }
       break;
     }
     case 'themes': {

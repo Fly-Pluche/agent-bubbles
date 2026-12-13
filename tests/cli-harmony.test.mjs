@@ -13,7 +13,7 @@ import {
 } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -78,6 +78,14 @@ function makeTempDir(t, prefix = 'ab-harmony-cli-') {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
+}
+
+function assertPathInsideDir(filePath, parentDir, message) {
+  const rel = relative(resolve(parentDir), resolve(filePath)).replaceAll('\\', '/');
+  assert.ok(
+    Boolean(rel) && rel !== '..' && !rel.startsWith('../') && !isAbsolute(rel),
+    message ?? `Path escaped dir: ${filePath}`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -363,7 +371,7 @@ test('generate-theme --export-all <dir> writes all 12 valid native formats + IND
     const entry = byFormat[format];
     assert.ok(entry, `Missing metadata for ${format}`);
     assert.ok(existsSync(entry.path), `Missing file on disk for ${format}: ${entry.path}`);
-    assert.ok(entry.path.startsWith(exportDir + '/'), `Exported file escaped dir: ${entry.path}`);
+    assertPathInsideDir(entry.path, exportDir, `Exported file escaped dir: ${entry.path}`);
     assert.ok(indexText.includes(entry.filename), `INDEX.txt missing ${entry.filename}`);
 
     const text = readFileSync(entry.path, 'utf8');
@@ -446,9 +454,10 @@ test('generate-theme enforces symlink, .app bundle, collision, and path-traversa
   const slugPayload = JSON.parse(slugRes.stdout);
   assert.equal(slugPayload.exportedFiles.length, 12);
   for (const entry of slugPayload.exportedFiles) {
-    assert.ok(entry.path.startsWith(slugDir + '/'), `Must stay inside exportDir: ${entry.path}`);
+    assertPathInsideDir(entry.path, slugDir, `Must stay inside exportDir: ${entry.path}`);
     assert.equal(entry.filename.includes('..'), false);
     assert.equal(entry.filename.includes('/'), false);
+    assert.equal(entry.filename.includes('\\'), false);
   }
   assert.equal(existsSync(join(dir, 'escape')), false);
 

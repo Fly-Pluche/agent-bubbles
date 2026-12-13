@@ -602,6 +602,7 @@ test('agent-bubbles info prints concise environment, targets, dynamic theme cata
     'cyber',
   ]);
   assert.ok(Array.isArray(info.commands) && info.commands.includes('generate-theme'));
+  assert.ok(info.commands.includes('apply'));
   assert.deepEqual(info.personas.builtin, ['gemini', 'claude', 'chatgpt', 'deepseek']);
   assert.deepEqual(info.personas.additional, ['qwen', 'grok', 'kimi']);
 
@@ -638,6 +639,8 @@ test('agent-bubbles info prints concise environment, targets, dynamic theme cata
   // Help mentions all 12 export-native formats, --all <out-dir>, all 7 import formats, generate-theme, themes --preview, doctor --fix-hint, diff, info, and bench
   const helpRes = runCli(['--help']);
   assert.equal(helpRes.status, 0);
+  assert.match(helpRes.stdout, /--version/);
+  assert.match(helpRes.stdout, /\bapply\b/);
   assert.match(helpRes.stdout, /\binfo\b/);
   assert.match(helpRes.stdout, /\bgenerate-theme\b/);
   assert.match(helpRes.stdout, /--harmony analogous\|complementary\|triadic\|split-complementary\|monochrome\|tetradic/);
@@ -665,6 +668,13 @@ test('agent-bubbles info prints concise environment, targets, dynamic theme cata
   assert.match(harmonyHelpRes.stdout, /generate-theme \[--seed\] <#hex>/);
   assert.match(harmonyHelpRes.stdout, /--contrast AA\|AAA/);
   assert.match(harmonyHelpRes.stdout, /--export-all <out-dir>/);
+
+  const applyHelpRes = runCli(['apply', '--help']);
+  assert.equal(applyHelpRes.status, 0);
+  assert.match(applyHelpRes.stdout, /\bapply <slug-or-preset-or-recipe-file-or-#r-token>/);
+  assert.match(applyHelpRes.stdout, /--target antigravity\|codex\|dsh\|all/);
+  assert.match(applyHelpRes.stdout, /--typing-fx <fx>/);
+  assert.match(applyHelpRes.stdout, /--no-backup/);
 });
 
 // ---------------------------------------------------------------------------

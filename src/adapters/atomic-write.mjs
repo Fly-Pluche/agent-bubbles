@@ -17,7 +17,7 @@ export function assertOutsideAppBundle(path) {
   const absolute = resolve(path);
   let ancestor = absolute;
   while (!fs.existsSync(ancestor) && dirname(ancestor) !== ancestor) ancestor = dirname(ancestor);
-  const bundle = /\.app(?:\/|$)/i;
+  const bundle = /\.app(?:[\\/]|$)/i;
   if (bundle.test(absolute) || bundle.test(fs.realpathSync(ancestor))) {
     throw new Error('Refusing to write inside an application bundle: ' + path);
   }

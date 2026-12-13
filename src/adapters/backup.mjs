@@ -44,6 +44,28 @@ function assertNotSymlink(path, label) {
   return lst;
 }
 
+function readRegularFileNoFollow(filePath, label) {
+  const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
+  let fd;
+  try {
+    fd = fs.openSync(filePath, flags);
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile()) {
+      throw new Error(`Expected a regular file at ${label}: ${filePath}`);
+    }
+    return fs.readFileSync(fd);
+  } catch (error) {
+    if (error?.code === 'ELOOP' || error?.code === 'EMLINK') {
+      throw new Error(`Refusing to follow symbolic link at ${label}: ${filePath}`);
+    }
+    throw error;
+  } finally {
+    if (fd !== undefined) {
+      try { fs.closeSync(fd); } catch {}
+    }
+  }
+}
+
 function assertSafeUserDir(userDir) {
   assertCleanPathString(userDir, 'userDir');
   const resolved = resolve(userDir);
@@ -132,6 +154,10 @@ export function createBackup({ userDir = defaultUserDir(), out, now, platform = 
   }
 
   assertOutsideAppBundle(resolvedOut);
+  const outRelFromUser = relative(resolvedUserDir, resolvedOut);
+  if (outRelFromUser && outRelFromUser !== '..' && !outRelFromUser.startsWith('..' + sep) && !posix.isAbsolute(outRelFromUser) && !win32.isAbsolute(outRelFromUser)) {
+    assertRelativeChainNoSymlinks(resolvedUserDir, outRelFromUser.split(sep).join('/'));
+  }
   const outLst = assertNotSymlink(resolvedOut, 'backup output');
   if (outLst) {
     if (!outLst.isDirectory()) {
@@ -152,7 +178,7 @@ export function createBackup({ userDir = defaultUserDir(), out, now, platform = 
       const srcPath = join(resolvedUserDir, name);
       const lst = fs.lstatSync(srcPath);
       if (lst.isSymbolicLink() || !lst.isFile()) continue;
-      const data = fs.readFileSync(srcPath);
+      const data = readRegularFileNoFollow(srcPath, `userDir/${name}`);
       const sha256 = createHash('sha256').update(data).digest('hex');
       entries.push({ relPath: name, sha256, bytes: data.length, data });
     }
@@ -224,8 +250,8 @@ export function listBackups({ userDir = defaultUserDir() } = {}) {
     const manifestLst = fs.lstatSync(manifestPath, { throwIfNoEntry: false });
     if (!manifestLst || manifestLst.isSymbolicLink() || !manifestLst.isFile()) continue;
     try {
-      const parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-      if (!parsed || parsed.schemaVersion !== BACKUP_SCHEMA_VERSION || typeof parsed.createdAt !== 'string' || !Array.isArray(parsed.files)) {
+      const parsed = JSON.parse(readRegularFileNoFollow(manifestPath, 'manifest.json').toString('utf8'));
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.schemaVersion !== BACKUP_SCHEMA_VERSION || typeof parsed.createdAt !== 'string' || !Array.isArray(parsed.files)) {
         continue;
       }
       snapshots.push({
@@ -264,31 +290,53 @@ export function restoreBackup({ from, userDir = defaultUserDir(), dryRun = false
     throw new Error(`Missing backup manifest.json in ${resolvedFrom}`);
   }
 
+  const rawManifest = readRegularFileNoFollow(manifestPath, 'manifest.json').toString('utf8');
+  if (!rawManifest.trim()) {
+    throw new Error(`Corrupted or truncated backup manifest.json in ${resolvedFrom}: file is empty. Verify the backup snapshot or choose another backup.`);
+  }
+
   let manifest;
   try {
-    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    manifest = JSON.parse(rawManifest);
   } catch (error) {
-    throw new Error(`Invalid backup manifest.json in ${resolvedFrom}: ${error.message}`);
+    throw new Error(`Corrupted or truncated backup manifest.json in ${resolvedFrom}: ${error.message}. Verify the backup snapshot or choose another backup.`);
   }
-  if (!manifest || typeof manifest !== 'object' || manifest.schemaVersion !== BACKUP_SCHEMA_VERSION || !Array.isArray(manifest.files)) {
-    throw new Error(`Unsupported backup manifest format in ${resolvedFrom}`);
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    throw new Error(`Invalid backup manifest.json in ${resolvedFrom}: expected a JSON object.`);
+  }
+  if (manifest.schemaVersion !== BACKUP_SCHEMA_VERSION) {
+    throw new Error(`Unsupported backup manifest schemaVersion in ${resolvedFrom}: expected ${BACKUP_SCHEMA_VERSION}, got ${JSON.stringify(manifest.schemaVersion)}.`);
+  }
+  if (!Array.isArray(manifest.files)) {
+    throw new Error(`Invalid backup manifest.json in ${resolvedFrom}: "files" must be an array.`);
   }
 
   const seen = new Set();
   const plan = [];
-  for (const entry of manifest.files) {
-    if (!entry || typeof entry !== 'object') {
-      throw new Error('Invalid manifest file entry.');
+  let verifiedChecksums = 0;
+  let skippedChecksums = 0;
+  for (let index = 0; index < manifest.files.length; index++) {
+    const entry = manifest.files[index];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new Error(`Invalid manifest file entry at index ${index}: expected an object.`);
     }
-    const { relPath, sha256, bytes } = entry;
+    const relPath = Object.hasOwn(entry, 'relPath') ? entry.relPath : undefined;
+    const hasSha256 = Object.hasOwn(entry, 'sha256') && entry.sha256 !== undefined;
+    const sha256 = hasSha256 ? entry.sha256 : undefined;
+    const hasBytes = Object.hasOwn(entry, 'bytes') && entry.bytes !== undefined;
+    const bytes = hasBytes ? entry.bytes : undefined;
+
     const destPath = validateBackupRelPath(relPath, resolvedUserDir);
     if (seen.has(relPath)) {
       throw new Error(`Duplicate manifest relPath: ${relPath}`);
     }
     seen.add(relPath);
 
-    if (typeof sha256 !== 'string' || !SHA256_HEX.test(sha256)) {
-      throw new Error(`Invalid SHA-256 digest in manifest for ${relPath}`);
+    if (hasBytes && (typeof bytes !== 'number' || !Number.isSafeInteger(bytes) || bytes < 0)) {
+      throw new Error(`Invalid byte size in manifest for ${relPath}: expected a non-negative integer.`);
+    }
+    if (hasSha256 && (typeof sha256 !== 'string' || !SHA256_HEX.test(sha256))) {
+      throw new Error(`Invalid SHA-256 digest in manifest for ${relPath}: expected a 64-character hex string.`);
     }
 
     const srcLst = assertRelativeChainNoSymlinks(resolvedFrom, relPath);
@@ -296,13 +344,18 @@ export function restoreBackup({ from, userDir = defaultUserDir(), dryRun = false
       throw new Error(`Missing backup source file: ${relPath}`);
     }
     const srcPath = join(resolvedFrom, relPath);
-    const data = fs.readFileSync(srcPath);
-    if (typeof bytes === 'number' && data.length !== bytes) {
-      throw new Error(`Backup byte size mismatch for ${relPath}: expected ${bytes}, got ${data.length}`);
+    const data = readRegularFileNoFollow(srcPath, `backup source ${relPath}`);
+    if (hasBytes && data.length !== bytes) {
+      throw new Error(`Backup byte size mismatch for ${relPath}: expected ${bytes}, got ${data.length} (file may be truncated or modified).`);
     }
     const actualHash = createHash('sha256').update(data).digest('hex');
-    if (actualHash !== sha256.toLowerCase()) {
-      throw new Error(`SHA-256 verification failed for ${relPath}`);
+    if (hasSha256) {
+      if (actualHash !== sha256.toLowerCase()) {
+        throw new Error(`SHA-256 verification failed for ${relPath}: expected ${sha256.toLowerCase()}, got ${actualHash} (backup file may be tampered or corrupted).`);
+      }
+      verifiedChecksums++;
+    } else {
+      skippedChecksums++;
     }
 
     const destLst = userLst ? assertRelativeChainNoSymlinks(resolvedUserDir, relPath) : null;
@@ -314,11 +367,20 @@ export function restoreBackup({ from, userDir = defaultUserDir(), dryRun = false
       relPath,
       destPath,
       data,
+      sha256: actualHash,
+      checksumVerified: hasSha256,
       existed: Boolean(destLst),
-      priorBytes: destLst ? fs.readFileSync(destPath) : null,
+      priorBytes: null,
       priorMode: destLst ? destLst.mode : undefined,
     });
   }
+
+  const checksums = {
+    status: skippedChecksums === 0 ? 'verified' : (verifiedChecksums === 0 ? 'legacy-unverified' : 'partial'),
+    verified: verifiedChecksums,
+    unverified: skippedChecksums,
+    total: plan.length,
+  };
 
   if (dryRun) {
     return {
@@ -328,6 +390,7 @@ export function restoreBackup({ from, userDir = defaultUserDir(), dryRun = false
       restoredCount: plan.length,
       files: plan.map(item => item.relPath),
       dryRun: true,
+      checksums,
     };
   }
 
@@ -342,7 +405,7 @@ export function restoreBackup({ from, userDir = defaultUserDir(), dryRun = false
         throw new Error(`Refusing to overwrite non-regular file at ${item.destPath}`);
       }
       item.existed = Boolean(destLst);
-      item.priorBytes = destLst ? fs.readFileSync(item.destPath) : null;
+      item.priorBytes = destLst ? readRegularFileNoFollow(item.destPath, `destination ${item.relPath}`) : null;
       item.priorMode = destLst ? destLst.mode : undefined;
     }
 
@@ -350,6 +413,7 @@ export function restoreBackup({ from, userDir = defaultUserDir(), dryRun = false
     const createdDirs = [];
     try {
       for (const item of plan) {
+        assertRelativeChainNoSymlinks(resolvedUserDir, item.relPath);
         const parent = dirname(item.destPath);
         if (!fs.existsSync(parent)) {
           const missing = [];
@@ -382,6 +446,7 @@ export function restoreBackup({ from, userDir = defaultUserDir(), dryRun = false
       restoredCount: applied.length,
       files: plan.map(item => item.relPath),
       dryRun: false,
+      checksums,
     };
   } finally {
     fs.rmdirSync(lock);

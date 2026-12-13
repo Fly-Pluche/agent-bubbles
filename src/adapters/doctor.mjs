@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { accessSync, constants as fsConstants, existsSync, lstatSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { posix, win32 } from 'node:path';
 import { shellQuote } from '../core/cli-flags.mjs';
@@ -20,10 +20,28 @@ const LINUX_EXECUTABLES = Object.freeze({
   dsh: ['dsh-desktop'],
 });
 
+const LINUX_FLATPAK_IDS = Object.freeze({
+  antigravity: ['com.google.Antigravity', 'dev.antigravity.Antigravity', 'antigravity'],
+  codex: ['com.openai.ChatGPT', 'com.openai.Codex', 'chatgpt', 'codex-desktop'],
+  dsh: ['app.dsh.Desktop', 'dev.dsh.Desktop', 'dsh-desktop'],
+});
+
 const LINUX_STANDARD_PATHS = Object.freeze({
-  antigravity: ['/opt/Antigravity/antigravity', '/usr/share/antigravity/antigravity', '/usr/bin/antigravity'],
-  codex: ['/opt/ChatGPT/chatgpt', '/opt/codex-desktop/codex-desktop'],
-  dsh: ['/opt/DSH Desktop/dsh-desktop', '/opt/dsh-desktop/dsh-desktop'],
+  antigravity: ['/opt/Antigravity/antigravity', '/usr/share/antigravity/antigravity', '/usr/local/bin/antigravity', '/usr/bin/antigravity', '/snap/bin/antigravity'],
+  codex: ['/opt/ChatGPT/chatgpt', '/opt/codex-desktop/codex-desktop', '/usr/local/bin/chatgpt', '/usr/local/bin/codex-desktop', '/usr/bin/chatgpt', '/usr/bin/codex-desktop', '/snap/bin/chatgpt'],
+  dsh: ['/opt/DSH Desktop/dsh-desktop', '/opt/dsh-desktop/dsh-desktop', '/usr/local/bin/dsh-desktop', '/usr/bin/dsh-desktop'],
+});
+
+const LINUX_XDG_APP_DIRS = Object.freeze({
+  antigravity: ['Antigravity', 'antigravity'],
+  codex: ['ChatGPT', 'codex-desktop'],
+  dsh: ['DSH Desktop', 'dsh-desktop'],
+});
+
+const WIN32_EXECUTABLES = Object.freeze({
+  antigravity: ['antigravity'],
+  codex: ['chatgpt', 'codex-desktop'],
+  dsh: ['dsh-desktop'],
 });
 
 const PROCESS_NAMES = Object.freeze({
@@ -67,6 +85,97 @@ function readEnvInsensitive(env, name) {
   return undefined;
 }
 
+function isPermissionError(errorOrMessage) {
+  const code = errorOrMessage && typeof errorOrMessage === 'object' ? errorOrMessage.code : null;
+  if (code === 'EACCES' || code === 'EPERM') return true;
+  const msg = errorOrMessage && typeof errorOrMessage === 'object' ? errorOrMessage.message : String(errorOrMessage ?? '');
+  return /\b(?:EACCES|EPERM)\b|permission denied|operation not permitted/i.test(msg);
+}
+
+function isBrokenSymlinkMessage(message) {
+  return /broken symlink/i.test(String(message ?? ''));
+}
+
+function safeExists(existsFn, candidate) {
+  try {
+    return Boolean(existsFn(candidate));
+  } catch {
+    return false;
+  }
+}
+
+function inspectFsPath(targetPath) {
+  let lst;
+  try {
+    lst = lstatSync(targetPath, { throwIfNoEntry: false });
+  } catch (error) {
+    return {
+      ok: false,
+      exists: false,
+      kind: isPermissionError(error) ? 'permission' : 'fs-error',
+      code: error?.code ?? null,
+      error: error?.message ?? String(error),
+    };
+  }
+  if (!lst) return { ok: true, exists: false, kind: 'missing', code: null, error: null };
+  let effectiveStat = lst;
+  const isSymlink = lst.isSymbolicLink();
+  if (isSymlink) {
+    try {
+      effectiveStat = statSync(targetPath, { throwIfNoEntry: false });
+    } catch (error) {
+      return {
+        ok: false,
+        exists: true,
+        kind: isPermissionError(error) ? 'permission' : 'fs-error',
+        code: error?.code ?? null,
+        error: error?.message ?? String(error),
+      };
+    }
+    if (!effectiveStat) {
+      return {
+        ok: false,
+        exists: true,
+        kind: 'broken-symlink',
+        code: 'ENOENT',
+        error: `Broken symlink at ${targetPath}`,
+      };
+    }
+  }
+  const mode = effectiveStat.isDirectory()
+    ? (fsConstants.R_OK | fsConstants.X_OK)
+    : fsConstants.R_OK;
+  try {
+    accessSync(targetPath, mode);
+  } catch (error) {
+    return {
+      ok: false,
+      exists: true,
+      kind: isPermissionError(error) ? 'permission' : 'fs-error',
+      code: error?.code ?? null,
+      error: error?.message ?? String(error),
+    };
+  }
+  return {
+    ok: true,
+    exists: true,
+    kind: effectiveStat.isDirectory() ? 'directory' : (effectiveStat.isFile() ? 'file' : 'other'),
+    isSymlink,
+    code: null,
+    error: null,
+  };
+}
+
+function resolveHomeDir(platform, env, explicitHomeDir) {
+  if (explicitHomeDir !== undefined && explicitHomeDir !== null && explicitHomeDir !== '') {
+    return explicitHomeDir;
+  }
+  if (platform === 'win32') {
+    return readEnvInsensitive(env, 'USERPROFILE') || homedir();
+  }
+  return (env && typeof env === 'object' && typeof env.HOME === 'string' && env.HOME) ? env.HOME : homedir();
+}
+
 export function detectInstalledApp(target, options = {}) {
   desktopHost(target);
   const {
@@ -74,55 +183,119 @@ export function detectInstalledApp(target, options = {}) {
     exists = existsSync,
     env = process.env,
     appPath,
-    homeDir = homedir(),
+    homeDir,
   } = options;
 
   if (appPath != null && appPath !== '') {
-    const resolved = platform === 'win32' ? win32.resolve(appPath) : posix.resolve(appPath);
-    return exists(resolved) ? { installed: true, appPath: resolved } : { installed: false, appPath: null };
+    if (typeof appPath !== 'string') return { installed: false, appPath: null };
+    const trimmed = appPath.trim();
+    if (!trimmed) return { installed: false, appPath: null };
+    const resolved = platform === 'win32' ? win32.resolve(trimmed) : posix.resolve(trimmed);
+    return safeExists(exists, resolved) ? { installed: true, appPath: resolved } : { installed: false, appPath: null };
   }
 
+  const resolvedHome = resolveHomeDir(platform, env, homeDir);
   const candidates = [];
   if (platform === 'darwin') {
     const bundle = `${DARWIN_BUNDLES[target]}.app`;
-    candidates.push(posix.join('/Applications', bundle), posix.join(homeDir, 'Applications', bundle));
+    candidates.push(posix.join('/Applications', bundle), posix.join(resolvedHome, 'Applications', bundle));
   } else if (platform === 'win32') {
-    const localAppData = readEnvInsensitive(env, 'LOCALAPPDATA') || win32.join(homeDir, 'AppData', 'Local');
+    const localAppData = readEnvInsensitive(env, 'LOCALAPPDATA') || win32.join(resolvedHome, 'AppData', 'Local');
+    const programFiles = readEnvInsensitive(env, 'PROGRAMFILES');
+    const programFilesX86 = readEnvInsensitive(env, 'PROGRAMFILES(X86)');
+    const pathVar = readEnvInsensitive(env, 'PATH') || '';
+    const pathExtVar = readEnvInsensitive(env, 'PATHEXT') || '.EXE;.CMD;.BAT';
+    const exts = [...new Set(
+      pathExtVar.split(win32.delimiter)
+        .map(ext => ext.trim())
+        .filter(Boolean)
+        .flatMap(ext => [ext, ext.toLowerCase()]),
+    )];
+    const addWinPathLookups = names => {
+      for (const rawDir of pathVar.split(win32.delimiter)) {
+        const dir = rawDir.trim().replace(/^"(.*)"$/, '$1');
+        if (!dir) continue;
+        for (const name of names) {
+          for (const ext of exts) candidates.push(win32.join(dir, `${name}${ext}`));
+        }
+      }
+    };
     if (target === 'antigravity') {
       candidates.push(win32.join(localAppData, 'Programs', 'Antigravity', 'Antigravity.exe'));
-      const pathVar = readEnvInsensitive(env, 'PATH') || '';
-      const pathExtVar = readEnvInsensitive(env, 'PATHEXT') || '.EXE;.CMD;.BAT';
-      const exts = [...new Set(
-        pathExtVar.split(win32.delimiter)
-          .map(ext => ext.trim())
-          .filter(Boolean)
-          .flatMap(ext => [ext, ext.toLowerCase()]),
-      )];
-      for (const dir of pathVar.split(win32.delimiter).map(s => s.trim()).filter(Boolean)) {
-        for (const ext of exts) candidates.push(win32.join(dir, `antigravity${ext}`));
-      }
+      if (programFiles) candidates.push(win32.join(programFiles, 'Antigravity', 'Antigravity.exe'));
+      if (programFilesX86) candidates.push(win32.join(programFilesX86, 'Antigravity', 'Antigravity.exe'));
+      addWinPathLookups(WIN32_EXECUTABLES.antigravity);
     } else if (target === 'codex') {
       candidates.push(
         win32.join(localAppData, 'Programs', 'OpenAI', 'ChatGPT', 'ChatGPT.exe'),
         win32.join(localAppData, 'Programs', 'ChatGPT', 'ChatGPT.exe'),
+        win32.join(localAppData, 'Programs', 'Codex', 'Codex.exe'),
       );
+      if (programFiles) {
+        candidates.push(
+          win32.join(programFiles, 'OpenAI', 'ChatGPT', 'ChatGPT.exe'),
+          win32.join(programFiles, 'ChatGPT', 'ChatGPT.exe'),
+          win32.join(programFiles, 'Codex', 'Codex.exe'),
+        );
+      }
+      if (programFilesX86) {
+        candidates.push(
+          win32.join(programFilesX86, 'OpenAI', 'ChatGPT', 'ChatGPT.exe'),
+          win32.join(programFilesX86, 'ChatGPT', 'ChatGPT.exe'),
+        );
+      }
+      addWinPathLookups(WIN32_EXECUTABLES.codex);
     } else if (target === 'dsh') {
       candidates.push(
         win32.join(localAppData, 'Programs', 'DSH Desktop', 'DSH Desktop.exe'),
         win32.join(localAppData, 'Programs', 'dsh-desktop', 'DSH Desktop.exe'),
       );
+      if (programFiles) {
+        candidates.push(
+          win32.join(programFiles, 'DSH Desktop', 'DSH Desktop.exe'),
+          win32.join(programFiles, 'dsh-desktop', 'DSH Desktop.exe'),
+        );
+      }
+      if (programFilesX86) {
+        candidates.push(win32.join(programFilesX86, 'DSH Desktop', 'DSH Desktop.exe'));
+      }
+      addWinPathLookups(WIN32_EXECUTABLES.dsh);
     }
   } else if (platform === 'linux') {
     const pathVar = env?.PATH || '';
+    const xdgDataHome = env?.XDG_DATA_HOME || posix.join(resolvedHome, '.local', 'share');
+    const xdgDataDirs = env?.XDG_DATA_DIRS || '';
     const names = LINUX_EXECUTABLES[target];
-    for (const dir of pathVar.split(posix.delimiter).filter(Boolean)) {
+    const flatpakIds = LINUX_FLATPAK_IDS[target];
+    for (const dir of pathVar.split(posix.delimiter).map(s => s.trim()).filter(Boolean)) {
       for (const name of names) candidates.push(posix.join(dir, name));
     }
+    for (const name of names) {
+      candidates.push(posix.join(resolvedHome, '.local', 'bin', name));
+    }
     candidates.push(...LINUX_STANDARD_PATHS[target]);
+    for (const appDir of LINUX_XDG_APP_DIRS[target]) {
+      for (const name of names) candidates.push(posix.join(xdgDataHome, appDir, name));
+    }
+    for (const id of flatpakIds) {
+      candidates.push(posix.join(xdgDataHome, 'flatpak', 'exports', 'bin', id));
+    }
+    for (const id of flatpakIds) {
+      candidates.push(posix.join('/var/lib/flatpak/exports/bin', id));
+    }
+    for (const rawDir of xdgDataDirs.split(posix.delimiter).map(s => s.trim()).filter(Boolean)) {
+      if (/(?:^|\/)flatpak\/exports\/share\/?$/.test(rawDir)) {
+        const binDir = posix.join(posix.dirname(rawDir.replace(/\/+$/, '')), 'bin');
+        for (const id of flatpakIds) candidates.push(posix.join(binDir, id));
+      }
+    }
   }
 
+  const seen = new Set();
   for (const candidate of candidates) {
-    if (exists(candidate)) return { installed: true, appPath: candidate };
+    if (seen.has(candidate)) continue;
+    seen.add(candidate);
+    if (safeExists(exists, candidate)) return { installed: true, appPath: candidate };
   }
   return { installed: false, appPath: null };
 }
@@ -199,12 +372,18 @@ function buildNodeFixHints(node, platform) {
   }];
 }
 
-function buildHostFixHints({ host, platform, dirFlag, port, explicitAppPath, autostart, appRunning }) {
+function buildHostFixHints({ host, platform, userDir, dirFlag, port, explicitAppPath, autostart, appRunning }) {
   const win = platform === 'win32';
   const hostInfo = desktopHost(host.target);
   const hostName = hostInfo.name;
   const osName = platformLabel(platform);
-  const savedRecipeStatus = host.savedRecipe.valid ? 'valid' : (host.savedRecipe.exists ? 'invalid' : 'missing');
+  const savedRecipeStatus = host.savedRecipe.valid
+    ? 'valid'
+    : (host.savedRecipe.error && isPermissionError(host.savedRecipe.error))
+      ? 'unreadable'
+      : (host.savedRecipe.exists || host.savedRecipe.error)
+        ? 'invalid'
+        : 'missing';
   const cdpStatus = host.cdp.status === 'ready'
     ? 'ready'
     : host.cdp.status === 'no-chat-window'
@@ -215,9 +394,10 @@ function buildHostFixHints({ host, platform, dirFlag, port, explicitAppPath, aut
           ? 'not-running'
           : 'unreachable';
   const autostartStatus = host.autostart
-    ? (host.autostart.running ? 'running' : 'stopped')
-    : (autostart?.installed && autostart?.error ? 'error' : 'not-installed');
+    ? (host.autostart.error ? 'error' : (host.autostart.running ? 'running' : 'stopped'))
+    : (autostart?.error ? 'error' : 'not-installed');
 
+  const portFileErrors = (host.portFiles || []).filter(f => f.error).map(f => `${f.path}: ${f.error}`);
   const diagnostics = {
     platform,
     appInstalled: host.installed,
@@ -225,12 +405,64 @@ function buildHostFixHints({ host, platform, dirFlag, port, explicitAppPath, aut
     savedRecipeStatus,
     cdpStatus,
     autostartStatus,
+    ...(host.userDirError && { userDirError: host.userDirError }),
+    ...(host.detectError && { detectError: host.detectError }),
+    ...(portFileErrors.length && { portFileErrors }),
   };
 
   const hints = [];
   const appPathOpt = appPathFlagForLaunch(host.target, platform, host.appPath, explicitAppPath);
   const portOpt = port != null ? ' --port ' + port : '';
   const debugPort = port ?? hostInfo.defaultPort ?? 0;
+
+  if (host.userDirError) {
+    const isPerm = isPermissionError(host.userDirError);
+    const isBroken = isBrokenSymlinkMessage(host.userDirError);
+    const commands = isPerm
+      ? (win
+        ? [`icacls ${shellQuote(userDir, true)}`, `agent-bubbles doctor --target ${host.target} --fix-hint${dirFlag}`]
+        : [`chmod u+rwX ${shellQuote(userDir, false)}`, `agent-bubbles doctor --target ${host.target} --fix-hint${dirFlag}`])
+      : isBroken
+        ? (win
+          ? [`Remove-Item ${shellQuote(userDir, true)}`, `agent-bubbles doctor --target ${host.target} --fix-hint${dirFlag}`]
+          : [`rm ${shellQuote(userDir, false)}`, `agent-bubbles doctor --target ${host.target} --fix-hint${dirFlag}`])
+        : [`agent-bubbles doctor --target ${host.target} --fix-hint${dirFlag}`];
+    hints.push({
+      category: isPerm ? 'permissions' : 'filesystem',
+      severity: 'error',
+      title: isPerm
+        ? `User directory is not readable on ${osName}`
+        : isBroken
+          ? `User directory is a broken symlink on ${osName}`
+          : `User directory path is invalid on ${osName}`,
+      reason: host.userDirError,
+      commands,
+    });
+  }
+
+  if (host.detectError) {
+    hints.push({
+      category: 'install',
+      severity: 'warn',
+      title: `Failed to inspect ${hostName} installation path on ${osName}`,
+      reason: host.detectError,
+      commands: [
+        `agent-bubbles doctor --target ${host.target} --fix-hint${dirFlag}`,
+      ],
+    });
+  }
+
+  if (portFileErrors.length) {
+    hints.push({
+      category: 'cdp',
+      severity: 'warn',
+      title: `Unable to read DevToolsActivePort path for ${hostName}`,
+      reason: portFileErrors.join('; '),
+      commands: [
+        `agent-bubbles launch --target ${host.target}${appPathOpt}${portOpt}${dirFlag}`,
+      ],
+    });
+  }
 
   if (host.target === 'antigravity' && host.markersOk === false) {
     const errors = (host.markers || []).filter(m => m.error).map(m => m.error).join('; ');
@@ -332,16 +564,42 @@ function buildHostFixHints({ host, platform, dirFlag, port, explicitAppPath, aut
     });
   }
 
-  if (savedRecipeStatus === 'invalid') {
+  if (savedRecipeStatus === 'unreadable') {
+    const commands = win
+      ? [
+          `icacls ${shellQuote(host.savedRecipe.path, true)}`,
+          `agent-bubbles doctor --target ${host.target} --fix-hint${dirFlag}`,
+        ]
+      : [
+          `chmod u+rw ${shellQuote(host.savedRecipe.path, false)}`,
+          `chmod u+rwX ${shellQuote(userDir, false)}`,
+          `agent-bubbles doctor --target ${host.target} --fix-hint${dirFlag}`,
+        ];
+    hints.push({
+      category: 'permissions',
+      severity: 'error',
+      title: `Saved recipe for ${hostName} is unreadable`,
+      reason: `${host.savedRecipe.path}: ${host.savedRecipe.error}`,
+      commands,
+    });
+  } else if (savedRecipeStatus === 'invalid') {
+    const broken = isBrokenSymlinkMessage(host.savedRecipe.error);
     hints.push({
       category: 'recipe',
       severity: 'warn',
-      title: `Saved recipe for ${hostName} is invalid`,
+      title: broken
+        ? `Saved recipe for ${hostName} is a broken symlink`
+        : `Saved recipe for ${hostName} is invalid`,
       reason: `${host.savedRecipe.path}: ${host.savedRecipe.error}`,
-      commands: [
-        `agent-bubbles validate ${shellQuote(host.savedRecipe.path, win)} --strict`,
-        `agent-bubbles export-recipe --preset cyber-neon --out ${shellQuote(host.savedRecipe.path, win)}`,
-      ],
+      commands: broken
+        ? [
+            win ? `Remove-Item ${shellQuote(host.savedRecipe.path, true)}` : `rm ${shellQuote(host.savedRecipe.path, false)}`,
+            `agent-bubbles export-recipe --preset cyber-neon --out ${shellQuote(host.savedRecipe.path, win)}`,
+          ]
+        : [
+            `agent-bubbles validate ${shellQuote(host.savedRecipe.path, win)} --strict`,
+            `agent-bubbles export-recipe --preset cyber-neon --out ${shellQuote(host.savedRecipe.path, win)}`,
+          ],
     });
   } else if (savedRecipeStatus === 'missing') {
     const commands = [
@@ -386,11 +644,13 @@ function buildHostFixHints({ host, platform, dirFlag, port, explicitAppPath, aut
       ],
     });
   } else if (autostartStatus === 'error') {
+    const autostartErr = host.autostart?.error ?? autostart?.error ?? 'Unknown autostart error.';
+    const autostartPath = host.autostart?.servicePath || autostart?.servicePath || 'autostart service';
     hints.push({
       category: 'autostart',
       severity: 'warn',
       title: `Autostart configuration has an error on ${osName}`,
-      reason: `${autostart.servicePath}: ${autostart.error}`,
+      reason: `${autostartPath}: ${autostartErr}`,
       commands: [`agent-bubbles install-autostart --target ${host.target}${appPathOpt}${dirFlag}`],
     });
   } else if (
@@ -441,21 +701,86 @@ export async function runDoctor(options = {}) {
   const activePlatform = platform ?? process.platform;
   const dirFlag = options.userDir == null ? '' : ' --user-dir ' + shellQuote(userDir, activePlatform === 'win32');
   const installCommand = 'agent-bubbles install-codex-theme' + dirFlag;
-  const autostart = await (options.inspectAutostart ?? inspectAutostart)({ ...options, userDir });
+  let autostart;
+  try {
+    autostart = await (options.inspectAutostart ?? inspectAutostart)({ ...options, userDir });
+  } catch (error) {
+    autostart = {
+      installed: false,
+      running: false,
+      matchesUserDir: false,
+      targets: [],
+      servicePath: '',
+      error: error?.message ?? String(error),
+    };
+  }
+  const userDirInfo = inspectFsPath(userDir);
+  const userDirError = !userDirInfo.ok
+    ? userDirInfo.error
+    : (userDirInfo.exists && userDirInfo.kind !== 'directory'
+      ? `Expected a directory at ${userDir}`
+      : null);
   const detectOpts = {
     ...(platform !== undefined && { platform }),
     ...(exists !== undefined && { exists }),
     ...(env !== undefined && { env }),
+    ...(options.homeDir !== undefined && { homeDir: options.homeDir }),
     ...(target != null && appPath !== undefined && { appPath }),
   };
   for (const id of target == null ? ['antigravity', 'codex', 'dsh'] : [target]) {
     desktopHost(id);
-    const savedRecipe = inspectSavedRecipe(userDir, id);
+    let savedRecipe;
+    try {
+      savedRecipe = inspectSavedRecipe(userDir, id);
+    } catch (error) {
+      savedRecipe = {
+        path: posix.join(userDir, id === 'antigravity' ? 'agent-bubbles.recipe.json' : `agent-bubbles.${id}.recipe.json`),
+        exists: false,
+        valid: false,
+        error: error?.message ?? String(error),
+      };
+    }
+    if (!savedRecipe.valid && savedRecipe.path) {
+      const recipePathInfo = inspectFsPath(savedRecipe.path);
+      if (!recipePathInfo.ok) {
+        savedRecipe = { ...savedRecipe, exists: recipePathInfo.exists, valid: false, error: recipePathInfo.error };
+      } else if (userDirError && !savedRecipe.error) {
+        savedRecipe = { ...savedRecipe, valid: false, error: userDirError };
+      }
+    }
     const candidates = new Set(getPortFileCandidates(id));
     if (portFile != null) candidates.add(portFile);
-    const portFiles = [...candidates].map(path => ({ path, exists: existsSync(path) }));
-    const cdp = await probe({ target: id, port, portFile });
-    const detected = await detectApp(id, detectOpts);
+    const portFiles = [...candidates].map(path => {
+      const info = inspectFsPath(path);
+      if (!info.ok) return { path, exists: false, error: info.error };
+      return { path, exists: info.exists };
+    });
+    let cdp;
+    try {
+      cdp = await probe({ target: id, port, portFile });
+    } catch (error) {
+      cdp = {
+        target: id,
+        reachable: false,
+        port: port != null ? Number(port) : desktopHost(id).defaultPort,
+        windowCount: 0,
+        totalTargets: 0,
+        status: 'unreachable',
+        error: error?.message ?? String(error),
+      };
+    }
+    let detected = { installed: false, appPath: null };
+    let detectError = null;
+    try {
+      detected = await detectApp(id, detectOpts);
+    } catch (error) {
+      detectError = error?.message ?? String(error);
+    }
+    if (!detectError && !detected?.installed && target != null && typeof appPath === 'string' && appPath.trim() && exists === undefined) {
+      const resolvedExplicit = activePlatform === 'win32' ? win32.resolve(appPath.trim()) : posix.resolve(appPath.trim());
+      const appPathInfo = inspectFsPath(resolvedExplicit);
+      if (!appPathInfo.ok) detectError = appPathInfo.error;
+    }
     const host = {
       target: id,
       installed: Boolean(detected?.installed),
@@ -465,10 +790,19 @@ export async function runDoctor(options = {}) {
       cdp,
       status: 'not-connected',
       nextSteps: [],
+      ...(userDirError && { userDirError }),
+      ...(detectError && { detectError }),
     };
-    if (autostart.installed && autostart.matchesUserDir && autostart.targets.includes(id)) host.autostart = autostart;
+    if (autostart?.installed && autostart.matchesUserDir && Array.isArray(autostart.targets) && autostart.targets.includes(id)) {
+      host.autostart = autostart;
+    }
     if (id === 'antigravity') {
-      host.codexThemeInstalled = codexThemeInstalled(userDir);
+      try {
+        host.codexThemeInstalled = codexThemeInstalled(userDir);
+      } catch (error) {
+        host.codexThemeInstalled = false;
+        if (!host.userDirError) host.userDirError = error?.message ?? String(error);
+      }
       host.markers = ['css', 'js'].map(type => inspectIntegrationFile(userDir, type));
       host.markersOk = host.markers.every(file => !file.error);
       host.installedInFiles = host.markers.every(file => file.installed);
@@ -490,11 +824,25 @@ export async function runDoctor(options = {}) {
       }
       if (host.codexThemeInstalled) host.nextSteps.push('For file integration, run ' + installCommand + '.');
     }
+    if (host.savedRecipe.error) {
+      const win = activePlatform === 'win32';
+      if (isPermissionError(host.savedRecipe.error)) {
+        host.nextSteps.push(`Fix file permissions on ${host.savedRecipe.path}, then re-run agent-bubbles doctor --target ${id}${dirFlag}.`);
+      } else if (isBrokenSymlinkMessage(host.savedRecipe.error)) {
+        host.nextSteps.push(`Remove broken symlink ${host.savedRecipe.path} and regenerate it with agent-bubbles export-recipe --preset cyber-neon --out ${shellQuote(host.savedRecipe.path, win)}.`);
+      } else {
+        host.nextSteps.push(`Repair or replace ${host.savedRecipe.path} (run agent-bubbles validate ${shellQuote(host.savedRecipe.path, win)} --strict).`);
+      }
+    }
     if (includeFixHints) {
       let appRunning = null;
       if (typeof isRunning === 'function') {
-        const result = await isRunning(id, activePlatform, host.appPath);
-        appRunning = typeof result === 'boolean' ? result : null;
+        try {
+          const result = await isRunning(id, activePlatform, host.appPath);
+          appRunning = typeof result === 'boolean' ? result : null;
+        } catch {
+          appRunning = null;
+        }
       } else if (cdp.status === 'ready' || cdp.status === 'no-chat-window') {
         appRunning = true;
       } else {
@@ -503,6 +851,7 @@ export async function runDoctor(options = {}) {
       const { diagnostics, fixHints: hostFixHints } = buildHostFixHints({
         host,
         platform: activePlatform,
+        userDir,
         dirFlag,
         port,
         explicitAppPath: target != null && appPath != null && appPath !== '',
@@ -544,17 +893,26 @@ export function formatDoctorReport(report, options = {}) {
     if (typeof host.installed === 'boolean') {
       lines.push('  App: ' + (host.installed ? `detected (${host.appPath})` : 'not detected'));
     }
-    if (host.autostart) lines.push('  Autostart ' + (host.autostart.running ? 'running' : 'installed, stopped') + ' (' + host.autostart.servicePath + ')');
+    if (host.detectError) lines.push('  ! App detection: ' + host.detectError);
+    if (host.userDirError) lines.push('  ! User directory: ' + host.userDirError);
+    if (host.autostart) {
+      if (host.autostart.error) {
+        lines.push(`  ! Autostart error${host.autostart.servicePath ? ' (' + host.autostart.servicePath + ')' : ''}: ${host.autostart.error}`);
+      } else {
+        lines.push('  Autostart ' + (host.autostart.running ? 'running' : 'installed, stopped') + ' (' + host.autostart.servicePath + ')');
+      }
+    }
+    for (const file of host.portFiles || []) if (file.error) lines.push('  ! Port file ' + file.path + ': ' + file.error);
     for (const file of host.markers || []) if (file.error) lines.push('  ! ' + file.error);
-    if (host.savedRecipe.error) lines.push('  ! ' + host.savedRecipe.path + ': ' + host.savedRecipe.error);
-    for (const step of host.nextSteps) lines.push('  ' + step);
+    if (host.savedRecipe?.error) lines.push('  ! ' + host.savedRecipe.path + ': ' + host.savedRecipe.error);
+    for (const step of host.nextSteps || []) lines.push('  ' + step);
     if (showFixHints && Array.isArray(host.fixHints) && host.fixHints.length) {
       const osName = platformLabel(host.diagnostics?.platform ?? platform ?? process.platform);
       lines.push(`  Fix hints (${osName}):`);
       for (const hint of host.fixHints) {
         lines.push(`    • [${hint.category}] ${hint.title}`);
         lines.push(`      ${hint.reason}`);
-        for (const cmd of hint.commands) lines.push(`      ${cmd}`);
+        for (const cmd of hint.commands || []) lines.push(`      ${cmd}`);
       }
     }
   }

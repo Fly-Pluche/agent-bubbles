@@ -593,3 +593,163 @@ test('watch reports reachable-no-window on empty targets and re-emits when the r
   assert.equal(waiting[1].reachable, true);
   assert.equal(waiting[1].port, 41012);
 });
+
+test('watchHost supports AbortSignal teardown, idempotent stop(), option validation, and zero-leak Node exit', { timeout: 10000 }, async t => {
+  // Option validation for signal, onEvent, target, fastWatchMs
+  assert.throws(() => watchHost({ signal: 'bad' }), /AbortSignal/);
+  assert.throws(() => watchHost({ onEvent: 'bad' }), /onEvent/);
+  assert.throws(() => watchHost({ target: '' }), /desktop host/);
+  assert.throws(() => watchHost({ fastWatchMs: 10 }), /fastWatchMs/);
+
+  // 1. Pre-aborted AbortSignal exits immediately without polling
+  let fetchCalled = false;
+  t.mock.method(globalThis, 'fetch', async () => { fetchCalled = true; throw new Error('Offline'); });
+  const preEvents = [];
+  const preWatcher = watchHost({
+    target: 'codex',
+    port: 41020,
+    preset: 'imessage',
+    signal: AbortSignal.abort(),
+    onEvent: e => preEvents.push(e.type),
+  });
+  await preWatcher.done;
+  assert.equal(fetchCalled, false);
+  assert.deepEqual(preEvents, ['stopped']);
+
+  // 2. Live AbortController teardown + idempotent repeated stop() calls
+  const ac = new AbortController();
+  const events = [];
+  const watcher = watchHost({
+    target: 'codex',
+    port: 41021,
+    preset: 'imessage',
+    interval: 60000,
+    signal: ac.signal,
+    onEvent(e) {
+      events.push(e.type);
+      if (e.type === 'waiting') ac.abort();
+    },
+  });
+  assert.equal(watcher.stop(), watcher.done);
+  assert.equal(watcher.stop(), watcher.done);
+  assert.equal(watcher.stop(), watcher.done);
+  await watcher.done;
+  assert.equal(events.filter(type => type === 'stopped').length, 1);
+
+  // 3. Real Node subprocess proof: stopping a 60s watcher via stop() OR AbortSignal leaves ZERO hanging timers
+  const watchModuleUrl = new URL('../src/adapters/watch.mjs', import.meta.url).href;
+  const dir = await temp(t);
+  const missingPortFile = join(dir, 'missing-port');
+  for (const mode of ['stop', 'abort']) {
+    const script = `
+      import { watchHost } from ${JSON.stringify(watchModuleUrl)};
+      const ac = new AbortController();
+      const events = [];
+      const watcher = watchHost({
+        target: 'codex',
+        portFile: ${JSON.stringify(missingPortFile)},
+        userDir: ${JSON.stringify(dir)},
+        interval: 60000,
+        signal: ac.signal,
+        onEvent(event) {
+          events.push(event.type);
+          if (event.type === 'waiting') {
+            if (${JSON.stringify(mode)} === 'abort') ac.abort();
+            else { watcher.stop(); watcher.stop(); }
+          }
+        },
+      });
+      await watcher.done;
+      console.log(JSON.stringify(events));
+    `;
+    const startedAt = Date.now();
+    const res = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    const elapsedMs = Date.now() - startedAt;
+    assert.equal(res.status, 0, `${mode} subprocess failed: ${res.stderr}`);
+    assert.ok(elapsedMs < 4000, `${mode} subprocess should exit immediately without hanging 60s timer (took ${elapsedMs}ms)`);
+    assert.deepEqual(JSON.parse(res.stdout.trim()), ['waiting', 'stopped']);
+  }
+});
+
+test('watchHost recovers from transient CDP disconnects, relaunch throws, and observer throws with bounded backoff', { timeout: 5000 }, async t => {
+  const intervals = [];
+  const realDelay = delay;
+  const timer = t.mock.method(timers, 'setTimeout', (ms, value, opts) => {
+    intervals.push(ms);
+    return realDelay(1, value, opts);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { timer.mock.restore(); syncBuiltinESMExports(); });
+
+  const port = 41025;
+  let polls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    polls++;
+    if (polls === 5) throw new Error('Temporarily offline');
+    return Response.json([listed('chat', port, 'http://localhost/chat')]);
+  });
+
+  // Polls 1: healthy apply
+  // Polls 2, 3, 4: transient CDP WebSocket abrupt disconnect (closes before reply) -> bounded backoff 250 -> 500 -> 750 -> 750
+  // Poll 5: HOST_UNREACHABLE + throwing relaunchController.maybeAutoRelaunch (must NOT crash loop!)
+  // Poll 6: recovers cleanly -> resets backoff back to 250 and applies!
+  let appliedOnce = false;
+  const nativeWs = globalThis.WebSocket;
+  t.after(() => { globalThis.WebSocket = nativeWs; });
+  globalThis.WebSocket = class {
+    static CLOSED = 3;
+    constructor(endpoint) {
+      this.id = endpoint.pathname.split('/').at(-1);
+      if (polls >= 2 && polls <= 4) {
+        queueMicrotask(() => { this.readyState = 3; this.onclose(); });
+      } else {
+        queueMicrotask(() => this.onopen());
+      }
+    }
+    send(data) {
+      const { id, params } = JSON.parse(data);
+      if (params.expression.length < 2500) {
+        this.onmessage({ data: JSON.stringify({ id, result: { result: { value: appliedOnce && polls === 1 ? 'unchanged' : 'stale' } } }) });
+      } else {
+        appliedOnce = true;
+        this.onmessage({ data: JSON.stringify({ id, result: { result: { value: true } } }) });
+      }
+    }
+    close() { this.readyState = 3; this.onclose(); }
+  };
+
+  const events = [];
+  let threwObserverOnce = false;
+  const watcher = watchHost({
+    target: 'antigravity',
+    port,
+    preset: 'cyber-neon',
+    intervalMs: 250,
+    maxBackoffMs: 750,
+    autoRelaunch: true,
+    relaunchController: {
+      maybeAutoRelaunch() { throw new Error('Relaunch probe glitch'); },
+      markCdpAttached() {},
+    },
+    onEvent(event) {
+      events.push(event);
+      if (event.type === 'error' && !threwObserverOnce) {
+        threwObserverOnce = true;
+        throw new Error('Observer callback bug');
+      }
+      if (event.type === 'applied' && polls >= 6) watcher.stop();
+    },
+  });
+  t.after(() => watcher.stop());
+  await watcher.done;
+
+  // Backoff on transient CDP disconnect capped at 750ms, then recovered cleanly on poll 6.
+  assert.deepEqual(intervals.slice(0, 5), [250, 500, 750, 750, 750]);
+  assert.equal(events.filter(e => e.type === 'applied').length, 2);
+  assert.ok(events.some(e => e.type === 'error' && /closed its debugging connection/i.test(e.error)));
+  assert.ok(events.some(e => e.type === 'error' && /Relaunch probe glitch/i.test(e.error)));
+  assert.equal(events.at(-1).type, 'stopped');
+});

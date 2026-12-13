@@ -374,3 +374,205 @@ test('CLI backup, restore (--from omitted & explicit) and setup (--backup) round
   assert.match(rExplicit.stdout, /Restored 2 file\(s\)/);
   assert.equal(readFileSync(join(userDir, 'custom.js'), 'utf8'), '// initial js\n');
 });
+
+test('restoreBackup supports legacy manifests without sha256, verifies modern digests with zero partial writes, and reports dry-run checksum status', t => {
+  const root = tempDir(t);
+  const userDir = join(root, 'user');
+  mkdirSync(userDir);
+  writeFileSync(join(userDir, 'a.css'), '/* original a */\n');
+  writeFileSync(join(userDir, 'b.js'), '// original b\n');
+
+  const snap = createBackup({ userDir });
+
+  // Mutate live files so we can prove dry-run and failed restores leave zero partial writes.
+  writeFileSync(join(userDir, 'a.css'), '/* live a */\n');
+  writeFileSync(join(userDir, 'b.js'), '// live b\n');
+
+  const dryVerified = restoreBackup({ from: snap.path, userDir, dryRun: true });
+  assert.equal(dryVerified.ok, true);
+  assert.equal(dryVerified.dryRun, true);
+  assert.deepEqual(dryVerified.checksums, { status: 'verified', verified: 2, unverified: 0, total: 2 });
+  assert.equal(readFileSync(join(userDir, 'a.css'), 'utf8'), '/* live a */\n');
+  assert.equal(readFileSync(join(userDir, 'b.js'), 'utf8'), '// live b\n');
+  assert.equal(existsSync(join(userDir, '.agent-bubbles.lock')), false);
+
+  // Tamper the second file (same length) -> must fail closed BEFORE writing first file.
+  const tamperedSnap = join(root, 'tampered-second');
+  mkdirSync(tamperedSnap);
+  const aOrig = Buffer.from('/* original a */\n');
+  const bOrig = Buffer.from('// original b\n');
+  const bSameLen = Buffer.from('// TAMPERED b\n');
+  assert.equal(bSameLen.length, bOrig.length);
+  writeFileSync(join(tamperedSnap, 'a.css'), aOrig);
+  writeFileSync(join(tamperedSnap, 'b.js'), bSameLen);
+  writeFileSync(join(tamperedSnap, 'manifest.json'), JSON.stringify({
+    schemaVersion: 1,
+    createdAt: '2026-12-12T10:00:00.000Z',
+    platform: 'linux',
+    files: [
+      { relPath: 'a.css', sha256: sha256(aOrig), bytes: aOrig.length },
+      { relPath: 'b.js', sha256: sha256(bOrig), bytes: bOrig.length },
+    ],
+  }));
+  assert.throws(() => restoreBackup({ from: tamperedSnap, userDir, dryRun: true }), /SHA-256 verification failed.*b\.js/i);
+  assert.throws(() => restoreBackup({ from: tamperedSnap, userDir }), /SHA-256 verification failed.*b\.js/i);
+  // Zero partial writes: a.css must remain untouched even though a.css itself had a valid digest.
+  assert.equal(readFileSync(join(userDir, 'a.css'), 'utf8'), '/* live a */\n');
+  assert.equal(readFileSync(join(userDir, 'b.js'), 'utf8'), '// live b\n');
+
+  // Legacy manifest without sha256 restores cleanly and reports legacy-unverified status.
+  const legacySnap = join(root, 'legacy-snap');
+  mkdirSync(legacySnap);
+  writeFileSync(join(legacySnap, 'a.css'), '/* legacy a */\n');
+  writeFileSync(join(legacySnap, 'b.js'), '// legacy b\n');
+  writeFileSync(join(legacySnap, 'manifest.json'), JSON.stringify({
+    schemaVersion: 1,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    platform: 'darwin',
+    files: [
+      { relPath: 'a.css' },
+      { relPath: 'b.js', bytes: Buffer.byteLength('// legacy b\n') },
+    ],
+  }));
+
+  const dryLegacy = restoreBackup({ from: legacySnap, userDir, dryRun: true });
+  assert.equal(dryLegacy.ok, true);
+  assert.equal(dryLegacy.dryRun, true);
+  assert.deepEqual(dryLegacy.checksums, { status: 'legacy-unverified', verified: 0, unverified: 2, total: 2 });
+  assert.equal(readFileSync(join(userDir, 'a.css'), 'utf8'), '/* live a */\n');
+
+  const restoredLegacy = restoreBackup({ from: legacySnap, userDir });
+  assert.equal(restoredLegacy.ok, true);
+  assert.equal(restoredLegacy.dryRun, false);
+  assert.deepEqual(restoredLegacy.checksums, { status: 'legacy-unverified', verified: 0, unverified: 2, total: 2 });
+  assert.equal(readFileSync(join(userDir, 'a.css'), 'utf8'), '/* legacy a */\n');
+  assert.equal(readFileSync(join(userDir, 'b.js'), 'utf8'), '// legacy b\n');
+
+  // Mixed (partial) manifest: one entry with sha256, one legacy entry without sha256.
+  const partialSnap = join(root, 'partial-snap');
+  mkdirSync(partialSnap);
+  const partialA = Buffer.from('/* partial a */\n');
+  const partialB = Buffer.from('// partial b\n');
+  writeFileSync(join(partialSnap, 'a.css'), partialA);
+  writeFileSync(join(partialSnap, 'b.js'), partialB);
+  writeFileSync(join(partialSnap, 'manifest.json'), JSON.stringify({
+    schemaVersion: 1,
+    createdAt: '2026-06-01T00:00:00.000Z',
+    platform: 'linux',
+    files: [
+      { relPath: 'a.css', sha256: sha256(partialA), bytes: partialA.length },
+      { relPath: 'b.js' },
+    ],
+  }));
+  const partialResult = restoreBackup({ from: partialSnap, userDir, dryRun: true });
+  assert.deepEqual(partialResult.checksums, { status: 'partial', verified: 1, unverified: 1, total: 2 });
+
+  // Explicitly malformed sha256 or bytes fields must still fail closed.
+  for (const badEntry of [
+    { relPath: 'a.css', sha256: 'not-a-valid-hex' },
+    { relPath: 'a.css', sha256: null },
+    { relPath: 'a.css', sha256: '' },
+    { relPath: 'a.css', bytes: -5 },
+    { relPath: 'a.css', bytes: 1.5 },
+  ]) {
+    const badMetaSnap = join(root, 'bad-meta-' + Math.random().toString(36).slice(2));
+    mkdirSync(badMetaSnap);
+    writeFileSync(join(badMetaSnap, 'a.css'), partialA);
+    writeFileSync(join(badMetaSnap, 'manifest.json'), JSON.stringify({
+      schemaVersion: 1,
+      createdAt: '2026-12-12T00:00:00.000Z',
+      platform: 'linux',
+      files: [badEntry],
+    }));
+    assert.throws(() => restoreBackup({ from: badMetaSnap, userDir }), /Invalid (?:SHA-256 digest|byte size)/i);
+  }
+});
+
+test('restoreBackup rejects corrupted/truncated manifests and symlink escapes in source or destination paths', t => {
+  const root = tempDir(t);
+  const userDir = join(root, 'user');
+  mkdirSync(userDir);
+  writeFileSync(join(userDir, 'keep.css'), '/* untouched */\n');
+
+  // 1. Corrupted / truncated / invalid manifest.json variants
+  const badManifestCases = [
+    ['empty', '', /Corrupted or truncated backup manifest\.json.*empty/i],
+    ['truncated', '{"schemaVersion":1,"files":[{"relPath":', /Corrupted or truncated backup manifest\.json/i],
+    ['array', '[]', /expected a JSON object/i],
+    ['wrong-version', JSON.stringify({ schemaVersion: 99, files: [] }), /schemaVersion/i],
+    ['files-not-array', JSON.stringify({ schemaVersion: 1, files: {} }), /"files" must be an array/i],
+    ['null-entry', JSON.stringify({ schemaVersion: 1, files: [null] }), /Invalid manifest file entry/i],
+  ];
+  for (const [label, raw, pattern] of badManifestCases) {
+    const badDir = join(root, `manifest-${label}`);
+    mkdirSync(badDir);
+    writeFileSync(join(badDir, 'manifest.json'), raw);
+    assert.throws(() => restoreBackup({ from: badDir, userDir }), pattern, `Expected clear error for ${label}`);
+  }
+
+  // 2. Symlinked manifest.json
+  const outsideManifest = join(root, 'outside-manifest.json');
+  writeFileSync(outsideManifest, JSON.stringify({ schemaVersion: 1, createdAt: '2026-12-12T00:00:00.000Z', files: [] }));
+  const symManifestSnap = join(root, 'sym-manifest-snap');
+  mkdirSync(symManifestSnap);
+  symlinkSync(outsideManifest, join(symManifestSnap, 'manifest.json'));
+  assert.throws(() => restoreBackup({ from: symManifestSnap, userDir }), /symbolic link/i);
+
+  // 3. Symlinked backup source file
+  const outsideSecret = join(root, 'outside-secret.txt');
+  writeFileSync(outsideSecret, 'TOP-SECRET');
+  const symSrcSnap = join(root, 'sym-src-snap');
+  mkdirSync(symSrcSnap);
+  symlinkSync(outsideSecret, join(symSrcSnap, 'keep.css'));
+  writeFileSync(join(symSrcSnap, 'manifest.json'), JSON.stringify({
+    schemaVersion: 1,
+    createdAt: '2026-12-12T00:00:00.000Z',
+    platform: 'linux',
+    files: [{ relPath: 'keep.css', sha256: sha256(Buffer.from('TOP-SECRET')), bytes: 10 }],
+  }));
+  assert.throws(() => restoreBackup({ from: symSrcSnap, userDir }), /symbolic link/i);
+  assert.equal(readFileSync(join(userDir, 'keep.css'), 'utf8'), '/* untouched */\n');
+
+  // 4. Symlinked nested directory in destination (decoy untouched, zero partial writes)
+  const decoyDir = join(root, 'decoy-dir');
+  mkdirSync(decoyDir);
+  const decoyTarget = join(decoyDir, 'secret.txt');
+  writeFileSync(decoyTarget, 'DECOY-SAFE');
+  symlinkSync(decoyDir, join(userDir, 'nested'));
+
+  const nestedSnap = join(root, 'nested-snap');
+  mkdirSync(join(nestedSnap, 'nested'), { recursive: true });
+  const keepBuf = Buffer.from('/* new keep */\n');
+  const nestedBuf = Buffer.from('OVERWRITTEN');
+  writeFileSync(join(nestedSnap, 'keep.css'), keepBuf);
+  writeFileSync(join(nestedSnap, 'nested', 'secret.txt'), nestedBuf);
+  writeFileSync(join(nestedSnap, 'manifest.json'), JSON.stringify({
+    schemaVersion: 1,
+    createdAt: '2026-12-12T00:00:00.000Z',
+    platform: 'linux',
+    files: [
+      { relPath: 'keep.css', sha256: sha256(keepBuf), bytes: keepBuf.length },
+      { relPath: 'nested/secret.txt', sha256: sha256(nestedBuf), bytes: nestedBuf.length },
+    ],
+  }));
+  assert.throws(() => restoreBackup({ from: nestedSnap, userDir, dryRun: true }), /symbolic link/i);
+  assert.throws(() => restoreBackup({ from: nestedSnap, userDir }), /symbolic link/i);
+  assert.equal(readFileSync(decoyTarget, 'utf8'), 'DECOY-SAFE');
+  assert.equal(readFileSync(join(userDir, 'keep.css'), 'utf8'), '/* untouched */\n');
+
+  // 5. Dangling symlink at destination is also refused cleanly without creating decoy target
+  const danglingDest = join(root, 'never-created.txt');
+  symlinkSync(danglingDest, join(userDir, 'dangling.css'));
+  const danglingSnap = join(root, 'dangling-snap');
+  mkdirSync(danglingSnap);
+  const dBuf = Buffer.from('/* d */\n');
+  writeFileSync(join(danglingSnap, 'dangling.css'), dBuf);
+  writeFileSync(join(danglingSnap, 'manifest.json'), JSON.stringify({
+    schemaVersion: 1,
+    createdAt: '2026-12-12T00:00:00.000Z',
+    platform: 'linux',
+    files: [{ relPath: 'dangling.css', sha256: sha256(dBuf), bytes: dBuf.length }],
+  }));
+  assert.throws(() => restoreBackup({ from: danglingSnap, userDir }), /symbolic link/i);
+  assert.equal(existsSync(danglingDest), false);
+});

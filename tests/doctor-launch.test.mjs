@@ -4,7 +4,7 @@ import childProcess, { execFile, spawnSync } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { createServer } from 'node:http';
 import { promisify } from 'node:util';
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -563,4 +563,297 @@ test('doctor fixHints mode inspects real host states and emits OS-specific copy-
 
   // Must not have created absentDir
   assert.deepEqual(await readdir(dir), []);
+});
+
+test('detectInstalledApp covers darwin ~/Applications, win32 PROGRAMFILES/PATH, linux ~/.local/bin/XDG/Flatpak, and EACCES resilience', () => {
+  // macOS ~/Applications via custom env.HOME
+  assert.deepEqual(
+    detectInstalledApp('antigravity', {
+      platform: 'darwin',
+      env: { HOME: '/Users/dev' },
+      exists: p => p === '/Users/dev/Applications/Antigravity.app',
+    }),
+    { installed: true, appPath: '/Users/dev/Applications/Antigravity.app' },
+  );
+  assert.deepEqual(
+    detectInstalledApp('dsh', {
+      platform: 'darwin',
+      env: { HOME: '/Users/dev' },
+      exists: p => p === '/Users/dev/Applications/DSH Desktop.app',
+    }),
+    { installed: true, appPath: '/Users/dev/Applications/DSH Desktop.app' },
+  );
+
+  // Windows PROGRAMFILES, PROGRAMFILES(X86), USERPROFILE fallback, and quoted PATH entries
+  assert.deepEqual(
+    detectInstalledApp('antigravity', {
+      platform: 'win32',
+      env: { ProgramFiles: 'C:\\Program Files' },
+      exists: p => p === 'C:\\Program Files\\Antigravity\\Antigravity.exe',
+    }),
+    { installed: true, appPath: 'C:\\Program Files\\Antigravity\\Antigravity.exe' },
+  );
+  assert.deepEqual(
+    detectInstalledApp('codex', {
+      platform: 'win32',
+      env: { 'ProgramFiles(x86)': 'C:\\Program Files (x86)' },
+      exists: p => p === 'C:\\Program Files (x86)\\OpenAI\\ChatGPT\\ChatGPT.exe',
+    }),
+    { installed: true, appPath: 'C:\\Program Files (x86)\\OpenAI\\ChatGPT\\ChatGPT.exe' },
+  );
+  assert.deepEqual(
+    detectInstalledApp('dsh', {
+      platform: 'win32',
+      env: { USERPROFILE: 'C:\\Users\\Bob', Path: '"D:\\My Tools\\bin"' },
+      exists: p => p === 'D:\\My Tools\\bin\\dsh-desktop.exe',
+    }),
+    { installed: true, appPath: 'D:\\My Tools\\bin\\dsh-desktop.exe' },
+  );
+
+  // Linux ~/.local/bin, XDG_DATA_HOME Flatpak, system Flatpak, and XDG_DATA_DIRS Flatpak
+  assert.deepEqual(
+    detectInstalledApp('antigravity', {
+      platform: 'linux',
+      env: { HOME: '/home/tux', PATH: '' },
+      exists: p => p === '/home/tux/.local/bin/antigravity',
+    }),
+    { installed: true, appPath: '/home/tux/.local/bin/antigravity' },
+  );
+  assert.deepEqual(
+    detectInstalledApp('antigravity', {
+      platform: 'linux',
+      env: { HOME: '/home/tux', PATH: '', XDG_DATA_HOME: '/srv/xdg' },
+      exists: p => p === '/srv/xdg/flatpak/exports/bin/com.google.Antigravity',
+    }),
+    { installed: true, appPath: '/srv/xdg/flatpak/exports/bin/com.google.Antigravity' },
+  );
+  assert.deepEqual(
+    detectInstalledApp('codex', {
+      platform: 'linux',
+      env: { HOME: '/home/tux', PATH: '' },
+      exists: p => p === '/var/lib/flatpak/exports/bin/com.openai.ChatGPT',
+    }),
+    { installed: true, appPath: '/var/lib/flatpak/exports/bin/com.openai.ChatGPT' },
+  );
+  assert.deepEqual(
+    detectInstalledApp('dsh', {
+      platform: 'linux',
+      env: { HOME: '/home/tux', PATH: '', XDG_DATA_DIRS: '/custom/flatpak/exports/share:/usr/share' },
+      exists: p => p === '/custom/flatpak/exports/bin/app.dsh.Desktop',
+    }),
+    { installed: true, appPath: '/custom/flatpak/exports/bin/app.dsh.Desktop' },
+  );
+
+  // EACCES / EPERM thrown by exists must never crash detection; fallback candidates still succeed.
+  assert.deepEqual(
+    detectInstalledApp('antigravity', {
+      platform: 'darwin',
+      env: { HOME: '/Users/dev' },
+      exists(candidate) {
+        if (candidate === '/Applications/Antigravity.app') {
+          const err = new Error('EACCES: permission denied');
+          err.code = 'EACCES';
+          throw err;
+        }
+        return candidate === '/Users/dev/Applications/Antigravity.app';
+      },
+    }),
+    { installed: true, appPath: '/Users/dev/Applications/Antigravity.app' },
+  );
+});
+
+test('runDoctor and formatDoctorReport handle malformed JSON, broken symlinks, EACCES, and subsystem errors without crashing', async t => {
+  const dir = await directory(t);
+
+  // 1. Malformed JSON saved recipe + broken symlink portFile
+  const badJsonDir = join(dir, 'bad-json');
+  await mkdir(badJsonDir, { recursive: true });
+  const badRecipePath = join(badJsonDir, 'agent-bubbles.codex.recipe.json');
+  await writeFile(badRecipePath, '{ "basePreset": ');
+  const brokenPortFile = join(dir, 'broken-port-file');
+  await symlink(join(dir, 'nonexistent-port'), brokenPortFile);
+
+  const malformedReport = await runDoctor({
+    target: 'codex',
+    userDir: badJsonDir,
+    portFile: brokenPortFile,
+    platform: 'linux',
+    fixHints: true,
+    exists: () => false,
+    probe: () => unreachable,
+    isRunning: () => false,
+    inspectAutostart: () => {
+      const err = new Error('EACCES: cannot read systemd user dir');
+      err.code = 'EACCES';
+      throw err;
+    },
+  });
+  const [malformedHost] = malformedReport.hosts;
+  assert.equal(malformedHost.savedRecipe.exists, true);
+  assert.equal(malformedHost.savedRecipe.valid, false);
+  assert.ok(malformedHost.savedRecipe.error);
+  assert.equal(malformedHost.diagnostics.savedRecipeStatus, 'invalid');
+  assert.equal(malformedHost.diagnostics.autostartStatus, 'error');
+  assert.ok(malformedHost.fixHints.some(h => h.category === 'recipe' && h.commands.some(c => c.includes('validate'))));
+  assert.ok(malformedHost.fixHints.some(h => h.category === 'autostart'));
+  assert.ok(malformedHost.portFiles.some(p => p.path === brokenPortFile && /Broken symlink/i.test(p.error ?? '')));
+  const malformedText = formatDoctorReport(malformedReport);
+  assert.match(malformedText, /! Port file .*Broken symlink/i);
+  assert.match(malformedText, /Saved recipe for Codex Desktop is invalid/);
+  assert.match(malformedText, /Autostart configuration has an error/);
+
+  // 2. Broken symlink saved recipe + throwing detectApp & probe
+  const symRecipeDir = join(dir, 'sym-recipe');
+  await mkdir(symRecipeDir, { recursive: true });
+  await symlink(join(dir, 'missing-recipe.json'), join(symRecipeDir, 'agent-bubbles.dsh.recipe.json'));
+  const brokenSymReport = await runDoctor({
+    target: 'dsh',
+    userDir: symRecipeDir,
+    platform: 'darwin',
+    fixHints: true,
+    detectApp: () => { throw Object.assign(new Error('EPERM: app check blocked'), { code: 'EPERM' }); },
+    probe: () => { throw new Error('Unexpected CDP failure'); },
+    isRunning: () => false,
+    inspectAutostart: () => ({ installed: false, running: false, matchesUserDir: false, targets: [], servicePath: '', error: null }),
+  });
+  const [symHost] = brokenSymReport.hosts;
+  assert.equal(symHost.installed, false);
+  assert.match(symHost.detectError, /EPERM/);
+  assert.equal(symHost.cdp.status, 'unreachable');
+  assert.match(symHost.savedRecipe.error, /Broken symlink/i);
+  assert.ok(symHost.fixHints.some(h => h.category === 'recipe' && /broken symlink/i.test(h.title)));
+  const symText = formatDoctorReport(brokenSymReport);
+  assert.match(symText, /! App detection: EPERM/);
+  assert.match(symText, /Broken symlink/i);
+
+  // 3. Unreadable userDir (EACCES) on non-root POSIX must never crash runDoctor (including codexThemeInstalled)
+  if (process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0) {
+    const lockedUserDir = join(dir, 'locked-parent', 'user');
+    await mkdir(lockedUserDir, { recursive: true });
+    await chmod(lockedUserDir, 0o000);
+    t.after(async () => { try { await chmod(lockedUserDir, 0o755); } catch {} });
+
+    const eaccesReport = await runDoctor({
+      userDir: lockedUserDir,
+      platform: process.platform,
+      fixHints: true,
+      exists: () => false,
+      probe: () => unreachable,
+      isRunning: () => false,
+      inspectAutostart: () => ({ installed: false, running: false, matchesUserDir: false, targets: [], servicePath: '', error: null }),
+    });
+    assert.equal(eaccesReport.hosts.length, 3);
+    const codexLocked = eaccesReport.hosts.find(h => h.target === 'codex');
+    assert.match(codexLocked.userDirError, /EACCES|permission denied/i);
+    assert.equal(codexLocked.diagnostics.savedRecipeStatus, 'unreadable');
+    assert.ok(codexLocked.fixHints.some(h => h.category === 'permissions' && h.commands.some(c => c.includes('chmod'))));
+    const eaccesText = formatDoctorReport(eaccesReport);
+    assert.match(eaccesText, /! User directory:.*(?:EACCES|permission denied)/i);
+    assert.match(eaccesText, /\[permissions\]/);
+  }
+});
+
+test('resolveLaunchCommand and launchHost enforce strict port range/integer checks and safe argv with metacharacters', async t => {
+  const dir = await directory(t);
+
+  // Invalid ports rejected by both resolveLaunchCommand and launchHost
+  for (const badPort of [0, '0', -1, '-5', 65536, '65536', 9223.5, '9223.5', Number.NaN, Infinity, '', ' 9223', '9223;id', null, true, {}]) {
+    assert.throws(
+      () => resolveLaunchCommand('codex', { platform: 'darwin', port: badPort }),
+      TypeError,
+      `resolveLaunchCommand must reject port=${JSON.stringify(badPort)}`,
+    );
+    await assert.rejects(
+      launchHost({ target: 'codex', platform: 'darwin', port: badPort, dryRun: true, probe: unexpected }),
+      TypeError,
+      `launchHost must reject port=${JSON.stringify(badPort)}`,
+    );
+  }
+  assert.throws(() => resolveLaunchCommand('antigravity', { platform: 'darwin', port: 0 }), TypeError);
+
+  // Valid boundary ports (1 and 65535) succeed
+  assert.deepEqual(
+    resolveLaunchCommand('codex', { platform: 'darwin', port: 1 }).args,
+    ['-a', '/Applications/ChatGPT.app', '--args', '--remote-debugging-port=1'],
+  );
+  assert.deepEqual(
+    resolveLaunchCommand('codex', { platform: 'darwin', port: '65535' }).args,
+    ['-a', '/Applications/ChatGPT.app', '--args', '--remote-debugging-port=65535'],
+  );
+
+  // Control characters & blank appPath are rejected
+  for (const badPath of ['/opt/app\nrm -rf /', '/opt/app\0evil', '   ']) {
+    assert.throws(() => resolveLaunchCommand('codex', { platform: 'linux', appPath: badPath }), TypeError);
+    await assert.rejects(launchHost({ target: 'codex', platform: 'linux', appPath: badPath, dryRun: true }), TypeError);
+  }
+
+  // Adversarial spaces & shell metacharacters stay single safe argv elements (never shell-interpolated)
+  const trickyLinuxPath = '/opt/My Apps/App $(touch pwn); echo `id` & \'q\'/bin';
+  const linuxSpec = resolveLaunchCommand('codex', { platform: 'linux', appPath: trickyLinuxPath, port: 9223 });
+  assert.equal(linuxSpec.command, trickyLinuxPath);
+  assert.deepEqual(linuxSpec.args, ['--remote-debugging-port=9223']);
+  assert.match(linuxSpec.displayCommand, /\\\$\(touch pwn\)/);
+
+  const trickyMacPath = "/Applications/My App $(id); echo 'x'.app";
+  const macSpec = resolveLaunchCommand('antigravity', { platform: 'darwin', appPath: trickyMacPath, port: 9222 });
+  assert.equal(macSpec.command, 'open');
+  assert.deepEqual(macSpec.args, ['-a', trickyMacPath, '--args', '--remote-debugging-port=9222']);
+
+  const trickyWinPath = "C:\\Program Files\\My App $(id) & 'test'\\ChatGPT.exe";
+  const winSpec = resolveLaunchCommand('codex', { platform: 'win32', appPath: trickyWinPath, port: 9223 });
+  assert.equal(winSpec.command, trickyWinPath);
+  assert.deepEqual(winSpec.args, ['--remote-debugging-port=9223']);
+  assert.ok(winSpec.displayCommand.startsWith('& '));
+
+  // Real filesystem binary checks: missing, broken symlink, directory, non-executable file
+  const missingBin = join(dir, 'does-not-exist');
+  await assert.rejects(
+    launchHost({ target: 'codex', platform: 'linux', appPath: missingBin, probe: () => unreachable, isRunning: () => false, inject: unexpected }),
+    /Cannot find.*--app-path <executable>/i,
+  );
+
+  const brokenBin = join(dir, 'broken-bin');
+  await symlink(join(dir, 'missing-target'), brokenBin);
+  await assert.rejects(
+    launchHost({ target: 'codex', platform: 'linux', appPath: brokenBin, probe: () => unreachable, isRunning: () => false, inject: unexpected }),
+    /broken symlink.*--app-path <executable>/i,
+  );
+
+  const folderBin = join(dir, 'folder-not-bin');
+  await mkdir(folderBin);
+  await assert.rejects(
+    launchHost({ target: 'codex', platform: 'linux', appPath: folderBin, probe: () => unreachable, isRunning: () => false, inject: unexpected }),
+    /found a directory.*--app-path <executable>/i,
+  );
+
+  if (process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0) {
+    const nonExec = join(dir, 'non-exec-app');
+    await writeFile(nonExec, '#!/bin/sh\nexit 0\n');
+    await chmod(nonExec, 0o644);
+    await assert.rejects(
+      launchHost({ target: 'codex', platform: 'linux', appPath: nonExec, probe: () => unreachable, isRunning: () => false, inject: unexpected }),
+      /not executable/i,
+    );
+
+    // Real spawnDetached with metacharacters in path executes directly with shell: false (decoy never created)
+    const pwnMarker = join(dir, 'pwned');
+    const weirdDir = join(dir, `App Dir ; touch ${pwnMarker}`);
+    await mkdir(weirdDir, { recursive: true });
+    const weirdBin = join(weirdDir, 'run-app');
+    await writeFile(weirdBin, '#!/bin/sh\nexit 0\n');
+    await chmod(weirdBin, 0o755);
+    let probeCount = 0;
+    const spawned = await launchHost({
+      target: 'codex',
+      platform: 'linux',
+      appPath: weirdBin,
+      noInject: true,
+      waitMs: 500,
+      pollIntervalMs: 10,
+      isRunning: () => false,
+      probe: () => (++probeCount === 1 ? unreachable : ready),
+    });
+    assert.equal(spawned.action, 'launched');
+    assert.equal((await readdir(dir)).includes('pwned'), false);
+  }
 });

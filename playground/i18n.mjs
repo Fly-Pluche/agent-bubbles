@@ -282,6 +282,10 @@ export const I18N = {
     duplicateModelId: 'This model ID is already in the routing table.',
     copyFallback: 'Command selected. Use your keyboard to copy it.',
     commandPalette: 'Commands',
+    harmonyLab: 'Harmony Lab',
+    harmonyLabTitle: 'Synthesize 6 WCAG AA/AAA OKLCH color harmonies from any single seed hex',
+    harmonyLabApplied: (rule, vibe, seed, target, darkRatio, lightRatio) =>
+      `Applied ${vibe} · ${rule} (${seed.toUpperCase()}) · WCAG ${target} (Dark ${darkRatio}:1 · Light ${lightRatio}:1). Use Undo to restore your previous theme.`,
     mixAndDiff: 'Mix & Diff',
     mixAndDiffTitle: 'Blend layers from two themes or inspect recipe diff',
     mixerApplied: (a, b) => `Applied blended theme (${a} × ${b}). Use Undo to restore your previous theme.`,
@@ -613,6 +617,10 @@ export const I18N = {
     duplicateModelId: '该模型 ID 已存在于路由表中。',
     copyFallback: '已选中命令文本，请使用键盘快捷键复制。',
     commandPalette: '命令面板',
+    harmonyLab: '种子配色',
+    harmonyLabTitle: '任选单个十六进制种子色，一键生成 6 种 WCAG AA/AAA OKLCH 深浅双模式配色',
+    harmonyLabApplied: (rule, vibe, seed, target, darkRatio, lightRatio) =>
+      `已应用「${vibe} · ${rule}」（${seed.toUpperCase()}）· WCAG ${target}（深色 ${darkRatio}:1 · 浅色 ${lightRatio}:1），可随时点击撤销恢复原主题。`,
     mixAndDiff: '混搭与对比',
     mixAndDiffTitle: '按图层混搭两个主题，或查看配方差异并按层还原',
     mixerApplied: (a, b) => `已应用混搭主题（${a} × ${b}），可随时点击撤销恢复原主题。`,

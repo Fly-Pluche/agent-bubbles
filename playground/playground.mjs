@@ -15,6 +15,7 @@ import { I18N } from './i18n.mjs';
 import { mountQuickEdit } from './quick-edit.mjs';
 import { mountDualPreview } from './dual-preview.mjs';
 import { mountVisionSimulator } from './vision-sim.mjs';
+import { mountHarmonyLab } from './harmony-lab.mjs';
 import {
   mountCommandPalette,
   isApplePlatform,
@@ -25,6 +26,7 @@ import {
   buildReadmeBadgePaletteItems,
   buildDualPreviewPaletteItems,
   buildVisionSimPaletteItems,
+  buildHarmonyLabPaletteItems,
 } from './command-palette.mjs';
 import {
   mountShortcutsHelp,
@@ -958,6 +960,7 @@ function applyLocale() {
   if ($('ai-undo')) {
     $('ai-undo').textContent = lang === 'zh' ? '撤销刚应用的 AI 主题' : 'Undo AI theme';
   }
+  if ($('open-harmony-lab')) $('open-harmony-lab').title = t.harmonyLabTitle;
   if ($('open-mixer')) $('open-mixer').title = t.mixAndDiffTitle;
   if ($('open-import-ide')) $('open-import-ide').title = t.importIdeTitle;
   if ($('surprise-remix')) $('surprise-remix').title = t.surpriseTitle;
@@ -996,6 +999,7 @@ function applyLocale() {
   shortcutsHelp?.setLang(lang);
   activeMixer?.setLang(lang);
   activeImportIde?.setLang(lang);
+  harmonyLab?.setLang(lang);
   refresh();
 }
 for (const radio of document.querySelectorAll('[name=lang]')) {
@@ -2094,6 +2098,10 @@ function buildStudioPaletteItems() {
   }
 
   actions.push(
+    ...buildHarmonyLabPaletteItems({
+      lang,
+      onOpen: () => harmonyLab.open(),
+    }),
     ...buildMixerPaletteItems({
       lang,
       onOpen: tab => openThemeMixer(tab),
@@ -2292,6 +2300,40 @@ function buildStudioPaletteItems() {
 
   return [...actions, ...themes];
 }
+
+const harmonyLab = mountHarmonyLab({
+  trigger: $('open-harmony-lab'),
+  getLang: () => lang,
+  getMode: () => effectivePreviewMode(),
+  isOnline: isOnlineStudio,
+  getShareBase: () => document.querySelector('meta[name="ab-share-base"]')?.content || '',
+  onApply(nextRecipe, meta) {
+    generation++;
+    if (meta?.mode === 'dark' || meta?.mode === 'light') {
+      previewState.mode = meta.mode;
+    }
+    previewState.persona = editingModel = 'gemini';
+    commit({ recipe: nextRecipe });
+    notify(
+      dict().harmonyLabApplied(
+        meta?.ruleLabel || meta?.harmony || '',
+        meta?.vibeLabel || meta?.vibe || '',
+        meta?.seed || '',
+        meta?.contrastTarget || 'AA',
+        (meta?.darkRatio ?? 4.5).toFixed(1),
+        (meta?.lightRatio ?? 4.5).toFixed(1),
+      ),
+      'success',
+    );
+    const appliedRecipe = recipe;
+    encodeShareRecipe(appliedRecipe)
+      .then(({ hash }) => {
+        if (recipe === appliedRecipe) history.replaceState(null, '', hash);
+      })
+      .catch(() => {});
+  },
+  onDownload: (jsonText, filename) => downloadText(jsonText, filename, 'application/json; charset=utf-8'),
+});
 
 const commandPalette = mountCommandPalette({
   trigger: $('cmdk-trigger'),

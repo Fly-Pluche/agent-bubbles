@@ -105,6 +105,11 @@ const ICON_PATHS = {
     'M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z',
     'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
   ],
+  harmony: [
+    'M12 4.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z',
+    'M8 10.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z',
+    'M16 10.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z',
+  ],
 };
 
 export const NATIVE_EXPORT_SHORTCUTS = Object.freeze([
@@ -557,6 +562,43 @@ export function buildVisionSimPaletteItems({ lang = 'en', activeMode = 'none', o
       run: () => onSelect?.(entry.mode),
     };
   });
+}
+
+export const HARMONY_LAB_PALETTE_SHORTCUTS = Object.freeze([
+  {
+    id: 'action-harmony-lab',
+    icon: 'harmony',
+    badgeEn: 'OKLCH',
+    badgeZh: 'OKLCH',
+    titleEn: 'Seed Color Harmony Lab',
+    titleZh: 'OKLCH 种子配色实验室',
+    subEn: 'Generate 6 WCAG AA/AAA OKLCH color harmonies across Dark & Light from any single hex seed',
+    subZh: '任选单个十六进制种子色，一键生成 6 种 WCAG AA/AAA 深浅双模式 OKLCH 和谐配色',
+    keywords: [
+      'seed', 'harmony', 'oklch', 'palette', 'generator', 'brand', 'color', 'scheme',
+      'analogous', 'complementary', 'triadic', 'split-complementary', 'monochrome', 'tetradic',
+      '种子', '配色', '生成', '种子色', '和谐配色', '配色实验室', '色板', '品牌色',
+    ],
+  },
+]);
+
+/**
+ * Build Command Palette quick action that opens Studio's OKLCH Seed Color Harmony Lab.
+ */
+export function buildHarmonyLabPaletteItems({ lang = 'en', onOpen } = {}) {
+  const zh = lang === 'zh';
+  return HARMONY_LAB_PALETTE_SHORTCUTS.map(entry => ({
+    id: entry.id,
+    group: 'actions',
+    icon: entry.icon,
+    title: zh ? entry.titleZh : entry.titleEn,
+    subtitle: zh ? entry.subZh : entry.subEn,
+    keywords: entry.keywords,
+    badge: zh ? entry.badgeZh : entry.badgeEn,
+    badgeTone: 'muted',
+    keepFocusAfter: true,
+    run: () => onOpen?.(),
+  }));
 }
 
 function createIcon(name, cls = 'ab-cmdk-row-icon') {

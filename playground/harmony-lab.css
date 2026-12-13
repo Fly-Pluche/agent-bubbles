@@ -1,0 +1,973 @@
+/* Studio OKLCH Seed Color Harmony Lab Modal */
+#harmony-lab-dialog {
+  --hl-panel: var(--paper, #ffffff);
+  --hl-wash: var(--wash, #f0f0f7);
+  --hl-tint: var(--tint, #eeecff);
+  --hl-line: var(--line, #dddee9);
+  --hl-ink: var(--ink, #25243b);
+  --hl-muted: var(--muted, #605f77);
+  --hl-accent: var(--active, #5545ae);
+  --hl-backdrop: rgb(10 12 28 / 58%);
+  --hl-shadow: 0 28px 76px -14px rgb(10 12 30 / 38%), 0 8px 24px -6px rgb(10 12 30 / 18%);
+
+  width: min(880px, calc(100vw - 24px));
+  max-width: calc(100vw - 16px);
+  max-height: min(92dvh, 880px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--hl-line);
+  border-radius: 18px;
+  background: var(--hl-panel);
+  color: var(--hl-ink);
+  box-shadow: var(--hl-shadow);
+  overflow: hidden;
+  font: 14px/1.45 "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", system-ui, sans-serif;
+}
+
+:root[data-ui-mode="light"] #harmony-lab-dialog { color-scheme: light; }
+:root[data-ui-mode="dark"] #harmony-lab-dialog {
+  color-scheme: dark;
+  --hl-backdrop: rgb(5 6 16 / 70%);
+  --hl-shadow: 0 32px 84px -10px rgb(0 0 0 / 68%), 0 10px 26px -6px rgb(0 0 0 / 44%);
+}
+
+#harmony-lab-dialog:not([open]) { display: none; }
+#harmony-lab-dialog::backdrop {
+  background: var(--hl-backdrop);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+#harmony-lab-dialog [hidden] { display: none !important; }
+
+#harmony-lab-dialog .hl-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: min(92dvh, 880px);
+  min-width: 0;
+  animation: hl-dialog-in .14s cubic-bezier(.16, 1, .3, 1);
+}
+
+@keyframes hl-dialog-in {
+  from { opacity: 0; transform: translateY(-6px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Header */
+#harmony-lab-dialog .hl-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px 12px;
+  border-bottom: 1px solid var(--hl-line);
+  background: var(--hl-panel);
+  flex: none;
+}
+
+#harmony-lab-dialog .hl-title-group { min-width: 0; }
+#harmony-lab-dialog .hl-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#harmony-lab-dialog .hl-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 740;
+  letter-spacing: -.03em;
+  line-height: 1.25;
+}
+#harmony-lab-dialog .hl-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font: 700 .7rem/1.3 "IBM Plex Mono", ui-monospace, monospace;
+  letter-spacing: .02em;
+  background: var(--hl-tint);
+  color: var(--hl-accent);
+  border: 1px solid color-mix(in srgb, var(--hl-accent) 34%, var(--hl-line));
+  white-space: nowrap;
+}
+#harmony-lab-dialog .hl-subtitle {
+  margin: 3px 0 0;
+  font-size: .79rem;
+  color: var(--hl-muted);
+  overflow-wrap: anywhere;
+}
+
+#harmony-lab-dialog .hl-close {
+  flex: none;
+  padding: 5px 12px;
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--hl-line);
+  background: var(--hl-wash);
+  color: var(--hl-ink);
+  font-size: .8rem;
+  font-weight: 620;
+  cursor: pointer;
+}
+#harmony-lab-dialog .hl-close:hover { border-color: var(--hl-accent); }
+
+/* Scrollable body */
+#harmony-lab-dialog .hl-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 13px 20px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* 1. Seed Controls Card */
+#harmony-lab-dialog .hl-seed-card {
+  display: grid;
+  gap: 9px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  border: 1px solid var(--hl-line);
+  background: var(--hl-wash);
+  min-width: 0;
+}
+
+#harmony-lab-dialog .hl-seed-top {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+#harmony-lab-dialog .hl-picker-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  cursor: pointer;
+}
+#harmony-lab-dialog .hl-seed-picker {
+  width: 44px;
+  height: 38px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--hl-line);
+  background: var(--hl-panel);
+  cursor: pointer;
+}
+#harmony-lab-dialog .hl-seed-picker:hover { border-color: var(--hl-accent); }
+
+#harmony-lab-dialog .hl-hex-group {
+  display: grid;
+  gap: 3px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-field-label,
+#harmony-lab-dialog .hl-bar-label {
+  font-size: .72rem;
+  font-weight: 680;
+  color: var(--hl-muted);
+  letter-spacing: .01em;
+}
+#harmony-lab-dialog .hl-hex-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-seed-hex {
+  width: 116px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--hl-line);
+  background: var(--hl-panel);
+  color: var(--hl-ink);
+  font: 640 .84rem/1.3 "IBM Plex Mono", ui-monospace, monospace;
+  letter-spacing: .02em;
+}
+#harmony-lab-dialog .hl-seed-hex:focus { border-color: var(--hl-accent); }
+#harmony-lab-dialog .hl-seed-hex[aria-invalid="true"] {
+  border-color: light-dark(#dc2626, #f87171);
+  background: light-dark(#fef2f2, #361317);
+}
+
+#harmony-lab-dialog .hl-oklch-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  min-height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--hl-line);
+  background: var(--hl-panel);
+  color: var(--hl-muted);
+  font: 580 .73rem/1.2 "IBM Plex Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+#harmony-lab-dialog .hl-random-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--hl-accent) 42%, var(--hl-line));
+  background: var(--hl-panel);
+  color: var(--hl-accent);
+  font-size: .79rem;
+  font-weight: 660;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color .12s ease, background-color .12s ease;
+}
+#harmony-lab-dialog .hl-random-btn:hover {
+  border-color: var(--hl-accent);
+  background: var(--hl-tint);
+}
+#harmony-lab-dialog .hl-btn-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#harmony-lab-dialog .hl-seed-error {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid light-dark(#fca5a5, #991b1b);
+  background: light-dark(#fef2f2, #361317);
+  color: light-dark(#991b1b, #fecaca);
+  font-size: .78rem;
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+
+/* 8 Curated Brand Seed Chips */
+#harmony-lab-dialog .hl-presets-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-seed-presets {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-seed-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 27px;
+  padding: 3px 9px 3px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--hl-line);
+  background: var(--hl-panel);
+  color: var(--hl-ink);
+  font-size: .74rem;
+  font-weight: 620;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color .12s ease, background-color .12s ease;
+}
+#harmony-lab-dialog .hl-seed-chip:hover {
+  border-color: var(--hl-accent);
+  background: color-mix(in srgb, var(--hl-tint) 60%, var(--hl-panel));
+}
+#harmony-lab-dialog .hl-seed-chip[aria-pressed="true"] {
+  border-color: var(--hl-accent);
+  background: var(--hl-tint);
+  color: var(--hl-accent);
+  box-shadow: inset 0 0 0 1px var(--hl-accent);
+}
+#harmony-lab-dialog .hl-seed-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgb(120 120 150 / 45%);
+  flex: none;
+}
+
+/* 2. Controls Bar (Vibe + Contrast + Preview Mode) */
+#harmony-lab-dialog .hl-controls-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-control-group {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-control-group--vibe {
+  flex: 1 1 320px;
+}
+#harmony-lab-dialog .hl-toggles-cluster {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+#harmony-lab-dialog .hl-pill-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-pill-btn {
+  min-height: 29px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--hl-line);
+  background: var(--hl-wash);
+  color: var(--hl-muted);
+  font-size: .75rem;
+  font-weight: 640;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color .12s ease, background-color .12s ease, color .12s ease;
+}
+#harmony-lab-dialog .hl-pill-btn:hover {
+  border-color: var(--hl-accent);
+  color: var(--hl-ink);
+}
+#harmony-lab-dialog .hl-pill-btn[aria-checked="true"] {
+  border-color: var(--hl-accent);
+  background: var(--hl-tint);
+  color: var(--hl-accent);
+  box-shadow: inset 0 0 0 1px var(--hl-accent);
+}
+
+#harmony-lab-dialog .hl-seg-group {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 9px;
+  border: 1px solid var(--hl-line);
+  background: var(--hl-wash);
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+#harmony-lab-dialog .hl-seg-btn {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--hl-muted);
+  padding: 4px 9px;
+  min-height: 26px;
+  font-size: .74rem;
+  font-weight: 640;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color .12s ease, color .12s ease, border-color .12s ease;
+}
+#harmony-lab-dialog .hl-seg-btn:hover {
+  color: var(--hl-ink);
+  border-color: transparent;
+}
+#harmony-lab-dialog .hl-seg-btn[aria-checked="true"] {
+  background: var(--hl-panel);
+  color: var(--hl-ink);
+  border-color: color-mix(in srgb, var(--hl-accent) 40%, var(--hl-line));
+  box-shadow: 0 1px 3px rgb(20 20 40 / 12%);
+}
+
+/* 3. Live 6-Rule Harmony Grid */
+#harmony-lab-dialog .hl-grid-section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+#harmony-lab-dialog .hl-section-title {
+  margin: 0;
+  font-size: .86rem;
+  font-weight: 720;
+  color: var(--hl-ink);
+}
+#harmony-lab-dialog .hl-section-hint {
+  font-size: .73rem;
+  color: var(--hl-muted);
+  overflow-wrap: anywhere;
+}
+
+#harmony-lab-dialog .hl-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  min-width: 0;
+}
+
+#harmony-lab-dialog .hl-card {
+  display: grid;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 13px;
+  border: 1px solid var(--hl-line);
+  background: var(--hl-wash);
+  color: var(--hl-ink);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color .12s ease, background-color .12s ease, transform .12s ease;
+}
+#harmony-lab-dialog .hl-card:hover {
+  border-color: var(--hl-accent);
+  background: color-mix(in srgb, var(--hl-tint) 42%, var(--hl-wash));
+}
+#harmony-lab-dialog .hl-card[aria-checked="true"] {
+  border-color: var(--hl-accent);
+  background: var(--hl-tint);
+  box-shadow: inset 0 0 0 1.5px var(--hl-accent);
+}
+
+#harmony-lab-dialog .hl-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-card-title {
+  font-size: .81rem;
+  font-weight: 720;
+  color: var(--hl-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#harmony-lab-dialog .hl-card[aria-checked="true"] .hl-card-title {
+  color: var(--hl-accent);
+}
+#harmony-lab-dialog .hl-card-angles {
+  font: 600 .67rem/1.2 "IBM Plex Mono", ui-monospace, monospace;
+  color: var(--hl-muted);
+  white-space: nowrap;
+  flex: none;
+}
+
+#harmony-lab-dialog .hl-card-tracks {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-track {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  background: var(--hl-track-bg, #1b1c27);
+  color: var(--hl-track-ink, #f1effa);
+  border: 1px solid var(--hl-track-border, var(--hl-line));
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-track[data-active-mode="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hl-accent) 62%, transparent);
+}
+#harmony-lab-dialog .hl-track-mode {
+  font-size: .72rem;
+  line-height: 1;
+  flex: none;
+  opacity: .9;
+}
+#harmony-lab-dialog .hl-track-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-card-swatch {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  border: 1px solid rgb(128 128 156 / 45%);
+  flex: none;
+}
+#harmony-lab-dialog .hl-track-ratio {
+  font: 660 .66rem/1.1 "IBM Plex Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: none;
+}
+
+/* 4. Live Dual-Mode Contrast & Swatch Summary */
+#harmony-lab-dialog .hl-summary {
+  display: grid;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  border: 1px solid var(--hl-line);
+  background: var(--hl-wash);
+  min-width: 0;
+}
+
+#harmony-lab-dialog .hl-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-summary-identity {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-selected-name {
+  font-size: .9rem;
+  font-weight: 740;
+  color: var(--hl-ink);
+  overflow-wrap: anywhere;
+}
+#harmony-lab-dialog .hl-selected-meta {
+  font-size: .74rem;
+  color: var(--hl-muted);
+  overflow-wrap: anywhere;
+}
+
+#harmony-lab-dialog .hl-contrast-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-contrast-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: .73rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  border: 1px solid var(--hl-line);
+  background: var(--hl-panel);
+  color: var(--hl-ink);
+}
+#harmony-lab-dialog .hl-contrast-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: #10b981;
+}
+#harmony-lab-dialog .hl-contrast-badge[data-grade="AAA"] {
+  border-color: light-dark(#86efac, #1f5c3d);
+  background: light-dark(#ecfdf5, #122b22);
+  color: light-dark(#14532d, #86efac);
+}
+#harmony-lab-dialog .hl-contrast-badge[data-grade="AAA"] .hl-contrast-dot {
+  background: light-dark(#16a34a, #4ade80);
+}
+#harmony-lab-dialog .hl-contrast-badge[data-grade="AA"] {
+  border-color: color-mix(in srgb, var(--hl-accent) 40%, var(--hl-line));
+  background: var(--hl-tint);
+  color: var(--hl-accent);
+}
+#harmony-lab-dialog .hl-contrast-badge[data-grade="AA"] .hl-contrast-dot {
+  background: var(--hl-accent);
+}
+
+#harmony-lab-dialog .hl-summary-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 10px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+/* Mini Chat Preview */
+#harmony-lab-dialog .hl-mini-preview {
+  display: grid;
+  gap: 7px;
+  align-content: center;
+  padding: 10px 11px;
+  border-radius: 11px;
+  background: var(--hl-stage-bg, #1c1f2e);
+  border: 1px solid var(--hl-stage-border, var(--hl-line));
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-mini-bubble {
+  max-width: 92%;
+  padding: 7px 10px;
+  border-radius: var(--hl-stage-radius, 14px);
+  border: 1px solid color-mix(in srgb, var(--hl-stage-accent, #7c3aed) 45%, transparent);
+  font-size: .76rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#harmony-lab-dialog .hl-mini-user {
+  justify-self: end;
+  background: var(--hl-stage-user-bg, #5545ae);
+  color: var(--hl-stage-user-ink, #ffffff);
+}
+#harmony-lab-dialog .hl-mini-assistant {
+  justify-self: start;
+  display: grid;
+  gap: 6px;
+  background: var(--hl-stage-asst-bg, #262937);
+  color: var(--hl-stage-asst-ink, #eceef4);
+}
+#harmony-lab-dialog .hl-mini-personas {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+#harmony-lab-dialog .hl-persona-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px 1px 4px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  font-size: .66rem;
+  font-weight: 640;
+}
+#harmony-lab-dialog .hl-persona-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid rgb(128 128 156 / 45%);
+  flex: none;
+}
+
+/* 8-Swatch Active-Mode Breakdown */
+#harmony-lab-dialog .hl-summary-swatches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-swatch-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--hl-line);
+  background: var(--hl-panel);
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-summary-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1px solid rgb(128 128 156 / 45%);
+  flex: none;
+}
+#harmony-lab-dialog .hl-swatch-text {
+  display: grid;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-summary-swatch-label {
+  font-size: .71rem;
+  font-weight: 660;
+  color: var(--hl-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#harmony-lab-dialog .hl-summary-swatch-hex {
+  font: 550 .68rem/1.2 "IBM Plex Mono", ui-monospace, monospace;
+  color: var(--hl-muted);
+}
+
+/* Share fallback input */
+#harmony-lab-dialog .hl-share-fallback {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--hl-line);
+  background: var(--hl-panel);
+  color: var(--hl-ink);
+  font: .76rem/1.4 "IBM Plex Mono", ui-monospace, monospace;
+}
+
+/* Footer */
+#harmony-lab-dialog .hl-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 20px;
+  border-top: 1px solid var(--hl-line);
+  background: var(--hl-panel);
+  flex: none;
+  flex-wrap: wrap;
+}
+#harmony-lab-dialog .hl-status {
+  margin: 0;
+  font-size: .78rem;
+  color: var(--hl-accent);
+  overflow-wrap: anywhere;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+#harmony-lab-dialog .hl-status:empty { display: none; }
+#harmony-lab-dialog .hl-status[data-tone="success"] { color: light-dark(#21693c, #8edca5); }
+#harmony-lab-dialog .hl-status[data-tone="warning"] { color: light-dark(#8a4b08, #ffd58a); }
+
+#harmony-lab-dialog .hl-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+#harmony-lab-dialog .hl-sec-btn,
+#harmony-lab-dialog .hl-primary-btn {
+  min-height: 36px;
+  padding: 7px 14px;
+  border-radius: 9px;
+  font-size: .82rem;
+  font-weight: 660;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#harmony-lab-dialog .hl-sec-btn {
+  border: 1px solid var(--hl-line);
+  background: var(--hl-panel);
+  color: var(--hl-ink);
+}
+#harmony-lab-dialog .hl-sec-btn:hover {
+  border-color: var(--hl-accent);
+  background: color-mix(in srgb, var(--hl-tint) 45%, var(--hl-panel));
+}
+#harmony-lab-dialog .hl-primary-btn {
+  border: 1px solid var(--hl-ink);
+  background: var(--hl-ink);
+  color: var(--hl-panel);
+}
+#harmony-lab-dialog .hl-primary-btn:hover {
+  border-color: var(--hl-accent);
+  background: var(--hl-accent);
+  color: var(--hl-panel);
+}
+#harmony-lab-dialog .hl-primary-btn:disabled { opacity: .5; cursor: default; }
+
+#harmony-lab-dialog :focus-visible {
+  outline: 2px solid var(--hl-accent);
+  outline-offset: 2px;
+}
+
+/* Responsive layout across tablet & narrow mobile viewports (320px / 390px) */
+@media (max-width: 780px) {
+  #harmony-lab-dialog .hl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #harmony-lab-dialog .hl-summary-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  #harmony-lab-dialog {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    border-radius: 14px;
+  }
+  #harmony-lab-dialog .hl-header { padding: 12px 14px 10px; }
+  #harmony-lab-dialog .hl-body { padding: 11px 14px; gap: 10px; }
+  #harmony-lab-dialog .hl-footer { padding: 10px 14px; }
+  #harmony-lab-dialog .hl-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #harmony-lab-dialog .hl-random-btn { margin-left: 0; }
+  #harmony-lab-dialog .hl-seg-btn { white-space: normal; text-align: center; }
+  #harmony-lab-dialog .hl-footer-actions { width: 100%; }
+  #harmony-lab-dialog .hl-footer-actions button { flex: 1 1 auto; }
+}
+
+@media (max-width: 380px) {
+  #harmony-lab-dialog .hl-summary-swatches {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #harmony-lab-dialog .hl-oklch-pill {
+    font-size: .68rem;
+    padding: 3px 8px;
+  }
+}
+
+/* High-Contrast Mode: prefers-contrast: more */
+@media (prefers-contrast: more) {
+  #harmony-lab-dialog {
+    --hl-line: light-dark(#64637d, #8988a4);
+    --hl-muted: light-dark(#323149, #e1def4);
+    --hl-accent: light-dark(#3a2890, #dfd6ff);
+    border-width: 2px;
+  }
+  #harmony-lab-dialog .hl-header,
+  #harmony-lab-dialog .hl-footer {
+    border-color: var(--hl-line);
+  }
+  #harmony-lab-dialog .hl-seed-card,
+  #harmony-lab-dialog .hl-summary,
+  #harmony-lab-dialog .hl-card,
+  #harmony-lab-dialog .hl-seed-hex,
+  #harmony-lab-dialog .hl-seed-picker,
+  #harmony-lab-dialog .hl-oklch-pill,
+  #harmony-lab-dialog .hl-random-btn,
+  #harmony-lab-dialog .hl-seed-chip,
+  #harmony-lab-dialog .hl-pill-btn,
+  #harmony-lab-dialog .hl-seg-group,
+  #harmony-lab-dialog .hl-swatch-chip,
+  #harmony-lab-dialog .hl-contrast-badge,
+  #harmony-lab-dialog .hl-badge,
+  #harmony-lab-dialog .hl-close,
+  #harmony-lab-dialog .hl-sec-btn,
+  #harmony-lab-dialog .hl-primary-btn {
+    border-width: 1.5px;
+  }
+  #harmony-lab-dialog .hl-card[aria-checked="true"],
+  #harmony-lab-dialog .hl-pill-btn[aria-checked="true"],
+  #harmony-lab-dialog .hl-seg-btn[aria-checked="true"],
+  #harmony-lab-dialog .hl-seed-chip[aria-pressed="true"] {
+    border-width: 2px;
+    border-color: var(--hl-accent);
+  }
+  #harmony-lab-dialog :focus-visible {
+    outline: 3px solid var(--hl-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Windows High Contrast / Forced Colors Mode (swatch-only forced-color-adjust: none) */
+@media (forced-colors: active) {
+  #harmony-lab-dialog {
+    border: 2px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
+  #harmony-lab-dialog::backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  #harmony-lab-dialog .hl-header,
+  #harmony-lab-dialog .hl-footer {
+    background: Canvas;
+    border-color: CanvasText;
+  }
+  #harmony-lab-dialog .hl-seed-card,
+  #harmony-lab-dialog .hl-summary,
+  #harmony-lab-dialog .hl-track,
+  #harmony-lab-dialog .hl-mini-preview,
+  #harmony-lab-dialog .hl-mini-bubble,
+  #harmony-lab-dialog .hl-persona-chip,
+  #harmony-lab-dialog .hl-swatch-chip,
+  #harmony-lab-dialog .hl-oklch-pill,
+  #harmony-lab-dialog .hl-badge,
+  #harmony-lab-dialog .hl-contrast-badge,
+  #harmony-lab-dialog .hl-seg-group,
+  #harmony-lab-dialog .hl-seed-hex,
+  #harmony-lab-dialog .hl-share-fallback {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  #harmony-lab-dialog .hl-seed-error {
+    background: Canvas;
+    color: CanvasText;
+    border: 2px solid Highlight;
+  }
+  #harmony-lab-dialog .hl-close,
+  #harmony-lab-dialog .hl-random-btn,
+  #harmony-lab-dialog .hl-seed-chip,
+  #harmony-lab-dialog .hl-pill-btn,
+  #harmony-lab-dialog .hl-seg-btn,
+  #harmony-lab-dialog .hl-card,
+  #harmony-lab-dialog .hl-sec-btn,
+  #harmony-lab-dialog .hl-primary-btn,
+  #harmony-lab-dialog .hl-seed-picker {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+    box-shadow: none;
+  }
+  #harmony-lab-dialog .hl-card[aria-checked="true"],
+  #harmony-lab-dialog .hl-pill-btn[aria-checked="true"],
+  #harmony-lab-dialog .hl-seg-btn[aria-checked="true"],
+  #harmony-lab-dialog .hl-seed-chip[aria-pressed="true"],
+  #harmony-lab-dialog .hl-primary-btn:not(:disabled) {
+    background: ButtonFace;
+    color: Highlight;
+    border: 2px solid Highlight;
+    box-shadow: none;
+  }
+  #harmony-lab-dialog .hl-card[aria-checked="true"] .hl-card-title {
+    color: Highlight;
+  }
+  #harmony-lab-dialog .hl-primary-btn:disabled {
+    color: GrayText;
+    border-color: GrayText;
+    opacity: 1;
+  }
+  #harmony-lab-dialog .hl-contrast-dot {
+    background: CanvasText;
+    border: 1px solid CanvasText;
+  }
+  #harmony-lab-dialog .hl-seed-dot,
+  #harmony-lab-dialog .hl-card-swatch,
+  #harmony-lab-dialog .hl-summary-swatch,
+  #harmony-lab-dialog .hl-persona-dot {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+  }
+  #harmony-lab-dialog :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  #harmony-lab-dialog .hl-shell,
+  #harmony-lab-dialog .hl-random-btn,
+  #harmony-lab-dialog .hl-seed-chip,
+  #harmony-lab-dialog .hl-pill-btn,
+  #harmony-lab-dialog .hl-seg-btn,
+  #harmony-lab-dialog .hl-card {
+    animation: none !important;
+    transition: none !important;
+  }
+}

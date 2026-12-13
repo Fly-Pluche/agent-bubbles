@@ -1,5 +1,6 @@
 import { swatchColors } from './swatches.mjs';
 import { I18N } from './i18n.mjs';
+import { auditRecipeContrast } from '../src/core/contrast.mjs';
 import {
   AI_THEME_LIMITS,
   AI_THEME_ALLOWLIST,
@@ -9,6 +10,8 @@ import {
   summarizeRecipeDiff,
   checkLocalAiAvailability,
   generateWithLocalAi,
+  synthesizeOfflinePromptTheme,
+  applyOfflineSynthesizedTheme,
 } from './ai-theme-core.mjs';
 
 export {
@@ -20,6 +23,8 @@ export {
   summarizeRecipeDiff,
   checkLocalAiAvailability,
   generateWithLocalAi,
+  synthesizeOfflinePromptTheme,
+  applyOfflineSynthesizedTheme,
 };
 
 const COPY = {
@@ -31,10 +36,14 @@ const COPY = {
     examplesLabel: 'Try an example:',
     examples: [
       'Quiet deep ocean, thin glass, rising bubbles on typing',
+      'Warm autumn coffee shop, editorial paper',
+      '#7c3aed midnight high contrast AAA',
       'Quiet reading, warm paper, no motion',
-      'Rainy neon night, thin glowing border, restrained assistant',
     ],
     privacyNote: 'Only this description and valid theme choices enter the prompt — never your chat, current recipe, images, or model rules.',
+    offlineBtn: 'Generate Locally (No API Key)',
+    offlineDone: 'Synthesized locally (100% offline, zero API key) with dual-mode WCAG verification. Review below, then click Apply.',
+    offlineFailed: msg => `Could not synthesize theme locally: ${msg}`,
     copyPrompt: 'Copy AI prompt',
     promptCopied: 'Prompt copied. Paste it into Gemini, AGY, or any AI, then paste the JSON reply below.',
     promptManual: 'Prompt selected below. Copy it with your keyboard and send it to any AI.',
@@ -43,9 +52,27 @@ const COPY = {
     localRunning: 'Generating…',
     stopLocal: 'Stop',
     localReady: 'On-device browser AI is ready (window.LanguageModel). Generates locally without network.',
-    localDownloadable: 'On-device browser AI needs a model download (not triggered automatically). Copy the prompt to any AI instead.',
-    localDownloading: 'On-device browser AI is still downloading. Copy the prompt to any AI instead.',
-    localUnavailable: 'On-device browser AI is unavailable here. Copy the prompt to Gemini, AGY, or any AI.',
+    localDownloadable: 'Instant offline OKLCH synthesis is ready above (zero API key). Browser AI needs a model download (not triggered automatically).',
+    localDownloading: 'Instant offline OKLCH synthesis is ready above (zero API key). Browser AI is still downloading.',
+    localUnavailable: 'Instant offline OKLCH synthesis is ready above (zero API key, zero network). Or copy the prompt to any external AI.',
+    wcagDark: (grade, ratio) => `Dark ${grade} · ${ratio}:1`,
+    wcagLight: (grade, ratio) => `Light ${grade} · ${ratio}:1`,
+    vibeLabels: {
+      midnight: 'Midnight',
+      glass: 'Glass',
+      nordic: 'Nordic',
+      pastel: 'Pastel',
+      editorial: 'Editorial',
+      cyber: 'Cyber',
+    },
+    harmonyLabels: {
+      analogous: 'Analogous',
+      complementary: 'Complementary',
+      triadic: 'Triadic',
+      'split-complementary': 'Split Comp',
+      monochrome: 'Monochrome',
+      tetradic: 'Tetradic',
+    },
     localCancelled: 'Browser AI generation cancelled.',
     localDone: 'Preview ready from browser AI. Review the changes below, then click Apply.',
     localFailed: msg => `Browser AI could not produce a valid theme: ${msg}. You can still copy the prompt to any AI.`,
@@ -113,10 +140,14 @@ const COPY = {
     examplesLabel: '试试示例：',
     examples: [
       '安静的深海，薄玻璃，打字冒气泡',
+      '赛博霓虹，高对比度 AAA',
+      '温暖秋日咖啡馆，纸墨质感',
       '安静阅读，暖纸质感，不要动效',
-      '雨夜霓虹，微光细边框，回复区克制一点',
     ],
     privacyNote: '提示词仅包含这段描述和合法主题选项，绝不附带对话内容、当前配方、壁纸、自定义头像或模型规则。',
+    offlineBtn: '本地秒生成（免 API Key）',
+    offlineDone: '已离线秒生成（免 API Key、零联网）并通过双模式 WCAG 对比度校验。检查预览后点「应用到 Studio」。',
+    offlineFailed: msg => `本地生成失败：${msg}`,
     copyPrompt: '复制 AI 提示词',
     promptCopied: '已复制提示词。发给 Gemini、AGY 或任意 AI 后，把返回的 JSON 粘贴到下方即可预览。',
     promptManual: '已在下方选中提示词，请手动复制后发给任意 AI。',
@@ -125,9 +156,27 @@ const COPY = {
     localRunning: '正在本地生成…',
     stopLocal: '停止',
     localReady: '检测到浏览器本地 AI 已就绪（window.LanguageModel），可一键本地生成且不联网。',
-    localDownloadable: '浏览器本地 AI 尚未下载模型（不会自动触发下载）。请使用「复制 AI 提示词」配合任意 AI。',
-    localDownloading: '浏览器本地 AI 正在下载模型。请先使用「复制 AI 提示词」配合任意 AI。',
-    localUnavailable: '当前环境无可用浏览器本地 AI，请使用「复制 AI 提示词」发给 Gemini / AGY 等任意 AI。',
+    localDownloadable: '上方「本地秒生成」随时离线可用（免 API Key）；浏览器本地 AI 尚未下载模型（不会自动触发下载）。',
+    localDownloading: '上方「本地秒生成」随时离线可用（免 API Key）；浏览器本地 AI 正在下载模型。',
+    localUnavailable: '上方「本地秒生成」随时离线可用（免 API Key、零联网）；也可复制提示词发给任意外部 AI。',
+    wcagDark: (grade, ratio) => `深色 ${grade} · ${ratio}:1`,
+    wcagLight: (grade, ratio) => `浅色 ${grade} · ${ratio}:1`,
+    vibeLabels: {
+      midnight: '星夜深空',
+      glass: '通透玻璃',
+      nordic: '北欧霜雪',
+      pastel: '柔光粉彩',
+      editorial: '纸墨手账',
+      cyber: '赛博霓虹',
+    },
+    harmonyLabels: {
+      analogous: '邻近色',
+      complementary: '互补色',
+      triadic: '三色系',
+      'split-complementary': '分裂互补',
+      monochrome: '单色系',
+      tetradic: '四色系',
+    },
     localCancelled: '已取消浏览器本地 AI 生成。',
     localDone: '浏览器本地 AI 已返回方案，请先检查下方预览，确认后再点「应用到 Studio」。',
     localFailed: msg => `浏览器本地 AI 未能生成合法主题：${msg}。仍可复制提示词发给任意 AI。`,
@@ -381,7 +430,11 @@ export function openAiThemeDesigner({ recipe, lang = 'en', mode = 'light', onApp
   const privacyNote = makeEl('p', t.privacyNote, 'ai-note');
 
   const promptActions = makeEl('div', undefined, 'ai-row');
-  const copyPromptBtn = makeEl('button', t.copyPrompt, 'ai-primary');
+  const offlineBtn = makeEl('button', t.offlineBtn, 'ai-primary');
+  offlineBtn.id = 'ai-offline-generate';
+  offlineBtn.type = 'button';
+
+  const copyPromptBtn = makeEl('button', t.copyPrompt);
   copyPromptBtn.id = 'ai-copy-prompt';
   copyPromptBtn.type = 'button';
 
@@ -396,7 +449,7 @@ export function openAiThemeDesigner({ recipe, lang = 'en', mode = 'light', onApp
   stopBtn.type = 'button';
   stopBtn.hidden = true;
 
-  promptActions.append(copyPromptBtn, localBtn, stopBtn);
+  promptActions.append(offlineBtn, copyPromptBtn, localBtn, stopBtn);
 
   const localHint = makeEl('p', '', 'ai-local-hint');
   localHint.id = 'ai-local-hint';
@@ -532,15 +585,33 @@ export function openAiThemeDesigner({ recipe, lang = 'en', mode = 'light', onApp
     }
   }
 
-  function renderPreview(parsed, applied) {
-    candidate = { parsed, applied };
+  function scrollPreviewIntoView() {
+    if (typeof preview.scrollIntoView === 'function') {
+      const reduced = typeof globalThis.matchMedia === 'function'
+        && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      preview.scrollIntoView({ block: 'nearest', behavior: reduced ? 'instant' : 'smooth' });
+    }
+  }
+
+  function renderPreview(parsed, applied, synth = null) {
+    candidate = { parsed, applied, synth };
     previewTitle.textContent = parsed.name || t.defaultName;
     previewSummary.textContent = parsed.summary || '';
     previewSummary.hidden = !parsed.summary;
 
     const next = applied.recipe;
     const effectiveMode = next.mode === 'auto' ? mode : next.mode;
-    const colors = resolvePreviewColors(next, effectiveMode);
+    const synthPal = synth?.palette?.[effectiveMode];
+    const colors = synthPal
+      ? {
+        ground: synthPal.background,
+        edge: synthPal.border,
+        userBg: synthPal.userBubble,
+        userInk: synthPal.userBubbleText,
+        assistantBg: synthPal.assistantBubble,
+        assistantInk: synthPal.assistantBubbleText,
+      }
+      : resolvePreviewColors(next, effectiveMode);
     const radius = bubbleRadiusFor(next.surface.shape);
     const borderSpec = bubbleBorderStyleFor(next.surface.border);
 
@@ -554,14 +625,68 @@ export function openAiThemeDesigner({ recipe, lang = 'en', mode = 'light', onApp
     stage.style.setProperty('--ai-radius', radius);
     stage.style.setProperty('--ai-border-style', borderSpec);
 
-    const badges = [
+    const darkContrast = synth?.contrast?.dark || auditRecipeContrast(next, { mode: 'dark' });
+    const lightContrast = synth?.contrast?.light || auditRecipeContrast(next, { mode: 'light' });
+
+    const badgeNodes = [];
+    if (synth) {
+      const seedBadge = makeEl('span', undefined, 'ai-badge');
+      seedBadge.id = 'ai-synth-seed';
+      seedBadge.dataset.seed = synth.seed;
+      const swatchDot = makeEl('span');
+      swatchDot.setAttribute('aria-hidden', 'true');
+      swatchDot.style.display = 'inline-block';
+      swatchDot.style.width = '8px';
+      swatchDot.style.height = '8px';
+      swatchDot.style.borderRadius = '50%';
+      swatchDot.style.marginInlineEnd = '5px';
+      swatchDot.style.verticalAlign = 'middle';
+      swatchDot.style.backgroundColor = synth.seed;
+      seedBadge.append(swatchDot, document.createTextNode ? document.createTextNode(synth.seed) : makeEl('span', synth.seed));
+      badgeNodes.push(seedBadge);
+
+      const vibeLabel = t.vibeLabels[synth.vibe] || synth.vibe;
+      const harmonyLabel = t.harmonyLabels[synth.harmony] || synth.harmony;
+      const vibeBadge = makeEl('span', `${vibeLabel} · ${harmonyLabel}`, 'ai-badge');
+      vibeBadge.id = 'ai-synth-vibe';
+      vibeBadge.dataset.vibe = synth.vibe;
+      vibeBadge.dataset.harmony = synth.harmony;
+      badgeNodes.push(vibeBadge);
+    }
+
+    const darkBadge = makeEl('span', t.wcagDark(darkContrast.grade, darkContrast.minRatio.toFixed(1)), 'ai-badge');
+    darkBadge.id = 'ai-wcag-dark';
+    darkBadge.dataset.grade = darkContrast.grade;
+    darkBadge.dataset.ratio = darkContrast.minRatio.toFixed(2);
+    badgeNodes.push(darkBadge);
+
+    const lightBadge = makeEl('span', t.wcagLight(lightContrast.grade, lightContrast.minRatio.toFixed(1)), 'ai-badge');
+    lightBadge.id = 'ai-wcag-light';
+    lightBadge.dataset.grade = lightContrast.grade;
+    lightBadge.dataset.ratio = lightContrast.minRatio.toFixed(2);
+    badgeNodes.push(lightBadge);
+
+    const textBadges = [
       formatFieldValue('basePreset', next.basePreset, t, i18nDict),
       formatFieldValue('surface.palette', next.surface.palette, t, i18nDict),
       next.backdrop.effect !== 'none' ? formatFieldValue('backdrop.effect', next.backdrop.effect, t, i18nDict) : null,
       next.typingFx.effect !== 'none' ? formatFieldValue('typingFx.effect', next.typingFx.effect, t, i18nDict) : null,
       next.surface.blur > 0 ? `${next.surface.blur} px` : null,
     ].filter(Boolean);
-    badgeBar.replaceChildren(...badges.map(text => makeEl('span', text, 'ai-badge')));
+    for (const label of textBadges) {
+      badgeNodes.push(makeEl('span', label, 'ai-badge'));
+    }
+
+    if (synth?.matchedKeywords?.length) {
+      const extraKeywords = synth.matchedKeywords.filter(kw => kw !== synth.seed).slice(0, 3);
+      for (const kw of extraKeywords) {
+        const kwBadge = makeEl('span', `#${kw}`, 'ai-badge');
+        kwBadge.dataset.aiKeyword = kw;
+        badgeNodes.push(kwBadge);
+      }
+    }
+
+    badgeBar.replaceChildren(...badgeNodes);
 
     changesDetails.open = false;
     if (!applied.changes.length) {
@@ -595,6 +720,33 @@ export function openAiThemeDesigner({ recipe, lang = 'en', mode = 'light', onApp
     applyBtn.disabled = false;
   }
 
+  function runOfflineSynthesis() {
+    if (activeAbort) cancelInFlight();
+    const rawDesc = descInput.value.trim();
+    if (!rawDesc) {
+      clearCandidate();
+      descInput.setAttribute('aria-invalid', 'true');
+      setStatus(t.emptyDesc, 'warning');
+      descInput.focus();
+      return false;
+    }
+    try {
+      const synth = synthesizeOfflinePromptTheme(rawDesc, { lang: locale, defaultMode: mode });
+      const applied = applyOfflineSynthesizedTheme(currentSnapshot, synth);
+      descInput.removeAttribute('aria-invalid');
+      replyInput.removeAttribute('aria-invalid');
+      renderPreview({ name: synth.name, summary: synth.summary }, applied, synth);
+      setStatus(t.offlineDone, 'success');
+      scrollPreviewIntoView();
+      return true;
+    } catch (error) {
+      clearCandidate();
+      descInput.setAttribute('aria-invalid', 'true');
+      setStatus(t.offlineFailed(error?.message || String(error)), 'warning');
+      return false;
+    }
+  }
+
   function parseAndPreview(raw, successMessage = t.previewReady) {
     if (!raw.trim()) {
       clearCandidate();
@@ -606,13 +758,9 @@ export function openAiThemeDesigner({ recipe, lang = 'en', mode = 'light', onApp
       const parsed = parseAiThemeReply(raw);
       const applied = applyAiThemePatch(currentSnapshot, parsed);
       replyInput.removeAttribute('aria-invalid');
-      renderPreview(parsed, applied);
+      renderPreview(parsed, applied, null);
       setStatus(successMessage, 'success');
-      if (typeof preview.scrollIntoView === 'function') {
-        const reduced = typeof globalThis.matchMedia === 'function'
-          && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        preview.scrollIntoView({ block: 'nearest', behavior: reduced ? 'instant' : 'smooth' });
-      }
+      scrollPreviewIntoView();
       return true;
     } catch (error) {
       clearCandidate();
@@ -629,6 +777,17 @@ export function openAiThemeDesigner({ recipe, lang = 'en', mode = 'light', onApp
   descInput.addEventListener('input', () => {
     descInput.removeAttribute('aria-invalid');
     if (promptDetails.open) syncPromptText(false);
+  });
+
+  descInput.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      event.preventDefault();
+      runOfflineSynthesis();
+    }
+  });
+
+  offlineBtn.addEventListener('click', () => {
+    runOfflineSynthesis();
   });
 
   copyPromptBtn.addEventListener('click', async () => {

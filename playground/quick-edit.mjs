@@ -1,4 +1,5 @@
 import { REGISTRY } from '../src/core/registry.mjs';
+import { auditRecipeContrast } from '../src/core/contrast.mjs';
 import { I18N } from './i18n.mjs';
 
 const ROLES = ['user', 'assistant', 'composer'];
@@ -28,6 +29,7 @@ const COPY = {
     accent: 'Accent color', autoColor: 'Auto', customPicker: 'Custom accent color',
     shape: 'Shape', restore: 'Restore base',
     restoreTitle: 'Restore this role to inherited base values', close: 'Close quick edit',
+    contrastTitle: (roleTitle, grade, ratio) => `Live WCAG contrast for ${roleTitle}: ${grade} (${ratio}:1)`,
   },
   zh: {
     barLabel: '快速调节', hint: '点预览中的气泡或输入框外框',
@@ -45,6 +47,7 @@ const COPY = {
     accent: '主题配色', autoColor: '跟随模型', customPicker: '自定义颜色',
     shape: '边角形状', restore: '恢复继承',
     restoreTitle: '将该区域恢复为继承基础值', close: '关闭快速调节',
+    contrastTitle: (roleTitle, grade, ratio) => `${roleTitle}实时 WCAG 对比度：${grade}（${ratio}:1）`,
   },
 };
 
@@ -66,11 +69,15 @@ function mk(tag, props, ...children) {
 function hex6(value) {
   if (typeof value !== 'string') return '#5b6cff';
   const v = value.trim().toLowerCase();
-  return v.length === 4 ? '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3] : v;
+  if (/^#[0-9a-f]{6}$/.test(v)) return v;
+  if (/^#[0-9a-f]{3}$/.test(v)) return '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
+  if (/^#[0-9a-f]{8}$/.test(v)) return v.slice(0, 7);
+  if (/^#[0-9a-f]{4}$/.test(v)) return '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
+  return '#5b6cff';
 }
 
 function hasRoleOverride(recipe, role) {
-  const over = recipe.surface[role];
+  const over = recipe?.surface?.[role];
   return Boolean(over && ROLE_FIELDS.some(key => over[key] != null));
 }
 
@@ -135,6 +142,7 @@ export function mountQuickEdit({ mount, preview, chat, getRecipe, commit, flushG
   // Nonmodal contextual panel
   const titleEl = mk('h3', { id: 'qe-title' });
   const stateChip = mk('span', { cls: 'qe-state' });
+  const contrastChip = mk('span', { id: 'qe-contrast', cls: 'qe-state', aria: { live: 'polite' } });
   const refBtn = mk('button', {
     id: 'qe-reference', type: 'button', cls: 'qe-reference', aria: { pressed: 'false' },
     on: {
@@ -162,7 +170,7 @@ export function mountQuickEdit({ mount, preview, chat, getRecipe, commit, flushG
     on: { click: () => { const prev = active; close(); if (prev) roleButtons.get(prev)?.focus(); } },
   });
   const head = mk('div', { cls: 'qe-head' },
-    mk('div', { cls: 'qe-title-wrap' }, titleEl, stateChip),
+    mk('div', { cls: 'qe-title-wrap' }, titleEl, stateChip, contrastChip),
     mk('div', { cls: 'qe-head-actions' }, refBtn, restoreBtn, closeBtn));
 
   function sliderField(id, min, max, step, field, sampleId) {
@@ -332,6 +340,22 @@ export function mountQuickEdit({ mount, preview, chat, getRecipe, commit, flushG
     stateChip.dataset.qeCustom = String(custom);
     restoreBtn.disabled = !custom;
 
+    const activeMode = recipe.mode === 'light' || recipe.mode === 'dark'
+      ? recipe.mode
+      : (chat.dataset?.abMode === 'light' || document.documentElement?.dataset?.uiMode === 'light' ? 'light' : 'dark');
+    const audit = auditRecipeContrast(recipe, { mode: activeMode });
+    const roleCheck = audit.checks.find(c => c.role === active);
+    const ratio = roleCheck ? roleCheck.ratio : audit.minRatio;
+    const grade = roleCheck ? roleCheck.grade : audit.grade;
+    const ratioText = ratio.toFixed(1);
+    contrastChip.textContent = `${grade} ${ratioText}:1`;
+    contrastChip.dataset.grade = grade;
+    contrastChip.dataset.ratio = ratio.toFixed(2);
+    contrastChip.dataset.qeCustom = String(grade === 'AAA' || grade === 'AA');
+    const contrastTip = t.contrastTitle(t.titles[active], grade, ratioText);
+    contrastChip.title = contrastTip;
+    contrastChip.setAttribute('aria-label', contrastTip);
+
     opacityCtrl.input.value = String(opacity);
     opacityCtrl.out.value = formatMetric(localOpacityPct + '%', globalOpacityPct + '%', over.opacity != null, localOpacityPct !== globalOpacityPct);
     opacityCtrl.out.dataset.qeOverride = String(over.opacity != null);
@@ -400,6 +424,12 @@ export function mountQuickEdit({ mount, preview, chat, getRecipe, commit, flushG
     close();
     if (returnFocus) roleButtons.get(prev)?.focus();
   });
+
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver(() => {
+      if (active && !panel.hidden) sync();
+    }).observe(chat, { attributes: true, attributeFilter: ['data-ab-mode', 'data-ab-palette', 'data-ab-skin'] });
+  }
 
   setLang(lang);
   return { sync, setLang, open, close, activeRole: () => active };

@@ -22,6 +22,7 @@ import {
   isHexColorValue,
   blendRecipes,
   revertDiffLayer,
+  boostRecipeContrastAAA,
   previewBlendedRecipe,
   pickDefaultThemeB,
 } from '../playground/theme-mixer.mjs';
@@ -182,6 +183,27 @@ test('theme-mixer core helpers: layer blending, selective revert, live WCAG audi
   const previewLow = previewBlendedRecipe(lowContrast, { mode: 'dark' });
   assert.equal(previewLow.ok, false);
   assert.ok(['WARN', 'FAIL'].includes(previewLow.grade));
+  assert.ok(previewLow.dualContrast.dark && previewLow.dualContrast.light);
+
+  // 4b. 1-click WCAG AAA Contrast Boost upgrades custom low-contrast AND all 30 catalog themes cleanly
+  const lowSnapshot = structuredClone(lowContrast);
+  const boostedLow = boostRecipeContrastAAA(lowContrast, { mode: 'dark' });
+  assert.deepEqual(lowContrast, lowSnapshot, 'boostRecipeContrastAAA must not mutate input');
+  assert.equal(boostedLow.changed, true);
+  assert.ok(boostedLow.before.active.minRatio < 4.5);
+  assert.ok(boostedLow.after.active.minRatio >= 7.0, `Expected AAA >= 7.0, got ${boostedLow.after.active.minRatio}`);
+  assert.equal(boostedLow.after.active.grade, 'AAA');
+  assert.deepEqual(boostedLow.recipe, normalizeRecipe(boostedLow.recipe, { strict: true }));
+
+  // Every single one of the 30 catalog themes reaches BOTH Dark AAA AND Light AAA
+  for (const page of THEME_PAGES) {
+    const base = await readRecipeFixture(page.id);
+    const boosted = boostRecipeContrastAAA(base, { mode: 'dark' });
+    assert.ok(boosted.after.dark.minRatio >= 7.0, `${page.id} dark boost ${boosted.after.dark.minRatio} < 7.0`);
+    assert.ok(boosted.after.light.minRatio >= 7.0, `${page.id} light boost ${boosted.after.light.minRatio} < 7.0`);
+    assert.equal(boosted.after.dark.grade, 'AAA');
+    assert.equal(boosted.after.light.grade, 'AAA');
+  }
 
   // Default Theme B picker chooses a contrasting theme dynamically from THEME_PAGES
   const defaultB = pickDefaultThemeB(starship);
@@ -507,7 +529,7 @@ test('Studio Theme Mixer & Visual Diff: open via button and ⌘K, blend + swap +
   })()`);
   assert.deepEqual(await page.evaluate('readRecipe()'), draftBeforeDiff);
 
-  // 6. Test ZH locale + launching Theme Blender via ⌘K ("主题混搭")
+  // 6. Test ZH locale + launching Theme Blender via ⌘K ("主题混搭") + Dual WCAG pills & 1-Click AAA Contrast Boost
   await page.evaluate(`(() => {
     document.querySelector('[name=lang][value=zh]').click();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }));
@@ -521,11 +543,74 @@ test('Studio Theme Mixer & Visual Diff: open via button and ⌘K, blend + swap +
     title: document.getElementById('mixer-title').textContent,
     applyLabel: document.getElementById('mixer-apply').textContent,
     triggerLabel: document.getElementById('open-mixer').textContent,
+    darkPill: document.getElementById('mixer-contrast-dark')?.textContent,
+    lightPill: document.getElementById('mixer-contrast-light')?.textContent,
+    boostLabel: document.getElementById('mixer-boost-aaa')?.textContent,
   })`);
   assert.match(zhCheck.title, /主题混搭/);
   assert.match(zhCheck.applyLabel, /应用混搭/);
   assert.equal(zhCheck.triggerLabel, '混搭与对比');
-  await page.evaluate('document.getElementById("mixer-close").click()');
+  assert.match(zhCheck.darkPill, /深色 (AAA|AA|WARN|FAIL) · \d+\.\d:1/);
+  assert.match(zhCheck.lightPill, /浅色 (AAA|AA|WARN|FAIL) · \d+\.\d:1/);
+  assert.match(zhCheck.boostLabel, /AAA/);
+
+  // Pick starship x kyoto-autumn (initially AA in Dark & Light), click 1-click AAA Contrast Boost, verify BOTH Dark & Light reach AAA + Apply + Undo!
+  await page.evaluate(`(() => {
+    const selA = document.getElementById('mixer-theme-a');
+    const selB = document.getElementById('mixer-theme-b');
+    selA.value = 'starship';
+    selA.dispatchEvent(new Event('change', { bubbles: true }));
+    selB.value = 'kyoto-autumn';
+    selB.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await page.waitFor('!document.getElementById("mixer-apply").disabled');
+
+  const aaaE2E = await page.evaluate(`(() => {
+    const beforeDark = {
+      grade: document.getElementById('mixer-contrast-dark').dataset.grade,
+      ratio: Number(document.getElementById('mixer-contrast-dark').dataset.ratio),
+    };
+    const beforeLight = {
+      grade: document.getElementById('mixer-contrast-light').dataset.grade,
+      ratio: Number(document.getElementById('mixer-contrast-light').dataset.ratio),
+    };
+    document.getElementById('mixer-boost-aaa').click();
+    return {
+      beforeDark,
+      beforeLight,
+      afterDark: {
+        grade: document.getElementById('mixer-contrast-dark').dataset.grade,
+        ratio: Number(document.getElementById('mixer-contrast-dark').dataset.ratio),
+      },
+      afterLight: {
+        grade: document.getElementById('mixer-contrast-light').dataset.grade,
+        ratio: Number(document.getElementById('mixer-contrast-light').dataset.ratio),
+      },
+      status: document.getElementById('mixer-status').textContent,
+      meta: document.getElementById('mixer-blend-meta').textContent,
+      boostedFlag: document.getElementById('mixer-boost-aaa').dataset.boosted,
+    };
+  })()`);
+
+  assert.equal(aaaE2E.beforeDark.grade, 'AA');
+  assert.equal(aaaE2E.beforeLight.grade, 'AA');
+  assert.equal(aaaE2E.afterDark.grade, 'AAA');
+  assert.equal(aaaE2E.afterLight.grade, 'AAA');
+  assert.ok(aaaE2E.afterDark.ratio >= 7.0);
+  assert.ok(aaaE2E.afterLight.ratio >= 7.0);
+  assert.equal(aaaE2E.boostedFlag, 'true');
+  assert.match(aaaE2E.status, /→/);
+  assert.match(aaaE2E.meta, /→/);
+
+  // Apply boosted blend to Studio and verify real auditRecipeContrast passes AAA in both modes + Undo restores cleanly
+  const beforeBoostApply = await page.evaluate('readRecipe()');
+  await page.evaluate('document.getElementById("mixer-apply").click()');
+  await page.waitFor('!document.getElementById("mixer-dialog").open');
+  const boostedStudioRecipe = await page.evaluate('readRecipe()');
+  assert.equal(auditRecipeContrast(boostedStudioRecipe, { mode: 'dark', minRatio: 7.0 }).ok, true);
+  assert.equal(auditRecipeContrast(boostedStudioRecipe, { mode: 'light', minRatio: 7.0 }).ok, true);
+  await page.evaluate('document.getElementById("undo-recipe").click()');
+  assert.deepEqual(await page.evaluate('readRecipe()'), beforeBoostApply);
 
   assert.deepEqual(page.errors, []);
 });

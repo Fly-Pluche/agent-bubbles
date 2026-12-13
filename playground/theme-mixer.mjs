@@ -1,5 +1,6 @@
 import { normalizeRecipe } from '../src/core/recipe.mjs';
-import { auditRecipeContrast, parseHexColor } from '../src/core/contrast.mjs';
+import { auditRecipeContrast, suggestReadableAccent, parseHexColor } from '../src/core/contrast.mjs';
+import { BUILTIN_MODEL_BINDINGS, matchModel } from '../src/modules/mascot/matcher.mjs';
 import {
   RECIPE_DIFF_LAYERS,
   diffRecipes,
@@ -51,8 +52,16 @@ const COPY = Object.freeze({
     done: 'Done',
     blendedChanges: n => (n === 0 ? 'Matches current draft' : `${n} change${n === 1 ? '' : 's'} vs current draft`),
     contrastBadge: (grade, ratio) => `WCAG ${grade} · ${ratio}:1`,
+    contrastDarkBadge: (grade, ratio) => `Dark ${grade} · ${ratio}:1`,
+    contrastLightBadge: (grade, ratio) => `Light ${grade} · ${ratio}:1`,
     contrastPassTip: (grade, ratio) => `Blended theme passes WCAG 2.1 ${grade} (minimum ${ratio}:1).`,
     contrastWarnTip: (grade, ratio) => `Blended theme contrast is ${grade} (${ratio}:1, below 4.5:1 AA).`,
+    boostAaa: 'Boost Contrast (AAA)',
+    boostAaaDone: 'AAA Contrast ✓',
+    boostAaaTip: 'Adjust blended accent & surface contrast toward WCAG AAA (>= 7.0:1) while preserving hues',
+    boostAaaStatus: (before, after, dark, light) => `Boosted contrast to WCAG AAA: ${before}:1 → ${after}:1 (Dark ${dark}:1 · Light ${light}:1).`,
+    boostAaaAlready: (dark, light) => `Already meets WCAG AAA (Dark ${dark}:1 · Light ${light}:1).`,
+    boostAaaInline: (before, after) => `AAA Boost ${before}:1 → ${after}:1`,
     appliedStatus: (a, b) => `Applied blend (${a} × ${b}).`,
     refLabel: 'Compare against',
     basePresetOption: name => `Base Preset (${name})`,
@@ -123,8 +132,16 @@ const COPY = Object.freeze({
     done: '完成',
     blendedChanges: n => (n === 0 ? '与当前草稿一致' : `相对当前草稿有 ${n} 项变更`),
     contrastBadge: (grade, ratio) => `WCAG ${grade} · ${ratio}:1`,
+    contrastDarkBadge: (grade, ratio) => `深色 ${grade} · ${ratio}:1`,
+    contrastLightBadge: (grade, ratio) => `浅色 ${grade} · ${ratio}:1`,
     contrastPassTip: (grade, ratio) => `混搭结果满足 WCAG 2.1 ${grade} 标准（最低 ${ratio}:1）。`,
     contrastWarnTip: (grade, ratio) => `混搭结果对比度为 ${grade}（${ratio}:1，低于 4.5:1 AA 标准）。`,
+    boostAaa: '提升至 AAA 对比度',
+    boostAaaDone: '已达 AAA 对比度 ✓',
+    boostAaaTip: '保留混搭色相，一键优化强调色与表面对比度至 WCAG AAA（>= 7.0:1）',
+    boostAaaStatus: (before, after, dark, light) => `已提升至 WCAG AAA 对比度：${before}:1 → ${after}:1（深色 ${dark}:1 · 浅色 ${light}:1）。`,
+    boostAaaAlready: (dark, light) => `当前混搭已满足双模式 WCAG AAA（深色 ${dark}:1 · 浅色 ${light}:1）。`,
+    boostAaaInline: (before, after) => `AAA 提升 ${before}:1 → ${after}:1`,
     appliedStatus: (a, b) => `已应用混搭（${a} × ${b}）。`,
     refLabel: '对比基准',
     basePresetOption: name => `基础预设（${name}）`,
@@ -234,6 +251,144 @@ export function revertDiffLayer(currentRecipe, referenceRecipe, layer) {
 }
 
 /**
+ * Pure 1-click WCAG AAA contrast upgrade (`>= 7.0:1`) powered by `auditRecipeContrast`
+ * and `suggestReadableAccent`. Preserves blended hues across model bindings, custom
+ * accents, and translucent surfaces while returning live before -> after audit metrics.
+ */
+export function boostRecipeContrastAAA(recipe, { mode = 'dark', minRatio = 7.0 } = {}) {
+  const original = normalizeRecipe(recipe);
+  const effectiveMode = original.mode === 'light' || original.mode === 'dark'
+    ? original.mode
+    : (mode === 'light' ? 'light' : 'dark');
+
+  const auditSnapshot = target => ({
+    active: auditRecipeContrast(target, { mode: effectiveMode, minRatio }),
+    dark: auditRecipeContrast(target, { mode: 'dark', minRatio }),
+    light: auditRecipeContrast(target, { mode: 'light', minRatio }),
+  });
+
+  const before = auditSnapshot(original);
+  if (before.dark.ok && before.light.ok && before.active.ok) {
+    return { recipe: original, changed: false, mode: effectiveMode, before, after: before };
+  }
+
+  const next = structuredClone(original);
+  const stockByMode = { dark: '#262937', light: '#ffffff' };
+
+  // 1. Upgrade custom accents (top-level and per-role) via hue-preserving suggestReadableAccent
+  const activeStock = stockByMode[effectiveMode];
+  const upgradeCustomHex = (hex, roleTestFn) => {
+    let best = suggestReadableAccent(hex, activeStock, { minRatio: Math.min(21, minRatio + 0.3) });
+    for (const target of [minRatio + 0.3, minRatio + 1.2, minRatio + 2.5, minRatio + 4.0]) {
+      const candidate = suggestReadableAccent(hex, activeStock, { minRatio: Math.min(21, target) });
+      best = candidate;
+      if (roleTestFn(candidate)) return candidate;
+    }
+    return best;
+  };
+
+  if (next.surface.colorSource === 'custom' || next.surface.palette === 'custom') {
+    next.surface.accent = upgradeCustomHex(next.surface.accent, cand => {
+      const trial = structuredClone(next);
+      trial.surface.accent = cand;
+      trial.surface.opacity = Math.max(trial.surface.opacity, 0.94);
+      const a = auditRecipeContrast(trial, { mode: effectiveMode, minRatio });
+      return a.checks.filter(c => c.role === 'accent' || c.role === 'user').every(c => c.pass);
+    });
+    if (next.surface.opacity < 0.94) next.surface.opacity = 0.94;
+  }
+
+  for (const role of ['user', 'assistant', 'composer']) {
+    const over = next.surface[role];
+    if (!over) continue;
+    if (over.colorSource === 'custom' || over.palette === 'custom') {
+      const baseHex = over.accent || next.surface.accent;
+      over.accent = upgradeCustomHex(baseHex, cand => {
+        const trial = structuredClone(next);
+        trial.surface[role] = { ...trial.surface[role], accent: cand, opacity: Math.max(over.opacity ?? next.surface.opacity, 0.94) };
+        const a = auditRecipeContrast(trial, { mode: effectiveMode, minRatio });
+        return a.checks.filter(c => c.role === role || c.id.endsWith(`${role}-accent`)).every(c => c.pass);
+      });
+      if ((over.opacity ?? next.surface.opacity) < 0.94) over.opacity = 0.94;
+    }
+  }
+
+  // 2. Tune model bindings (accent for light, accentDark for dark) via suggestReadableAccent
+  const existing = Array.isArray(next.mascot.modelBindings) ? next.mascot.modelBindings : [];
+  const byId = new Map(existing.map(b => [b.id, { ...b }]));
+  for (const builtin of BUILTIN_MODEL_BINDINGS) {
+    if (!byId.has(builtin.id)) byId.set(builtin.id, { ...builtin });
+  }
+  const bindings = [...byId.values()];
+  next.mascot.modelBindings = bindings;
+
+  const activePersona = next.persona === 'auto' ? 'gemini' : next.persona;
+  const matched = matchModel(activePersona, bindings);
+  const activeIdx = bindings.findIndex(b => b.id === matched.id);
+
+  for (const auditMode of ['dark', 'light']) {
+    const key = auditMode === 'dark' ? 'accentDark' : 'accent';
+    const stock = stockByMode[auditMode];
+    const activeBase = matched[key] || matched.accent || (auditMode === 'dark' ? '#8fa3ff' : '#5b6cff');
+    let chosenActive = suggestReadableAccent(activeBase, stock, { minRatio: 9.5 });
+
+    for (const target of [7.2, 8.0, 9.0, 10.5, 12.0, 14.0]) {
+      const cand = suggestReadableAccent(activeBase, stock, { minRatio: target });
+      const trial = structuredClone(next);
+      trial.mascot.modelBindings = trial.mascot.modelBindings.map((b, i) =>
+        i === activeIdx ? { ...b, [key]: cand } : b,
+      );
+      if (auditRecipeContrast(trial, { mode: auditMode, minRatio }).ok) {
+        chosenActive = cand;
+        break;
+      }
+    }
+
+    for (const b of next.mascot.modelBindings) {
+      const base = b[key] || b.accent || activeBase;
+      b[key] = b.id === matched.id
+        ? chosenActive
+        : suggestReadableAccent(base, stock, { minRatio: 9.5 });
+    }
+  }
+
+  // 3. Raise opacity or upgrade hardcoded mid-contrast user gradient palette if any role still sits below AAA
+  for (const auditMode of ['dark', 'light']) {
+    let modeAudit = auditRecipeContrast(next, { mode: auditMode, minRatio });
+    if (!modeAudit.ok) {
+      for (const check of modeAudit.checks) {
+        if (check.pass) continue;
+        if (check.role === 'user' || check.role === 'assistant' || check.role === 'composer') {
+          next.surface[check.role] = { ...next.surface[check.role], opacity: 1 };
+        }
+      }
+      modeAudit = auditRecipeContrast(next, { mode: auditMode, minRatio });
+    }
+    if (!modeAudit.ok) {
+      const userFail = modeAudit.checks.some(c => !c.pass && c.role === 'user');
+      const userIsCustom = (next.surface.user?.colorSource || next.surface.colorSource) === 'custom';
+      if (userFail && !userIsCustom) {
+        for (const palette of ['pastel-velvet', 'cyber', 'journal', 'liquid-glass']) {
+          const trial = structuredClone(next);
+          trial.surface.user = { ...trial.surface.user, palette, opacity: 0.96 };
+          const td = auditRecipeContrast(trial, { mode: 'dark', minRatio });
+          const tl = auditRecipeContrast(trial, { mode: 'light', minRatio });
+          if (td.ok && tl.ok) {
+            next.surface.user = trial.surface.user;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  const normalized = normalizeRecipe(next, { strict: true });
+  const after = auditSnapshot(normalized);
+  const changed = JSON.stringify(original) !== JSON.stringify(normalized);
+  return { recipe: normalized, changed, mode: effectiveMode, before, after };
+}
+
+/**
  * Compute live swatches, mini-stage paint, and real WCAG 2.1 contrast audit
  * for any blended recipe via `src/core/contrast.mjs`.
  */
@@ -242,7 +397,9 @@ export function previewBlendedRecipe(recipe, { mode = 'dark', surfaceThemeId = n
   const effectiveMode = normalized.mode === 'light' || normalized.mode === 'dark'
     ? normalized.mode
     : (mode === 'light' ? 'light' : 'dark');
-  const audit = auditRecipeContrast(normalized, { mode: effectiveMode });
+  const darkAudit = auditRecipeContrast(normalized, { mode: 'dark' });
+  const lightAudit = auditRecipeContrast(normalized, { mode: 'light' });
+  const audit = effectiveMode === 'dark' ? darkAudit : lightAudit;
   const checkByRole = Object.fromEntries(audit.checks.map(check => [check.role, check]));
 
   const fallback = swatchColors(surfaceThemeId || normalized.surface.palette, normalized.basePreset);
@@ -278,6 +435,10 @@ export function previewBlendedRecipe(recipe, { mode = 'dark', surfaceThemeId = n
     recipe: normalized,
     mode: effectiveMode,
     audit,
+    dualContrast: {
+      dark: darkAudit,
+      light: lightAudit,
+    },
     grade: audit.grade,
     minRatio: audit.minRatio,
     ok: audit.ok,
@@ -443,6 +604,7 @@ export function openThemeMixerDialog(options = {}) {
   let diffRefRecipe = null;
   let latestDiff = null;
   let latestBlended = null;
+  let aaaBoostState = null;
   let renderTicket = 0;
   let previousFocus = null;
   const recipeCache = new Map();
@@ -610,7 +772,24 @@ export function openThemeMixerDialog(options = {}) {
   contrastDot.setAttribute('aria-hidden', 'true');
   const contrastText = el('span', '', 'mx-contrast-text');
   contrastBadge.append(contrastDot, contrastText);
-  previewMetaRight.append(swatchesEl, contrastBadge);
+
+  const contrastDarkBadge = el('span', '', 'mx-contrast-badge');
+  contrastDarkBadge.id = 'mixer-contrast-dark';
+  contrastDarkBadge.dataset.mode = 'dark';
+  const contrastDarkDot = el('span', undefined, 'mx-contrast-dot');
+  contrastDarkDot.setAttribute('aria-hidden', 'true');
+  const contrastDarkText = el('span', '', 'mx-contrast-text');
+  contrastDarkBadge.append(contrastDarkDot, contrastDarkText);
+
+  const contrastLightBadge = el('span', '', 'mx-contrast-badge');
+  contrastLightBadge.id = 'mixer-contrast-light';
+  contrastLightBadge.dataset.mode = 'light';
+  const contrastLightDot = el('span', undefined, 'mx-contrast-dot');
+  contrastLightDot.setAttribute('aria-hidden', 'true');
+  const contrastLightText = el('span', '', 'mx-contrast-text');
+  contrastLightBadge.append(contrastLightDot, contrastLightText);
+
+  previewMetaRight.append(swatchesEl, contrastBadge, contrastDarkBadge, contrastLightBadge);
   previewTop.append(previewTitle, previewMetaRight);
 
   const miniStage = el('div', undefined, 'mx-mini-stage');
@@ -621,10 +800,16 @@ export function openThemeMixerDialog(options = {}) {
   miniChips.id = 'mixer-mini-chips';
   miniStage.append(miniUser, miniAssistant, miniChips);
 
+  const previewFooterRow = el('div', undefined, 'mx-preview-top');
   const blendMetaBar = el('p', '', 'mx-blend-meta');
   blendMetaBar.id = 'mixer-blend-meta';
 
-  previewCard.append(previewTop, miniStage, blendMetaBar);
+  const boostAaaBtn = el('button', '', 'mx-copy-md-btn');
+  boostAaaBtn.id = 'mixer-boost-aaa';
+  boostAaaBtn.type = 'button';
+  previewFooterRow.append(blendMetaBar, boostAaaBtn);
+
+  previewCard.append(previewTop, miniStage, previewFooterRow);
   blendPanel.append(pickerGrid, matrixSection, previewCard);
 
   // --- Panel 2: Visual Recipe Diff ---
@@ -802,6 +987,7 @@ export function openThemeMixerDialog(options = {}) {
     previewTitle.textContent = t.previewHeading;
     miniUser.textContent = t.sampleUser;
     miniAssistant.textContent = t.sampleAssistant;
+    boostAaaBtn.title = t.boostAaaTip;
 
     refLabelEl.textContent = t.refLabel;
     copyMdBtn.textContent = t.copyMarkdown;
@@ -846,7 +1032,8 @@ export function openThemeMixerDialog(options = {}) {
     pickerA.swatchSlot.replaceChildren(buildMiniSwatchNode(swatchForThemeId(themeAId, recipeA)));
     pickerB.swatchSlot.replaceChildren(buildMiniSwatchNode(swatchForThemeId(themeBId, recipeB)));
 
-    const blended = blendRecipes(recipeA, recipeB, picks);
+    const baseBlended = blendRecipes(recipeA, recipeB, picks);
+    const blended = aaaBoostState?.recipe || baseBlended;
     latestBlended = blended;
 
     for (const layer of MIXER_LAYERS) {
@@ -887,10 +1074,38 @@ export function openThemeMixerDialog(options = {}) {
     const ratioText = preview.minRatio.toFixed(1);
     contrastBadge.dataset.grade = preview.grade;
     contrastBadge.dataset.ok = String(preview.ok);
+    contrastBadge.dataset.ratio = preview.minRatio.toFixed(2);
     contrastText.textContent = t.contrastBadge(preview.grade, ratioText);
     contrastBadge.title = preview.ok
       ? t.contrastPassTip(preview.grade, ratioText)
       : t.contrastWarnTip(preview.grade, ratioText);
+
+    const darkAudit = preview.dualContrast.dark;
+    const darkRatioText = darkAudit.minRatio.toFixed(1);
+    contrastDarkBadge.dataset.grade = darkAudit.grade;
+    contrastDarkBadge.dataset.ok = String(darkAudit.ok);
+    contrastDarkBadge.dataset.ratio = darkAudit.minRatio.toFixed(2);
+    contrastDarkText.textContent = t.contrastDarkBadge(darkAudit.grade, darkRatioText);
+    contrastDarkBadge.title = darkAudit.ok
+      ? t.contrastPassTip(darkAudit.grade, darkRatioText)
+      : t.contrastWarnTip(darkAudit.grade, darkRatioText);
+
+    const lightAudit = preview.dualContrast.light;
+    const lightRatioText = lightAudit.minRatio.toFixed(1);
+    contrastLightBadge.dataset.grade = lightAudit.grade;
+    contrastLightBadge.dataset.ok = String(lightAudit.ok);
+    contrastLightBadge.dataset.ratio = lightAudit.minRatio.toFixed(2);
+    contrastLightText.textContent = t.contrastLightBadge(lightAudit.grade, lightRatioText);
+    contrastLightBadge.title = lightAudit.ok
+      ? t.contrastPassTip(lightAudit.grade, lightRatioText)
+      : t.contrastWarnTip(lightAudit.grade, lightRatioText);
+
+    const alreadyAaa = preview.minRatio >= 7 && darkAudit.minRatio >= 7 && lightAudit.minRatio >= 7;
+    const isBoosted = Boolean(aaaBoostState?.changed);
+    boostAaaBtn.textContent = (isBoosted || alreadyAaa) ? t.boostAaaDone : t.boostAaa;
+    boostAaaBtn.dataset.boosted = String(isBoosted || alreadyAaa);
+    boostAaaBtn.setAttribute('aria-pressed', String(isBoosted));
+    boostAaaBtn.disabled = isBoosted || alreadyAaa;
 
     miniChips.replaceChildren(...MIXER_LAYERS.map(layer => {
       const side = picks[layer] === 'B' ? 'B' : 'A';
@@ -901,7 +1116,10 @@ export function openThemeMixerDialog(options = {}) {
     }));
 
     const deltaFromDraft = diffRecipes(currentOpts.getRecipe(), blended);
-    blendMetaBar.textContent = t.blendedChanges(deltaFromDraft.count);
+    const baseDeltaText = t.blendedChanges(deltaFromDraft.count);
+    blendMetaBar.textContent = aaaBoostState?.changed
+      ? `${baseDeltaText} · ${t.boostAaaInline(aaaBoostState.beforeRatio, aaaBoostState.afterRatio)}`
+      : baseDeltaText;
     applyBtn.disabled = false;
   }
 
@@ -1101,6 +1319,7 @@ export function openThemeMixerDialog(options = {}) {
       themeBId = pickDefaultThemeB(current);
     }
     diffLayerFilter = 'all';
+    aaaBoostState = null;
     fallbackWrap.hidden = true;
     applyStaticCopy();
     setTab(nextOpts.initialTab || 'blend');
@@ -1135,13 +1354,19 @@ export function openThemeMixerDialog(options = {}) {
     setTab(tabs[nextIdx].dataset.mixerTab, true);
   });
 
+  function clearAaaBoost() {
+    aaaBoostState = null;
+  }
+
   pickerA.select.addEventListener('change', () => {
     themeAId = pickerA.select.value;
+    clearAaaBoost();
     setStatus('');
     renderAll();
   });
   pickerB.select.addEventListener('change', () => {
     themeBId = pickerB.select.value;
+    clearAaaBoost();
     setStatus('');
     renderAll();
   });
@@ -1154,6 +1379,7 @@ export function openThemeMixerDialog(options = {}) {
     const prevRecipeA = recipeA;
     recipeA = recipeB;
     recipeB = prevRecipeA;
+    clearAaaBoost();
     setStatus('');
     if (recipeA && recipeB) renderBlenderUi();
     else renderAll();
@@ -1161,27 +1387,64 @@ export function openThemeMixerDialog(options = {}) {
 
   quickAllABtn.addEventListener('click', () => {
     for (const layer of MIXER_LAYERS) picks[layer] = 'A';
+    clearAaaBoost();
+    setStatus('');
     renderBlenderUi();
   });
   quickSplitBtn.addEventListener('click', () => {
     picks = { ...DEFAULT_PICKS };
+    clearAaaBoost();
+    setStatus('');
     renderBlenderUi();
   });
   quickAllBBtn.addEventListener('click', () => {
     for (const layer of MIXER_LAYERS) picks[layer] = 'B';
+    clearAaaBoost();
+    setStatus('');
     renderBlenderUi();
   });
 
   for (const [layer, row] of layerRows) {
     row.btnA.addEventListener('click', () => {
       picks[layer] = 'A';
+      clearAaaBoost();
+      setStatus('');
       renderBlenderUi();
     });
     row.btnB.addEventListener('click', () => {
       picks[layer] = 'B';
+      clearAaaBoost();
+      setStatus('');
       renderBlenderUi();
     });
   }
+
+  boostAaaBtn.addEventListener('click', () => {
+    if (!recipeA || !recipeB) return;
+    const lang = currentOpts.getLang();
+    const t = getCopy(lang);
+    const currentBlended = latestBlended || blendRecipes(recipeA, recipeB, picks);
+    const boosted = boostRecipeContrastAAA(currentBlended, { mode: currentOpts.getMode() });
+    const beforeRatio = boosted.before.active.minRatio.toFixed(1);
+    const afterRatio = boosted.after.active.minRatio.toFixed(1);
+    const darkRatio = boosted.after.dark.minRatio.toFixed(1);
+    const lightRatio = boosted.after.light.minRatio.toFixed(1);
+    aaaBoostState = {
+      recipe: boosted.recipe,
+      changed: boosted.changed,
+      beforeRatio,
+      afterRatio,
+      darkRatio,
+      lightRatio,
+    };
+    renderBlenderUi();
+    setStatus(
+      boosted.changed
+        ? t.boostAaaStatus(beforeRatio, afterRatio, darkRatio, lightRatio)
+        : t.boostAaaAlready(darkRatio, lightRatio),
+      'success',
+    );
+  });
 
   applyBtn.addEventListener('click', () => {
     if (!latestBlended) return;
@@ -1203,6 +1466,7 @@ export function openThemeMixerDialog(options = {}) {
   refSelect.addEventListener('change', () => {
     diffRefId = refSelect.value;
     diffLayerFilter = 'all';
+    aaaBoostState = null;
     fallbackWrap.hidden = true;
     setStatus('');
     renderAll();

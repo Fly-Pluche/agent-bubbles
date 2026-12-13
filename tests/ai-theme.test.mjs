@@ -4,8 +4,12 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
+import { validateRecipe } from '../src/core/validate.mjs';
+import { auditRecipeContrast } from '../src/core/contrast.mjs';
 import { encodeShareRecipe, decodeShareRecipe } from '../src/core/share.mjs';
+import { preview } from '../bin/preview.mjs';
 import { buildStudio } from '../scripts/build-studio.mjs';
+import { openTestPage, browserRequired } from './chromium.mjs';
 import {
   AI_THEME_LIMITS,
   AI_THEME_ALLOWLIST,
@@ -15,6 +19,8 @@ import {
   summarizeRecipeDiff,
   checkLocalAiAvailability,
   generateWithLocalAi,
+  synthesizeOfflinePromptTheme,
+  applyOfflineSynthesizedTheme,
   resolvePreviewColors,
   openAiThemeDesigner,
 } from '../playground/ai-theme.mjs';
@@ -717,4 +723,231 @@ test('Studio scrollable pre regions are keyboard focusable without making aria-h
   assert.match(html, /<pre id="json" tabindex="0"><\/pre>/);
   assert.match(html, /<pre tabindex="0"><code><span id="sample-surface">engine\./);
   assert.doesNotMatch(html, /<pre id="color-sample"[^>]*tabindex=/);
+});
+
+test('synthesizeOfflinePromptTheme deterministically maps 24+ EN & ZH prompts (hex, moods, AAA, creative, XSS/long) to strict-valid WCAG themes', () => {
+  assert.throws(() => synthesizeOfflinePromptTheme(''), TypeError);
+  assert.throws(() => synthesizeOfflinePromptTheme('   \t\n '), TypeError);
+  assert.throws(() => synthesizeOfflinePromptTheme(null), TypeError);
+  assert.throws(() => synthesizeOfflinePromptTheme(42), TypeError);
+
+  const cases = [
+    { prompt: 'warm autumn coffee shop', vibe: 'editorial', mode: 'light', target: 'AA' },
+    { prompt: '赛博霓虹', vibe: 'cyber', mode: 'dark', target: 'AA' },
+    { prompt: 'deep ocean glass', vibe: 'glass', mode: 'dark', target: 'AA' },
+    { prompt: 'forest emerald nordic', vibe: 'nordic', target: 'AA' },
+    { prompt: 'sakura pastel', vibe: 'pastel', mode: 'light', target: 'AA' },
+    { prompt: 'editorial paper', vibe: 'editorial', harmony: 'monochrome', mode: 'light', target: 'AA' },
+    { prompt: '#7c3aed midnight', seed: '#7c3aed', vibe: 'midnight', mode: 'dark', target: 'AA' },
+    { prompt: '#f0a 樱花轻薄玻璃', seed: '#ff00aa', vibe: 'glass', target: 'AA' },
+    { prompt: '#0ea5e9 deep ocean AAA high contrast', seed: '#0ea5e9', vibe: 'glass', mode: 'dark', target: 'AAA' },
+    { prompt: '高对比深海玻璃 AAA', vibe: 'glass', mode: 'dark', target: 'AAA' },
+    { prompt: 'accessible nordic frost a11y', vibe: 'nordic', target: 'AAA' },
+    { prompt: 'Quiet deep ocean, thin glass, rising bubbles on typing', vibe: 'glass', mode: 'dark', typingFx: 'bubble-rise', target: 'AA' },
+    { prompt: 'Quiet reading, warm paper, no motion', vibe: 'editorial', mode: 'light', noMotion: true, target: 'AA' },
+    { prompt: '安静的深海，薄玻璃，打字冒气泡', vibe: 'glass', mode: 'dark', typingFx: 'bubble-rise', target: 'AA' },
+    { prompt: '安静阅读，暖纸质感，不要动效', vibe: 'editorial', mode: 'light', noMotion: true, target: 'AA' },
+    { prompt: '雨夜霓虹，微光细边框，回复区克制一点', vibe: 'cyber', mode: 'dark', target: 'AA' },
+    { prompt: '薰衣草紫梦幻粉彩', vibe: 'pastel', target: 'AA' },
+    { prompt: '翡翠竹林极简单色', harmony: 'monochrome', target: 'AA' },
+    { prompt: '北欧冰川霜雪浅色', vibe: 'nordic', mode: 'light', target: 'AA' },
+    { prompt: 'crimson ember triadic dark', harmony: 'triadic', mode: 'dark', target: 'AA' },
+    { prompt: 'velvet cello at dusk on Saturn', target: 'AA' },
+    { prompt: 'whispering porcelain tea house', target: 'AA' },
+    { prompt: '量子猫咪的下午茶', target: 'AA' },
+    { prompt: '<script>alert(1)</script> https://evil.example/x.png ocean', vibe: 'glass', target: 'AA', adversarial: true },
+    { prompt: 'javascript:alert(1) ../../../etc/passwd <img src=x onerror=alert(1)> sakura', vibe: 'pastel', target: 'AA', adversarial: true },
+    { prompt: 'midnight starlight obsidian galaxy '.repeat(60), vibe: 'midnight', mode: 'dark', target: 'AA' },
+  ];
+
+  for (const spec of cases) {
+    const first = synthesizeOfflinePromptTheme(spec.prompt);
+    const second = synthesizeOfflinePromptTheme(spec.prompt);
+    assert.deepEqual(second, first, `Must be deterministic for "${spec.prompt.slice(0, 40)}"`);
+
+    assert.match(first.seed, /^#[0-9a-f]{6}$/);
+    assert.ok(Array.isArray(first.matchedKeywords));
+    if (spec.seed) assert.equal(first.seed, spec.seed, spec.prompt);
+    if (spec.vibe) assert.equal(first.vibe, spec.vibe, spec.prompt);
+    if (spec.harmony) assert.equal(first.harmony, spec.harmony, spec.prompt);
+    if (spec.mode) assert.equal(first.mode, spec.mode, spec.prompt);
+    assert.equal(first.contrastTarget, spec.target, spec.prompt);
+
+    if (spec.noMotion) {
+      assert.equal(first.recipe.backdrop.effect, 'none');
+      assert.equal(first.recipe.typingFx.effect, 'none');
+      assert.equal(first.recipe.mascot.motion, 'static');
+      assert.equal(first.recipe.policy.assistantRestraint, 'strict');
+    }
+    if (spec.typingFx) {
+      assert.equal(first.recipe.typingFx.effect, spec.typingFx);
+    }
+
+    const validation = validateRecipe(first.recipe, { strict: true });
+    assert.equal(validation.valid, true, `Strict validation failed for "${spec.prompt.slice(0, 40)}": ${JSON.stringify(validation.errors)}`);
+
+    const minRatio = spec.target === 'AAA' ? 7.0 : 4.5;
+    assert.equal(first.contrast.dark.ok, true, `Dark contrast failed for "${spec.prompt.slice(0, 40)}"`);
+    assert.equal(first.contrast.light.ok, true, `Light contrast failed for "${spec.prompt.slice(0, 40)}"`);
+    assert.ok(first.contrast.dark.minRatio >= minRatio, `Dark ratio ${first.contrast.dark.minRatio} < ${minRatio} for "${spec.prompt.slice(0, 40)}"`);
+    assert.ok(first.contrast.light.minRatio >= minRatio, `Light ratio ${first.contrast.light.minRatio} < ${minRatio} for "${spec.prompt.slice(0, 40)}"`);
+
+    const darkAudit = auditRecipeContrast(first.recipe, { mode: 'dark', minRatio });
+    const lightAudit = auditRecipeContrast(first.recipe, { mode: 'light', minRatio });
+    assert.equal(darkAudit.ok, true, `Real dark recipe audit failed for "${spec.prompt.slice(0, 40)}"`);
+    assert.equal(lightAudit.ok, true, `Real light recipe audit failed for "${spec.prompt.slice(0, 40)}"`);
+
+    if (spec.adversarial) {
+      for (const text of [first.name, first.summary, first.recipe.meta.name, first.recipe.meta.description]) {
+        assert.doesNotMatch(text, /<|>|script|onerror|javascript:|https?:|etc\/passwd/i, `Adversarial payload leaked into: ${text}`);
+      }
+    }
+  }
+
+  // Distinct creative/arbitrary prompts produce distinct deterministic seeds
+  const creativeSeeds = new Set([
+    synthesizeOfflinePromptTheme('velvet cello at dusk on Saturn').seed,
+    synthesizeOfflinePromptTheme('whispering porcelain tea house').seed,
+    synthesizeOfflinePromptTheme('量子猫咪的下午茶').seed,
+    synthesizeOfflinePromptTheme('brass trumpet after summer rain').seed,
+  ]);
+  assert.ok(creativeSeeds.size >= 3, `Expected distinct fallback seeds, got: ${[...creativeSeeds].join(', ')}`);
+
+  // applyOfflineSynthesizedTheme preserves user wallpaper, avatars, custom model rules, and persona
+  const customized = normalizeRecipe({
+    basePreset: 'qq-chibi',
+    persona: 'team-internal',
+    status: 'thinking',
+    backdrop: { ambient: 'wallpaper', wallpaper: TINY_PNG, dim: 0.4, blur: 5, respectHostNative: false },
+    mascot: {
+      assetPack: 'custom',
+      customAvatars: { gemini: { default: TINY_PNG } },
+      modelBindings: [{ id: 'team-internal', name: 'Team Bot', character: 'claude', match: ['team-bot'], accent: '#10b981' }],
+    },
+  });
+  const synth = synthesizeOfflinePromptTheme('#7c3aed midnight AAA');
+  const applied = applyOfflineSynthesizedTheme(customized, synth);
+  assert.deepEqual(applied.previous, customized);
+  assert.equal(applied.recipe.persona, 'team-internal');
+  assert.equal(applied.recipe.status, 'thinking');
+  assert.equal(applied.recipe.backdrop.ambient, 'wallpaper');
+  assert.equal(applied.recipe.backdrop.wallpaper, TINY_PNG);
+  assert.deepEqual(applied.recipe.mascot.customAvatars, { gemini: { default: TINY_PNG } });
+  assert.ok(applied.recipe.mascot.modelBindings.some(b => b.id === 'team-internal'));
+  assert.ok(applied.recipe.mascot.modelBindings.some(b => b.id === 'gemini'));
+});
+
+test('Studio Offline Zero-API-Key AI Theme Synthesizer E2E: generate locally in EN & ZH, verify WCAG pills, apply to Studio, sync Quick Edit, and Undo', browserRequired, async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'ab-ai-offline-e2e-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const server = await preview(0, { userDir: join(dir, 'user') });
+  t.after(() => new Promise(done => { server.close(done); server.closeAllConnections(); }));
+  const baseUrl = 'http://127.0.0.1:' + server.address().port;
+
+  const page = await openTestPage(t, baseUrl + '/', { monitor: true });
+  await page.waitFor('document.getElementById("ai-theme-open") && document.querySelector("#command").textContent');
+
+  await page.evaluate(`(() => {
+    document.querySelector('[name=lang][value=en]').click();
+    window.readRecipe = () => {
+      const d = document.getElementById('recipe-source');
+      const was = d.open;
+      d.open = true;
+      d.dispatchEvent(new Event('toggle'));
+      const parsed = JSON.parse(document.getElementById('json').textContent);
+      if (!was) { d.open = false; d.dispatchEvent(new Event('toggle')); }
+      return parsed;
+    };
+  })()`);
+
+  const initialRecipe = await page.evaluate('readRecipe()');
+
+  // Open Quick Edit first so we also verify Quick Edit live contrast readout updates cleanly after Apply
+  await page.evaluate('document.querySelector("[data-qe-target=user]").click()');
+  await page.waitFor('document.getElementById("qe-contrast")?.textContent');
+
+  // 1. Open AI Theme Designer and synthesize an explicit-hex AAA theme locally (Zero API Key)
+  await page.evaluate('document.getElementById("ai-theme-open").click()');
+  await page.waitFor('document.getElementById("ai-theme-dialog")?.open && document.getElementById("ai-offline-generate")');
+
+  const synthPreview = await page.evaluate(`(() => {
+    const desc = document.getElementById('ai-desc');
+    desc.value = '#7c3aed midnight high contrast AAA';
+    desc.dispatchEvent(new Event('input', { bubbles: true }));
+    document.getElementById('ai-offline-generate').click();
+    return {
+      previewHidden: document.getElementById('ai-preview').hidden,
+      applyDisabled: document.getElementById('ai-apply').disabled,
+      seed: document.getElementById('ai-synth-seed')?.dataset?.seed,
+      vibe: document.getElementById('ai-synth-vibe')?.dataset?.vibe,
+      darkGrade: document.getElementById('ai-wcag-dark')?.dataset?.grade,
+      lightGrade: document.getElementById('ai-wcag-light')?.dataset?.grade,
+      darkRatio: Number(document.getElementById('ai-wcag-dark')?.dataset?.ratio),
+      lightRatio: Number(document.getElementById('ai-wcag-light')?.dataset?.ratio),
+      status: document.getElementById('ai-status')?.textContent,
+    };
+  })()`);
+
+  assert.equal(synthPreview.previewHidden, false);
+  assert.equal(synthPreview.applyDisabled, false);
+  assert.equal(synthPreview.seed, '#7c3aed');
+  assert.equal(synthPreview.vibe, 'midnight');
+  assert.equal(synthPreview.darkGrade, 'AAA');
+  assert.equal(synthPreview.lightGrade, 'AAA');
+  assert.ok(synthPreview.darkRatio >= 7.0);
+  assert.ok(synthPreview.lightRatio >= 7.0);
+  assert.match(synthPreview.status, /offline|zero api key/i);
+
+  // 2. Apply to Studio and verify live recipe, Quick Edit contrast readout, and Undo!
+  await page.evaluate('document.getElementById("ai-apply").click()');
+  await page.waitFor('!document.getElementById("ai-theme-dialog")');
+
+  const afterApply = await page.evaluate(`(() => ({
+    recipe: readRecipe(),
+    qeContrastText: document.getElementById('qe-contrast').textContent,
+    qeContrastGrade: document.getElementById('qe-contrast').dataset.grade,
+    undoExists: Boolean(document.getElementById('ai-undo')),
+  }))()`);
+
+  assert.equal(afterApply.recipe.surface.palette, 'starship');
+  assert.equal(afterApply.recipe.mode, 'dark');
+  assert.equal(afterApply.undoExists, true);
+  assert.equal(afterApply.qeContrastGrade, 'AAA');
+  assert.match(afterApply.qeContrastText, /AAA \d+\.\d:1/);
+
+  // Undo restores exact initial recipe
+  await page.evaluate('document.getElementById("ai-undo").click()');
+  assert.deepEqual(await page.evaluate('readRecipe()'), initialRecipe);
+
+  // 3. Switch to ZH and synthesize a Chinese prompt ("赛博霓虹，高对比度 AAA")
+  await page.evaluate(`(() => {
+    document.querySelector('[name=lang][value=zh]').click();
+    document.getElementById('ai-theme-open').click();
+  })()`);
+  await page.waitFor('document.getElementById("ai-theme-dialog")?.open');
+
+  const zhSynth = await page.evaluate(`(() => {
+    const btnText = document.getElementById('ai-offline-generate').textContent;
+    const desc = document.getElementById('ai-desc');
+    desc.value = '赛博霓虹，高对比度 AAA';
+    desc.dispatchEvent(new Event('input', { bubbles: true }));
+    document.getElementById('ai-offline-generate').click();
+    return {
+      btnText,
+      vibe: document.getElementById('ai-synth-vibe')?.dataset?.vibe,
+      darkGrade: document.getElementById('ai-wcag-dark')?.dataset?.grade,
+      lightGrade: document.getElementById('ai-wcag-light')?.dataset?.grade,
+      darkText: document.getElementById('ai-wcag-dark')?.textContent,
+      lightText: document.getElementById('ai-wcag-light')?.textContent,
+    };
+  })()`);
+  assert.match(zhSynth.btnText, /本地秒生成/);
+  assert.equal(zhSynth.vibe, 'cyber');
+  assert.equal(zhSynth.darkGrade, 'AAA');
+  assert.equal(zhSynth.lightGrade, 'AAA');
+  assert.match(zhSynth.darkText, /深色 AAA/);
+  assert.match(zhSynth.lightText, /浅色 AAA/);
+
+  await page.evaluate('document.getElementById("ai-cancel").click()');
+  assert.deepEqual(page.errors, []);
 });

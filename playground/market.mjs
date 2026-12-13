@@ -1,4 +1,5 @@
 import { createBubbleEngine } from '../src/core/engine.mjs';
+import { auditRecipeContrast } from '../src/core/contrast.mjs';
 import { encodeShareRecipe } from '../src/core/share.mjs';
 import {
   authorQuery, authorShareUrl, authorSummary, collectionQuery, collectionShareUrl, parseMarketRoute,
@@ -15,7 +16,15 @@ const copy = {
     title: 'Theme market', intro: 'Try a conversation, save your favorites or remix a theme in Studio.',
     studio: 'Studio', commands: 'Commands', submit: 'Submit a theme', search: 'Search themes, authors or models',
     saved: 'Saved', either: 'All modes', dark: 'Dark', light: 'Light', mode: 'Preview mode',
-    sort: 'Sort themes', curated: 'Recommended', latest: 'Newest', style: 'Style',
+    sort: 'Sort themes', curated: 'Recommended', latest: 'Newest', contrast: 'Highest Contrast (WCAG)', alpha: 'A → Z', style: 'Style',
+    copyCli: 'Copy CLI', copiedCli: 'Copied!',
+    copyCliAria: (title, cmd) => 'Copy CLI install command for ' + title + ': ' + cmd,
+    copiedCliStatus: (title, cmd) => 'Copied CLI command for ' + title + ': ' + cmd,
+    manualCopyCli: 'Copy the CLI command manually.',
+    wcagLoading: 'Computing WCAG 2.1 contrast',
+    wcagUnavailable: 'WCAG 2.1 contrast unavailable',
+    wcagLow: ratio => 'Low · ' + ratio + ':1',
+    wcagTitle: (grade, ratio, m, role) => 'WCAG 2.1 ' + grade + ' · ' + ratio + ':1 min contrast in ' + m + ' mode (' + role + ')',
     all: 'All themes', classics: 'Classics', classicBadge: 'Classic',
     classicsBannerTitle: 'Developer Classics',
     classicsBannerDesc: `${CLASSIC_COUNT} iconic developer color schemes crafted for AI chat with bespoke cover art and WCAG AA/AAA contrast.`,
@@ -57,7 +66,15 @@ const copy = {
     title: '主题市场', intro: '点开对话试玩，收藏喜欢的主题，或在工作台里改出自己的版本。',
     studio: '工作台', commands: '命令面板', submit: '投稿主题', search: '搜索主题、作者或模型',
     saved: '收藏', either: '全部明暗', dark: '深色', light: '浅色', mode: '预览明暗',
-    sort: '主题排序', curated: '编辑推荐', latest: '最新收录', style: '主题风格',
+    sort: '主题排序', curated: '编辑推荐', latest: '最新收录', contrast: '最高对比度 (WCAG)', alpha: '名称 A → Z', style: '主题风格',
+    copyCli: '复制 CLI', copiedCli: '已复制',
+    copyCliAria: (title, cmd) => '复制 ' + title + ' 的 CLI 安装命令：' + cmd,
+    copiedCliStatus: (title, cmd) => '已复制 ' + title + ' 的 CLI 命令：' + cmd,
+    manualCopyCli: '无法自动复制，请手动复制 CLI 命令。',
+    wcagLoading: '正在计算 WCAG 2.1 对比度',
+    wcagUnavailable: '暂时无法计算 WCAG 2.1 对比度',
+    wcagLow: ratio => '偏低 · ' + ratio + ':1',
+    wcagTitle: (grade, ratio, m, role) => 'WCAG 2.1 ' + grade + ' · ' + (m === 'dark' ? '深色' : '浅色') + '模式最低对比度 ' + ratio + ':1（' + role + '）',
     all: '全部主题', classics: '经典配色', classicBadge: '经典',
     classicsBannerTitle: '开发者经典配色合集',
     classicsBannerDesc: `${CLASSIC_COUNT} 套源自经典编辑器与终端的标志性配色，配备定制矢量封面并通过 WCAG AA/AAA 对比度校验。`,
@@ -133,6 +150,13 @@ function write(key, value) {
   try { localStorage.setItem(keys[key], value); return true; } catch { return false; }
 }
 const pages = new Map(THEME_PAGES.map(page => [page.slug, page]));
+const VALID_TAGS = new Set([
+  ...(CLASSIC_COUNT ? ['classics'] : []),
+  ...THEME_PAGES.flatMap(page => page.tags),
+]);
+const VALID_SORTS = new Set(['curated', 'latest', 'contrast', 'alpha']);
+const VALID_MODES = new Set(['dark', 'light']);
+const MANAGED_FILTER_KEYS = new Set(['q', 'cat', 'sort', 'mode']);
 let lang = read('lang') || (navigator.language.startsWith('zh') ? 'zh' : 'en');
 if (lang !== 'zh') lang = 'en';
 let mode = read('mode') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -144,6 +168,12 @@ try {
 let tag = '', savedOnly = false;
 const t = key => copy[lang][key];
 const name = page => lang === 'zh' ? page.titleZh : page.title;
+const activePreviewMode = () => {
+  const filterMode = $('mode')?.value;
+  if (filterMode === 'dark' || filterMode === 'light') return filterMode;
+  return mode === 'light' ? 'light' : 'dark';
+};
+const cliCommandFor = page => 'npx agent-bubbles apply ' + page.slug + (activePreviewMode() === 'light' ? ' --mode light' : '');
 const previewUrl = page => '../themes/' + page.slug + '/';
 const facetUrl = (key, value) => '?' + new URLSearchParams({ [key]: value });
 const shareOptions = () => ({
@@ -170,6 +200,134 @@ function load(page) {
     throw error;
   }));
   return recipes.get(page.slug);
+}
+const contrastCache = new Map();
+const contrastPending = new Map();
+const contrastFailed = new Set();
+function summarizeContrastAudit(audit) {
+  const weakest = audit.checks.reduce(
+    (lowest, check) => (!lowest || check.ratio < lowest.ratio ? check : lowest),
+    null,
+  );
+  const badgeGrade = audit.ok ? (audit.grade === 'AAA' ? 'AAA' : 'AA') : 'low';
+  return {
+    ok: audit.ok,
+    grade: audit.grade,
+    badgeGrade,
+    minRatio: audit.minRatio,
+    ratioText: audit.minRatio.toFixed(1),
+    weakestRole: weakest?.role || 'user',
+  };
+}
+function ensureContrast(page) {
+  if (contrastCache.has(page.slug)) return Promise.resolve(contrastCache.get(page.slug));
+  if (!contrastPending.has(page.slug)) {
+    const task = load(page)
+      .then(recipe => {
+        const entry = {
+          dark: summarizeContrastAudit(auditRecipeContrast(recipe, { mode: 'dark' })),
+          light: summarizeContrastAudit(auditRecipeContrast(recipe, { mode: 'light' })),
+        };
+        contrastFailed.delete(page.slug);
+        contrastCache.set(page.slug, entry);
+        return entry;
+      })
+      .catch(() => {
+        contrastFailed.add(page.slug);
+        return null;
+      })
+      .finally(() => {
+        contrastPending.delete(page.slug);
+      });
+    contrastPending.set(page.slug, task);
+  }
+  return contrastPending.get(page.slug);
+}
+function applyWcagPill(pill, page, entry, failed = false) {
+  if (!pill) return;
+  const activeMode = activePreviewMode();
+  const labelEl = pill.querySelector('.wcag-label');
+  pill.dataset.wcagPill = page.slug;
+  pill.dataset.mode = activeMode;
+  if (!entry) {
+    pill.dataset.state = failed ? 'unavailable' : 'loading';
+    delete pill.dataset.grade;
+    delete pill.dataset.wcagGrade;
+    delete pill.dataset.ratio;
+    delete pill.dataset.minRatio;
+    if (labelEl) labelEl.textContent = failed ? 'WCAG —' : 'WCAG …';
+    pill.removeAttribute('title');
+    pill.setAttribute('aria-label', t(failed ? 'wcagUnavailable' : 'wcagLoading'));
+    return;
+  }
+  const info = entry[activeMode] || entry.dark;
+  pill.dataset.state = 'ready';
+  pill.dataset.grade = info.badgeGrade;
+  pill.dataset.wcagGrade = info.grade;
+  pill.dataset.ratio = info.ratioText;
+  pill.dataset.minRatio = String(info.minRatio);
+  const text = info.ok ? `${info.badgeGrade} · ${info.ratioText}:1` : t('wcagLow')(info.ratioText);
+  if (labelEl) labelEl.textContent = text;
+  const tooltip = t('wcagTitle')(info.badgeGrade, info.ratioText, activeMode, info.weakestRole);
+  pill.title = tooltip;
+  pill.setAttribute('aria-label', tooltip);
+}
+const cliResetTimers = new WeakMap();
+let copyBarOpener = null;
+function syncCopyCliButton(button, page, copied = false) {
+  if (!button || !page) return;
+  const cmd = cliCommandFor(page);
+  button.dataset.copyCli = page.slug;
+  button.dataset.cliCommand = cmd;
+  button.dataset.copied = copied ? 'true' : 'false';
+  button.title = cmd;
+  button.setAttribute('aria-label', t('copyCliAria')(name(page), cmd));
+  const labelEl = button.querySelector('.copy-cli-label');
+  if (labelEl) labelEl.textContent = t(copied ? 'copiedCli' : 'copyCli');
+}
+async function copyCliForCard(button, page) {
+  const cmd = cliCommandFor(page);
+  const srStatus = $('sr-status');
+  if (await copyText(cmd)) {
+    hideCopyBar();
+    const prevTimer = cliResetTimers.get(button);
+    if (prevTimer) clearTimeout(prevTimer);
+    syncCopyCliButton(button, page, true);
+    if (srStatus) srStatus.textContent = t('copiedCliStatus')(name(page), cmd);
+    const timer = setTimeout(() => {
+      cliResetTimers.delete(button);
+      if (button.isConnected) syncCopyCliButton(button, page, false);
+    }, 1800);
+    cliResetTimers.set(button, timer);
+    return;
+  }
+  copyBarOpener = button;
+  $('copy-url').value = cmd;
+  $('copy-bar').hidden = false;
+  $('notice').textContent = t('manualCopyCli');
+  if (srStatus) srStatus.textContent = t('manualCopyCli');
+  $('copy-url').focus();
+  $('copy-url').select();
+}
+function refreshActiveModeUi() {
+  if ($('sort').value === 'contrast' && !$('mode').value) {
+    render();
+    return;
+  }
+  for (const row of $('grid').children) {
+    const page = pages.get(row.dataset.marketTheme);
+    if (!page) continue;
+    applyWcagPill(row.querySelector('.wcag-pill'), page, contrastCache.get(page.slug), contrastFailed.has(page.slug));
+    const cliBtn = row.querySelector('.copy-cli-btn');
+    if (cliBtn) {
+      const prevTimer = cliResetTimers.get(cliBtn);
+      if (prevTimer) {
+        clearTimeout(prevTimer);
+        cliResetTimers.delete(cliBtn);
+      }
+      syncCopyCliButton(cliBtn, page, false);
+    }
+  }
 }
 const active = new Map();
 function unmount(root) {
@@ -275,9 +433,16 @@ function card(page) {
     date.textContent = page.published;
     author.after(' · ', date);
   }
+  const wcagPill = row.querySelector('.wcag-pill');
+  applyWcagPill(wcagPill, page, contrastCache.get(page.slug), contrastFailed.has(page.slug));
   const bookmark = row.querySelector('.bookmark');
   mark(bookmark, page);
   bookmark.onclick = () => toggle(bookmark, page);
+  const copyCliBtn = row.querySelector('.copy-cli-btn');
+  if (copyCliBtn) {
+    syncCopyCliButton(copyCliBtn, page, false);
+    copyCliBtn.onclick = () => copyCliForCard(copyCliBtn, page);
+  }
   const compareBtn = row.querySelector('[data-compare-toggle]');
   if (compareBtn) {
     compareArena?.syncCardToggle(compareBtn, page);
@@ -309,15 +474,62 @@ function card(page) {
 }
 
 let route = parseMarketRoute(location.search, THEME_PAGES);
+let renderToken = 0;
 const hideCopyBar = () => { $('copy-bar').hidden = true; $('copy-url').value = ''; };
 function resetLocalFilters() {
   tag = ''; savedOnly = false;
   $('search').value = $('mode').value = '';
   $('sort').value = 'curated';
 }
+function applyFilterParamsFromUrl(search) {
+  const params = new URLSearchParams(search);
+  const rawQ = params.get('q');
+  $('search').value = rawQ ? rawQ.slice(0, 100) : '';
+  const rawCat = (params.get('cat') || '').trim().toLowerCase();
+  tag = VALID_TAGS.has(rawCat) ? rawCat : '';
+  const rawSort = (params.get('sort') || '').trim().toLowerCase();
+  $('sort').value = VALID_SORTS.has(rawSort) ? rawSort : 'curated';
+  const rawMode = (params.get('mode') || '').trim().toLowerCase();
+  $('mode').value = VALID_MODES.has(rawMode) ? rawMode : '';
+}
+function buildFilteredSearch(currentSearch) {
+  const kept = [];
+  const raw = currentSearch.startsWith('?') ? currentSearch.slice(1) : currentSearch;
+  if (raw) {
+    for (const pair of raw.split('&')) {
+      if (!pair) continue;
+      const eq = pair.indexOf('=');
+      const rawKey = eq === -1 ? pair : pair.slice(0, eq);
+      let key;
+      try {
+        key = decodeURIComponent(rawKey.replaceAll('+', ' '));
+      } catch {
+        key = rawKey;
+      }
+      if (!MANAGED_FILTER_KEYS.has(key)) kept.push(pair);
+    }
+  }
+  const q = $('search').value.trim();
+  const sortVal = $('sort').value;
+  const modeVal = $('mode').value;
+  if (q) kept.push('q=' + encodeURIComponent(q));
+  if (tag) kept.push('cat=' + encodeURIComponent(tag));
+  if (sortVal && sortVal !== 'curated') kept.push('sort=' + encodeURIComponent(sortVal));
+  if (modeVal) kept.push('mode=' + encodeURIComponent(modeVal));
+  return kept.length ? '?' + kept.join('&') : '';
+}
+function syncFilterUrl() {
+  const nextSearch = buildFilteredSearch(location.search);
+  if (nextSearch === location.search) return;
+  const nextUrl = location.pathname + nextSearch + location.hash;
+  history.replaceState(history.state, '', nextUrl);
+}
 function syncRoute(reset = true) {
   route = parseMarketRoute(location.search, THEME_PAGES);
-  if (reset) resetLocalFilters();
+  if (reset) {
+    resetLocalFilters();
+    applyFilterParamsFromUrl(location.search);
+  }
   hideCopyBar();
   showContext();
   render();
@@ -414,14 +626,66 @@ function matches(page) {
   return query.split(/\s+/).every(word => text.includes(word));
 }
 
-function render() {
+function sortItems(items) {
+  const sortMode = $('sort').value;
+  const locale = lang === 'zh' ? 'zh-CN' : 'en';
+  if (sortMode === 'latest') {
+    items.sort((a, b) => b.published.localeCompare(a.published));
+  } else if (sortMode === 'alpha') {
+    items.sort((a, b) => name(a).localeCompare(name(b), locale, { sensitivity: 'base' }) || a.slug.localeCompare(b.slug));
+  } else if (sortMode === 'contrast') {
+    const activeMode = activePreviewMode();
+    items.sort((a, b) => {
+      const ra = contrastCache.get(a.slug)?.[activeMode]?.minRatio ?? -1;
+      const rb = contrastCache.get(b.slug)?.[activeMode]?.minRatio ?? -1;
+      if (rb !== ra) return rb - ra;
+      return name(a).localeCompare(name(b), locale, { sensitivity: 'base' }) || a.slug.localeCompare(b.slug);
+    });
+  }
+}
+
+async function hydrateContrasts(items, token, shouldResort) {
+  const missing = items.filter(page => !contrastCache.has(page.slug));
+  if (!missing.length) {
+    $('grid').dataset.sortState = 'ready';
+    return;
+  }
+  const concurrency = 6;
+  let cursor = 0;
+  let resolvedCount = 0;
+  async function worker() {
+    while (cursor < missing.length) {
+      if (token !== renderToken) return;
+      const page = missing[cursor++];
+      const entry = await ensureContrast(page);
+      if (token !== renderToken) return;
+      if (entry) resolvedCount++;
+      const pill = $('grid').querySelector(`.wcag-pill[data-wcag-pill="${page.slug}"]`);
+      if (pill) applyWcagPill(pill, page, entry, !entry);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, missing.length) }, worker));
+  if (token !== renderToken) return;
+  if (shouldResort && $('sort').value === 'contrast' && resolvedCount > 0) {
+    render({ hydrate: false });
+    return;
+  }
+  $('grid').dataset.sortState = 'ready';
+}
+
+function render({ hydrate = true } = {}) {
+  const token = ++renderToken;
   const items = THEME_PAGES.filter(matches);
-  if ($('sort').value === 'latest') items.sort((a, b) => b.published.localeCompare(a.published));
+  const sortMode = $('sort').value;
+  const allCached = items.every(page => contrastCache.has(page.slug));
+  const needsHydration = hydrate && !allCached;
+  sortItems(items);
   observer.disconnect();
   for (const root of active.keys()) unmount(root);
   $('notice').textContent = route.kind === 'collection' && !route.invalid && route.dropped > 0
     ? t('skippedItems')
     : route.badParam ? t('badFilter') : '';
+  $('grid').dataset.sortState = sortMode === 'contrast' && needsHydration ? 'sorting' : 'ready';
   $('grid').replaceChildren(...items.map(card));
   $('saved').setAttribute('aria-pressed', String(savedOnly));
   $('total').textContent = saved.size;
@@ -434,6 +698,9 @@ function render() {
   const noneSaved = !invalidList && savedOnly && saved.size === 0;
   $('empty').querySelector('h2').textContent = t(invalidList ? 'sharedEmpty' : noneSaved ? 'none' : 'empty');
   $('empty').querySelector('p').textContent = t(invalidList ? 'sharedEmptyHint' : noneSaved ? 'bookmark' : 'hint');
+  if (needsHydration) {
+    hydrateContrasts(items, token, sortMode === 'contrast');
+  }
 }
 
 function translate() {
@@ -464,7 +731,7 @@ function translate() {
     } else {
       button.textContent = t(value || 'all');
     }
-    button.onclick = () => { tag = value; render(); };
+    button.onclick = () => { tag = value; syncFilterUrl(); render(); };
     return button;
   }));
   const swatchStrip = $('classics-swatches');
@@ -487,6 +754,7 @@ $('appearance').onclick = () => {
   write('mode', mode);
   document.documentElement.dataset.mode = mode;
   $('appearance').setAttribute('aria-label', t(mode === 'dark' ? 'light' : 'dark'));
+  refreshActiveModeUi();
 };
 $('submit').onclick = () => $('dialog').showModal();
 $('share').onclick = () => { renderShareDialog(); $('share-dialog').showModal(); };
@@ -510,21 +778,47 @@ $('share-author').onclick = async () => {
 };
 $('copy-close').onclick = () => {
   hideCopyBar();
-  if (!$('share-author').hidden) $('share-author').focus();
+  const target = copyBarOpener;
+  copyBarOpener = null;
+  if (target?.isConnected) target.focus();
+  else if (!$('share-author').hidden) $('share-author').focus();
   else if (!$('compare-bar').hidden) $('compare-copy').focus();
 };
 $('share-url').onclick = $('copy-url').onclick = event => event.currentTarget.select();
-$('search').oninput = render;
-$('sort').onchange = $('mode').onchange = render;
+$('search').oninput = () => { syncFilterUrl(); render(); };
+$('search').addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || event.isComposing) return;
+  if (!$('search').value) return;
+  event.preventDefault();
+  $('search').value = '';
+  syncFilterUrl();
+  render();
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== '/' || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+  if (document.querySelector('dialog[open]')) return;
+  const target = event.target instanceof Element ? event.target : document.activeElement;
+  if (target instanceof Element) {
+    if (target.closest('input, textarea, select, dialog, [role="textbox"], [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]')) return;
+    if (target.isContentEditable) return;
+  }
+  event.preventDefault();
+  const input = $('search');
+  input.focus();
+  input.select();
+});
+$('sort').onchange = $('mode').onchange = () => { syncFilterUrl(); render(); };
 $('saved').onclick = () => { savedOnly = !savedOnly; render(); };
 $('reset').onclick = $('clear').onclick = () => {
-  if (route.kind !== 'all' || location.search) { navigate('./'); return; }
+  if (route.kind !== 'all' || route.badParam) { navigate('./'); return; }
   resetLocalFilters();
+  syncFilterUrl();
   render();
   $('search').focus();
 };
 $('classics-all').onclick = () => {
   tag = '';
+  syncFilterUrl();
   render();
 };
 window.addEventListener('popstate', () => syncRoute(true));
@@ -567,6 +861,7 @@ function buildMarketPaletteItems() {
       keywords: ['classics', 'classic', 'developer', 'collection', 'filter', '经典', '经典配色', '合集', '筛选'],
       run: () => {
         tag = tag === 'classics' ? '' : 'classics';
+        syncFilterUrl();
         render();
       },
     },
@@ -600,6 +895,19 @@ function buildMarketPaletteItems() {
       keywords: ['submit', 'contribute', 'publish', 'github', '投稿', '提交', '社区'],
       keepFocusAfter: true,
       run: () => $('submit').click(),
+    },
+    {
+      id: 'market-action-sort-contrast',
+      group: 'actions',
+      icon: 'contrast',
+      title: zh ? '按最高对比度 (WCAG) 排序' : 'Sort by Highest Contrast (WCAG)',
+      subtitle: zh ? '依据当前模式的实时 WCAG 2.1 最低对比度从高到低排序' : 'Rank themes by live WCAG 2.1 minimum contrast ratio in the active mode',
+      keywords: ['wcag', 'contrast', 'a11y', 'accessibility', 'sort', 'aaa', 'aa', '对比度', '排序', '无障碍'],
+      run: () => {
+        $('sort').value = 'contrast';
+        syncFilterUrl();
+        render();
+      },
     },
     {
       id: 'market-action-clear-filters',
@@ -682,5 +990,6 @@ const commandPalette = mountCommandPalette({
   getItems: buildMarketPaletteItems,
 });
 
+applyFilterParamsFromUrl(location.search);
 translate();
 compareArena.applyUrlSearch(location.search);

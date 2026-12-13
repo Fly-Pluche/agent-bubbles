@@ -1,0 +1,27 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
+  "version": "0.1.0",
+  "description": "Zero-dependency modular AI chat customization engine with portable JSON theme recipes for web chat, Antigravity, Codex Desktop and DSH Harness Desktop.",
+  "homepage": "https://github.com/Fly-Pluche/agent-bubbles#readme",
+  "license": "MIT",
+  "depends": [
+    "nodejs-lts"
+  ],
+  "url": "https://github.com/Fly-Pluche/agent-bubbles/archive/refs/tags/v0.1.0.zip",
+  "extract_dir": "agent-bubbles-0.1.0",
+  "pre_install": [
+    "Set-Content -Path \"$dir\\agent-bubbles.cmd\" -Value \"@echo off`r`nnode `\"%~dp0bin\\cli.mjs`\" %*\" -Encoding ASCII"
+  ],
+  "bin": "agent-bubbles.cmd",
+  "checkver": {
+    "github": "https://github.com/Fly-Pluche/agent-bubbles"
+  },
+  "autoupdate": {
+    "url": "https://github.com/Fly-Pluche/agent-bubbles/archive/refs/tags/v$version.zip",
+    "extract_dir": "agent-bubbles-$version"
+  },
+  "notes": [
+    "Verify installation with: agent-bubbles info --json",
+    "Inspect detected hosts and theme health with: agent-bubbles doctor"
+  ]
+}

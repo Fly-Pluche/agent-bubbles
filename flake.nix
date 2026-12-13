@@ -1,0 +1,99 @@
+{
+  description = "Zero-dependency modular AI chat customization engine with portable JSON theme recipes for web chat, Antigravity, Codex Desktop and DSH Harness Desktop.";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  };
+
+  outputs = { self, nixpkgs }:
+    let
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "x86_64-darwin"
+        "aarch64-darwin"
+      ];
+
+      forAllSystems = f:
+        nixpkgs.lib.genAttrs systems (system:
+          f {
+            inherit system;
+            pkgs = nixpkgs.legacyPackages.${system};
+          });
+    in
+    {
+      packages = forAllSystems ({ pkgs, ... }:
+        let
+          agent-bubbles = pkgs.stdenvNoCC.mkDerivation {
+            pname = "agent-bubbles";
+            version = "0.1.0";
+            src = pkgs.lib.cleanSource ./.;
+
+            nativeBuildInputs = [ pkgs.makeWrapper ];
+            buildInputs = [ pkgs.nodejs_22 ];
+            dontBuild = true;
+
+            installPhase = ''
+              runHook preInstall
+
+              mkdir -p "$out/lib/agent-bubbles" "$out/bin"
+              cp -r \
+                bin \
+                src \
+                types \
+                schemas \
+                assets \
+                playground \
+                examples \
+                package.json \
+                theme-pack.json \
+                LICENSE \
+                "$out/lib/agent-bubbles/"
+
+              makeWrapper "${pkgs.nodejs_22}/bin/node" "$out/bin/agent-bubbles" \
+                --add-flags "$out/lib/agent-bubbles/bin/cli.mjs"
+
+              runHook postInstall
+            '';
+
+            meta = with pkgs.lib; {
+              description = "Zero-dependency modular AI chat customization engine with portable JSON theme recipes for web chat, Antigravity, Codex Desktop and DSH Harness Desktop.";
+              homepage = "https://github.com/Fly-Pluche/agent-bubbles#readme";
+              license = licenses.mit;
+              mainProgram = "agent-bubbles";
+              platforms = platforms.unix;
+            };
+          };
+        in
+        {
+          inherit agent-bubbles;
+          default = agent-bubbles;
+        });
+
+      apps = forAllSystems ({ system, ... }:
+        let
+          program = "${self.packages.${system}.agent-bubbles}/bin/agent-bubbles";
+        in
+        {
+          default = {
+            type = "app";
+            inherit program;
+          };
+          agent-bubbles = {
+            type = "app";
+            inherit program;
+          };
+        });
+
+      devShells = forAllSystems ({ pkgs, ... }: {
+        default = pkgs.mkShell {
+          name = "agent-bubbles-dev";
+          packages = [ pkgs.nodejs_22 ];
+          shellHook = ''
+            echo "Agent Bubbles dev shell ready (Node $(node --version))"
+            echo "Run: npm run check && npm run validate:recipes && npm test"
+          '';
+        };
+      });
+    };
+}

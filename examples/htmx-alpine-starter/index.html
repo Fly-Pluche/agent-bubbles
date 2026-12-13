@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en" data-demo-mode="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Agent Bubbles · HTMX / Alpine.js / SSR HTML Starter</title>
+  <link rel="icon" href="data:,">
+  <!-- 1. Load Agent Bubbles core theme stylesheet once (zero CDN, zero build step) -->
+  <link rel="stylesheet" href="../../src/modules/theme.css">
+  <style>
+    :root {
+      color-scheme: dark light;
+      --page-bg: #0f1320;
+      --card-bg: #171c2e;
+      --canvas-bg: #121728;
+      --ink: #eef2ff;
+      --muted: #a4aecb;
+      --line: rgb(148 163 184 / 22%);
+      --chip-bg: rgb(255 255 255 / 6%);
+      --accent: #cba6f7;
+      --ok: #34d399;
+      --busy: #fbbf24;
+    }
+    html[data-demo-mode="light"] {
+      --page-bg: #f4f6fb;
+      --card-bg: #ffffff;
+      --canvas-bg: #edf1f9;
+      --ink: #161b29;
+      --muted: #515d78;
+      --line: rgb(22 27 41 / 14%);
+      --chip-bg: rgb(22 27 41 / 5%);
+      --accent: #6c47d9;
+      --ok: #047857;
+      --busy: #b45309;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--page-bg);
+      color: var(--ink);
+      padding: clamp(16px, 3vw, 32px);
+    }
+    .shell {
+      max-width: 900px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px 16px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.28rem;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+      max-width: 60ch;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--chip-bg);
+      color: var(--muted);
+    }
+    .pill[data-ok="true"] {
+      color: var(--ok);
+      border-color: color-mix(in srgb, var(--ok) 38%, transparent);
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+    #status-indicator[data-state="typing"] .status-dot,
+    #status-indicator[data-state="thinking"] .status-dot {
+      background: var(--busy);
+      animation: ab-pulse 1s ease-in-out infinite;
+    }
+    #status-indicator[data-state="done"] .status-dot,
+    #status-indicator[data-state="idle"] .status-dot {
+      background: var(--ok);
+    }
+    @keyframes ab-pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.82); }
+    }
+    .notice {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid rgb(251 191 36 / 40%);
+      background: rgb(251 191 36 / 10%);
+      font-size: 0.85rem;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+      align-items: center;
+    }
+    .toolbar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .toolbar select,
+    .toolbar button {
+      font: inherit;
+      font-size: 0.84rem;
+      color: var(--ink);
+      background: var(--chip-bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 11px;
+      cursor: pointer;
+    }
+    .toolbar button[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+    .toolbar .spacer {
+      flex: 1 1 auto;
+    }
+    .chat-frame {
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+      overflow: hidden;
+    }
+    agent-bubbles-chat#chat {
+      background: var(--canvas-bg);
+      padding: clamp(18px, 3.5vw, 30px);
+      display: grid;
+      gap: 18px;
+      min-height: 430px;
+    }
+    .transcript {
+      display: grid;
+      gap: 16px;
+      align-content: start;
+    }
+    .transcript p {
+      margin: 0;
+    }
+    .transcript p + p {
+      margin-top: 8px;
+    }
+    .bubble-meta {
+      display: block;
+      margin-top: 6px;
+      font-size: 0.74rem;
+      opacity: 0.72;
+    }
+    .composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 10px 12px 10px 14px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+    }
+    .composer textarea {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-width: 0;
+      min-height: 40px;
+      max-height: 120px;
+      resize: vertical;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      outline: none;
+    }
+    .composer button[type="submit"] {
+      position: relative;
+      z-index: 2;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 0;
+      background: var(--accent);
+      color: #11131e;
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    html[data-demo-mode="light"] .composer button[type="submit"] {
+      color: #ffffff;
+    }
+    .snippets {
+      display: grid;
+      gap: 10px;
+    }
+    details.snippet {
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--card-bg);
+      padding: 10px 14px;
+      font-size: 0.85rem;
+    }
+    details.snippet summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    details.snippet pre {
+      margin: 10px 0 0;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--canvas-bg);
+      overflow-x: auto;
+      font: 0.79rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--ink);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <h1>Agent Bubbles · HTMX / Alpine.js / SSR HTML Starter</h1>
+        <p>Zero-build, zero-CDN server-rendered HTML starter using <code>&lt;agent-bubbles-chat&gt;</code> with progressive-enhancement form/SSE partial appending, live preset switching, dark/light toggling, and reactive typing status.</p>
+      </div>
+      <div class="badges">
+        <span id="status-indicator" class="pill" role="status" aria-live="polite" data-state="idle">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="status-text">Status: idle</span>
+        </span>
+        <span id="contrast-badge" class="pill" aria-live="polite">Auditing contrast…</span>
+      </div>
+    </header>
+
+    <div id="server-hint" class="notice" hidden>
+      Native ES modules require HTTP(S). Serve the repository root locally (for example,
+      <code>python3 -m http.server 4173</code>) and open
+      <code>http://localhost:4173/examples/htmx-alpine-starter/</code>.
+    </div>
+
+    <section class="toolbar" aria-label="Theme and progressive enhancement controls">
+      <label for="preset-select">
+        Preset
+        <select id="preset-select" name="preset">
+          <optgroup label="Developer Classics">
+            <option value="catppuccin-mocha" selected>Catppuccin Mocha</option>
+            <option value="tokyo-night-storm">Tokyo Night Storm</option>
+            <option value="rose-pine-moon">Rosé Pine Moon</option>
+            <option value="nord-aurora">Nord Aurora</option>
+            <option value="gruvbox-warm">Gruvbox Warm</option>
+            <option value="dracula-prism">Dracula Prism</option>
+            <option value="one-dark-pro">One Dark Pro</option>
+            <option value="solarized-dusk">Solarized Dusk</option>
+            <option value="monokai-pro">Monokai Pro</option>
+            <option value="everforest-moss">Everforest Moss</option>
+          </optgroup>
+          <optgroup label="Flagship Scenes">
+            <option value="starship">Starship</option>
+            <option value="whale-fall">Whale Fall</option>
+            <option value="tokyo-rain">Tokyo Rain</option>
+            <option value="kyoto-autumn">Kyoto Autumn</option>
+            <option value="firefly-forest">Firefly Forest</option>
+            <option value="liquid-glass">Liquid Glass</option>
+          </optgroup>
+          <optgroup label="Base Presets">
+            <option value="imessage">iMessage Modern</option>
+            <option value="winter-snow">Winter Snow</option>
+            <option value="sakura-breeze">Sakura Breeze</option>
+            <option value="cyber-neon">Cyber Neon</option>
+            <option value="paper-journal">Paper Journal</option>
+            <option value="pixel-retro">Pixel Retro</option>
+            <option value="qq-chibi">QQ Chibi</option>
+          </optgroup>
+        </select>
+      </label>
+
+      <button type="button" id="mode-toggle" aria-pressed="true">Mode: Dark</button>
+      <span class="spacer" aria-hidden="true"></span>
+      <button type="button" id="sse-append-btn">Simulate SSE Partial</button>
+    </section>
+
+    <!-- Server-rendered HTML inside <agent-bubbles-chat>: works without any frontend framework -->
+    <section class="chat-frame" aria-label="Progressive-enhancement AI chat preview">
+      <agent-bubbles-chat
+        id="chat"
+        preset="catppuccin-mocha"
+        mode="dark"
+        mascot="builtin-svg"
+        status="idle"
+        aria-label="HTMX and Alpine starter chat"
+      >
+        <div
+          class="transcript"
+          id="transcript"
+          data-swap-target="beforeend"
+          aria-live="polite"
+          aria-relevant="additions"
+        >
+          <div data-ab-role="user">How does Agent Bubbles pair with HTMX, Alpine.js, Django, Rails, or Go html/template?</div>
+          <article data-ab-role="assistant" data-ab-turn-persona="claude" data-ab-badge-host="true" data-ab-live-turn="true">
+            <p>Render plain semantic HTML with <code>data-ab-role="user"</code> and <code>data-ab-role="assistant"</code> inside <code>&lt;agent-bubbles-chat&gt;</code>. When HTMX or SSE appends new message partials, the element's MutationObserver styles them automatically.</p>
+            <span class="bubble-meta">SSR partial · zero build step · zero innerHTML</span>
+          </article>
+        </div>
+
+        <form
+          class="composer"
+          id="chat-form"
+          action="#send"
+          method="post"
+          data-ab-role="composer"
+          data-hx-post="/chat/messages"
+          data-hx-target="#transcript"
+          data-hx-swap="beforeend"
+        >
+          <textarea
+            id="prompt-input"
+            name="message"
+            rows="1"
+            aria-label="Message input"
+            placeholder="Type a message (Enter to send via progressive form swap)…"
+          ></textarea>
+          <button type="submit" id="send-btn">Send</button>
+        </form>
+      </agent-bubbles-chat>
+    </section>
+
+    <section class="snippets" aria-label="Drop-in HTMX and Alpine.js integration snippets">
+      <details class="snippet">
+        <summary>Drop-in HTMX + SSE Server Partial Pattern</summary>
+        <pre><code>&lt;agent-bubbles-chat id="chat" preset="catppuccin-mocha" mode="dark" mascot="builtin-svg"&gt;
+  &lt;div id="transcript" hx-ext="sse" sse-connect="/chat/stream" sse-swap="message" hx-swap="beforeend"&gt;
+    &lt;!-- Server returns &lt;article data-ab-role="assistant"&gt;...&lt;/article&gt; partials --&gt;
+  &lt;/div&gt;
+  &lt;form
+    data-ab-role="composer"
+    hx-post="/chat/messages"
+    hx-target="#transcript"
+    hx-swap="beforeend"
+    hx-on::before-request="document.getElementById('chat').setAttribute('status', 'thinking')"
+    hx-on::after-swap="document.getElementById('chat').setAttribute('status', 'done'); this.reset()"
+  &gt;
+    &lt;textarea name="message" required&gt;&lt;/textarea&gt;
+    &lt;button type="submit"&gt;Send&lt;/button&gt;
+  &lt;/form&gt;
+&lt;/agent-bubbles-chat&gt;</code></pre>
+      </details>
+
+      <details class="snippet">
+        <summary>Drop-in Alpine.js Reactive Binding Pattern</summary>
+        <pre><code>&lt;div x-data="{ preset: 'tokyo-night-storm', mode: 'dark', status: 'idle' }"&gt;
+  &lt;select x-model="preset"&gt;
+    &lt;option value="catppuccin-mocha"&gt;Catppuccin Mocha&lt;/option&gt;
+    &lt;option value="tokyo-night-storm"&gt;Tokyo Night Storm&lt;/option&gt;
+    &lt;option value="nord-aurora"&gt;Nord Aurora&lt;/option&gt;
+  &lt;/select&gt;
+  &lt;button type="button" @click="mode = mode === 'dark' ? 'light' : 'dark'" x-text="mode"&gt;&lt;/button&gt;
+
+  &lt;agent-bubbles-chat :preset="preset" :mode="mode" :status="status" mascot="builtin-svg"&gt;
+    &lt;div data-ab-role="user"&gt;Switched reactively with Alpine.js!&lt;/div&gt;
+    &lt;article data-ab-role="assistant"&gt;Zero build pipeline required.&lt;/article&gt;
+  &lt;/agent-bubbles-chat&gt;
+&lt;/div&gt;</code></pre>
+      </details>
+    </section>
+  </main>
+
+  <script>
+    if (location.protocol === 'file:') {
+      document.getElementById('server-hint').hidden = false;
+    }
+  </script>
+
+  <!-- 2. Load and auto-register <agent-bubbles-chat> (zero external dependencies) -->
+  <script type="module">
+    import '../../src/web-component.mjs';
+
+    const $ = id => document.getElementById(id);
+    const chat = $('chat');
+    const transcript = $('transcript');
+    const presetSelect = $('preset-select');
+    const modeToggle = $('mode-toggle');
+    const sseAppendBtn = $('sse-append-btn');
+    const chatForm = $('chat-form');
+    const promptInput = $('prompt-input');
+    const statusIndicator = $('status-indicator');
+    const statusText = $('status-text');
+    const contrastBadge = $('contrast-badge');
+
+    let typingIdleTimer = null;
+    let streamTimer = null;
+    let sseCounter = 0;
+
+    function setIndicatorState(state, label) {
+      statusIndicator.dataset.state = state;
+      statusText.textContent = label;
+    }
+
+    function syncReadouts() {
+      const audit = chat.auditContrast();
+      contrastBadge.dataset.ok = String(audit.ok);
+      contrastBadge.dataset.grade = audit.grade;
+      contrastBadge.textContent = `WCAG ${audit.grade} · ${audit.minRatio.toFixed(2)}:1`;
+
+      const activeMode = chat.getAttribute('mode') === 'light' ? 'light' : 'dark';
+      document.documentElement.dataset.demoMode = activeMode;
+      modeToggle.setAttribute('aria-pressed', String(activeMode === 'dark'));
+      modeToggle.textContent = activeMode === 'dark' ? 'Mode: Dark' : 'Mode: Light';
+
+      const activePreset = chat.getAttribute('preset') || chat.theme;
+      if (activePreset && presetSelect.querySelector(`option[value="${CSS.escape(activePreset)}"]`)) {
+        presetSelect.value = activePreset;
+      }
+    }
+
+    function clearLiveTurnMarker() {
+      for (const prev of transcript.querySelectorAll('[data-ab-live-turn="true"]')) {
+        prev.removeAttribute('data-ab-live-turn');
+      }
+    }
+
+    /**
+     * Progressive-enhancement DOM partial appender using safe DOM nodes only (zero innerHTML).
+     * Mirrors an HTMX `hx-swap="beforeend"` or SSE message fragment insertion.
+     */
+    function appendServerPartial({ role, text, meta, persona = 'claude' }) {
+      if (role === 'user') {
+        const bubble = document.createElement('div');
+        bubble.setAttribute('data-ab-role', 'user');
+        bubble.textContent = text;
+        transcript.append(bubble);
+        return bubble;
+      }
+
+      clearLiveTurnMarker();
+      const article = document.createElement('article');
+      article.setAttribute('data-ab-role', 'assistant');
+      article.setAttribute('data-ab-turn-persona', persona);
+      article.setAttribute('data-ab-badge-host', 'true');
+      article.setAttribute('data-ab-live-turn', 'true');
+
+      const paragraph = document.createElement('p');
+      paragraph.textContent = text;
+      article.append(paragraph);
+
+      if (meta) {
+        const caption = document.createElement('span');
+        caption.className = 'bubble-meta';
+        caption.textContent = meta;
+        article.append(caption);
+      }
+
+      transcript.append(article);
+      return { article, paragraph };
+    }
+
+    function submitProgressiveMessage(rawText) {
+      const text = String(rawText || '').trim();
+      if (!text) return;
+
+      clearTimeout(typingIdleTimer);
+      clearTimeout(streamTimer);
+
+      appendServerPartial({ role: 'user', text });
+
+      const activePreset = chat.getAttribute('preset') || chat.theme;
+      const activeMode = chat.getAttribute('mode') || 'dark';
+      const { paragraph } = appendServerPartial({
+        role: 'assistant',
+        text: 'Streaming server partial…',
+        meta: `hx-swap="beforeend" · preset: ${activePreset} (${activeMode})`,
+      });
+
+      chat.setAttribute('status', 'thinking');
+      setIndicatorState('thinking', 'Status: thinking (streaming partial…)');
+
+      streamTimer = setTimeout(() => {
+        paragraph.textContent = `Server partial appended for "${text}" in ${activePreset} (${activeMode} mode) with zero innerHTML.`;
+        chat.setAttribute('status', 'done');
+        setIndicatorState('done', 'Status: done');
+      }, 120);
+    }
+
+    chat.addEventListener('ab-change', () => syncReadouts());
+
+    presetSelect.addEventListener('change', event => {
+      chat.setAttribute('preset', event.target.value);
+    });
+
+    modeToggle.addEventListener('click', () => {
+      const next = chat.getAttribute('mode') === 'dark' ? 'light' : 'dark';
+      chat.setAttribute('mode', next);
+    });
+
+    promptInput.addEventListener('input', () => {
+      const hasText = promptInput.value.trim().length > 0;
+      clearTimeout(typingIdleTimer);
+      if (hasText) {
+        setIndicatorState('typing', 'Status: typing…');
+        typingIdleTimer = setTimeout(() => {
+          setIndicatorState('idle', 'Status: idle');
+        }, 900);
+      } else {
+        setIndicatorState('idle', 'Status: idle');
+      }
+    });
+
+    promptInput.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        const message = promptInput.value;
+        promptInput.value = '';
+        submitProgressiveMessage(message);
+      }
+    });
+
+    chatForm.addEventListener('submit', event => {
+      event.preventDefault();
+      const message = promptInput.value;
+      promptInput.value = '';
+      submitProgressiveMessage(message);
+    });
+
+    sseAppendBtn.addEventListener('click', () => {
+      sseCounter += 1;
+      const activePreset = chat.getAttribute('preset') || chat.theme;
+      const activeMode = chat.getAttribute('mode') || 'dark';
+      chat.setAttribute('status', 'thinking');
+      setIndicatorState('thinking', `Status: receiving SSE event #${sseCounter}…`);
+
+      clearTimeout(streamTimer);
+      streamTimer = setTimeout(() => {
+        appendServerPartial({
+          role: 'assistant',
+          text: `SSE event #${sseCounter}: server pushed a new assistant bubble styled live under ${activePreset} (${activeMode}).`,
+          meta: `SSE partial #${sseCounter} · MutationObserver auto-styled`,
+          persona: sseCounter % 2 === 0 ? 'gemini' : 'claude',
+        });
+        chat.setAttribute('status', 'done');
+        setIndicatorState('done', `Status: done (SSE #${sseCounter})`);
+      }, 80);
+    });
+
+    syncReadouts();
+    window.__AGENT_BUBBLES_HTMX_STARTER__ = {
+      chat,
+      appendServerPartial,
+      submitProgressiveMessage,
+    };
+  </script>
+</body>
+</html>

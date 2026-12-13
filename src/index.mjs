@@ -29,6 +29,15 @@ export {
   detectImportFormat,
   importExternalTheme,
 } from './core/import-theme.mjs';
+export {
+  HARMONY_RULES,
+  HARMONY_VIBES,
+  srgbToOklch,
+  oklchToHex,
+  deriveHarmonyHues,
+  generateHarmonyTheme,
+  generateHarmonyVariants,
+} from './core/harmony.mjs';
 export * from './core/registry.mjs';
 export * from './core/signals.mjs';
 export * from './core/slots.mjs';

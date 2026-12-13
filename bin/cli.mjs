@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildArtifacts, compileThemeCss, getThemePackManifest, resolveCompileRecipe } from '../src/core/compile.mjs';
 import { auditRecipeContrast, contrastRatio, parseHexColor, suggestReadableAccent } from '../src/core/contrast.mjs';
 import { diffRecipes, formatRecipeDiffText, summarizeRecipeDiff } from '../src/core/diff.mjs';
+import { HARMONY_RULES, HARMONY_VIBES, generateHarmonyTheme } from '../src/core/harmony.mjs';
 import { IMPORT_THEME_FORMATS, importExternalTheme } from '../src/core/import-theme.mjs';
 import { exportNativeTheme } from '../src/core/native-theme.mjs';
 import { BUILTIN_PRESETS, normalizeRecipe } from '../src/core/recipe.mjs';
@@ -50,10 +51,11 @@ const commands = {
   'uninstall-autostart': ['user-dir', 'json'],
   'autostart-status': ['target', 'user-dir', 'json'],
   validate: ['strict', 'json', 'all', 'dir'],
-  audit: ['mode', 'min-ratio', 'fix', 'out', 'json'],
+  audit: ['mode', 'min-ratio', 'fix', 'out', 'strict', 'json'],
   diff: ['markdown', 'json', 'exit-code'],
   'init-theme': ['from', 'name', 'author', 'out', 'force', 'json'],
   'import-theme': ['format', 'theme-index', 'name', 'out', 'force', 'json'],
+  'generate-theme': ['seed', 'harmony', 'vibe', 'mode', 'contrast', 'name', 'slug', 'out', 'export-all', 'preview', 'no-color', 'json'],
   build: [...themeFlags, ...bundleFlags, 'out', 'target'],
   'export-css': [...themeFlags, ...bundleFlags, 'target', 'out'],
   'export-recipe': [...themeFlags, 'out'],
@@ -93,7 +95,7 @@ function help() {
     '\n  autostart-status [--target <host>] [--user-dir <dir>] [--json]  Read-only cross-platform autostart health inspection.' +
     '\n  validate <recipe.json> [--strict] [--json]       Validate a theme recipe JSON and audit its contrast.' +
     '\n  validate --all [--strict] [--dir <dir>] [--json] Validate every *.json recipe in examples/recipes (or --dir).' +
-    '\n  audit <recipe.json> [--mode dark|light|both] [--min-ratio 4.5] [--fix] [--out <file>] [--json]' +
+    '\n  audit <recipe.json> [--mode dark|light|both] [--min-ratio 4.5] [--fix] [--out <file>] [--strict] [--json]' +
     '\n    Run a WCAG 2.1 contrast audit; --fix computes readable fixes without mutating the input file.' +
     '\n  diff <a.json|preset|theme> <b.json|preset|theme> [--markdown] [--json] [--exit-code]' +
     '\n    Compare two recipes, built-in presets, or catalog themes layer-by-layer (--exit-code exits 1 when different).' +
@@ -101,6 +103,9 @@ function help() {
     '\n    Scaffold a schema-linked community theme JSON ready for validate --strict and audit.' +
     '\n  import-theme <file> [--format ' + IMPORT_THEME_FORMATS.join('|') + '] [--theme-index <n>] [--name <title>] [--out <file>] [--force] [--json]' +
     '\n    Import any of ' + (IMPORT_THEME_FORMATS.length - 1) + ' formats (VS Code/Cursor, Zed, Base16/Base24, CSS/Tailwind, Ghostty, Kitty, Alacritty) into a schema-linked, WCAG-compliant recipe.' +
+    '\n  generate-theme [--seed] <#hex> [--harmony ' + HARMONY_RULES.join('|') + '] [--vibe ' + HARMONY_VIBES.join('|') + '] [--mode dark|light] [--contrast AA|AAA] [--name <title>] [--slug <slug>] [--out <file.json>] [--export-all <out-dir>] [--preview] [--no-color] [--json]' +
+    '\n    Synthesize a strict-valid, dual-mode WCAG 2.1 AA/AAA theme recipe from any seed HEX color using OKLCH color harmony.' +
+    '\n    Add --preview for a dual-mode truecolor ANSI preview, --out <file.json> to write the recipe, or --export-all <out-dir> to export all ' + exportNativeTheme.formats.length + ' native formats + INDEX.txt.' +
     '\n  export-css [--preset <id>] [--recipe <file>] [--mode dark|light] [--out <file>] [--lean] [--mascot <mode>]' +
     '\n    Export standalone compiled CSS to stdout or safely to --out (add --mascot builtin-svg --lean for pure SVG).' +
     '\n  export-native [<preset-or-recipe>] [--format|--target ' + exportNativeTheme.formats.join('|') + '] [--mode dark|light] [--preset <id>] [--recipe <file>] [--name <title>] [--slug <slug>] [--out <file>] [--json]' +
@@ -133,7 +138,9 @@ function wallpaperSource(value) {
   return 'data:image/' + type + ';base64,' + readFileSync(value).toString('base64');
 }
 
-const positionalCommands = new Set(['validate', 'audit', 'diff', 'init-theme', 'import-theme', 'import-bundle', 'export-native']);
+const positionalCommands = new Set([
+  'validate', 'audit', 'diff', 'init-theme', 'import-theme', 'generate-theme', 'import-bundle', 'export-native',
+]);
 const booleanFlags = new Set([
   'clean', 'clean-on-stop', 'json', 'markdown', 'exit-code', 'no-inject', 'no-color', 'dry-run', 'auto-relaunch', 'defer-codex-theme',
   'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'backup', 'no-backup', 'include-inline-assets',
@@ -142,6 +149,9 @@ const booleanFlags = new Set([
 ]);
 const commandStringFlags = Object.freeze({
   'export-native': new Set(['all']),
+});
+const commandBooleanFlags = Object.freeze({
+  'generate-theme': new Set(['preview']),
 });
 const PACKAGE_ROOT = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const DEFAULT_RECIPES_DIR = join(PACKAGE_ROOT, 'examples', 'recipes');
@@ -161,8 +171,9 @@ const IMPORT_FORMAT_LABELS = Object.freeze({
 
 function parseOptions(command, args) {
   const stringOverrides = commandStringFlags[command];
+  const booleanOverrides = commandBooleanFlags[command];
   const schema = Object.fromEntries(commands[command].map(key => [key,
-    { type: booleanFlags.has(key) && !stringOverrides?.has(key) ? 'boolean' : 'string' }]));
+    { type: (booleanFlags.has(key) || booleanOverrides?.has(key)) && !stringOverrides?.has(key) ? 'boolean' : 'string' }]));
   const allowPositionals = positionalCommands.has(command);
   let values;
   let positionals;
@@ -175,6 +186,13 @@ function parseOptions(command, args) {
       && /'--all\b/.test(error.message)
     ) {
       throw new TypeError("Option '--all <out-dir>' requires an output directory path.");
+    }
+    if (
+      command === 'generate-theme'
+      && error?.code === 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE'
+      && /'--export-all\b/.test(error.message)
+    ) {
+      throw new TypeError("Option '--export-all <out-dir>' requires an output directory path.");
     }
     throw error;
   }
@@ -584,8 +602,24 @@ function formatAutostartStatus(status) {
   return lines.join('\n');
 }
 
+function assertSafeOutputFileTarget(targetPath, flagName = '--out') {
+  if (typeof targetPath !== 'string' || !targetPath.trim() || CONTROL_CHARS_RE.test(targetPath)) {
+    throw new TypeError(`Expected a non-empty file path for ${flagName}.`);
+  }
+  const resolved = resolve(targetPath);
+  assertOutsideAppBundle(resolved);
+  const existing = lstatSync(resolved, { throwIfNoEntry: false });
+  if (existing?.isSymbolicLink()) {
+    throw new Error('Refusing to write through symbolic link: ' + targetPath);
+  }
+  if (existing?.isDirectory()) {
+    throw new Error('Cannot write file because target is a directory: ' + targetPath);
+  }
+  return resolved;
+}
+
 function writeTextSafely(targetPath, text, { overwrite = true } = {}) {
-  if (typeof targetPath !== 'string' || !targetPath.trim()) {
+  if (typeof targetPath !== 'string' || !targetPath.trim() || CONTROL_CHARS_RE.test(targetPath)) {
     throw new TypeError('Expected a non-empty file path for --out.');
   }
   const resolved = resolve(targetPath);
@@ -677,8 +711,8 @@ function findDualModeAccent(accentHex, minRatio) {
   return best;
 }
 
-function auditRecipeData(recipeObj, { mode, minRatio }) {
-  const validation = validateRecipe(recipeObj);
+function auditRecipeData(recipeObj, { mode, minRatio, strict = false }) {
+  const validation = validateRecipe(recipeObj, { strict });
   return auditRecipeContrast(validation.normalized ?? recipeObj, {
     ...(mode !== undefined && { mode }),
     minRatio,
@@ -1547,6 +1581,169 @@ function formatThemePreviewCard(data, { color = true } = {}) {
   ].join('\n');
 }
 
+function formatHarmonyPreviewCard(result, { color = true } = {}) {
+  const { seed, harmony, vibe, mode, contrastTarget, contrast, palette, recipe } = result;
+  const W = PREVIEW_CARD_WIDTH;
+  const CW = PREVIEW_CANVAS_WIDTH;
+  const darkPal = palette.dark;
+  const borderStyle = { fg: darkPal.border };
+  const vBar = paintAnsi('│', borderStyle, color);
+  const topBorder = paintAnsi('╭' + '─'.repeat(W) + '╮', borderStyle, color);
+  const midBorder = paintAnsi('├' + '─'.repeat(W) + '┤', borderStyle, color);
+  const botBorder = paintAnsi('╰' + '─'.repeat(W) + '╯', borderStyle, color);
+
+  const boxRow = (content, visibleLen) => {
+    const pad = Math.max(0, W - visibleLen);
+    return `${vBar}${content}${' '.repeat(pad)}${vBar}`;
+  };
+
+  const title = sanitizeCliText(recipe.meta?.name, 44) || `Harmony ${seed.toUpperCase()}`;
+  const pillRaw = color ? ` WCAG ${contrastTarget} ` : `[WCAG ${contrastTarget}]`;
+  const maxTitleLen = W - 4 - pillRaw.length - 2;
+  const fittedTitle = fitText(title, maxTitleLen);
+  const titleRendered = paintAnsi(fittedTitle, { fg: darkPal.accent, bold: true }, color);
+  const pillRendered = paintAnsi(pillRaw, { bg: darkPal.accent, fg: darkPal.accentText, bold: true }, color);
+  const headerGap = Math.max(1, W - 4 - fittedTitle.length - pillRaw.length);
+  const headerLine = boxRow(
+    `  ${titleRendered}${' '.repeat(headerGap)}${pillRendered}  `,
+    2 + fittedTitle.length + headerGap + pillRaw.length + 2,
+  );
+
+  const meta1Raw = fitText(`Seed: ${seed}  ·  Harmony: ${harmony}  ·  Vibe: ${vibe}`, W - 4);
+  const meta2Raw = fitText(
+    `Mode: ${mode}  ·  Palette: ${recipe.surface.palette}  ·  Typing FX: ${recipe.typingFx.effect}`,
+    W - 4,
+  );
+
+  const passGreen = '#65e6ac';
+  const failRed = '#ff91a0';
+  const darkBadge = `${contrast.dark.grade} (${contrast.dark.minRatio.toFixed(2)}:1)`;
+  const lightBadge = `${contrast.light.grade} (${contrast.light.minRatio.toFixed(2)}:1)`;
+  const wcagPrefix = 'WCAG 2.1: Dark ';
+  const wcagSep = ' · Light ';
+  const wcagVisible = `${wcagPrefix}${darkBadge}${wcagSep}${lightBadge}`;
+  const wcagRendered =
+    paintAnsi(wcagPrefix, { fg: darkPal.muted }, color) +
+    paintAnsi(darkBadge, { fg: contrast.dark.ok ? passGreen : failRed, bold: true }, color) +
+    paintAnsi(wcagSep, { fg: darkPal.muted }, color) +
+    paintAnsi(lightBadge, { fg: contrast.light.ok ? passGreen : failRed, bold: true }, color);
+
+  const renderModeBlock = modeKey => {
+    const p = palette[modeKey];
+    const c = contrast[modeKey];
+    const label = modeKey === 'dark' ? 'Dark Mode' : 'Light Mode';
+    const sectionTitle = fitText(
+      `${label}  ·  WCAG ${c.grade} (${c.minRatio.toFixed(2)}:1)  ·  text ${p.text} on ${p.background}`,
+      W - 4,
+    );
+    const swatches = [
+      { label: 'canvas', hex: p.background },
+      { label: 'user', hex: p.userBubble },
+      { label: 'accent', hex: p.accent },
+      { label: 'second', hex: p.secondary },
+      { label: 'tertiary', hex: p.tertiary },
+      { label: 'comp', hex: p.companion },
+    ];
+    const swatchBars = swatches.map(s => (
+      color
+        ? paintAnsi('████████', { fg: s.hex, bg: s.hex }, true) + '  '
+        : '[▓▓▓▓▓▓]  '
+    )).join('');
+    const swatchHexes = swatches.map(s => paintAnsi(s.hex.padEnd(10), { fg: darkPal.text }, color)).join('');
+    const swatchLabels = swatches.map(s => paintAnsi(s.label.padEnd(10), { fg: darkPal.muted }, color)).join('');
+
+    let bubbleLine;
+    if (color) {
+      const bgFill = n => paintAnsi(' '.repeat(Math.max(0, n)), { bg: p.background }, true);
+      const badgeText = ' Gemini ';
+      const replyText = ` WCAG ${c.grade} ${c.minRatio.toFixed(2)}:1 `;
+      const maxUserLen = Math.max(8, CW - 4 - badgeText.length - replyText.length - 1);
+      const userText = fitText(` User: ${seed} `, maxUserLen);
+      const innerGap = Math.max(1, CW - 3 - badgeText.length - replyText.length - userText.length);
+      const badge = paintAnsi(badgeText, { bg: p.accent, fg: p.accentText, bold: true }, true);
+      const reply = paintAnsi(replyText, { bg: p.assistantBubble, fg: p.assistantBubbleText }, true);
+      const userPill = paintAnsi(userText, { bg: p.userBubble, fg: p.userBubbleText }, true);
+      bubbleLine = boxRow(
+        `  ${bgFill(1)}${badge}${bgFill(1)}${reply}${bgFill(innerGap)}${userPill}${bgFill(1)}  `,
+        CW + 4,
+      );
+    } else {
+      const plainBubble = fitText(
+        `[Gemini] WCAG ${c.grade} (${c.minRatio.toFixed(2)}:1)  |  [User] ${seed} ${harmony}`,
+        W - 4,
+      );
+      bubbleLine = boxRow(`  ${plainBubble}`, 2 + plainBubble.length);
+    }
+
+    return [
+      boxRow(`  ${paintAnsi(sectionTitle, { fg: darkPal.muted, bold: true }, color)}`, 2 + sectionTitle.length),
+      boxRow(`  ${swatchBars}`, 2 + swatches.length * 10),
+      boxRow(`  ${swatchHexes}`, 2 + swatches.length * 10),
+      boxRow(`  ${swatchLabels}`, 2 + swatches.length * 10),
+      bubbleLine,
+    ];
+  };
+
+  const personaNames = (recipe.mascot?.modelBindings ?? []).map(b => b.name || b.id).join(' · ');
+  const personaSummary = fitText(
+    `Personas: ${personaNames} (${(recipe.mascot?.modelBindings ?? []).length}/4 WCAG ${contrastTarget})`,
+    W - 4,
+  );
+  const footerHint = `  Export all 12 formats: agent-bubbles generate-theme --seed "${seed}" --harmony ${harmony} --vibe ${vibe} --contrast ${contrastTarget} --export-all ./theme-pack`;
+
+  return [
+    topBorder,
+    headerLine,
+    midBorder,
+    boxRow(`  ${paintAnsi(meta1Raw, { fg: darkPal.text }, color)}`, 2 + meta1Raw.length),
+    boxRow(`  ${paintAnsi(meta2Raw, { fg: darkPal.text }, color)}`, 2 + meta2Raw.length),
+    boxRow(`  ${wcagRendered}`, 2 + wcagVisible.length),
+    midBorder,
+    ...renderModeBlock('dark'),
+    midBorder,
+    ...renderModeBlock('light'),
+    midBorder,
+    boxRow(`  ${paintAnsi(personaSummary, { fg: darkPal.muted }, color)}`, 2 + personaSummary.length),
+    botBorder,
+    paintAnsi(footerHint, { fg: darkPal.muted }, color),
+  ].join('\n');
+}
+
+function emitGenerateThemeError(message, asJson) {
+  const safeMsg = sanitizeCliText(message, 400) || 'Failed to generate harmony theme.';
+  if (asJson) {
+    console.log(JSON.stringify({ ok: false, error: safeMsg }, null, 2));
+  } else {
+    console.error('agent-bubbles: ' + safeMsg);
+  }
+}
+
+function formatGenerateThemeSummary({ result, outFile, batchExport }) {
+  const lines = [
+    `Generated OKLCH harmony theme: ${result.recipe.meta.name} (${result.recipe.meta.id})`,
+    `Seed: ${result.seed} · Harmony: ${result.harmony} · Vibe: ${result.vibe} · Mode: ${result.mode} · Target: WCAG ${result.contrastTarget}`,
+    `Contrast: Dark ${result.contrast.dark.grade} (${result.contrast.dark.minRatio.toFixed(2)}:1) · Light ${result.contrast.light.grade} (${result.contrast.light.minRatio.toFixed(2)}:1)`,
+  ];
+  if (outFile) {
+    lines.push(`Recipe: ${outFile}`);
+  }
+  if (batchExport) {
+    const wFmt = Math.max(...batchExport.files.map(f => f.format.length));
+    const wFile = Math.max(...batchExport.files.map(f => f.filename.length));
+    lines.push(`Exported ${batchExport.count} native theme formats (${batchExport.mode} mode) to ${batchExport.outDir}:`);
+    for (const item of batchExport.files) {
+      lines.push(`  ${item.format.padEnd(wFmt)}  ${item.filename.padEnd(wFile)}  -> ${item.installPath}`);
+    }
+    lines.push(`Index: ${batchExport.indexFile}`);
+  }
+  if (outFile) {
+    lines.push('Next steps:');
+    lines.push(`  agent-bubbles validate ${outFile} --strict`);
+    lines.push(`  agent-bubbles audit ${outFile} --strict`);
+  }
+  return lines.join('\n');
+}
+
 function resolveSchemaRef(targetPath) {
   const packageSchema = join(PACKAGE_ROOT, 'schemas', 'recipe.schema.json');
   const relFromPkg = relative(PACKAGE_ROOT, targetPath);
@@ -1726,6 +1923,91 @@ function formatNativeBatchIndex({ displayName, mode, entries }) {
   return lines.join('\n') + '\n';
 }
 
+function planNativeBatchExport({ recipeInput, outDirArg, flagName = '--all', mode, name, slug, fallbackDisplayName }) {
+  if (typeof outDirArg !== 'string' || !outDirArg.trim() || CONTROL_CHARS_RE.test(outDirArg)) {
+    throw new TypeError(`Expected a non-empty output directory path for ${flagName} <out-dir>.`);
+  }
+  const outDir = resolve(outDirArg);
+  assertOutsideAppBundle(outDir);
+  const existingDir = lstatSync(outDir, { throwIfNoEntry: false });
+  if (existingDir?.isSymbolicLink()) {
+    throw new Error('Refusing to write through symbolic link: ' + outDirArg);
+  }
+  if (existingDir && !existingDir.isDirectory()) {
+    throw new Error('Cannot export all formats because target is not a directory: ' + outDirArg);
+  }
+
+  const planned = [];
+  const seenFilenames = new Set();
+  let resolvedMode = null;
+  let resolvedColors = null;
+  for (const fmt of exportNativeTheme.formats) {
+    const exported = exportNativeTheme(recipeInput, {
+      target: fmt,
+      ...(mode !== undefined && { mode }),
+      ...(name !== undefined && { name }),
+      ...(slug !== undefined && { slug }),
+    });
+    if (seenFilenames.has(exported.filename)) {
+      throw new Error(`Duplicate generated filename in batch export: ${exported.filename}`);
+    }
+    seenFilenames.add(exported.filename);
+    const fullPath = resolveSafeOutputFile(outDir, exported.filename);
+    const meta = NATIVE_FORMAT_METADATA[fmt];
+    resolvedMode ??= exported.mode;
+    resolvedColors ??= exported.colors;
+    planned.push({
+      format: exported.format,
+      ecosystem: meta?.ecosystem ?? fmt,
+      filename: exported.filename,
+      path: fullPath,
+      mime: exported.mime,
+      installPath: meta?.installPath ?? '',
+      text: exported.text,
+      bytes: Buffer.byteLength(exported.text, 'utf8'),
+    });
+  }
+
+  const nonEmpty = value => (typeof value === 'string' && value.trim() ? value.trim() : null);
+  const displayName = nonEmpty(name)
+    ?? nonEmpty(recipeInput?.meta?.name)
+    ?? (nonEmpty(slug) ? titleFromSlug(slug.trim()) : null)
+    ?? (nonEmpty(recipeInput?.meta?.id) ? titleFromSlug(recipeInput.meta.id.trim()) : null)
+    ?? fallbackDisplayName;
+  const indexPath = resolveSafeOutputFile(outDir, 'INDEX.txt');
+  const indexText = formatNativeBatchIndex({ displayName, mode: resolvedMode, entries: planned });
+
+  for (const dest of [...planned.map(item => item.path), indexPath]) {
+    assertOutsideAppBundle(dest);
+    const existingFile = lstatSync(dest, { throwIfNoEntry: false });
+    if (existingFile?.isSymbolicLink()) {
+      throw new Error('Refusing to write through symbolic link: ' + dest);
+    }
+    if (existingFile?.isDirectory()) {
+      throw new Error('Cannot write file because target is a directory: ' + dest);
+    }
+  }
+
+  return { outDir, mode: resolvedMode, colors: resolvedColors, indexPath, indexText, planned };
+}
+
+function commitNativeBatchExport(plan) {
+  mkdirSync(plan.outDir, { recursive: true });
+  assertOutsideAppBundle(plan.outDir);
+  for (const item of plan.planned) {
+    writeTextSafely(item.path, item.text, { overwrite: true });
+  }
+  writeTextSafely(plan.indexPath, plan.indexText, { overwrite: true });
+  return {
+    outDir: plan.outDir,
+    mode: plan.mode,
+    count: plan.planned.length,
+    indexFile: plan.indexPath,
+    colors: plan.colors,
+    files: plan.planned.map(({ text: _text, ...summary }) => summary),
+  };
+}
+
 async function loadSupportedWebSites() {
   const controllerPath = join(PACKAGE_ROOT, 'extension', 'controller.mjs');
   if (existsSync(controllerPath)) {
@@ -1810,6 +2092,9 @@ async function collectInfo() {
     },
     nativeExportFormats,
     importThemeFormats,
+    harmonyRules: [...HARMONY_RULES],
+    harmonyVibes: [...HARMONY_VIBES],
+    commands: Object.keys(commands),
     personas: {
       builtin: (manifest.personas ?? []).map(p => p.id),
       additional: (manifest.modelBindings ?? []).map(m => m.id),
@@ -1824,6 +2109,8 @@ function formatInfoReport(info) {
   const webSites = info.targets.web.map(s => s.name).join(', ');
   const formats = info.nativeExportFormats.map(f => f.id).join(', ');
   const importFormats = (info.importThemeFormats ?? []).map(f => f.id).join(', ');
+  const harmonyRules = (info.harmonyRules ?? []).join(', ');
+  const harmonyVibes = (info.harmonyVibes ?? []).join(', ');
   const personas = `${info.personas.builtin.join(', ')}${info.personas.additional.length ? ` (+ ${info.personas.additional.join(', ')})` : ''}`;
   return [
     `Agent Bubbles v${info.version} (ThemeRecipe v${info.schemaVersion} · ${info.license})`,
@@ -1833,6 +2120,7 @@ function formatInfoReport(info) {
     `Theme catalog: ${info.catalog.total} themes (${info.catalog.presetsCount} built-in presets + ${info.catalog.recipesCount} example recipes)`,
     `Native export: ${info.nativeExportFormats.length} formats (${formats})`,
     `Theme import:  ${info.importThemeFormats.length} formats (${importFormats})`,
+    `Harmony gen:   ${info.harmonyRules.length} rules (${harmonyRules}) × ${info.harmonyVibes.length} vibes (${harmonyVibes}) via generate-theme`,
     `Personas:      ${personas}`,
   ].join('\n');
 }
@@ -2198,8 +2486,9 @@ async function main([command, ...args]) {
     case 'audit': {
       const fileArg = requireSinglePositional(
         options._,
-        'agent-bubbles audit <recipe.json> [--mode dark|light|both] [--min-ratio 4.5] [--fix] [--out <file>] [--json]',
+        'agent-bubbles audit <recipe.json> [--mode dark|light|both] [--min-ratio 4.5] [--fix] [--out <file>] [--strict] [--json]',
       );
+      const strict = Boolean(options.strict);
       const mode = options.mode;
       if (mode !== undefined && !['light', 'dark', 'both', 'auto'].includes(mode)) {
         throw new TypeError(`Invalid --mode "${mode}". Choose light, dark, both, or auto.`);
@@ -2229,7 +2518,7 @@ async function main([command, ...args]) {
         process.exitCode = 1;
         break;
       }
-      const validation = validateRecipe(loaded.data);
+      const validation = validateRecipe(loaded.data, { strict });
       if (!validation.valid || !validation.normalized) {
         if (options.json) {
           console.log(JSON.stringify({
@@ -2505,6 +2794,118 @@ async function main([command, ...args]) {
       }
       break;
     }
+    case 'generate-theme': {
+      const asJson = Boolean(options.json);
+      const positionals = options._ ?? [];
+      try {
+        if (positionals.length > 1) {
+          throw new Error(
+            'Usage: agent-bubbles generate-theme [--seed] <#hex> [--harmony ' + HARMONY_RULES.join('|') +
+            '] [--vibe ' + HARMONY_VIBES.join('|') +
+            '] [--mode dark|light] [--contrast AA|AAA] [--name <title>] [--slug <slug>] [--out <file.json>] [--export-all <out-dir>] [--preview] [--no-color] [--json]',
+          );
+        }
+        if (positionals.length === 1 && options.seed !== undefined) {
+          throw new TypeError(
+            `Conflicting positional seed "${sanitizeCliText(positionals[0], 32)}" with --seed "${sanitizeCliText(options.seed, 32)}". Pass either a positional hex color or --seed <#hex>, not both.`,
+          );
+        }
+        const rawSeed = positionals.length === 1 ? positionals[0] : options.seed;
+        if (rawSeed === undefined || !rawSeed.trim()) {
+          throw new TypeError(
+            'Missing seed hex color. Pass --seed <#hex> or a positional hex color (e.g. agent-bubbles generate-theme --seed "#7c3aed").',
+          );
+        }
+        if (CONTROL_CHARS_RE.test(rawSeed)) {
+          throw new RangeError(`Invalid hex color "${sanitizeCliText(rawSeed, 32)}". Expected a 3-digit or 6-digit hex string (e.g. "#7c3aed", "7c3aed", or "#f0a").`);
+        }
+
+        const result = generateHarmonyTheme({
+          seed: rawSeed,
+          ...(options.harmony !== undefined && { harmony: options.harmony }),
+          ...(options.vibe !== undefined && { vibe: options.vibe }),
+          ...(options.mode !== undefined && { mode: options.mode }),
+          ...(options.contrast !== undefined && { contrastTarget: options.contrast }),
+          ...(options.name !== undefined && { name: options.name }),
+          ...(options.slug !== undefined && { slug: options.slug }),
+        });
+
+        const schemaTargetPath = options.out !== undefined && options.out.trim()
+          ? resolve(options.out)
+          : resolve(`${result.recipe.meta.id}.json`);
+        const schemaRef = resolveSchemaRef(schemaTargetPath);
+        const { schemaVersion, ...restRecipe } = result.recipe;
+        const recipe = {
+          $schema: schemaRef,
+          schemaVersion,
+          ...restRecipe,
+        };
+        const recipeText = JSON.stringify(recipe, null, 2) + '\n';
+
+        const plannedOutPath = options.out !== undefined
+          ? assertSafeOutputFileTarget(options.out, '--out')
+          : null;
+        const batchPlan = options.exportAll !== undefined
+          ? planNativeBatchExport({
+            recipeInput: result.recipe,
+            outDirArg: options.exportAll,
+            flagName: '--export-all',
+            name: result.recipe.meta.name,
+            slug: result.recipe.meta.id,
+            fallbackDisplayName: result.recipe.meta.name,
+          })
+          : null;
+
+        if (plannedOutPath && batchPlan) {
+          const batchPaths = new Set([batchPlan.outDir, batchPlan.indexPath, ...batchPlan.planned.map(item => item.path)]);
+          if (batchPaths.has(plannedOutPath)) {
+            throw new Error(`--out path collides with --export-all output: ${plannedOutPath}`);
+          }
+        }
+
+        const written = plannedOutPath
+          ? writeTextSafely(options.out, recipeText, { overwrite: true })
+          : null;
+        const batchExport = batchPlan ? commitNativeBatchExport(batchPlan) : null;
+
+        if (asJson) {
+          console.log(JSON.stringify({
+            ok: true,
+            seed: result.seed,
+            harmony: result.harmony,
+            vibe: result.vibe,
+            mode: result.mode,
+            contrastTarget: result.contrastTarget,
+            contrast: result.contrast,
+            swatches: result.swatches,
+            palette: result.palette,
+            recipe,
+            outFile: written ? written.path : null,
+            exportedFiles: batchExport ? batchExport.files : [],
+            ...(batchExport && { exportDir: batchExport.outDir, indexFile: batchExport.indexFile }),
+          }, null, 2));
+        } else if (options.preview) {
+          const useColor = isTerminalColorEnabled(options);
+          console.log(formatHarmonyPreviewCard(result, { color: useColor }));
+          if (written) console.log(`Recipe saved: ${written.path}`);
+          if (batchExport) {
+            console.log(`Exported ${batchExport.count} native formats (${batchExport.mode} mode) to ${batchExport.outDir} (Index: ${batchExport.indexFile})`);
+          }
+        } else if (written || batchExport) {
+          console.log(formatGenerateThemeSummary({
+            result,
+            outFile: written ? written.path : null,
+            batchExport,
+          }));
+        } else {
+          process.stdout.write(recipeText);
+        }
+      } catch (error) {
+        emitGenerateThemeError(error.message, asJson);
+        process.exitCode = 1;
+      }
+      break;
+    }
     case 'watch': {
       const { deferCodexTheme, ...settings } = options;
       const watcher = watchHost({ ...settings, deferToHostIntegration: deferCodexTheme, onEvent(event) {
@@ -2589,74 +2990,16 @@ async function main([command, ...args]) {
       const recipeInput = rawMeta ? { ...compiledRecipe, meta: rawMeta } : compiledRecipe;
 
       if (all !== undefined) {
-        const outDir = resolve(all);
-        assertOutsideAppBundle(outDir);
-        const existingDir = lstatSync(outDir, { throwIfNoEntry: false });
-        if (existingDir?.isSymbolicLink()) {
-          throw new Error('Refusing to write through symbolic link: ' + all);
-        }
-        if (existingDir && !existingDir.isDirectory()) {
-          throw new Error('Cannot export all formats because target is not a directory: ' + all);
-        }
-
-        const planned = [];
-        const seenFilenames = new Set();
-        let resolvedMode = null;
-        let resolvedColors = null;
-        for (const fmt of exportNativeTheme.formats) {
-          const exported = exportNativeTheme(recipeInput, {
-            target: fmt,
-            ...(name !== undefined && { name }),
-            ...(slug !== undefined && { slug }),
-          });
-          if (seenFilenames.has(exported.filename)) {
-            throw new Error(`Duplicate generated filename in batch export: ${exported.filename}`);
-          }
-          seenFilenames.add(exported.filename);
-          const fullPath = resolveSafeOutputFile(outDir, exported.filename);
-          const meta = NATIVE_FORMAT_METADATA[fmt];
-          resolvedMode ??= exported.mode;
-          resolvedColors ??= exported.colors;
-          planned.push({
-            format: exported.format,
-            ecosystem: meta?.ecosystem ?? fmt,
-            filename: exported.filename,
-            path: fullPath,
-            mime: exported.mime,
-            installPath: meta?.installPath ?? '',
-            text: exported.text,
-            bytes: Buffer.byteLength(exported.text, 'utf8'),
-          });
-        }
-
-        const nonEmpty = value => (typeof value === 'string' && value.trim() ? value.trim() : null);
-        const displayName = nonEmpty(name)
-          ?? nonEmpty(rawMeta?.name)
-          ?? (nonEmpty(slug) ? titleFromSlug(slug.trim()) : null)
-          ?? (nonEmpty(rawMeta?.id) ? titleFromSlug(rawMeta.id.trim()) : null)
-          ?? titleFromSlug(compiledRecipe.basePreset);
-        const indexPath = resolveSafeOutputFile(outDir, 'INDEX.txt');
-        const indexText = formatNativeBatchIndex({ displayName, mode: resolvedMode, entries: planned });
-
-        for (const dest of [...planned.map(item => item.path), indexPath]) {
-          assertOutsideAppBundle(dest);
-          const existingFile = lstatSync(dest, { throwIfNoEntry: false });
-          if (existingFile?.isSymbolicLink()) {
-            throw new Error('Refusing to write through symbolic link: ' + dest);
-          }
-          if (existingFile?.isDirectory()) {
-            throw new Error('Cannot write file because target is a directory: ' + dest);
-          }
-        }
-
-        mkdirSync(outDir, { recursive: true });
-        assertOutsideAppBundle(outDir);
-        for (const item of planned) {
-          writeTextSafely(item.path, item.text, { overwrite: true });
-        }
-        writeTextSafely(indexPath, indexText, { overwrite: true });
-
-        const files = planned.map(({ text: _text, ...summary }) => summary);
+        const batchPlan = planNativeBatchExport({
+          recipeInput,
+          outDirArg: all,
+          flagName: '--all',
+          name,
+          slug,
+          fallbackDisplayName: titleFromSlug(compiledRecipe.basePreset),
+        });
+        const batchResult = commitNativeBatchExport(batchPlan);
+        const { outDir, mode: resolvedMode, colors: resolvedColors, indexFile: indexPath, files } = batchResult;
         if (json) {
           console.log(JSON.stringify({
             ok: true,

@@ -674,6 +674,170 @@ export type ImportExternalThemeResult =
   | ImportExternalThemeFailure;
 
 // ---------------------------------------------------------------------------
+// OKLCH Perceptual Color Harmony Synthesizer Types (`agent-bubbles/harmony`)
+// ---------------------------------------------------------------------------
+
+export type HarmonyRule =
+  | 'analogous'
+  | 'complementary'
+  | 'triadic'
+  | 'split-complementary'
+  | 'monochrome'
+  | 'tetradic';
+
+export type HarmonyVibe =
+  | 'midnight'
+  | 'glass'
+  | 'nordic'
+  | 'pastel'
+  | 'editorial'
+  | 'cyber';
+
+export type HarmonyContrastTarget = 'AA' | 'AAA';
+
+export interface OklchColor {
+  /** Perceptual lightness in `[0, 1]`. */
+  l: number;
+  /** Perceptual chroma `>= 0`. */
+  c: number;
+  /** Hue angle in degrees `[0, 360)`. */
+  h: number;
+}
+
+export interface OklchColorInput {
+  /** Perceptual lightness in `[0, 1]`. */
+  l: number;
+  /** Perceptual chroma `>= 0`. */
+  c: number;
+  /** Hue angle in degrees (defaults to `0`). */
+  h?: number;
+}
+
+export interface HarmonyHues {
+  rule: HarmonyRule;
+  seedHue: number;
+  primary: number;
+  secondary: number;
+  accent: number;
+  companion: number;
+  hues: [number, number, number, number];
+}
+
+export interface HarmonyPalette {
+  background: string;
+  surface: string;
+  surfaceElevated: string;
+  userBubble: string;
+  userBubbleText: string;
+  assistantBubble: string;
+  assistantBubbleText: string;
+  composer: string;
+  composerText: string;
+  text: string;
+  muted: string;
+  accent: string;
+  accentText: string;
+  secondary: string;
+  tertiary: string;
+  companion: string;
+  border: string;
+  borderSubtle: string;
+  codeBg: string;
+  codeText: string;
+  codeAccent: string;
+  codeKeyword: string;
+  focusRing: string;
+}
+
+export type HarmonySwatchRole =
+  | 'background'
+  | 'surface'
+  | 'userBubble'
+  | 'accent'
+  | 'secondary'
+  | 'tertiary'
+  | 'companion'
+  | 'text';
+
+export interface HarmonySwatch {
+  role: HarmonySwatchRole;
+  label: string;
+  hex: string;
+  oklch: OklchColor;
+}
+
+export interface HarmonyPaletteContrastCheck {
+  id: string;
+  mode: ResolvedColorMode;
+  label: string;
+  foreground: string;
+  background: string;
+  ratio: number;
+  minRatio: number;
+  grade: ContrastGrade;
+  pass: boolean;
+}
+
+export interface HarmonyModeContrastReport extends ContrastAuditReport {
+  recipeMinRatio: number;
+  paletteMinRatio: number;
+  paletteChecks: HarmonyPaletteContrastCheck[];
+}
+
+export interface HarmonyRecipe extends Recipe {
+  meta: RecipeMeta;
+}
+
+export interface HarmonyThemeOptions {
+  /** Seed 3-digit or 6-digit HEX color (e.g. `'#7c3aed'`, `'7c3aed'`, or `'#f0a'`). */
+  seed: string;
+  /** Color-theory harmony rule. Defaults to `'analogous'`. */
+  harmony?: HarmonyRule;
+  /** Aesthetic preset/surface vibe profile. Defaults to `'midnight'`. */
+  vibe?: HarmonyVibe;
+  /** Active color mode for the synthesized recipe. Defaults to `'dark'`. */
+  mode?: ColorMode;
+  /** Minimum WCAG 2.1 contrast level enforced across dark & light modes. Defaults to `'AA'`. */
+  contrastTarget?: HarmonyContrastTarget;
+  /** Optional display name override (sanitized). */
+  name?: string;
+  /** Optional URL-safe slug override (sanitized). */
+  slug?: string;
+}
+
+export interface HarmonyThemeResult {
+  recipe: HarmonyRecipe;
+  seed: string;
+  harmony: HarmonyRule;
+  vibe: HarmonyVibe;
+  mode: ColorMode;
+  contrastTarget: HarmonyContrastTarget;
+  palette: {
+    dark: HarmonyPalette;
+    light: HarmonyPalette;
+  };
+  swatches: {
+    dark: HarmonySwatch[];
+    light: HarmonySwatch[];
+  };
+  contrast: {
+    dark: HarmonyModeContrastReport;
+    light: HarmonyModeContrastReport;
+  };
+}
+
+export interface HarmonyVariantsOptions {
+  /** Aesthetic preset/surface vibe profile. Defaults to `'midnight'`. */
+  vibe?: HarmonyVibe;
+  /** Active color mode for the synthesized recipes. Defaults to `'dark'`. */
+  mode?: ColorMode;
+  /** Minimum WCAG 2.1 contrast level enforced across dark & light modes. Defaults to `'AA'`. */
+  contrastTarget?: HarmonyContrastTarget;
+  /** Non-empty subset of harmony rules to synthesize (defaults to all 6 rules). */
+  harmonies?: readonly HarmonyRule[];
+}
+
+// ---------------------------------------------------------------------------
 // Registry, Manifest, Skins & Personas
 // ---------------------------------------------------------------------------
 
@@ -1868,6 +2032,18 @@ export declare function importExternalTheme(
   options?: ImportExternalThemeOptions,
 ): ImportExternalThemeResult;
 
+// OKLCH color harmony synthesizer
+export declare const HARMONY_RULES: readonly HarmonyRule[];
+export declare const HARMONY_VIBES: readonly HarmonyVibe[];
+export declare function srgbToOklch(hex: string): OklchColor;
+export declare function oklchToHex(color: OklchColorInput): string;
+export declare function deriveHarmonyHues(seedHue: number, rule?: HarmonyRule): HarmonyHues;
+export declare function generateHarmonyTheme(options: HarmonyThemeOptions): HarmonyThemeResult;
+export declare function generateHarmonyVariants(
+  seed: string,
+  options?: HarmonyVariantsOptions,
+): HarmonyThemeResult[];
+
 // Signals & slots
 export declare function createSignalHub(root: Element | Document, options?: SignalHubOptions): SignalHub;
 export declare function isManagedNode(node: Node | null | undefined): boolean;
@@ -1938,6 +2114,17 @@ export interface ImportThemeSubpathModule {
   readonly IMPORT_THEME_FORMATS: typeof IMPORT_THEME_FORMATS;
   detectImportFormat: typeof detectImportFormat;
   importExternalTheme: typeof importExternalTheme;
+}
+
+/** Module contract for `agent-bubbles/harmony` (`./src/core/harmony.mjs`). */
+export interface HarmonySubpathModule {
+  readonly HARMONY_RULES: typeof HARMONY_RULES;
+  readonly HARMONY_VIBES: typeof HARMONY_VIBES;
+  srgbToOklch: typeof srgbToOklch;
+  oklchToHex: typeof oklchToHex;
+  deriveHarmonyHues: typeof deriveHarmonyHues;
+  generateHarmonyTheme: typeof generateHarmonyTheme;
+  generateHarmonyVariants: typeof generateHarmonyVariants;
 }
 
 /** Module contract for `agent-bubbles/share` (`./src/core/share.mjs`). */
@@ -2219,6 +2406,7 @@ export interface PackageSubpathExports {
   './contrast': ContrastSubpathModule;
   './diff': DiffSubpathModule;
   './import-theme': ImportThemeSubpathModule;
+  './harmony': HarmonySubpathModule;
   './presets': PresetsSubpathModule;
   './registry': RegistrySubpathModule;
   './signals': SignalsSubpathModule;

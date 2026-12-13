@@ -86,6 +86,10 @@
     "./contrast": "./src/core/contrast.mjs",
     "./diff": "./src/core/diff.mjs",
     "./import-theme": "./src/core/import-theme.mjs",
+    "./harmony": {
+      "types": "./types/index.d.ts",
+      "import": "./src/core/harmony.mjs"
+    },
     "./presets": "./src/presets/index.mjs",
     "./registry": "./src/core/registry.mjs",
     "./signals": "./src/core/signals.mjs",

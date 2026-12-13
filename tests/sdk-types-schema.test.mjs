@@ -12,6 +12,7 @@ import { BUILTIN_PRESETS, normalizeRecipe, REGISTRY } from '../src/core/recipe.m
 import { validateRecipe, VALIDATION_LIMITS } from '../src/core/validate.mjs';
 import { exportNativeTheme } from '../src/core/native-theme.mjs';
 import { IMPORT_THEME_FORMATS } from '../src/core/import-theme.mjs';
+import { HARMONY_RULES, HARMONY_VIBES } from '../src/core/harmony.mjs';
 import { TARGETS } from '../src/adapters/hosts.mjs';
 import { THEME_PAGES, loadThemePage } from '../playground/theme-pages.mjs';
 import { browserRequired, openTestPage } from './chromium.mjs';
@@ -570,7 +571,9 @@ test('types/index.d.ts parses cleanly and matches all main and subpath runtime e
     'ComposerSurfaceOverride', 'BackdropConfig', 'TypingFxConfig', 'MascotConfig',
     'OrnamentsConfig', 'PolicyConfig', 'ThemeEngine', 'DoctorReport', 'BackupManifest',
     'ValidationResult', 'ValidationIssue', 'ValidateRecipeOptions', 'ShareEncodeResult',
-    'ShareDecodeResult', 'NativeThemeExport', 'PackageSubpathExports',
+    'ShareDecodeResult', 'NativeThemeExport', 'HarmonyRule', 'HarmonyVibe',
+    'HarmonyContrastTarget', 'OklchColor', 'HarmonyThemeOptions', 'HarmonyThemeResult',
+    'HarmonyVariantsOptions', 'HarmonySubpathModule', 'PackageSubpathExports',
   ]) {
     assert.match(dts, new RegExp(`^export\\s+(?:interface|type)\\s+${iface}\\b`, 'm'),
       `types/index.d.ts missing type/interface: ${iface}`);
@@ -583,8 +586,9 @@ test('types/index.d.ts parses cleanly and matches all main and subpath runtime e
 
   // Verify every ESM subpath in package.json exports + ./validate matches all of its runtime exports.
   const subpathEntries = [...Object.entries(pkg.exports), ['./validate', './src/core/validate.mjs']];
-  for (const [subpath, target] of subpathEntries) {
-    if (subpath === '.' || !target.endsWith('.mjs')) continue;
+  for (const [subpath, rawTarget] of subpathEntries) {
+    const target = typeof rawTarget === 'string' ? rawTarget : rawTarget?.import;
+    if (subpath === '.' || typeof target !== 'string' || !target.endsWith('.mjs')) continue;
     const mod = await import(new URL('.' + target, import.meta.url));
     const escaped = subpath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const mapMatch = new RegExp(`['"]${escaped}['"]:\\s*([A-Za-z0-9_]+)`).exec(dts);
@@ -596,6 +600,13 @@ test('types/index.d.ts parses cleanly and matches all main and subpath runtime e
         `Subpath ${subpath} (${mapMatch[1]}) missing export: ${exportName}`);
     }
   }
+
+  // Verify ./harmony subpath exports exact { types, import } map and zero runtime dependencies.
+  assert.deepEqual(pkg.exports['./harmony'], {
+    types: './types/index.d.ts',
+    import: './src/core/harmony.mjs',
+  });
+  assert.equal(Object.keys(pkg.dependencies ?? {}).length, 0);
 
   // Verify key TS string-literal unions stay synchronized with runtime registries.
   for (const value of [
@@ -614,11 +625,14 @@ test('types/index.d.ts parses cleanly and matches all main and subpath runtime e
     ...TARGETS,
     ...exportNativeTheme.formats,
     ...IMPORT_THEME_FORMATS,
+    ...HARMONY_RULES,
+    ...HARMONY_VIBES,
   ]) {
     assert.ok(dts.includes(`'${value}'`), `types/index.d.ts missing union literal '${value}'`);
   }
 
-  // Exact union parity for NativeThemeTarget (12 formats) and DetectedImportThemeFormat (7 formats).
+  // Exact union parity for NativeThemeTarget (12 formats), DetectedImportThemeFormat (7 formats),
+  // and Harmony unions (6 rules, 6 vibes, AA|AAA contrast targets).
   const nativeTargetUnion = /export\s+type\s+NativeThemeTarget\s*=([\s\S]*?);/.exec(dts);
   assert.ok(nativeTargetUnion, 'types/index.d.ts missing NativeThemeTarget union');
   const declaredNativeTargets = [...nativeTargetUnion[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
@@ -628,6 +642,18 @@ test('types/index.d.ts parses cleanly and matches all main and subpath runtime e
   assert.ok(importFormatUnion, 'types/index.d.ts missing DetectedImportThemeFormat union');
   const declaredImportFormats = [...importFormatUnion[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
   assert.deepEqual(declaredImportFormats, IMPORT_THEME_FORMATS.filter(f => f !== 'auto'));
+
+  const harmonyRuleUnion = /export\s+type\s+HarmonyRule\s*=([\s\S]*?);/.exec(dts);
+  assert.ok(harmonyRuleUnion, 'types/index.d.ts missing HarmonyRule union');
+  assert.deepEqual([...harmonyRuleUnion[1].matchAll(/'([^']+)'/g)].map(m => m[1]), [...HARMONY_RULES]);
+
+  const harmonyVibeUnion = /export\s+type\s+HarmonyVibe\s*=([\s\S]*?);/.exec(dts);
+  assert.ok(harmonyVibeUnion, 'types/index.d.ts missing HarmonyVibe union');
+  assert.deepEqual([...harmonyVibeUnion[1].matchAll(/'([^']+)'/g)].map(m => m[1]), [...HARMONY_VIBES]);
+
+  const harmonyContrastUnion = /export\s+type\s+HarmonyContrastTarget\s*=([\s\S]*?);/.exec(dts);
+  assert.ok(harmonyContrastUnion, 'types/index.d.ts missing HarmonyContrastTarget union');
+  assert.deepEqual([...harmonyContrastUnion[1].matchAll(/'([^']+)'/g)].map(m => m[1]), ['AA', 'AAA']);
 });
 
 // ---------------------------------------------------------------------------

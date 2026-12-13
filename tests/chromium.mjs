@@ -139,8 +139,14 @@ export async function openTestPage(t, url, { monitor = false } = {}) {
   const evaluate = expression => send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
   async function waitFor(expression) {
     for (let n = 0; n < 200; n++) {
-      const result = await evaluate(expression);
-      if (result) return result;
+      try {
+        const result = await evaluate(expression);
+        if (result) return result;
+      } catch (error) {
+        if (!/Execution context was destroyed|Cannot find context with specified id/i.test(error?.message || '')) {
+          throw error;
+        }
+      }
       await delay(50);
     }
     throw new Error('Timed out waiting for ' + expression);

@@ -180,8 +180,8 @@ test('two separate visitors share and open a collection without merging bookmark
   // Bookmark 2 themes and confirm persistence across reload
   await sRun(`document.querySelector('[data-market-theme=starship] .bookmark').click();
     document.querySelector('[data-market-theme=sakura] .bookmark').click();`);
-  await sRun('location.reload()');
-  await sender.waitFor('document.getElementById("market-total")?.textContent === "2"');
+  await sRun('window.__abReloadMarker = true; location.reload()');
+  await sender.waitFor('!window.__abReloadMarker && document.getElementById("market-total")?.textContent === "2" && document.querySelector("#market-grid .sample[data-ab-runtime]")');
   await sRun(`window.el = id => document.getElementById('market-' + id);`);
 
   // Open Share collection dialog in EN and verify explicit theme list & canonical URL (no localhost)
@@ -282,12 +282,12 @@ test('two separate visitors share and open a collection without merging bookmark
   assert.equal(await rRun('el("total").textContent'), '2');
   assert.deepEqual(JSON.parse(await rRun('localStorage.getItem("agent-bubbles.market.saved")')), ['focus', 'sakura']);
 
-  await rRun('location.reload()');
-  await receiver.waitFor('document.querySelector("#market-context[data-kind=collection]:not([hidden])")');
+  await rRun('window.__abReloadMarker = true; location.reload()');
+  await receiver.waitFor('!window.__abReloadMarker && document.querySelector("#market-context[data-kind=collection]:not([hidden])") && document.querySelectorAll("[data-market-theme]").length === 2');
   assert.deepEqual(JSON.parse(await rRun('localStorage.getItem("agent-bubbles.market.saved")')), ['focus', 'sakura']);
 
   await rRun(`document.getElementById('market-clear').click()`);
-  await receiver.waitFor('document.getElementById("market-context").hidden');
+  await receiver.waitFor('document.getElementById("market-context").hidden && document.querySelectorAll("[data-market-theme]").length === ' + THEME_PAGES.length);
   assert.equal(await rRun('document.querySelectorAll("[data-market-theme]").length'), THEME_PAGES.length);
 
   await rRun('history.back()');

@@ -509,8 +509,8 @@ test('Chromium E2E: / focuses search, Escape clears it, and ?q/?cat/?sort/?mode 
   assert.ok(beforeReload.cliCommands.every(cmd => cmd.endsWith(' --mode light')));
 
   // Reload page -> exact filter/sort/mode state AND ?compare= arena restore cleanly!
-  await run('location.reload()');
-  await page.waitFor('document.getElementById("market-compare-dialog")?.open === true && document.getElementById("market-grid")?.dataset.sortState === "ready"');
+  await run('window.__abReloadMarker = true; location.reload()');
+  await page.waitFor('!window.__abReloadMarker && document.getElementById("market-compare-dialog")?.open === true && document.getElementById("market-grid")?.dataset.sortState === "ready"');
   const afterReload = await run(`({
     search: location.search,
     hash: location.hash,

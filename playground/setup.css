@@ -116,12 +116,75 @@
 #ab-setup .setup-diff-more { font-size: 12px; color: var(--muted); padding: 2px 4px }
 #ab-setup .setup-backup { border-top: 1px solid var(--setup-border); margin-top: 8px; padding-top: 8px }
 #ab-setup .setup-backup-head {
-  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 6px 12px; margin-bottom: 6px;
 }
+#ab-setup .setup-backup-title-row {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0;
+}
 #ab-setup .setup-backup-head label { display: inline }
+#ab-setup .setup-backup-integrity {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--setup-border); background: var(--setup-code); color: var(--ink);
+  font-size: 11px; font-weight: 700; letter-spacing: .01em; white-space: nowrap;
+}
+#ab-setup .setup-backup-integrity::before {
+  content: ''; width: 6px; height: 6px; border-radius: 999px;
+  background: currentColor; flex: none;
+}
+#ab-setup .setup-backup-integrity[data-tone="ok"] {
+  border-color: #3ba281;
+  background: color-mix(in srgb, #3ba281 10%, var(--setup-panel));
+  color: #1f7359;
+}
+#ab-setup .setup-backup-integrity[data-tone="warn"] {
+  border-color: #df8c45;
+  background: color-mix(in srgb, #df8c45 11%, var(--setup-panel));
+  color: #9c5617;
+}
+#ab-setup .setup-backup-integrity[data-tone="neutral"] {
+  color: var(--muted);
+}
 #ab-setup .setup-backup .setup-row { margin-block: 8px 6px }
 #setup-backup-info { font-size: 12px; color: var(--muted); overflow-wrap: anywhere }
+
+#ab-setup .setup-quick-cli {
+  margin: 10px 0 12px; padding: 10px 12px;
+  border: 1px solid var(--setup-border);
+  border-inline-start: 3px solid var(--setup-action);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--setup-tint) 42%, var(--setup-panel));
+  display: grid; gap: 6px;
+}
+#ab-setup .setup-quick-cli-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 6px 10px;
+}
+#ab-setup .setup-quick-cli-title {
+  font-size: 13px; font-weight: 700; color: var(--ink);
+}
+#ab-setup .setup-quick-cli-badge {
+  display: inline-flex; align-items: center; padding: 2px 8px;
+  border-radius: 999px; font-size: 11px; font-weight: 700;
+  border: 1px solid var(--setup-action);
+  background: var(--setup-tint); color: var(--setup-action);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#ab-setup .setup-quick-cli-badge[data-kind="custom"] {
+  border-color: var(--setup-border);
+  background: var(--setup-panel); color: var(--muted);
+}
+#ab-setup .setup-quick-cli-hint {
+  margin: 0; font-size: 12px; color: var(--muted); line-height: 1.42;
+}
+#ab-setup .setup-quick-cli-snippet {
+  background: var(--setup-panel); border: 1px solid var(--setup-border);
+}
+#ab-setup .setup-quick-cli-copy[data-copied="true"] {
+  border-color: #3ba281; color: #1f7359;
+}
+#setup-quick-cli-note { margin: 2px 0 0; font-size: 12px }
 #ab-setup .setup-bundle { border-top: 1px solid var(--setup-border); margin-top: 8px; padding-top: 8px }
 #ab-setup .setup-bundle-head {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
@@ -252,9 +315,12 @@
 :root[data-ui-mode="dark"] #ab-setup .setup-bundle-action[data-action="create"],
 :root[data-ui-mode="dark"] #ab-setup .setup-bundle-action[data-action="unchanged"],
 :root[data-ui-mode="dark"] #ab-setup .setup-doctor-pill[data-tone="ok"],
-:root[data-ui-mode="dark"] #ab-setup .setup-doctor-ok { color: #7ae2bf }
+:root[data-ui-mode="dark"] #ab-setup .setup-doctor-ok,
+:root[data-ui-mode="dark"] #ab-setup .setup-backup-integrity[data-tone="ok"],
+:root[data-ui-mode="dark"] #ab-setup .setup-quick-cli-copy[data-copied="true"] { color: #7ae2bf }
 :root[data-ui-mode="dark"] #ab-setup .setup-bundle-action[data-action="replace-invalid"],
 :root[data-ui-mode="dark"] #ab-setup .setup-doctor-pill[data-tone="warn"],
+:root[data-ui-mode="dark"] #ab-setup .setup-backup-integrity[data-tone="warn"],
 :root[data-ui-mode="dark"] #ab-setup .setup-hint-card[data-severity="warn"] .setup-hint-sev { color: #f6ba7d }
 :root[data-ui-mode="dark"] #ab-setup .setup-diff-item[data-kind="removed"] .setup-diff-kind,
 :root[data-ui-mode="dark"] #ab-setup .setup-doctor-pill[data-tone="error"],
@@ -300,6 +366,9 @@
   #ab-setup .setup-hint-card,
   #ab-setup .setup-hint-sev,
   #ab-setup .setup-hint-cmd,
+  #ab-setup .setup-backup-integrity,
+  #ab-setup .setup-quick-cli,
+  #ab-setup .setup-quick-cli-badge,
   #ab-setup .setup-snippet {
     border: 1.5px solid var(--setup-border);
   }
@@ -364,10 +433,16 @@
   #ab-setup .setup-hint-card,
   #ab-setup .setup-hint-sev,
   #ab-setup .setup-hint-cmd,
+  #ab-setup .setup-backup-integrity,
+  #ab-setup .setup-quick-cli,
+  #ab-setup .setup-quick-cli-badge,
   #ab-setup .setup-snippet {
     border: 1px solid CanvasText;
     background: Canvas;
     color: CanvasText;
+  }
+  #ab-setup .setup-quick-cli {
+    border-inline-start: 4px solid Highlight;
   }
   #ab-setup .setup-app-badge[data-selected="true"] {
     background: Canvas;

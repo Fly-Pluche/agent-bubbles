@@ -63,9 +63,9 @@
   --sh-backdrop: rgb(10 12 28 / 54%);
   --sh-shadow: 0 28px 72px -12px rgb(10 12 30 / 32%), 0 8px 24px -6px rgb(10 12 30 / 15%), inset 0 1px 0 rgb(255 255 255 / 70%);
 
-  width: min(784px, calc(100vw - 24px));
+  width: min(812px, calc(100vw - 24px));
   max-width: calc(100vw - 16px);
-  max-height: min(90dvh, 800px);
+  max-height: min(92dvh, 880px);
   margin: auto;
   padding: 0;
   border: 1px solid var(--sh-line);
@@ -99,7 +99,7 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-height: min(90dvh, 800px);
+  max-height: min(92dvh, 880px);
   min-width: 0;
   animation: ab-sh-in .14s cubic-bezier(.16, 1, .3, 1);
 }
@@ -380,6 +380,281 @@
   color: var(--sh-muted);
 }
 
+/* Theme Packs (.ab-pack.json) & Live WCAG 2.1 Audit Panel */
+#shortcuts-dialog .ab-sh-pack-section {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sh-tint) 38%, var(--sh-panel)),
+    color-mix(in srgb, var(--sh-wash) 44%, var(--sh-panel))
+  );
+  display: grid;
+  gap: 9px;
+}
+
+#shortcuts-dialog .ab-sh-pack-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--sh-line) 75%, transparent);
+}
+
+#shortcuts-dialog .ab-sh-pack-heading {
+  margin: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+#shortcuts-dialog .ab-sh-wcag-badge,
+.ab-pack-wcag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--sh-line, var(--line, #dcdde8));
+  background: var(--sh-panel, var(--paper, #ffffff));
+  color: var(--sh-ink, var(--ink, #25243b));
+  font: 680 11.5px/1.25 ui-monospace, "SF Mono", "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ab-pack-wcag-pill {
+  font-size: 11px;
+  padding: 3px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#shortcuts-dialog .ab-sh-wcag-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+#shortcuts-dialog .ab-sh-wcag-badge[data-grade="AAA"],
+#shortcuts-dialog .ab-sh-wcag-badge[data-grade="AA"],
+.ab-pack-wcag-pill[data-grade="AAA"],
+.ab-pack-wcag-pill[data-grade="AA"] {
+  border-color: #2f9674;
+  background: color-mix(in srgb, #2f9674 11%, var(--sh-panel, var(--paper, #ffffff)));
+  color: #1c6b52;
+}
+
+#shortcuts-dialog .ab-sh-wcag-badge[data-grade="WARN"],
+.ab-pack-wcag-pill[data-grade="WARN"] {
+  border-color: #d68536;
+  background: color-mix(in srgb, #d68536 12%, var(--sh-panel, var(--paper, #ffffff)));
+  color: #8f4d11;
+}
+
+#shortcuts-dialog .ab-sh-wcag-badge[data-grade="FAIL"],
+.ab-pack-wcag-pill[data-grade="FAIL"] {
+  border-color: #cf4e4e;
+  background: color-mix(in srgb, #cf4e4e 11%, var(--sh-panel, var(--paper, #ffffff)));
+  color: #a62b2b;
+}
+
+:root[data-ui-mode="dark"] #shortcuts-dialog .ab-sh-wcag-badge[data-grade="AAA"],
+:root[data-ui-mode="dark"] #shortcuts-dialog .ab-sh-wcag-badge[data-grade="AA"],
+:root[data-ui-mode="dark"] .ab-pack-wcag-pill[data-grade="AAA"],
+:root[data-ui-mode="dark"] .ab-pack-wcag-pill[data-grade="AA"] {
+  border-color: #4dc59e;
+  background: color-mix(in srgb, #4dc59e 16%, var(--sh-panel, var(--paper, #1e1f2e)));
+  color: #87eccb;
+}
+
+:root[data-ui-mode="dark"] #shortcuts-dialog .ab-sh-wcag-badge[data-grade="WARN"],
+:root[data-ui-mode="dark"] .ab-pack-wcag-pill[data-grade="WARN"] {
+  border-color: #e8a45c;
+  background: color-mix(in srgb, #e8a45c 16%, var(--sh-panel, var(--paper, #1e1f2e)));
+  color: #ffd09b;
+}
+
+:root[data-ui-mode="dark"] #shortcuts-dialog .ab-sh-wcag-badge[data-grade="FAIL"],
+:root[data-ui-mode="dark"] .ab-pack-wcag-pill[data-grade="FAIL"] {
+  border-color: #ef7777;
+  background: color-mix(in srgb, #ef7777 16%, var(--sh-panel, var(--paper, #1e1f2e)));
+  color: #ffb3b3;
+}
+
+#shortcuts-dialog .ab-sh-pack-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+#shortcuts-dialog .ab-sh-pack-summary {
+  margin: 0;
+  flex: 1 1 260px;
+  min-width: 0;
+  font-size: .78rem;
+  line-height: 1.42;
+  color: var(--sh-ink);
+  overflow-wrap: anywhere;
+}
+
+#shortcuts-dialog .ab-sh-pack-summary[data-state="idle"] {
+  color: var(--sh-muted);
+}
+
+#shortcuts-dialog .ab-sh-pack-summary[data-state="error"] {
+  color: #a62b2b;
+  font-weight: 620;
+}
+
+:root[data-ui-mode="dark"] #shortcuts-dialog .ab-sh-pack-summary[data-state="error"] {
+  color: #ffb3b3;
+}
+
+#shortcuts-dialog .ab-sh-pack-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: none;
+}
+
+#shortcuts-dialog .ab-sh-pack-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 5px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--sh-line);
+  background: var(--sh-panel);
+  color: var(--sh-ink);
+  font-size: .76rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color .12s ease, background-color .12s ease;
+}
+
+#shortcuts-dialog .ab-sh-pack-btn:hover:not(:disabled) {
+  border-color: var(--sh-accent);
+  background: var(--sh-tint);
+}
+
+#shortcuts-dialog .ab-sh-pack-btn-primary {
+  border-color: color-mix(in srgb, var(--sh-accent) 48%, var(--sh-line));
+  background: var(--sh-tint);
+  color: var(--sh-accent);
+}
+
+#shortcuts-dialog .ab-sh-pack-btn:disabled {
+  opacity: .52;
+  cursor: not-allowed;
+}
+
+#shortcuts-dialog .ab-sh-pack-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+#shortcuts-dialog .ab-sh-pack-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--sh-line) 86%, transparent);
+  background: var(--sh-panel);
+  font-size: .74rem;
+}
+
+#shortcuts-dialog .ab-sh-pack-chip-name {
+  font-weight: 620;
+  color: var(--sh-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 168px;
+}
+
+#shortcuts-dialog .ab-sh-pack-chip-grade {
+  padding: 1px 5px;
+  border-radius: 5px;
+  font: 680 10.5px/1.25 ui-monospace, "SF Mono", "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--sh-line);
+  background: var(--sh-wash);
+  color: var(--sh-ink);
+  white-space: nowrap;
+}
+
+#shortcuts-dialog .ab-sh-pack-chip-grade[data-grade="AAA"],
+#shortcuts-dialog .ab-sh-pack-chip-grade[data-grade="AA"] {
+  border-color: #2f9674;
+  color: #1c6b52;
+}
+
+#shortcuts-dialog .ab-sh-pack-chip-grade[data-grade="WARN"] {
+  border-color: #d68536;
+  color: #8f4d11;
+}
+
+#shortcuts-dialog .ab-sh-pack-chip-grade[data-grade="FAIL"] {
+  border-color: #cf4e4e;
+  color: #a62b2b;
+}
+
+:root[data-ui-mode="dark"] #shortcuts-dialog .ab-sh-pack-chip-grade[data-grade="AAA"],
+:root[data-ui-mode="dark"] #shortcuts-dialog .ab-sh-pack-chip-grade[data-grade="AA"] {
+  border-color: #4dc59e;
+  color: #87eccb;
+}
+
+:root[data-ui-mode="dark"] #shortcuts-dialog .ab-sh-pack-chip-grade[data-grade="WARN"] {
+  border-color: #e8a45c;
+  color: #ffd09b;
+}
+
+:root[data-ui-mode="dark"] #shortcuts-dialog .ab-sh-pack-chip-grade[data-grade="FAIL"] {
+  border-color: #ef7777;
+  color: #ffb3b3;
+}
+
+#shortcuts-dialog .ab-sh-pack-chip-more {
+  color: var(--sh-muted);
+  font-weight: 600;
+}
+
+#shortcuts-dialog .ab-sh-pack-rejected {
+  padding: 6px 9px;
+  border-radius: 9px;
+  border: 1px solid #d68536;
+  border-inline-start-width: 3px;
+  background: color-mix(in srgb, #d68536 10%, var(--sh-panel));
+  color: #7c400b;
+  font-size: .74rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+:root[data-ui-mode="dark"] #shortcuts-dialog .ab-sh-pack-rejected {
+  border-color: #e8a45c;
+  background: color-mix(in srgb, #e8a45c 14%, var(--sh-panel));
+  color: #ffd3a4;
+}
+
 /* Footer */
 #shortcuts-dialog .ab-sh-footer {
   display: flex;
@@ -501,7 +776,13 @@
   #shortcuts-dialog .ab-sh-action-row,
   #shortcuts-dialog .ab-sh-cmdk-btn,
   #shortcuts-dialog .ab-sh-icon-badge,
-  #shortcuts-dialog .ab-sh-kbd {
+  #shortcuts-dialog .ab-sh-kbd,
+  #shortcuts-dialog .ab-sh-wcag-badge,
+  #shortcuts-dialog .ab-sh-pack-btn,
+  #shortcuts-dialog .ab-sh-pack-chip,
+  #shortcuts-dialog .ab-sh-pack-chip-grade,
+  #shortcuts-dialog .ab-sh-pack-rejected,
+  .ab-pack-wcag-pill {
     border-width: 1.5px;
   }
   #shortcuts-dialog .ab-sh-kbd {
@@ -545,10 +826,24 @@
   #shortcuts-dialog .ab-sh-header,
   #shortcuts-dialog .ab-sh-footer,
   #shortcuts-dialog .ab-sh-section,
-  #shortcuts-dialog .ab-sh-icon-badge {
+  #shortcuts-dialog .ab-sh-icon-badge,
+  #shortcuts-dialog .ab-sh-wcag-badge,
+  #shortcuts-dialog .ab-sh-pack-chip,
+  #shortcuts-dialog .ab-sh-pack-chip-grade,
+  #shortcuts-dialog .ab-sh-pack-rejected,
+  .ab-pack-wcag-pill {
     background: Canvas;
     color: CanvasText;
+    border: 1px solid CanvasText;
+  }
+  #shortcuts-dialog .ab-sh-pack-head {
     border-color: CanvasText;
+  }
+  #shortcuts-dialog .ab-sh-wcag-dot {
+    background: CanvasText;
+  }
+  #shortcuts-dialog .ab-sh-pack-rejected {
+    border-inline-start: 3px solid Highlight;
   }
   #shortcuts-dialog .ab-sh-cat-title,
   #shortcuts-dialog .ab-sh-row + .ab-sh-row {
@@ -560,14 +855,21 @@
   }
   #shortcuts-dialog .ab-sh-close,
   #shortcuts-dialog .ab-sh-action-row,
-  #shortcuts-dialog .ab-sh-cmdk-btn {
+  #shortcuts-dialog .ab-sh-cmdk-btn,
+  #shortcuts-dialog .ab-sh-pack-btn {
     border: 1px solid ButtonText;
     background: ButtonFace;
     color: ButtonText;
   }
+  #shortcuts-dialog .ab-sh-pack-btn:disabled {
+    color: GrayText;
+    border-color: GrayText;
+    opacity: 1;
+  }
   #shortcuts-dialog .ab-sh-close:hover,
   #shortcuts-dialog .ab-sh-action-row:hover,
-  #shortcuts-dialog .ab-sh-cmdk-btn:hover {
+  #shortcuts-dialog .ab-sh-cmdk-btn:hover,
+  #shortcuts-dialog .ab-sh-pack-btn:hover:not(:disabled) {
     border-color: Highlight;
     outline: 1px solid Highlight;
   }
@@ -583,7 +885,8 @@
   #shortcuts-dialog .ab-sh-shell,
   #shortcuts-dialog .ab-sh-close,
   #shortcuts-dialog .ab-sh-action-row,
-  #shortcuts-dialog .ab-sh-cmdk-btn {
+  #shortcuts-dialog .ab-sh-cmdk-btn,
+  #shortcuts-dialog .ab-sh-pack-btn {
     animation: none !important;
     transition: none !important;
   }

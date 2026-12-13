@@ -2,9 +2,157 @@ import { getHost } from '../src/adapters/hosts.mjs';
 import { shellQuote } from '../src/core/cli-flags.mjs';
 import { diffRecipes } from '../src/core/diff.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
+import { BUILTIN_PRESETS } from '../src/presets/index.mjs';
+import { THEME_PAGES } from './theme-pages.mjs';
 
 const desktops = ['antigravity', 'codex', 'dsh'];
 const platforms = ['darwin', 'win32', 'linux'];
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
+
+const KNOWN_CATALOG_SLUGS = new Map();
+for (const page of THEME_PAGES) {
+  KNOWN_CATALOG_SLUGS.set(page.slug, page.slug);
+  KNOWN_CATALOG_SLUGS.set(page.id, page.slug);
+}
+for (const presetId of Object.keys(BUILTIN_PRESETS)) {
+  if (!KNOWN_CATALOG_SLUGS.has(presetId)) KNOWN_CATALOG_SLUGS.set(presetId, presetId);
+}
+
+function isValidSha256(value) {
+  return typeof value === 'string' && SHA256_HEX_RE.test(value.trim());
+}
+
+/**
+ * Inspect a backup snapshot entry for Wave 16 SHA-256 checksum verification metadata.
+ * Gracefully degrades to `'legacy'` when snapshots carry no checksum fields.
+ */
+export function resolveBackupIntegrity(backup) {
+  const totalFallback = Number.isFinite(backup?.fileCount) ? backup.fileCount : null;
+  if (!backup || typeof backup !== 'object') {
+    return { status: 'legacy', verifiedCount: 0, totalCount: null, digestPreview: null };
+  }
+
+  const checksums = backup.checksums;
+  if (checksums && typeof checksums === 'object') {
+    const verified = Number.isFinite(checksums.verified) ? checksums.verified : null;
+    const unverified = Number.isFinite(checksums.unverified) ? checksums.unverified : null;
+    const total = Number.isFinite(checksums.total) ? checksums.total : totalFallback;
+    if (checksums.status === 'verified' || (verified !== null && verified > 0 && unverified === 0)) {
+      return {
+        status: 'verified',
+        verifiedCount: verified ?? total,
+        totalCount: total,
+        digestPreview: isValidSha256(backup.sha256) ? backup.sha256.trim().slice(0, 8).toLowerCase() : null,
+      };
+    }
+    if (checksums.status === 'partial' || (verified !== null && verified > 0 && unverified !== null && unverified > 0)) {
+      return { status: 'partial', verifiedCount: verified, totalCount: total, digestPreview: null };
+    }
+    return { status: 'legacy', verifiedCount: 0, totalCount: total, digestPreview: null };
+  }
+
+  if (
+    backup.sha256Verified === true ||
+    backup.checksumVerified === true ||
+    backup.integrity === 'verified' ||
+    backup.integrity === 'sha256'
+  ) {
+    return {
+      status: 'verified',
+      verifiedCount: totalFallback,
+      totalCount: totalFallback,
+      digestPreview: isValidSha256(backup.sha256) ? backup.sha256.trim().slice(0, 8).toLowerCase() : null,
+    };
+  }
+
+  if (isValidSha256(backup.sha256)) {
+    return {
+      status: 'verified',
+      verifiedCount: totalFallback,
+      totalCount: totalFallback,
+      digestPreview: backup.sha256.trim().slice(0, 8).toLowerCase(),
+    };
+  }
+
+  if (Array.isArray(backup.files) && backup.files.length > 0) {
+    let verifiedCount = 0;
+    let firstDigest = null;
+    for (const file of backup.files) {
+      if (isValidSha256(file?.sha256)) {
+        verifiedCount++;
+        if (!firstDigest) firstDigest = file.sha256.trim().slice(0, 8).toLowerCase();
+      }
+    }
+    if (verifiedCount === backup.files.length) {
+      return { status: 'verified', verifiedCount, totalCount: backup.files.length, digestPreview: firstDigest };
+    }
+    if (verifiedCount > 0) {
+      return { status: 'partial', verifiedCount, totalCount: backup.files.length, digestPreview: firstDigest };
+    }
+    return { status: 'legacy', verifiedCount: 0, totalCount: backup.files.length, digestPreview: null };
+  }
+
+  return { status: 'legacy', verifiedCount: 0, totalCount: totalFallback, digestPreview: null };
+}
+
+function visualLayersSignature(normalized) {
+  return JSON.stringify([
+    normalized.surface,
+    normalized.backdrop,
+    normalized.typingFx,
+    normalized.ornaments,
+    normalized.mascot,
+  ]);
+}
+
+/**
+ * Resolve an allowlisted catalog or built-in preset slug for Quick CLI Apply (`npx agent-bubbles apply <slug>`).
+ * Returns `null` for custom recipes so callers cleanly fall back to `npx agent-bubbles apply recipe.json`.
+ */
+export function resolveCatalogSlug({ recipe, slug } = {}) {
+  if (typeof slug === 'string' && slug.trim()) {
+    const matched = KNOWN_CATALOG_SLUGS.get(slug.trim());
+    if (matched) return matched;
+  }
+  if (recipe && typeof recipe === 'object') {
+    const metaId = typeof recipe.meta?.id === 'string' ? recipe.meta.id.trim() : '';
+    if (metaId && KNOWN_CATALOG_SLUGS.has(metaId)) {
+      return KNOWN_CATALOG_SLUGS.get(metaId);
+    }
+    try {
+      const normalized = normalizeRecipe(recipe, { strict: false });
+      const stockPreset = normalizeRecipe({ basePreset: normalized.basePreset }, { strict: false });
+      if (
+        KNOWN_CATALOG_SLUGS.has(normalized.basePreset) &&
+        visualLayersSignature(normalized) === visualLayersSignature(stockPreset)
+      ) {
+        return KNOWN_CATALOG_SLUGS.get(normalized.basePreset);
+      }
+    } catch {
+      // Fall back to custom recipe.json
+    }
+  }
+  return null;
+}
+
+/**
+ * Build a safe, shell-injection-free 1-click Quick CLI Apply command.
+ * Uses `npx agent-bubbles apply <slug>` for active catalog/preset themes, or
+ * `npx agent-bubbles apply recipe.json` for custom recipes.
+ */
+export function buildQuickCliApplyCommand({ recipe, slug, target = 'antigravity' } = {}) {
+  if (target !== undefined && !desktops.includes(target)) {
+    throw new TypeError('Unknown desktop target.');
+  }
+  const activeSlug = resolveCatalogSlug({ recipe, slug });
+  const ref = activeSlug || 'recipe.json';
+  const suffix = target && target !== 'antigravity' ? ` --target ${target}` : '';
+  return {
+    command: `npx agent-bubbles apply ${ref}${suffix}`,
+    slug: activeSlug,
+    isCustom: !activeSlug,
+  };
+}
 
 const DIFF_LAYER_LABELS = {
   core: ['Core', '基础'],
@@ -98,8 +246,41 @@ function downloadRecipe(recipe) {
   downloadJsonFile(recipe, 'recipe.json');
 }
 
-export function openSetup({ recipe, lang = 'en', target, online = true, port = '', studioInfo } = {}) {
+function el(tag, attrs = null, ...children) {
+  const node = document.createElement(tag);
+  if (attrs) {
+    for (const [key, value] of Object.entries(attrs)) {
+      if (value === undefined || value === null || value === false) continue;
+      if (key === 'className') node.className = value;
+      else if (key === 'hidden') node.hidden = Boolean(value);
+      else if (key === 'disabled') node.disabled = Boolean(value);
+      else if (key === 'open') node.open = Boolean(value);
+      else if (key === 'text') node.textContent = value;
+      else node.setAttribute(key, value === true ? '' : String(value));
+    }
+  }
+  for (const child of children) {
+    if (child === undefined || child === null || child === false) continue;
+    node.append(typeof child === 'string' ? document.createTextNode(child) : child);
+  }
+  return node;
+}
+
+function detectDomCatalogSlug() {
+  if (typeof document === 'undefined') return null;
+  const customBadge = document.getElementById('custom');
+  if (customBadge && !customBadge.hidden) return null;
+  const activeCard = document.querySelector('#featured-strip .swatch[aria-pressed="true"]');
+  const featuredId = activeCard?.dataset?.featured;
+  if (featuredId && KNOWN_CATALOG_SLUGS.has(featuredId)) {
+    return KNOWN_CATALOG_SLUGS.get(featuredId);
+  }
+  return null;
+}
+
+export function openSetup({ recipe, slug, lang = 'en', target, online = true, port = '', studioInfo } = {}) {
   const snapshot = normalizeRecipe(recipe, { strict: true });
+  const activeCatalogSlug = resolveCatalogSlug({ recipe, slug }) || detectDomCatalogSlug();
   const token = document.querySelector('meta[name="ab-studio-token"]')?.content;
   const local = online === false && Boolean(token);
   const system = local && document.querySelector('meta[name="ab-platform"]')?.content;
@@ -112,6 +293,7 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
   let backups = local && Array.isArray(studioInfo?.backups) ? [...studioInfo.backups] : [];
   let selectedBackupId = backups[0]?.id ?? '';
   let pendingImportBundle = null;
+  let quickCopyTimer = null;
   const zh = lang.startsWith('zh');
   const t = (en, cn) => zh ? cn : en;
   const previous = document.getElementById('ab-setup');
@@ -122,104 +304,198 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
   dialog.id = 'ab-setup';
   dialog.lang = lang;
   dialog.setAttribute('aria-labelledby', 'setup-title');
-  // The template contains only fixed UI strings. Paths, errors and command text
-  // are assigned through DOM properties below.
-  dialog.innerHTML = `
-    <header><h2 id="setup-title">${t('Try on desktop', '在电脑上试用')}</h2>
-      <button type="button" id="setup-close">${t('Close', '关闭')}</button>
-    </header>
-    <p>${local
+
+  const header = el('header', null,
+    el('h2', { id: 'setup-title', text: t('Try on desktop', '在电脑上试用') }),
+    el('button', { type: 'button', id: 'setup-close', text: t('Close', '关闭') }),
+  );
+  const intro = el('p', {
+    text: local
       ? t('Open a chat with local debugging enabled. Apply to matching windows now, or remove this temporary theme.', '打开已启用本机调试的聊天窗口，即可临时应用主题或还原。')
-      : t('This page only prepares the file and commands. Run them on your own computer.', '此页面只准备配方和命令。请在自己的电脑上执行。')}</p>
-    <div class="setup-fields">
-      <label>${t('Desktop app', '桌面应用')}<select id="setup-target"></select></label>
-      <label>${t('Debug port', '调试端口')}<input id="setup-port" dir="ltr" inputmode="numeric" autocomplete="off" aria-describedby="setup-port-error"></label>
-    </div>
-    <p id="setup-port-error" role="alert" hidden>${t('Use a port from 1 to 65535, or leave it blank.', '端口请填 1 到 65535，或留空自动查找。')}</p>
-    ${local && installedApps ? `<div id="setup-detected-apps" class="setup-apps" aria-live="polite"></div>` : ''}
-    ${local ? `<section id="setup-diff-panel" class="setup-diff" hidden>
-      <div class="setup-diff-head">
-        <span id="setup-diff-badge" class="setup-diff-badge"></span>
-        <span id="setup-diff-summary" class="setup-diff-summary"></span>
-      </div>
-      <details id="setup-diff-details" class="setup-diff-details" hidden>
-        <summary id="setup-diff-toggle">${t('View changes', '查看变更明细')}</summary>
-        <ul id="setup-diff-list" class="setup-diff-list"></ul>
-      </details>
-    </section>
-    <div class="setup-row">
-      <button type="button" id="setup-apply" class="setup-primary">${t('Apply temporarily', '临时应用')}</button>
-      <button type="button" id="setup-clean">${t('Remove temporary theme', '移除临时主题')}</button>
-    </div>
-    <section id="setup-launch-panel" hidden>
-      <p id="setup-launch-help">${t('App closed? Start the default installation with local debugging, or reuse a connected window. This never closes an app or enables auto-start.', '应用还没打开？可从默认路径启用本机调试并启动应用，或复用已连接的窗口。不会关闭现有应用，也不会设置开机自启。')}</p>
-      <button type="button" id="setup-launch" aria-describedby="setup-launch-help">${t('Launch & apply', '启动并临时应用')}</button>
-    </section>
-    <section id="setup-backup-panel" class="setup-backup">
-      <div class="setup-backup-head">
-        <label for="setup-backup-select">${t('Backup snapshot', '备份快照')}</label>
-        <span id="setup-backup-info"></span>
-      </div>
-      <select id="setup-backup-select" disabled></select>
-      <div class="setup-row">
-        <button type="button" id="setup-backup">${t('Create backup', '立即备份')}</button>
-        <button type="button" id="setup-restore" disabled>${t('Restore snapshot', '恢复所选备份')}</button>
-      </div>
-    </section>
-    <section id="setup-bundle-panel" class="setup-bundle">
-      <div class="setup-bundle-head">
-        <span id="setup-bundle-title" class="setup-bundle-title">${t('Portable setup bundle', '跨机迁移包')}</span>
-        <span id="setup-bundle-note">${t('Privacy-first · strips inline images by default.', '默认剥离内联图片，含 SHA-256 完整性校验。')}</span>
-      </div>
-      <div class="setup-row">
-        <button type="button" id="setup-export-bundle">${t('Export Setup Bundle', '导出跨机迁移包')}</button>
-        <label id="setup-import-label" class="setup-file-btn">
-          <span class="setup-file-label">${t('Import Bundle', '导入迁移包')}</span>
-          <input type="file" id="setup-import-bundle" class="setup-file-input" accept=".ab-bundle.json,.json,application/json">
-        </label>
-        <button type="button" id="setup-confirm-import" class="setup-primary" disabled>${t('Confirm Import (Auto-Backup)', '确认导入（自动备份）')}</button>
-      </div>
-      <div id="setup-bundle-preview" class="setup-bundle-preview" hidden aria-live="polite"></div>
-      <p id="setup-bundle-receipt" role="status" hidden></p>
-    </section>
-    <section id="setup-doctor-panel" class="setup-doctor">
-      <div class="setup-row setup-doctor-bar">
-        <button type="button" id="setup-diagnose">${t('Diagnose', '诊断连接')}</button>
-        <span id="setup-doctor-status">${t('Check app status, CDP port, and OS fix hints.', '检查本机客户端、CDP 端口与修复建议。')}</span>
-      </div>
-      <details id="setup-doctor-details" class="setup-doctor-details" hidden>
-        <summary id="setup-doctor-summary">${t('Diagnostics', '诊断详情')}</summary>
-        <div id="setup-doctor-output" class="setup-doctor-output" aria-live="polite"></div>
-        <p id="setup-doctor-copy-note" role="status" hidden></p>
-      </details>
-    </section>
-    <p id="setup-receipt" role="status" hidden></p>` : ''}
-    <details id="setup-guide" ${local ? '' : 'open'}>
-      <summary>${t('First time? Start from your terminal', '首次使用？从终端启动')}</summary>
-      <p>${t('Use Git and Node.js 22.13+. If you already have the project, open a terminal in its folder. Otherwise run this once.', '需要 Git 和 Node.js 22.13 以上版本。已有源码时在项目根目录打开终端，首次下载可执行以下命令。')}</p>
-      <div class="setup-snippet"><code id="setup-clone" dir="ltr">git clone https://github.com/Fly-Pluche/agent-bubbles.git\ncd agent-bubbles</code></div>
-      <div class="setup-row">
-        <button type="button" id="setup-download" class="setup-primary">${t('Download recipe.json', '下载 recipe.json')}</button>
-        <span>${t('Keep this file next to package.json. Check its name after download.', '将文件放在 package.json 旁边，确认文件名为 recipe.json。')}</span>
-      </div>
-      <div class="setup-fields">
-        <label>${t('Operating system', '操作系统')}<select id="setup-platform">
-          <option value="darwin">macOS</option><option value="win32">Windows · PowerShell</option><option value="linux">Linux</option>
-        </select></label>
-        <label>${t('Connection', '连接方式')}<select id="setup-method">
-          <option value="launch">${t('Launch or reuse', '启动或复用')}</option>
-          <option value="inject">${t('Already debugging', '已开启调试')}</option>
-        </select></label>
-      </div>
-      <label id="setup-path-label"><span id="setup-path-title"></span><input id="setup-path" dir="ltr" autocomplete="off" spellcheck="false" aria-describedby="setup-path-error"></label>
-      <p id="setup-path-error" role="status" hidden>${t('Enter the full executable path, or choose Already debugging if it is already connected.', '请填写可执行文件的完整路径，已开启调试则选择对应的连接方式。')}</p>
-      <p id="setup-launch-note">${t('If the app is running without debugging, save your work and quit it fully before launching. Open a chat after launch.', '若应用已运行但未开启调试，请先保存工作并完全退出应用，再执行启动命令。启动后打开聊天窗口。')}</p>
-      <div class="setup-snippet"><code id="setup-command" dir="ltr"></code></div>
-      <p id="setup-undo-hint">${t('To undo the temporary change, run the following command.', '需要移除临时主题时，再执行下面这条命令。')}</p>
-      <div class="setup-snippet"><code id="setup-undo" dir="ltr"></code></div>
-      <p id="setup-copy-note" role="status" hidden></p>
-    </details>
-    <p class="setup-foot">${t('No auto-start or persistent changes. Stop any watcher before removing the theme. To turn debugging off, quit and reopen the app normally.', '不注册自启动，不写入持久主题。若已有 watch 服务，移除前请先停止它。完全退出并正常重开应用可关闭本次启动的调试端口。')}</p>`;
+      : t('This page only prepares the file and commands. Run them on your own computer.', '此页面只准备配方和命令。请在自己的电脑上执行。'),
+  });
+  const topFields = el('div', { className: 'setup-fields' },
+    el('label', null, t('Desktop app', '桌面应用'), el('select', { id: 'setup-target' })),
+    el('label', null, t('Debug port', '调试端口'), el('input', {
+      id: 'setup-port',
+      dir: 'ltr',
+      inputmode: 'numeric',
+      autocomplete: 'off',
+      'aria-describedby': 'setup-port-error',
+    })),
+  );
+  const portError = el('p', {
+    id: 'setup-port-error',
+    role: 'alert',
+    hidden: true,
+    text: t('Use a port from 1 to 65535, or leave it blank.', '端口请填 1 到 65535，或留空自动查找。'),
+  });
+  dialog.append(header, intro, topFields, portError);
+
+  if (local && installedApps) {
+    dialog.append(el('div', { id: 'setup-detected-apps', className: 'setup-apps', 'aria-live': 'polite' }));
+  }
+
+  if (local) {
+    const diffPanel = el('section', { id: 'setup-diff-panel', className: 'setup-diff', hidden: true },
+      el('div', { className: 'setup-diff-head' },
+        el('span', { id: 'setup-diff-badge', className: 'setup-diff-badge' }),
+        el('span', { id: 'setup-diff-summary', className: 'setup-diff-summary' }),
+      ),
+      el('details', { id: 'setup-diff-details', className: 'setup-diff-details', hidden: true },
+        el('summary', { id: 'setup-diff-toggle', text: t('View changes', '查看变更明细') }),
+        el('ul', { id: 'setup-diff-list', className: 'setup-diff-list' }),
+      ),
+    );
+    const actionRow = el('div', { className: 'setup-row' },
+      el('button', { type: 'button', id: 'setup-apply', className: 'setup-primary', text: t('Apply temporarily', '临时应用') }),
+      el('button', { type: 'button', id: 'setup-clean', text: t('Remove temporary theme', '移除临时主题') }),
+    );
+    const launchPanel = el('section', { id: 'setup-launch-panel', hidden: true },
+      el('p', {
+        id: 'setup-launch-help',
+        text: t('App closed? Start the default installation with local debugging, or reuse a connected window. This never closes an app or enables auto-start.', '应用还没打开？可从默认路径启用本机调试并启动应用，或复用已连接的窗口。不会关闭现有应用，也不会设置开机自启。'),
+      }),
+      el('button', {
+        type: 'button',
+        id: 'setup-launch',
+        'aria-describedby': 'setup-launch-help',
+        text: t('Launch & apply', '启动并临时应用'),
+      }),
+    );
+    const backupPanel = el('section', { id: 'setup-backup-panel', className: 'setup-backup' },
+      el('div', { className: 'setup-backup-head' },
+        el('div', { className: 'setup-backup-title-row' },
+          el('label', { for: 'setup-backup-select', text: t('Backup snapshot', '备份快照') }),
+          el('span', { id: 'setup-backup-integrity', className: 'setup-backup-integrity', hidden: true }),
+        ),
+        el('span', { id: 'setup-backup-info' }),
+      ),
+      el('select', { id: 'setup-backup-select', disabled: true }),
+      el('div', { className: 'setup-row' },
+        el('button', { type: 'button', id: 'setup-backup', text: t('Create backup', '立即备份') }),
+        el('button', { type: 'button', id: 'setup-restore', disabled: true, text: t('Restore snapshot', '恢复所选备份') }),
+      ),
+    );
+    const bundlePanel = el('section', { id: 'setup-bundle-panel', className: 'setup-bundle' },
+      el('div', { className: 'setup-bundle-head' },
+        el('span', { id: 'setup-bundle-title', className: 'setup-bundle-title', text: t('Portable setup bundle', '跨机迁移包') }),
+        el('span', { id: 'setup-bundle-note', text: t('Privacy-first · strips inline images by default.', '默认剥离内联图片，含 SHA-256 完整性校验。') }),
+      ),
+      el('div', { className: 'setup-row' },
+        el('button', { type: 'button', id: 'setup-export-bundle', text: t('Export Setup Bundle', '导出跨机迁移包') }),
+        el('label', { id: 'setup-import-label', className: 'setup-file-btn' },
+          el('span', { className: 'setup-file-label', text: t('Import Bundle', '导入迁移包') }),
+          el('input', {
+            type: 'file',
+            id: 'setup-import-bundle',
+            className: 'setup-file-input',
+            accept: '.ab-bundle.json,.json,application/json',
+          }),
+        ),
+        el('button', {
+          type: 'button',
+          id: 'setup-confirm-import',
+          className: 'setup-primary',
+          disabled: true,
+          text: t('Confirm Import (Auto-Backup)', '确认导入（自动备份）'),
+        }),
+      ),
+      el('div', { id: 'setup-bundle-preview', className: 'setup-bundle-preview', hidden: true, 'aria-live': 'polite' }),
+      el('p', { id: 'setup-bundle-receipt', role: 'status', hidden: true }),
+    );
+    const doctorPanel = el('section', { id: 'setup-doctor-panel', className: 'setup-doctor' },
+      el('div', { className: 'setup-row setup-doctor-bar' },
+        el('button', { type: 'button', id: 'setup-diagnose', text: t('Diagnose', '诊断连接') }),
+        el('span', { id: 'setup-doctor-status', text: t('Check app status, CDP port, and OS fix hints.', '检查本机客户端、CDP 端口与修复建议。') }),
+      ),
+      el('details', { id: 'setup-doctor-details', className: 'setup-doctor-details', hidden: true },
+        el('summary', { id: 'setup-doctor-summary', text: t('Diagnostics', '诊断详情') }),
+        el('div', { id: 'setup-doctor-output', className: 'setup-doctor-output', 'aria-live': 'polite' }),
+        el('p', { id: 'setup-doctor-copy-note', role: 'status', hidden: true }),
+      ),
+    );
+    const receipt = el('p', { id: 'setup-receipt', role: 'status', hidden: true });
+    dialog.append(diffPanel, actionRow, launchPanel, backupPanel, bundlePanel, doctorPanel, receipt);
+  }
+
+  const quickCliPanel = el('section', { id: 'setup-quick-cli-panel', className: 'setup-quick-cli' },
+    el('div', { className: 'setup-quick-cli-head' },
+      el('span', { id: 'setup-quick-cli-title', className: 'setup-quick-cli-title', text: t('Quick CLI Apply', 'CLI 一键应用') }),
+      el('span', { id: 'setup-quick-cli-badge', className: 'setup-quick-cli-badge' }),
+    ),
+    el('p', { id: 'setup-quick-cli-hint', className: 'setup-quick-cli-hint' }),
+    el('div', { className: 'setup-snippet setup-quick-cli-snippet' },
+      el('code', { id: 'setup-quick-cli', dir: 'ltr' }),
+      el('button', {
+        type: 'button',
+        id: 'setup-quick-cli-copy',
+        className: 'setup-quick-cli-copy',
+        'aria-describedby': 'setup-quick-cli',
+        text: t('Copy', '复制'),
+      }),
+    ),
+    el('p', { id: 'setup-quick-cli-note', role: 'status', hidden: true }),
+  );
+
+  const platformSelect = el('select', { id: 'setup-platform' },
+    el('option', { value: 'darwin', text: 'macOS' }),
+    el('option', { value: 'win32', text: 'Windows · PowerShell' }),
+    el('option', { value: 'linux', text: 'Linux' }),
+  );
+  const methodSelect = el('select', { id: 'setup-method' },
+    el('option', { value: 'launch', text: t('Launch or reuse', '启动或复用') }),
+    el('option', { value: 'inject', text: t('Already debugging', '已开启调试') }),
+  );
+
+  const guide = el('details', { id: 'setup-guide', open: !local },
+    el('summary', { text: t('First time? Start from your terminal', '首次使用？从终端启动') }),
+    quickCliPanel,
+    el('p', {
+      text: t('Use Git and Node.js 22.13+. If you already have the project, open a terminal in its folder. Otherwise run this once.', '需要 Git 和 Node.js 22.13 以上版本。已有源码时在项目根目录打开终端，首次下载可执行以下命令。'),
+    }),
+    el('div', { className: 'setup-snippet' },
+      el('code', { id: 'setup-clone', dir: 'ltr', text: 'git clone https://github.com/Fly-Pluche/agent-bubbles.git\ncd agent-bubbles' }),
+    ),
+    el('div', { className: 'setup-row' },
+      el('button', { type: 'button', id: 'setup-download', className: 'setup-primary', text: t('Download recipe.json', '下载 recipe.json') }),
+      el('span', { text: t('Keep this file next to package.json. Check its name after download.', '将文件放在 package.json 旁边，确认文件名为 recipe.json。') }),
+    ),
+    el('div', { className: 'setup-fields' },
+      el('label', null, t('Operating system', '操作系统'), platformSelect),
+      el('label', null, t('Connection', '连接方式'), methodSelect),
+    ),
+    el('label', { id: 'setup-path-label' },
+      el('span', { id: 'setup-path-title' }),
+      el('input', {
+        id: 'setup-path',
+        dir: 'ltr',
+        autocomplete: 'off',
+        spellcheck: 'false',
+        'aria-describedby': 'setup-path-error',
+      }),
+    ),
+    el('p', {
+      id: 'setup-path-error',
+      role: 'status',
+      hidden: true,
+      text: t('Enter the full executable path, or choose Already debugging if it is already connected.', '请填写可执行文件的完整路径，已开启调试则选择对应的连接方式。'),
+    }),
+    el('p', {
+      id: 'setup-launch-note',
+      text: t('If the app is running without debugging, save your work and quit it fully before launching. Open a chat after launch.', '若应用已运行但未开启调试，请先保存工作并完全退出应用，再执行启动命令。启动后打开聊天窗口。'),
+    }),
+    el('div', { className: 'setup-snippet' }, el('code', { id: 'setup-command', dir: 'ltr' })),
+    el('p', { id: 'setup-undo-hint', text: t('To undo the temporary change, run the following command.', '需要移除临时主题时，再执行下面这条命令。') }),
+    el('div', { className: 'setup-snippet' }, el('code', { id: 'setup-undo', dir: 'ltr' })),
+    el('p', { id: 'setup-copy-note', role: 'status', hidden: true }),
+  );
+
+  const foot = el('p', {
+    className: 'setup-foot',
+    text: t('No auto-start or persistent changes. Stop any watcher before removing the theme. To turn debugging off, quit and reopen the app normally.', '不注册自启动，不写入持久主题。若已有 watch 服务，移除前请先停止它。完全退出并正常重开应用可关闭本次启动的调试端口。'),
+  });
+  dialog.append(guide, foot);
   const $ = name => dialog.querySelector('#setup-' + name);
   const hosts = $('target'), ports = $('port'), platform = $('platform'), path = $('path');
   for (const id of desktops) hosts.add(new Option(getHost(id).name, id));
@@ -394,7 +670,7 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
     }
   }
 
-  for (const code of dialog.querySelectorAll('.setup-snippet code')) {
+  for (const code of dialog.querySelectorAll('.setup-snippet:not(.setup-quick-cli-snippet) code')) {
     const copy = document.createElement('button');
     copy.type = 'button';
     copy.textContent = t('Copy', '复制');
@@ -403,10 +679,65 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
     copy.onclick = () => copySnippet(code, $('copy-note'), true);
   }
 
+  $('quick-cli-copy').onclick = async () => {
+    const btn = $('quick-cli-copy');
+    const code = $('quick-cli');
+    const note = $('quick-cli-note');
+    await copySnippet(code, note, false);
+    if (!dialog.isConnected) return;
+    btn.textContent = t('Copied!', '已复制');
+    btn.dataset.copied = 'true';
+    clearTimeout(quickCopyTimer);
+    quickCopyTimer = setTimeout(() => {
+      if (!dialog.isConnected) return;
+      btn.textContent = t('Copy', '复制');
+      delete btn.dataset.copied;
+    }, 1600);
+  };
+
+  function renderBackupIntegrityBadge() {
+    if (!local) return;
+    const badge = $('backup-integrity');
+    if (!badge) return;
+    const available = backups.filter(item => item && typeof item.id === 'string' && item.id);
+    if (!available.length) {
+      badge.hidden = true;
+      badge.textContent = '';
+      delete badge.dataset.integrity;
+      delete badge.dataset.tone;
+      return;
+    }
+    const selected = available.find(item => item.id === selectedBackupId) || available[0];
+    const info = resolveBackupIntegrity(selected);
+    badge.hidden = false;
+    badge.dataset.integrity = info.status;
+    if (info.status === 'verified') {
+      badge.dataset.tone = 'ok';
+      badge.textContent = t('SHA-256 verified', 'SHA-256 校验');
+      const detail = info.digestPreview
+        ? `${info.digestPreview}…`
+        : (info.verifiedCount !== null && info.totalCount !== null ? `${info.verifiedCount}/${info.totalCount}` : '');
+      badge.title = detail
+        ? t(`SHA-256 checksum verified (${detail})`, `SHA-256 完整性校验通过（${detail}）`)
+        : t('SHA-256 checksum verified', 'SHA-256 完整性校验通过');
+    } else if (info.status === 'partial') {
+      badge.dataset.tone = 'warn';
+      badge.textContent = t('Partial SHA-256', '部分 SHA-256 校验');
+      badge.title = info.verifiedCount !== null && info.totalCount !== null
+        ? t(`${info.verifiedCount}/${info.totalCount} files carry SHA-256 checksums`, `${info.verifiedCount}/${info.totalCount} 个文件含 SHA-256 校验值`)
+        : t('Some files lack SHA-256 checksums', '部分文件不含 SHA-256 校验值');
+    } else {
+      badge.dataset.tone = 'neutral';
+      badge.textContent = t('Legacy backup', '旧版备份');
+      badge.title = t('Snapshot without SHA-256 checksum metadata', '不含 SHA-256 校验元数据的旧版快照');
+    }
+  }
+
   function render() {
     const connect = $('method').value === 'inject';
     const host = getHost(hosts.value);
     const plan = setupCommands({ target: hosts.value, platform: platform.value, port: ports.value, appPath: path.value, connect });
+    const quickCli = buildQuickCliApplyCommand({ recipe: snapshot, slug: activeCatalogSlug, target: hosts.value });
     const invalidPort = plan.error === 'port';
     ports.setAttribute('aria-invalid', String(invalidPort));
     $('port-error').hidden = !invalidPort;
@@ -429,10 +760,21 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
         ? t(`${backups.length} backup${backups.length === 1 ? '' : 's'} · latest ${backups[0].id}`,
             `已有 ${backups.length} 份备份 · 最新 ${backups[0].id}`)
         : t('No backups yet.', '暂无备份。');
+      renderBackupIntegrityBadge();
       for (const badge of dialog.querySelectorAll('#setup-detected-apps [data-app]')) {
         badge.dataset.selected = String(badge.dataset.app === hosts.value);
       }
     }
+    const quickBadge = $('quick-cli-badge');
+    quickBadge.dataset.kind = quickCli.isCustom ? 'custom' : 'slug';
+    quickBadge.textContent = quickCli.isCustom
+      ? t('Custom recipe.json', '自定义配方')
+      : t(`Preset · ${quickCli.slug}`, `目录主题 · ${quickCli.slug}`);
+    $('quick-cli-hint').textContent = quickCli.isCustom
+      ? t('Download recipe.json below, then apply your custom theme in one command.', '先下载下方 recipe.json，即可用一行 CLI 命令应用自定义主题。')
+      : t('Apply this catalog theme directly with npx — no git clone needed.', '无需克隆仓库，直接通过 npx 一键应用此目录主题。');
+    $('quick-cli').textContent = quickCli.command;
+    $('quick-cli-note').hidden = true;
     $('path-label').hidden = connect;
     $('launch-note').hidden = connect;
     $('path-error').hidden = plan.error !== 'path';
@@ -460,7 +802,10 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
   ports.oninput = resetReceipt;
   $('download').onclick = () => downloadRecipe(snapshot);
   $('close').onclick = () => dialog.close();
-  dialog.onclose = () => dialog.remove();
+  dialog.onclose = () => {
+    clearTimeout(quickCopyTimer);
+    dialog.remove();
+  };
 
   async function apply(clean, launch = false) {
     if (busy || !validPort(ports.value) || (launch && !canLaunch())) return;
@@ -520,7 +865,15 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
       });
       const data = await result.json().catch(() => ({}));
       if (!result.ok || !data.ok) throw new Error(data.error || `HTTP ${result.status}`);
-      backups = Array.isArray(data.backups) ? data.backups : [{ id: data.id || 'latest', fileCount: data.count ?? 0 }];
+      backups = Array.isArray(data.backups)
+        ? data.backups
+        : [{
+            id: data.id || 'latest',
+            fileCount: data.count ?? 0,
+            ...(data.checksums ? { checksums: data.checksums } : {}),
+            ...(data.sha256 ? { sha256: data.sha256 } : {}),
+            ...(Array.isArray(data.files) ? { files: data.files } : {}),
+          }];
       selectedBackupId = backups[0]?.id ?? '';
       syncBackupSelect();
       if (studioInfo && typeof studioInfo === 'object') studioInfo.backups = backups;
@@ -562,6 +915,11 @@ export function openSetup({ recipe, lang = 'en', target, online = true, port = '
       });
       const data = await result.json().catch(() => ({}));
       if (!result.ok || !data.ok) throw new Error(data.error || `HTTP ${result.status}`);
+      if (data.checksums && typeof data.checksums === 'object') {
+        const targetId = data.id || chosenId;
+        backups = backups.map(item => (item && item.id === targetId ? { ...item, checksums: data.checksums } : item));
+        if (studioInfo && typeof studioInfo === 'object') studioInfo.backups = backups;
+      }
       receipt.dataset.state = 'success';
       receipt.textContent = t(
         `Restored ${data.restoredCount ?? 0} file(s) from ${data.id}.`,

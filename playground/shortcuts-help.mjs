@@ -1,9 +1,11 @@
 import { validateRecipe } from '../src/core/validate.mjs';
+import { auditRecipeContrast } from '../src/core/contrast.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
 import { DEFAULT_SHARE_BASE, normalizeShareBase, shareLinkFor } from './share-link.mjs';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ENCODER = new TextEncoder();
+const HISTORY_STORAGE_KEY = 'agent-bubbles.studio.history';
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const MAX_PACK_SCAN_DEPTH = 24;
 const MAX_PACK_INLINE_ASSET_BYTES = 128 * 1024;
@@ -14,6 +16,102 @@ const CONTROL_CHARS_RE = /[\x00-\x1f\x7f]+/g;
 const SCRIPT_SCHEME_RE = /\b(?:javascript|vbscript|data)\s*:/gi;
 const MARKDOWN_UNSAFE_RE = /[\[\]()<>`\\|!]/g;
 const ALLOWED_BADGE_STYLES = new Set(['flat', 'flat-square', 'plastic', 'for-the-badge', 'social']);
+const PACK_REPORT_LISTENERS = new Set();
+let lastPackReport = null;
+
+function emitPackReport(report) {
+  lastPackReport = report;
+  for (const listener of PACK_REPORT_LISTENERS) {
+    try {
+      listener(report);
+    } catch {
+      // Ignore isolated UI observer failures so core pack helpers remain pure.
+    }
+  }
+}
+
+function roundRatio(ratio) {
+  return Number.isFinite(ratio) ? Math.round(ratio * 100) / 100 : 1;
+}
+
+function gradeRank(grade) {
+  if (grade === 'FAIL') return 0;
+  if (grade === 'WARN') return 1;
+  if (grade === 'AA') return 2;
+  if (grade === 'AAA') return 3;
+  return 4;
+}
+
+/**
+ * Evaluate WCAG 2.1 contrast grade & minimum contrast ratio across Light and Dark modes for one recipe.
+ */
+export function summarizeRecipeContrast(recipe) {
+  const audit = auditRecipeContrast(recipe, { mode: 'both' });
+  return {
+    ok: audit.ok,
+    grade: audit.grade,
+    minRatio: roundRatio(audit.minRatio),
+    modes: audit.modes,
+    failedCount: audit.checks.filter(check => !check.pass).length,
+  };
+}
+
+/**
+ * Compute aggregate & per-theme live WCAG 2.1 contrast audit summary for a list of pack entries.
+ */
+export function auditThemePackContrast(entries) {
+  const list = Array.isArray(entries) ? entries : [];
+  const items = [];
+  let passCount = 0;
+  let aaaCount = 0;
+  let aaCount = 0;
+  let warnCount = 0;
+  let failCount = 0;
+  let lowestRatio = Infinity;
+  let lowestGrade = 'EMPTY';
+
+  for (let i = 0; i < list.length; i++) {
+    const entry = list[i];
+    if (!isPlainObject(entry) || !isPlainObject(entry.recipe)) continue;
+    let summary;
+    try {
+      summary = summarizeRecipeContrast(entry.recipe);
+    } catch {
+      continue;
+    }
+    if (summary.ok) passCount++;
+    if (summary.grade === 'AAA') aaaCount++;
+    else if (summary.grade === 'AA') aaCount++;
+    else if (summary.grade === 'WARN') warnCount++;
+    else failCount++;
+
+    if (summary.minRatio < lowestRatio) lowestRatio = summary.minRatio;
+    if (lowestGrade === 'EMPTY' || gradeRank(summary.grade) < gradeRank(lowestGrade)) {
+      lowestGrade = summary.grade;
+    }
+
+    items.push({
+      id: sanitizePackId(entry.id, `theme-${i + 1}`),
+      name: sanitizePackText(entry.name, entry.recipe.basePreset || `Theme ${i + 1}`),
+      grade: summary.grade,
+      minRatio: summary.minRatio,
+      ok: summary.ok,
+      failedCount: summary.failedCount,
+    });
+  }
+
+  return {
+    totalCount: items.length,
+    passCount,
+    aaaCount,
+    aaCount,
+    warnCount,
+    failCount,
+    grade: items.length ? lowestGrade : 'EMPTY',
+    minRatio: items.length && Number.isFinite(lowestRatio) ? roundRatio(lowestRatio) : null,
+    items,
+  };
+}
 
 export const THEME_PACK_SCHEMA_VERSION = 1;
 export const THEME_PACK_GENERATOR = 'agent-bubbles-studio';
@@ -230,6 +328,14 @@ export function serializeThemePack(entries, options = {}) {
       }
     }
 
+    const strictCheck = validateRecipe(cleanRecipe, { strict: true, allowDeprecated: true });
+    if (!strictCheck.valid || !strictCheck.normalized) {
+      skippedCount++;
+      warnings.push({ code: 'INVALID_RECIPE', message: `Skipped invalid recipe "${sanitizePackText(rawEntry.name, `#${i + 1}`)}".` });
+      continue;
+    }
+    cleanRecipe = strictCheck.normalized;
+
     const canonical = JSON.stringify(cleanRecipe);
     if (seenCanon.has(canonical)) continue;
     seenCanon.add(canonical);
@@ -293,14 +399,31 @@ export function serializeThemePack(entries, options = {}) {
     items,
   };
   const json = JSON.stringify(pack, null, 2) + '\n';
-  return {
+  const contrast = auditThemePackContrast(items);
+  const output = {
     pack,
     json,
     bytes: byteLength(json),
     warnings,
     skippedCount,
     strippedMediaCount,
+    contrast,
   };
+  if (!options.silent) {
+    emitPackReport({
+      kind: 'export',
+      ok: items.length > 0,
+      filename: 'agent-bubbles-themes.ab-pack.json',
+      validCount: items.length,
+      importedCount: items.length,
+      duplicateCount: 0,
+      rejectedCount: skippedCount,
+      rejected: [],
+      contrast,
+      error: null,
+    });
+  }
+  return output;
 }
 
 /**
@@ -316,19 +439,38 @@ export function parseThemePack(input, options = {}) {
     : MAX_THEME_PACK_ITEMS;
   const existingRaw = Array.isArray(options.existing) ? options.existing : [];
 
-  const fail = (code, error, extra = {}) => ({
-    ok: false,
-    code,
-    error,
-    items: [],
-    allValidItems: [],
-    merged: existingRaw.slice(),
-    importedCount: 0,
-    duplicateCount: 0,
-    rejectedCount: extra.rejectedCount ?? 0,
-    rejected: extra.rejected ?? [],
-    warnings: extra.warnings ?? [],
-  });
+  const fail = (code, error, extra = {}) => {
+    const emptyContrast = auditThemePackContrast([]);
+    const result = {
+      ok: false,
+      code,
+      error,
+      items: [],
+      allValidItems: [],
+      merged: existingRaw.slice(),
+      importedCount: 0,
+      duplicateCount: 0,
+      rejectedCount: extra.rejectedCount ?? 0,
+      rejected: extra.rejected ?? [],
+      warnings: extra.warnings ?? [],
+      contrast: emptyContrast,
+    };
+    if (!options.silent) {
+      emitPackReport({
+        kind: 'import',
+        ok: false,
+        filename: typeof options.filename === 'string' ? options.filename : '',
+        validCount: 0,
+        importedCount: 0,
+        duplicateCount: 0,
+        rejectedCount: result.rejectedCount,
+        rejected: result.rejected,
+        contrast: emptyContrast,
+        error,
+      });
+    }
+    return result;
+  };
 
   let parsed;
   if (typeof input === 'string') {
@@ -422,7 +564,7 @@ export function parseThemePack(input, options = {}) {
       continue;
     }
 
-    const validation = validateRecipe(rawItem.recipe, { strict: false });
+    const validation = validateRecipe(rawItem.recipe, { strict: true, allowDeprecated: true });
     if (!validation.valid || !validation.normalized) {
       rejected.push({
         index: i,
@@ -479,7 +621,8 @@ export function parseThemePack(input, options = {}) {
   }
 
   const merged = [...importedItems, ...normalizedExisting].slice(0, maxItems);
-  return {
+  const contrast = auditThemePackContrast(allValidItems);
+  const result = {
     ok: true,
     schemaVersion: THEME_PACK_SCHEMA_VERSION,
     generator: parsed.generator || THEME_PACK_GENERATOR,
@@ -492,7 +635,23 @@ export function parseThemePack(input, options = {}) {
     rejectedCount: rejected.length,
     rejected,
     warnings,
+    contrast,
   };
+  if (!options.silent) {
+    emitPackReport({
+      kind: 'import',
+      ok: true,
+      filename: typeof options.filename === 'string' ? options.filename : '',
+      validCount: allValidItems.length,
+      importedCount: importedItems.length,
+      duplicateCount,
+      rejectedCount: rejected.length,
+      rejected,
+      contrast,
+      error: null,
+    });
+  }
+  return result;
 }
 
 /**
@@ -641,8 +800,8 @@ export const SHORTCUT_GROUPS = Object.freeze([
         id: 'cmdk',
         labelEn: 'Open Command Palette',
         labelZh: '打开全局命令面板',
-        descEn: 'Jump to any of 30 themes, 9 exports, or Studio tools',
-        descZh: '瞬间搜索 30 套主题、9 大生态导出或工作台工具',
+        descEn: 'Jump to any of 30 themes, 12 exports, Harmony Lab, or Studio tools',
+        descZh: '瞬间搜索 30 套主题、12 大生态导出、和谐实验室或工作台工具',
         keys: [['⌘', 'K'], ['Ctrl', 'K']],
       },
       {
@@ -726,6 +885,15 @@ export const SHORTCUT_GROUPS = Object.freeze([
     wide: true,
     items: [
       {
+        id: 'harmony-lab',
+        action: 'harmony-lab',
+        labelEn: 'Seed Color Harmony Lab',
+        labelZh: '种子色和谐实验室 (OKLCH)',
+        descEn: 'Synthesize WCAG AA/AAA dark & light themes from any OKLCH seed color',
+        descZh: '输入任意种子色，基于 OKLCH 实时生成通过 WCAG 校验的深浅双模主题',
+        keys: [['⌘K', 'Seed Lab']],
+      },
+      {
         id: 'dual-preview',
         action: 'dual-preview',
         labelEn: 'Dual Dark + Light Preview',
@@ -744,6 +912,24 @@ export const SHORTCUT_GROUPS = Object.freeze([
         keys: [['⌘K', 'Vision']],
       },
       {
+        id: 'export-colors',
+        action: 'export-colors',
+        labelEn: 'Export Colors (12 Formats)',
+        labelZh: '导出 12 大生态配色',
+        descEn: 'WCAG AA tokens for VS Code, Zed, Tailwind, CSS, Codex, OpenCode, Ghostty, Alacritty, WezTerm, Kitty, Warp & Base16',
+        descZh: '导出 WCAG AA 校验的 VS Code / Zed / Tailwind / CSS / Ghostty / Alacritty / WezTerm / Kitty / Warp / Base16 等 12 大生态配色',
+        keys: [['⌘K', 'Export']],
+      },
+      {
+        id: 'import-ide',
+        action: 'import-ide',
+        labelEn: 'Import IDE / Terminal (7 Formats)',
+        labelZh: '导入 IDE / 终端主题（7 种格式）',
+        descEn: 'Drop VS Code, Zed, Base16 YAML, Tailwind CSS v4, Ghostty, Kitty, or Alacritty themes',
+        descZh: '拖放或粘贴 VS Code / Zed / Base16 / Tailwind / Ghostty / Kitty / Alacritty 等 7 种格式一键转 WCAG 主题',
+        keys: [['⌘K', 'Import']],
+      },
+      {
         id: 'mixer',
         action: 'mixer',
         labelEn: 'Theme Mixer & Visual Diff',
@@ -751,24 +937,6 @@ export const SHORTCUT_GROUPS = Object.freeze([
         descEn: 'Blend layers from two themes or revert individual layers',
         descZh: '按图层拼装任意两套主题，或查看配方差异并逐层还原',
         keys: [['⌘K', 'Mix']],
-      },
-      {
-        id: 'import-ide',
-        action: 'import-ide',
-        labelEn: 'Import IDE Theme',
-        labelZh: '导入编辑器主题',
-        descEn: 'Drop VS Code, Cursor, Zed, Base16 YAML, or Tailwind CSS v4',
-        descZh: '拖放或粘贴 VS Code / Zed / Base16 / Tailwind 一键转 WCAG 主题',
-        keys: [['⌘K', 'Import']],
-      },
-      {
-        id: 'export-colors',
-        action: 'export-colors',
-        labelEn: 'Export Colors (9 Formats)',
-        labelZh: '导出 9 大生态配色',
-        descEn: 'WCAG AA tokens for VS Code, Zed, Tailwind, CSS, Codex, OpenCode, Ghostty, Alacritty & Base16',
-        descZh: '导出 WCAG AA 校验的 VS Code / Zed / Tailwind / CSS / Ghostty / Alacritty / Base16 等 9 大生态配色',
-        keys: [['⌘K', 'Export']],
       },
       {
         id: 'share-card',
@@ -779,6 +947,15 @@ export const SHORTCUT_GROUPS = Object.freeze([
         descZh: '生成适合 GitHub 与社交平台分享的高清 PNG 主题海报',
         keys: [['⌘K', 'Card']],
       },
+      {
+        id: 'readme-badge',
+        action: 'readme-badge',
+        labelEn: 'Copy README Badge',
+        labelZh: '复制 GitHub README 徽章',
+        descEn: 'Copy a Shields.io Markdown badge linked to this live #r=v1. theme',
+        descZh: '一键复制指向当前在线 #r=v1. 主题的 Shields.io Markdown 徽章',
+        keys: [['⌘K', 'Badge']],
+      },
     ],
   },
 ]);
@@ -788,25 +965,63 @@ const MODAL_COPY = {
     triggerLabel: 'Keyboard shortcuts',
     triggerTitle: 'Keyboard shortcuts (?)',
     title: 'Keyboard Shortcuts',
-    subtitle: 'Navigate, edit, compare, and export in Agent Bubbles Studio without leaving your keyboard.',
+    subtitle: 'Navigate, generate OKLCH harmonies, audit WCAG theme packs, compare, and export across 12 formats without leaving your keyboard.',
     close: 'Close',
     closeAria: 'Close keyboard shortcuts',
     orSep: '/',
     openLabel: 'Open',
     footerTip: 'Press ? anytime outside text inputs to toggle this guide.',
     openPalette: 'Command Palette',
+    packTitle: 'Theme Packs (.ab-pack.json) & WCAG Audit',
+    packImport: 'Import & Validate Pack',
+    packExport: 'Export Pack',
+    packEmpty: 'Import a .ab-pack.json collection to validate recipes & live WCAG 2.1 contrast, or save themes in Studio.',
+    packReadyBadge: 'WCAG Ready',
+    packFailedBadge: 'Validation failed',
+    packValidSummary: (valid, pass, total) => `${valid} valid ${valid === 1 ? 'theme' : 'themes'} · ${pass}/${total} WCAG AA+`,
+    packSavedSummary: (valid, pass, total) => `${valid} saved ${valid === 1 ? 'theme' : 'themes'} ready to export · ${pass}/${total} WCAG AA+`,
+    packExportedSummary: (valid, pass, total) => `Exported ${valid} valid ${valid === 1 ? 'theme' : 'themes'} · ${pass}/${total} WCAG AA+`,
+    packSkippedSuffix: count => `${count} invalid skipped`,
+    packDupSuffix: count => `${count} duplicate`,
+    packRejectedLabel: 'Skipped invalid entries:',
+    packMore: count => `+${count} more`,
+    packPill: (valid, grade, ratio, rejected) => {
+      const base = `${valid} valid · WCAG ${grade} ${ratio.toFixed(1)}:1`;
+      return rejected ? `${base} · ${rejected} invalid` : base;
+    },
+    packPillFailed: 'Pack validation failed',
+    packTooLarge: kib => `Theme pack (${kib} KiB) exceeds the 512 KiB limit.`,
   },
   zh: {
     triggerLabel: '快捷键一览',
     triggerTitle: '快捷键一览 (?)',
     title: '快捷键一览',
-    subtitle: '无需离开键盘，流畅完成主题搜索、撤销重做、对比检查与多生态导出。',
+    subtitle: '无需离开键盘，流畅完成种子色和谐生成、主题合集 WCAG 校验、对比检查与 12 大生态导出。',
     close: '关闭',
     closeAria: '关闭快捷键一览',
     orSep: '/',
     openLabel: '打开',
     footerTip: '在非输入区域随时按 ? 键即可打开或关闭此速查表。',
     openPalette: '命令面板',
+    packTitle: '主题合集 (.ab-pack.json) 与 WCAG 校验',
+    packImport: '导入并校验合集',
+    packExport: '导出合集',
+    packEmpty: '导入 .ab-pack.json 主题合集即可逐项校验配方与 WCAG 2.1 对比度，或先在工作台保存主题。',
+    packReadyBadge: 'WCAG 就绪',
+    packFailedBadge: '校验未通过',
+    packValidSummary: (valid, pass, total) => `${valid} 套有效主题 · ${pass}/${total} 通过 WCAG AA+`,
+    packSavedSummary: (valid, pass, total) => `已有 ${valid} 套本地主题可导出 · ${pass}/${total} 通过 WCAG AA+`,
+    packExportedSummary: (valid, pass, total) => `已导出 ${valid} 套有效主题 · ${pass}/${total} 通过 WCAG AA+`,
+    packSkippedSuffix: count => `已跳过 ${count} 项损坏配方`,
+    packDupSuffix: count => `${count} 项重复`,
+    packRejectedLabel: '已拦截损坏条目：',
+    packMore: count => `另有 ${count} 套`,
+    packPill: (valid, grade, ratio, rejected) => {
+      const base = `${valid} 套有效 · WCAG ${grade} ${ratio.toFixed(1)}:1`;
+      return rejected ? `${base} · 跳过 ${rejected} 项无效` : base;
+    },
+    packPillFailed: '合集校验未通过',
+    packTooLarge: kib => `主题合集（${kib} KiB）超过 512 KiB 限制。`,
   },
 };
 
@@ -950,7 +1165,322 @@ export function mountShortcutsHelp({
   document.body.append(dialog);
 
   let previousFocus = null;
+  let activePackReport = lastPackReport;
+  let syncingHostPackInput = false;
   const copy = () => MODAL_COPY[getLang() === 'zh' ? 'zh' : 'en'];
+
+  function readStoredThemes() {
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(HISTORY_STORAGE_KEY) : null;
+      if (!raw) return [];
+      const list = JSON.parse(raw);
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function buildSavedThemesReport() {
+    const stored = readStoredThemes();
+    if (!stored.length) return null;
+    const validEntries = [];
+    let rejectedCount = 0;
+    for (const entry of stored) {
+      if (!isPlainObject(entry) || !isPlainObject(entry.recipe)) {
+        rejectedCount++;
+        continue;
+      }
+      const check = validateRecipe(entry.recipe, { strict: false });
+      if (!check.valid || !check.normalized) {
+        rejectedCount++;
+        continue;
+      }
+      validEntries.push({
+        id: sanitizePackId(entry.id, `saved-${validEntries.length + 1}`),
+        name: sanitizePackText(entry.name, check.normalized.basePreset || `Theme ${validEntries.length + 1}`),
+        recipe: check.normalized,
+      });
+    }
+    if (!validEntries.length) return null;
+    const contrast = auditThemePackContrast(validEntries);
+    return {
+      kind: 'saved',
+      ok: true,
+      filename: '',
+      validCount: validEntries.length,
+      importedCount: validEntries.length,
+      duplicateCount: 0,
+      rejectedCount,
+      rejected: [],
+      contrast,
+      error: null,
+    };
+  }
+
+  function resolveCurrentPackReport() {
+    if (activePackReport) return activePackReport;
+    return buildSavedThemesReport();
+  }
+
+  function formatWcagBadgeText(contrast, ok, t) {
+    if (!ok) return t.packFailedBadge;
+    if (!contrast || contrast.totalCount === 0 || contrast.minRatio === null) return t.packReadyBadge;
+    return `WCAG ${contrast.grade} · ${contrast.minRatio.toFixed(1)}:1`;
+  }
+
+  function formatPackSummaryText(report, t) {
+    if (!report) return t.packEmpty;
+    if (!report.ok) return report.error || t.packFailedBadge;
+    const contrast = report.contrast || auditThemePackContrast([]);
+    const parts = [];
+    if (report.filename && report.kind === 'import') parts.push(report.filename);
+    if (report.kind === 'export') {
+      parts.push(t.packExportedSummary(report.validCount, contrast.passCount, contrast.totalCount));
+    } else if (report.kind === 'saved') {
+      parts.push(t.packSavedSummary(report.validCount, contrast.passCount, contrast.totalCount));
+    } else {
+      parts.push(t.packValidSummary(report.validCount, contrast.passCount, contrast.totalCount));
+    }
+    if (report.rejectedCount > 0) parts.push(t.packSkippedSuffix(report.rejectedCount));
+    if (report.duplicateCount > 0) parts.push(t.packDupSuffix(report.duplicateCount));
+    return parts.join(' · ');
+  }
+
+  function downloadPackDirect(jsonText) {
+    const url = URL.createObjectURL(new Blob([jsonText], { type: 'application/json; charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'agent-bubbles-themes.ab-pack.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  // Mount live WCAG Pack pill inside Studio's #my-themes action bar when present
+  let hostPackPill = null;
+  let stripObserver = null;
+  const hostActionsBar = typeof document !== 'undefined'
+    ? document.querySelector('#my-themes .my-themes-actions')
+    : null;
+  if (hostActionsBar) {
+    hostPackPill = document.getElementById('pack-wcag-badge');
+    if (!hostPackPill) {
+      hostPackPill = document.createElement('span');
+      hostPackPill.id = 'pack-wcag-badge';
+      hostPackPill.className = 'ab-pack-wcag-pill';
+      hostPackPill.setAttribute('role', 'status');
+      hostPackPill.setAttribute('aria-live', 'polite');
+      hostPackPill.hidden = true;
+      hostActionsBar.prepend(hostPackPill);
+    }
+  }
+
+  function syncHostPackPill() {
+    if (!hostPackPill) return;
+    const t = copy();
+    const report = resolveCurrentPackReport();
+    if (!report) {
+      hostPackPill.hidden = true;
+      hostPackPill.textContent = '';
+      delete hostPackPill.dataset.grade;
+      return;
+    }
+    if (!report.ok) {
+      hostPackPill.hidden = false;
+      hostPackPill.dataset.grade = 'FAIL';
+      hostPackPill.textContent = t.packPillFailed;
+      hostPackPill.title = report.error || t.packPillFailed;
+      return;
+    }
+    const contrast = report.contrast;
+    if (!contrast || contrast.totalCount === 0 || contrast.minRatio === null) {
+      hostPackPill.hidden = true;
+      hostPackPill.textContent = '';
+      delete hostPackPill.dataset.grade;
+      return;
+    }
+    hostPackPill.hidden = false;
+    hostPackPill.dataset.grade = contrast.grade;
+    hostPackPill.textContent = t.packPill(report.validCount, contrast.grade, contrast.minRatio, report.rejectedCount);
+    hostPackPill.title = formatPackSummaryText(report, t);
+  }
+
+  function buildThemePackSection(t) {
+    const section = document.createElement('section');
+    section.id = 'shortcuts-pack-section';
+    section.className = 'ab-sh-section ab-sh-section-wide ab-sh-pack-section';
+    section.dataset.packSection = 'true';
+
+    const report = resolveCurrentPackReport();
+    const contrast = report?.contrast || null;
+    const saved = readStoredThemes();
+    const hostExportBtn = typeof document !== 'undefined' ? document.getElementById('export-pack') : null;
+    const canExport = saved.length > 0
+      || (report?.ok && report.validCount > 0)
+      || (hostExportBtn ? !hostExportBtn.disabled : false);
+
+    const head = document.createElement('div');
+    head.className = 'ab-sh-pack-head';
+
+    const heading = document.createElement('h3');
+    heading.className = 'ab-sh-cat-title ab-sh-pack-heading';
+    const dot = document.createElement('span');
+    dot.className = 'ab-sh-cat-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    heading.append(dot, document.createTextNode(t.packTitle));
+
+    const wcagBadge = document.createElement('span');
+    wcagBadge.id = 'shortcuts-pack-wcag';
+    wcagBadge.className = 'ab-sh-wcag-badge';
+    const badgeGrade = !report ? 'EMPTY' : (!report.ok ? 'FAIL' : (contrast?.grade || 'EMPTY'));
+    wcagBadge.dataset.grade = badgeGrade;
+    const badgeDot = document.createElement('span');
+    badgeDot.className = 'ab-sh-wcag-dot';
+    badgeDot.setAttribute('aria-hidden', 'true');
+    const badgeLabel = document.createElement('span');
+    badgeLabel.textContent = formatWcagBadgeText(contrast, report ? report.ok : true, t);
+    wcagBadge.append(badgeDot, badgeLabel);
+
+    head.append(heading, wcagBadge);
+    section.append(head);
+
+    const bar = document.createElement('div');
+    bar.className = 'ab-sh-pack-bar';
+
+    const summaryEl = document.createElement('p');
+    summaryEl.id = 'shortcuts-pack-summary';
+    summaryEl.className = 'ab-sh-pack-summary';
+    summaryEl.setAttribute('role', 'status');
+    summaryEl.setAttribute('aria-live', 'polite');
+    summaryEl.dataset.state = !report ? 'idle' : (!report.ok ? 'error' : (report.rejectedCount > 0 ? 'warn' : 'ok'));
+    summaryEl.textContent = formatPackSummaryText(report, t);
+
+    const actions = document.createElement('div');
+    actions.className = 'ab-sh-pack-actions';
+
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.id = 'shortcuts-pack-file';
+    fileInput.accept = '.ab-pack.json,.json,application/json';
+    fileInput.hidden = true;
+
+    const importBtn = document.createElement('button');
+    importBtn.type = 'button';
+    importBtn.id = 'shortcuts-pack-import';
+    importBtn.className = 'ab-sh-pack-btn ab-sh-pack-btn-primary';
+    importBtn.textContent = t.packImport;
+    importBtn.addEventListener('click', () => fileInput.click());
+
+    const exportBtn = document.createElement('button');
+    exportBtn.type = 'button';
+    exportBtn.id = 'shortcuts-pack-export';
+    exportBtn.className = 'ab-sh-pack-btn';
+    exportBtn.textContent = t.packExport;
+    exportBtn.disabled = !canExport;
+    exportBtn.addEventListener('click', () => {
+      if (hostExportBtn && !hostExportBtn.disabled) {
+        hostExportBtn.click();
+        return;
+      }
+      const entries = readStoredThemes();
+      if (!entries.length) return;
+      const serialized = serializeThemePack(entries);
+      if (serialized.pack.items.length) downloadPackDirect(serialized.json);
+    });
+
+    fileInput.addEventListener('change', async event => {
+      const file = event.target?.files?.[0];
+      if (event.target) event.target.value = '';
+      if (!file) return;
+      if (file.size > MAX_THEME_PACK_BYTES) {
+        emitPackReport({
+          kind: 'import',
+          ok: false,
+          filename: file.name || '',
+          validCount: 0,
+          importedCount: 0,
+          duplicateCount: 0,
+          rejectedCount: 0,
+          rejected: [],
+          contrast: auditThemePackContrast([]),
+          error: copy().packTooLarge((file.size / 1024).toFixed(1)),
+        });
+        return;
+      }
+      const text = await file.text();
+      const existing = readStoredThemes();
+      const parsed = parseThemePack(text, { existing, filename: file.name || '' });
+      if (parsed.ok) {
+        const hostInput = document.getElementById('pack-file');
+        if (hostInput && typeof DataTransfer !== 'undefined') {
+          syncingHostPackInput = true;
+          setTimeout(() => { syncingHostPackInput = false; }, 1000);
+          const dt = new DataTransfer();
+          dt.items.add(new File([text], file.name || 'themes.ab-pack.json', { type: 'application/json' }));
+          hostInput.files = dt.files;
+          hostInput.dispatchEvent(new Event('change', { bubbles: true }));
+        } else {
+          try {
+            localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(parsed.merged));
+          } catch {
+            // Storage unavailable.
+          }
+        }
+      }
+    });
+
+    actions.append(importBtn, exportBtn, fileInput);
+    bar.append(summaryEl, actions);
+    section.append(bar);
+
+    const items = contrast?.items || [];
+    if (items.length > 0) {
+      const chips = document.createElement('ul');
+      chips.id = 'shortcuts-pack-items';
+      chips.className = 'ab-sh-pack-chips';
+      const maxChips = 6;
+      for (const item of items.slice(0, maxChips)) {
+        const li = document.createElement('li');
+        li.className = 'ab-sh-pack-chip';
+        li.dataset.grade = item.grade;
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'ab-sh-pack-chip-name';
+        nameSpan.textContent = item.name;
+        const gradeSpan = document.createElement('span');
+        gradeSpan.className = 'ab-sh-pack-chip-grade';
+        gradeSpan.dataset.grade = item.grade;
+        gradeSpan.textContent = `${item.grade} ${item.minRatio.toFixed(1)}:1`;
+        li.append(nameSpan, gradeSpan);
+        chips.append(li);
+      }
+      if (items.length > maxChips) {
+        const more = document.createElement('li');
+        more.className = 'ab-sh-pack-chip ab-sh-pack-chip-more';
+        more.textContent = t.packMore(items.length - maxChips);
+        chips.append(more);
+      }
+      section.append(chips);
+    }
+
+    const rejected = Array.isArray(report?.rejected) ? report.rejected : [];
+    if (rejected.length > 0) {
+      const rejBox = document.createElement('div');
+      rejBox.id = 'shortcuts-pack-rejected';
+      rejBox.className = 'ab-sh-pack-rejected';
+      rejBox.setAttribute('role', 'status');
+      const details = rejected.slice(0, 3).map(entry => {
+        const firstErr = entry.errors?.[0];
+        const reason = firstErr?.path ? `${firstErr.path}: ${firstErr.code || firstErr.message}` : 'invalid recipe';
+        return `${entry.name} (${reason})`;
+      });
+      if (rejected.length > 3) details.push(t.packMore(rejected.length - 3));
+      rejBox.textContent = `${t.packRejectedLabel} ${details.join(' · ')}`;
+      section.append(rejBox);
+    }
+
+    return section;
+  }
 
   function renderBody() {
     const zh = getLang() === 'zh';
@@ -1015,6 +1545,11 @@ export function mountShortcutsHelp({
           btn.addEventListener('click', () => {
             close({ restoreFocus: false });
             onAction(item.action);
+            if (item.action === 'harmony-lab' && !document.getElementById('harmony-lab-dialog')?.open) {
+              document.getElementById('open-harmony-lab')?.click();
+            } else if (item.action === 'readme-badge') {
+              document.getElementById('copy-readme-badge')?.click();
+            }
           });
           li.classList.add('ab-sh-row-interactive');
           li.append(btn);
@@ -1029,7 +1564,36 @@ export function mountShortcutsHelp({
       else topGrid.append(section);
     }
 
+    wideCards.push(buildThemePackSection(t));
     body.replaceChildren(topGrid, ...wideCards);
+    syncHostPackPill();
+  }
+
+  const onPackReport = report => {
+    if (syncingHostPackInput && report.kind === 'import' && !report.filename) {
+      syncingHostPackInput = false;
+      return;
+    }
+    activePackReport = report;
+    syncHostPackPill();
+    if (dialog.open) renderBody();
+  };
+  PACK_REPORT_LISTENERS.add(onPackReport);
+
+  const hostStrip = typeof document !== 'undefined' ? document.getElementById('my-theme-strip') : null;
+  if (hostStrip && typeof MutationObserver !== 'undefined') {
+    stripObserver = new MutationObserver(() => {
+      if (!activePackReport || activePackReport.kind === 'saved') {
+        activePackReport = null;
+        syncHostPackPill();
+      }
+      const modalExport = document.getElementById('shortcuts-pack-export');
+      if (modalExport && dialog.open) {
+        const hostExp = document.getElementById('export-pack');
+        modalExport.disabled = !(readStoredThemes().length > 0 || (hostExp ? !hostExp.disabled : false));
+      }
+    });
+    stripObserver.observe(hostStrip, { childList: true });
   }
 
   function isOpen() {
@@ -1115,6 +1679,9 @@ export function mountShortcutsHelp({
     destroy: () => {
       document.removeEventListener('keydown', onKeydown, true);
       trigger?.removeEventListener('click', onTriggerClick);
+      PACK_REPORT_LISTENERS.delete(onPackReport);
+      stripObserver?.disconnect();
+      hostPackPill?.remove();
       if (dialog.open) dialog.close();
       dialog.remove();
     },

@@ -26,6 +26,8 @@ import {
   MAX_THEME_PACK_ITEMS,
   SHORTCUT_GROUPS,
   isEditableTarget,
+  summarizeRecipeContrast,
+  auditThemePackContrast,
   serializeThemePack,
   parseThemePack,
   sanitizeBadgeLabel,
@@ -103,14 +105,28 @@ test('shortcuts-help browser safety, reduced-motion CSS, editable-target guard, 
     assert.ok(group.items.length >= 4);
   }
   const inspection = SHORTCUT_GROUPS.find(g => g.id === 'inspection');
+  const harmonyItem = inspection.items.find(i => i.id === 'harmony-lab');
   const dualItem = inspection.items.find(i => i.id === 'dual-preview');
+  const visionItem = inspection.items.find(i => i.id === 'vision-sim');
   const exportItem = inspection.items.find(i => i.id === 'export-colors');
+  const importItem = inspection.items.find(i => i.id === 'import-ide');
+  assert.ok(harmonyItem, 'Visual Inspection section must include Seed Color Harmony Lab');
+  assert.equal(harmonyItem.action, 'harmony-lab');
+  assert.match(harmonyItem.labelEn, /Seed Color Harmony Lab/);
+  assert.match(harmonyItem.labelZh, /种子色和谐实验室/);
+  assert.deepEqual(harmonyItem.keys, [['⌘K', 'Seed Lab']]);
   assert.ok(dualItem, 'Visual Inspection section must include Dual Dark + Light Preview');
   assert.equal(dualItem.action, 'dual-preview');
   assert.match(dualItem.labelEn, /Dual Dark \+ Light Preview/);
   assert.match(dualItem.labelZh, /深浅同屏预览/);
-  assert.match(exportItem.labelEn, /9 Formats/);
-  assert.match(exportItem.labelZh, /9 大生态/);
+  assert.ok(visionItem, 'Visual Inspection section must include Color Vision Simulator (CVD)');
+  assert.equal(visionItem.action, 'vision-sim');
+  assert.match(visionItem.labelEn, /Color Vision Simulator \(CVD\)/);
+  assert.match(visionItem.labelZh, /色觉无障碍模拟/);
+  assert.match(exportItem.labelEn, /12 Formats/);
+  assert.match(exportItem.labelZh, /12 大生态/);
+  assert.match(importItem.labelEn, /7 Formats/);
+  assert.match(importItem.labelZh, /7 种格式/);
   assert.equal(isEditableTarget(null), false);
   assert.equal(isEditableTarget({ tagName: 'DIV' }), false);
   assert.equal(isEditableTarget({ tagName: 'BUTTON' }), false);
@@ -182,6 +198,28 @@ test('serializeThemePack and parseThemePack: valid round-trip, dedupe, 512 KiB c
   assert.ok(serialized.bytes > 0 && serialized.bytes <= MAX_THEME_PACK_BYTES);
   assert.doesNotMatch(serialized.json, /localPath|\/Users\/secret/);
   assert.deepEqual(Object.keys(serialized.pack.items[0]).sort(), ['id', 'name', 'recipe', 'savedAt']);
+  // r1 (sakura-breeze) passes WCAG AA+, while r2 (light custom #7aa2f7 accent in light mode) is accurately flagged FAIL
+  assert.equal(serialized.contrast.totalCount, 2);
+  assert.equal(serialized.contrast.passCount, 1);
+  assert.equal(serialized.contrast.failCount, 1);
+  assert.equal(serialized.contrast.grade, 'FAIL');
+  assert.ok(serialized.contrast.minRatio < 4.5);
+  assert.deepEqual(serialized.contrast.items.map(i => [i.name, i.ok]), [['Night Sakura', true], ['Neon Tokyo', false]]);
+
+  const singleAudit = summarizeRecipeContrast(r1);
+  assert.equal(singleAudit.ok, true);
+  assert.ok(['AA', 'AAA'].includes(singleAudit.grade));
+  assert.ok(singleAudit.minRatio >= 4.5);
+
+  // All-compliant pack reports WCAG AA+ grade & minRatio >= 4.5
+  const compliantAudit = auditThemePackContrast([
+    { id: 'ok-1', name: 'Night Sakura', recipe: r1 },
+    { id: 'ok-2', name: 'Alpine Frost', recipe: r3 },
+  ]);
+  assert.equal(compliantAudit.totalCount, 2);
+  assert.equal(compliantAudit.passCount, 2);
+  assert.ok(['AA', 'AAA'].includes(compliantAudit.grade));
+  assert.ok(compliantAudit.minRatio >= 4.5);
 
   // 2. Oversized inline wallpaper is stripped cleanly with warning to keep pack portable
   const hugeWallpaper = 'data:image/png;base64,' + 'A'.repeat(200 * 1024);
@@ -283,12 +321,19 @@ test('serializeThemePack and parseThemePack: valid round-trip, dedupe, 512 KiB c
     items: [
       { id: 'good', name: 'Good Theme', recipe: r1 },
       { id: 'bad', name: 'Invalid Color', recipe: { basePreset: 'imessage', surface: { accent: 'not-a-hex' } } },
+      { id: 'bad-key', name: 'Corrupt Unknown Key', recipe: { basePreset: 'imessage', corruptField: 42 } },
     ],
   }));
   assert.equal(partialInvalid.ok, true);
   assert.equal(partialInvalid.importedCount, 1);
-  assert.equal(partialInvalid.rejectedCount, 1);
+  assert.equal(partialInvalid.rejectedCount, 2);
   assert.equal(partialInvalid.items[0].name, 'Good Theme');
+  assert.equal(partialInvalid.rejected[0].name, 'Invalid Color');
+  assert.equal(partialInvalid.rejected[1].name, 'Corrupt Unknown Key');
+  assert.equal(partialInvalid.rejected[1].errors[0].code, 'UNKNOWN_KEY');
+  assert.equal(partialInvalid.contrast.totalCount, 1);
+  assert.ok(['AA', 'AAA'].includes(partialInvalid.contrast.grade));
+  assert.ok(partialInvalid.contrast.minRatio >= 4.5);
 
   // Verify small valid PNG survives serialization within budget
   const smallPngPack = serializeThemePack([
@@ -423,8 +468,12 @@ test('Studio E2E: ? Shortcuts modal, composer guard, ⌘K launch, My Themes .ab-
       title: document.getElementById('shortcuts-title').textContent,
       categories: [...dlg.querySelectorAll('[data-shortcut-category]')].map(n => n.dataset.shortcutCategory),
       inspectionItems: [...dlg.querySelectorAll('[data-shortcut-category="inspection"] [data-shortcut-item]')].map(n => n.dataset.shortcutItem),
+      harmonyLabel: dlg.querySelector('[data-shortcut-item="harmony-lab"] .ab-sh-row-label')?.textContent,
+      visionLabel: dlg.querySelector('[data-shortcut-item="vision-sim"] .ab-sh-row-label')?.textContent,
       exportLabel: dlg.querySelector('[data-shortcut-item="export-colors"] .ab-sh-row-label')?.textContent,
+      importLabel: dlg.querySelector('[data-shortcut-item="import-ide"] .ab-sh-row-label')?.textContent,
       dualLabel: dlg.querySelector('[data-shortcut-item="dual-preview"] .ab-sh-row-label')?.textContent,
+      packSectionPresent: Boolean(dlg.querySelector('#shortcuts-pack-section')),
       kbdCount: dlg.querySelectorAll('kbd').length,
     };
     // Pressing Escape closes modal and restores focus to #open-shortcuts
@@ -440,12 +489,31 @@ test('Studio E2E: ? Shortcuts modal, composer guard, ⌘K launch, My Themes .ab-
   assert.equal(keyboardTrigger.opened.modal, 'true');
   assert.equal(keyboardTrigger.opened.title, 'Keyboard Shortcuts');
   assert.deepEqual(keyboardTrigger.opened.categories, ['navigation', 'editing', 'inspection']);
+  assert.ok(keyboardTrigger.opened.inspectionItems.includes('harmony-lab'));
   assert.ok(keyboardTrigger.opened.inspectionItems.includes('dual-preview'));
+  assert.ok(keyboardTrigger.opened.inspectionItems.includes('vision-sim'));
+  assert.ok(keyboardTrigger.opened.inspectionItems.includes('export-colors'));
+  assert.ok(keyboardTrigger.opened.inspectionItems.includes('import-ide'));
+  assert.match(keyboardTrigger.opened.harmonyLabel, /Seed Color Harmony Lab/);
+  assert.match(keyboardTrigger.opened.visionLabel, /Color Vision Simulator \(CVD\)/);
   assert.match(keyboardTrigger.opened.dualLabel, /Dual Dark \+ Light Preview/);
-  assert.match(keyboardTrigger.opened.exportLabel, /9 Formats/);
-  assert.ok(keyboardTrigger.opened.kbdCount >= 18);
+  assert.match(keyboardTrigger.opened.exportLabel, /12 Formats/);
+  assert.match(keyboardTrigger.opened.importLabel, /7 Formats/);
+  assert.equal(keyboardTrigger.opened.packSectionPresent, true);
+  assert.ok(keyboardTrigger.opened.kbdCount >= 22);
   assert.equal(keyboardTrigger.closedAfterEsc, true);
   assert.equal(keyboardTrigger.restoredFocus, true);
+
+  // 2a. Clicking Seed Color Harmony Lab inside ? Shortcuts opens live #harmony-lab-dialog cleanly
+  const harmonyFromHelp = await page.evaluate(`(() => {
+    document.getElementById('open-shortcuts').click();
+    document.querySelector('#shortcuts-dialog [data-shortcut-launch="harmony-lab"]').click();
+    const shortcutsClosed = !document.getElementById('shortcuts-dialog').open;
+    const harmonyOpen = Boolean(document.getElementById('harmony-lab-dialog')?.open);
+    document.getElementById('harmony-lab-close')?.click();
+    return { shortcutsClosed, harmonyOpen };
+  })()`);
+  assert.deepEqual(harmonyFromHelp, { shortcutsClosed: true, harmonyOpen: true });
 
   // 2b. Clicking Dual Dark + Light Preview inside ? Shortcuts toggles live Dual-Mode Preview cleanly
   const dualFromHelp = await page.evaluate(`(() => {
@@ -489,14 +557,17 @@ test('Studio E2E: ? Shortcuts modal, composer guard, ⌘K launch, My Themes .ab-
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     const zhTitle = document.getElementById('shortcuts-title').textContent;
+    const zhHarmonyLabel = document.querySelector('#shortcuts-dialog [data-shortcut-item="harmony-lab"] .ab-sh-row-label')?.textContent;
     const zhDualLabel = document.querySelector('#shortcuts-dialog [data-shortcut-item="dual-preview"] .ab-sh-row-label')?.textContent;
+    const zhVisionLabel = document.querySelector('#shortcuts-dialog [data-shortcut-item="vision-sim"] .ab-sh-row-label')?.textContent;
     const zhExportLabel = document.querySelector('#shortcuts-dialog [data-shortcut-item="export-colors"] .ab-sh-row-label')?.textContent;
+    const zhImportLabel = document.querySelector('#shortcuts-dialog [data-shortcut-item="import-ide"] .ab-sh-row-label')?.textContent;
     const zhOpen = document.getElementById('shortcuts-dialog').open;
     // Backdrop click closes dialog
     document.getElementById('shortcuts-dialog').click();
     const closedByBackdrop = !document.getElementById('shortcuts-dialog').open;
     document.querySelector('[name=lang][value=en]').click();
-    return { cmdkOpen, blockedByCmdk, openedFromCmdk, zhOpen, zhTitle, zhDualLabel, zhExportLabel, closedByBackdrop };
+    return { cmdkOpen, blockedByCmdk, openedFromCmdk, zhOpen, zhTitle, zhHarmonyLabel, zhDualLabel, zhVisionLabel, zhExportLabel, zhImportLabel, closedByBackdrop };
   })()`);
   assert.deepEqual(cmdkLaunch, {
     cmdkOpen: true,
@@ -504,8 +575,11 @@ test('Studio E2E: ? Shortcuts modal, composer guard, ⌘K launch, My Themes .ab-
     openedFromCmdk: true,
     zhOpen: true,
     zhTitle: '快捷键一览',
+    zhHarmonyLabel: '种子色和谐实验室 (OKLCH)',
     zhDualLabel: '深浅同屏预览 (Dark + Light)',
-    zhExportLabel: '导出 9 大生态配色',
+    zhVisionLabel: '色觉无障碍模拟 (CVD)',
+    zhExportLabel: '导出 12 大生态配色',
+    zhImportLabel: '导入 IDE / 终端主题（7 种格式）',
     closedByBackdrop: true,
   });
 
@@ -605,6 +679,35 @@ test('Studio E2E: ? Shortcuts modal, composer guard, ⌘K launch, My Themes .ab-
     const importNoticeDup = document.getElementById('notice').textContent;
     const historyAfterDup = JSON.parse(localStorage.getItem('agent-bubbles.studio.history') || '[]');
 
+    // Importing mixed pack (1 valid + 1 corrupted recipe) via Shortcuts modal validates with validateRecipe,
+    // rejects/reports corrupted entry cleanly while importing valid ones, and shows live WCAG badge!
+    const mixedWithBad = JSON.stringify({
+      schemaVersion: 1,
+      generator: 'agent-bubbles-studio',
+      exportedAt: '2026-12-13T00:00:00.000Z',
+      items: [
+        { id: 'fresh-snow', name: 'Alpine Frost', recipe: { basePreset: 'winter-snow', surface: { blur: 10, opacity: 0.9 } } },
+        { id: 'corrupt-1', name: 'Broken Accent', recipe: { basePreset: 'imessage', surface: { accent: 'not-a-hex' } } },
+      ],
+    });
+    document.getElementById('open-shortcuts').click();
+    const modalInput = document.getElementById('shortcuts-pack-file');
+    const dtMixed = new DataTransfer();
+    dtMixed.items.add(new File([mixedWithBad], 'mixed-check.ab-pack.json', { type: 'application/json' }));
+    modalInput.files = dtMixed.files;
+    modalInput.dispatchEvent(new Event('change', { bubbles: true }));
+    for (let i = 0; i < 60 && !document.getElementById('shortcuts-pack-rejected'); i++) {
+      await new Promise(r => setTimeout(r, 20));
+    }
+    const modalWcagBadge = document.getElementById('shortcuts-pack-wcag')?.textContent || '';
+    const modalWcagGrade = document.getElementById('shortcuts-pack-wcag')?.dataset?.grade || '';
+    const modalPackSummary = document.getElementById('shortcuts-pack-summary')?.textContent || '';
+    const modalRejectedText = document.getElementById('shortcuts-pack-rejected')?.textContent || '';
+    const modalChipCount = document.querySelectorAll('#shortcuts-pack-items .ab-sh-pack-chip').length;
+    const hostPackPillText = document.getElementById('pack-wcag-badge')?.textContent || '';
+    const hostPackPillGrade = document.getElementById('pack-wcag-badge')?.dataset?.grade || '';
+    document.getElementById('shortcuts-close').click();
+
     // Importing hostile prototype-pollution pack fails safely
     const dtHostile = new DataTransfer();
     dtHostile.items.add(new File(
@@ -629,6 +732,13 @@ test('Studio E2E: ? Shortcuts modal, composer guard, ⌘K launch, My Themes .ab-
       switchedNotice,
       importNoticeDup,
       historyCountAfterDup: historyAfterDup.length,
+      modalWcagBadge,
+      modalWcagGrade,
+      modalPackSummary,
+      modalRejectedText,
+      modalChipCount,
+      hostPackPillText,
+      hostPackPillGrade,
       hostileNotice,
       hostileTone,
       polluted: ({}).e2ePolluted === true,
@@ -643,6 +753,13 @@ test('Studio E2E: ? Shortcuts modal, composer guard, ⌘K launch, My Themes .ab-
   assert.match(importRoundTrip.switchedNotice, /Switched to saved theme/);
   assert.match(importRoundTrip.importNoticeDup, /already in My Themes/);
   assert.equal(importRoundTrip.historyCountAfterDup, 2);
+  assert.ok(['AA', 'AAA'].includes(importRoundTrip.modalWcagGrade));
+  assert.match(importRoundTrip.modalWcagBadge, /WCAG (AA|AAA) · \d+\.\d:1/);
+  assert.match(importRoundTrip.modalPackSummary, /mixed-check\.ab-pack\.json · 1 valid theme · 1\/1 WCAG AA\+ · 1 invalid skipped/);
+  assert.match(importRoundTrip.modalRejectedText, /Broken Accent/);
+  assert.equal(importRoundTrip.modalChipCount, 1);
+  assert.ok(['AA', 'AAA'].includes(importRoundTrip.hostPackPillGrade));
+  assert.match(importRoundTrip.hostPackPillText, /1 valid · WCAG (AA|AAA)/);
   assert.match(importRoundTrip.hostileNotice, /Theme pack import failed/);
   assert.equal(importRoundTrip.hostileTone, 'warning');
   assert.equal(importRoundTrip.polluted, false);
@@ -687,7 +804,7 @@ test('Studio E2E: ? Shortcuts modal, composer guard, ⌘K launch, My Themes .ab-
   assert.deepEqual(page.errors, []);
 });
 
-test('Online Studio build:studio passes strict CSP and Shortcuts modal + Pack/Badge UI have zero horizontal overflow across 320/390/1280/1440 in dark & light', browserRequired, async t => {
+test('Online Studio build:studio passes strict CSP and Shortcuts modal + Pack/Badge UI have zero horizontal overflow across 320/390/1280/1440 in dark & light and EN & ZH + forced-colors: active', browserRequired, async t => {
   const out = await tempDir(t, 'ab-shortcuts-online-');
   const { files } = await buildStudio({ out, shareBase: '' });
   for (const required of [
@@ -705,57 +822,123 @@ test('Online Studio build:studio passes strict CSP and Shortcuts modal + Pack/Ba
   const matrix = [];
   for (const width of [320, 390, 1280, 1440]) {
     for (const mode of ['dark', 'light']) {
-      const row = await host.evaluate(`(async () => {
-        const frame = document.createElement('iframe');
-        frame.style.cssText = 'position:fixed;left:0;top:0;height:860px;border:0;width:${width}px';
-        frame.src = ${JSON.stringify(studioPath)};
-        document.body.append(frame);
-        await new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
-        const doc = frame.contentDocument;
-        for (let i = 0; i < 200 && !doc.getElementById('shortcuts-dialog'); i++) {
-          await new Promise(r => setTimeout(r, 25));
-        }
-        doc.querySelector('[name=mode][value=${mode}]').click();
-        doc.getElementById('tab-badge').click();
-        for (let i = 0; i < 80 && !doc.getElementById('badge-code').textContent; i++) {
-          await new Promise(r => setTimeout(r, 25));
-        }
-        const closedPageOverflow = doc.documentElement.scrollWidth - doc.documentElement.clientWidth;
+      for (const lang of ['en', 'zh']) {
+        const row = await host.evaluate(`(async () => {
+          const frame = document.createElement('iframe');
+          frame.style.cssText = 'position:fixed;left:0;top:0;height:860px;border:0;width:${width}px';
+          frame.src = ${JSON.stringify(studioPath)};
+          document.body.append(frame);
+          await new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+          const doc = frame.contentDocument;
+          for (let i = 0; i < 200 && !doc.getElementById('shortcuts-dialog'); i++) {
+            await new Promise(r => setTimeout(r, 25));
+          }
+          doc.querySelector('[name=lang][value=${lang}]').click();
+          doc.querySelector('[name=mode][value=${mode}]').click();
+          doc.getElementById('tab-badge').click();
+          for (let i = 0; i < 80 && !doc.getElementById('badge-code').textContent; i++) {
+            await new Promise(r => setTimeout(r, 25));
+          }
+          const closedPageOverflow = doc.documentElement.scrollWidth - doc.documentElement.clientWidth;
 
-        // Open Shortcuts modal via ? key
-        doc.body.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true, cancelable: true }));
-        const dlg = doc.getElementById('shortcuts-dialog');
-        const body = dlg.querySelector('.ab-sh-body');
-        const rect = dlg.getBoundingClientRect();
-        const openPageOverflow = doc.documentElement.scrollWidth - doc.documentElement.clientWidth;
-        const dialogOverflow = dlg.scrollWidth - dlg.clientWidth;
-        const bodyOverflow = body.scrollWidth - body.clientWidth;
-        const open = dlg.open;
+          // Open Shortcuts modal via ? key
+          doc.body.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true, cancelable: true }));
+          const dlg = doc.getElementById('shortcuts-dialog');
+          const body = dlg.querySelector('.ab-sh-body');
+          const rect = dlg.getBoundingClientRect();
+          const openPageOverflow = doc.documentElement.scrollWidth - doc.documentElement.clientWidth;
+          const dialogOverflow = dlg.scrollWidth - dlg.clientWidth;
+          const bodyOverflow = body.scrollWidth - body.clientWidth;
+          const open = dlg.open;
 
-        frame.remove();
-        return {
-          width: ${width},
-          mode: ${JSON.stringify(mode)},
-          open,
-          closedPageOverflow,
-          openPageOverflow,
-          dialogOverflow,
-          bodyOverflow,
-          fitsViewport: rect.width <= ${width} && rect.left >= -1 && rect.right <= ${width} + 1,
-        };
-      })()`);
-      matrix.push(row);
+          frame.remove();
+          return {
+            width: ${width},
+            mode: ${JSON.stringify(mode)},
+            lang: ${JSON.stringify(lang)},
+            open,
+            closedPageOverflow,
+            openPageOverflow,
+            dialogOverflow,
+            bodyOverflow,
+            fitsViewport: rect.width <= ${width} && rect.left >= -1 && rect.right <= ${width} + 1,
+          };
+        })()`);
+        matrix.push(row);
+      }
     }
   }
 
   for (const row of matrix) {
-    assert.equal(row.open, true, `Shortcuts dialog did not open at ${row.width}px ${row.mode}`);
-    assert.ok(row.closedPageOverflow <= 1, `Closed page overflow at ${row.width}px ${row.mode}: +${row.closedPageOverflow}px`);
-    assert.ok(row.openPageOverflow <= 1, `Open page overflow at ${row.width}px ${row.mode}: +${row.openPageOverflow}px`);
-    assert.ok(row.dialogOverflow <= 1, `Shortcuts dialog overflow at ${row.width}px ${row.mode}: +${row.dialogOverflow}px`);
-    assert.ok(row.bodyOverflow <= 1, `Shortcuts body overflow at ${row.width}px ${row.mode}: +${row.bodyOverflow}px`);
-    assert.equal(row.fitsViewport, true, `Shortcuts dialog exceeded viewport at ${row.width}px ${row.mode}`);
+    assert.equal(row.open, true, `Shortcuts dialog did not open at ${row.width}px ${row.mode} ${row.lang}`);
+    assert.ok(row.closedPageOverflow <= 1, `Closed page overflow at ${row.width}px ${row.mode} ${row.lang}: +${row.closedPageOverflow}px`);
+    assert.ok(row.openPageOverflow <= 1, `Open page overflow at ${row.width}px ${row.mode} ${row.lang}: +${row.openPageOverflow}px`);
+    assert.ok(row.dialogOverflow <= 1, `Shortcuts dialog overflow at ${row.width}px ${row.mode} ${row.lang}: +${row.dialogOverflow}px`);
+    assert.ok(row.bodyOverflow <= 1, `Shortcuts body overflow at ${row.width}px ${row.mode} ${row.lang}: +${row.bodyOverflow}px`);
+    assert.equal(row.fitsViewport, true, `Shortcuts dialog exceeded viewport at ${row.width}px ${row.mode} ${row.lang}`);
   }
+
+  // Verify forced-colors: active keeps Shortcuts modal, WCAG pack badge & buttons crisp with visible borders
+  const targets = await (await fetch(`http://127.0.0.1:${host.debuggingPort}/json/list`)).json();
+  const target = targets.find(item => item.type === 'page');
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise(resolveOpen => ws.addEventListener('open', resolveOpen, { once: true }));
+  await new Promise((resolveReq, rejectReq) => {
+    const id = 1;
+    const onMsg = event => {
+      const msg = JSON.parse(event.data);
+      if (msg.id !== id) return;
+      ws.removeEventListener('message', onMsg);
+      if (msg.error) rejectReq(new Error(msg.error.message));
+      else resolveReq(msg.result);
+    };
+    ws.addEventListener('message', onMsg);
+    ws.send(JSON.stringify({
+      id,
+      method: 'Emulation.setEmulatedMedia',
+      params: {
+        features: [
+          { name: 'forced-colors', value: 'active' },
+          { name: 'prefers-color-scheme', value: 'dark' },
+        ],
+      },
+    }));
+  });
+  t.after(() => ws.close());
+
+  const forcedReport = await host.evaluate(`(() => {
+    const bw = el => {
+      if (!el) return 0;
+      const s = getComputedStyle(el);
+      return Math.max(
+        parseFloat(s.borderTopWidth) || 0,
+        parseFloat(s.borderRightWidth) || 0,
+        parseFloat(s.borderBottomWidth) || 0,
+        parseFloat(s.borderLeftWidth) || 0,
+      );
+    };
+    document.getElementById('open-shortcuts').click();
+    const dlg = document.getElementById('shortcuts-dialog');
+    const packSection = document.getElementById('shortcuts-pack-section');
+    const wcagBadge = document.getElementById('shortcuts-pack-wcag');
+    const importBtn = document.getElementById('shortcuts-pack-import');
+    const res = {
+      forcedMatches: matchMedia('(forced-colors: active)').matches,
+      dlgBorder: bw(dlg),
+      packSectionBorder: bw(packSection),
+      wcagBadgeBorder: bw(wcagBadge),
+      importBtnBorder: bw(importBtn),
+      overflow: dlg.scrollWidth - dlg.clientWidth,
+    };
+    document.getElementById('shortcuts-close').click();
+    return res;
+  })()`);
+  assert.equal(forcedReport.forcedMatches, true);
+  assert.ok(forcedReport.dlgBorder >= 2);
+  assert.ok(forcedReport.packSectionBorder >= 1);
+  assert.ok(forcedReport.wcagBadgeBorder >= 1);
+  assert.ok(forcedReport.importBtnBorder >= 1);
+  assert.ok(forcedReport.overflow <= 1);
 
   assert.deepEqual([...host.errors, ...httpErrors], []);
 });

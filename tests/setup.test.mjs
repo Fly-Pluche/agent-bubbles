@@ -5,7 +5,12 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { setupCommands } from '../playground/setup.mjs';
+import {
+  setupCommands,
+  resolveBackupIntegrity,
+  resolveCatalogSlug,
+  buildQuickCliApplyCommand,
+} from '../playground/setup.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
 import { browserRequired, openTestPage } from './chromium.mjs';
 
@@ -746,5 +751,136 @@ test('local setup supports portable bundle export/dry-run/confirm import and aut
   await page.waitFor('el("bundle-receipt").dataset.state === "success"');
   assert.match(await page.evaluate('el("bundle-receipt").textContent'), /已自动创建备份 ab-20261213-auto/);
 
+  assert.deepEqual(page.errors, []);
+});
+
+test('setup helpers: zero innerHTML, SHA-256 backup integrity detection, and Quick CLI Apply slug resolution', async () => {
+  const setupSrc = await readFile(new URL('../playground/setup.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(setupSrc, /from\s+['"]node:|import\s*\(\s*['"]node:/, 'setup.mjs must have zero node:* imports');
+  assert.doesNotMatch(setupSrc, /\.innerHTML\s*[+]?=/, 'setup.mjs must have zero innerHTML assignments');
+
+  const sha = 'a'.repeat(64);
+  assert.equal(resolveBackupIntegrity({ id: 's1', checksums: { status: 'verified', verified: 3, unverified: 0, total: 3 } }).status, 'verified');
+  assert.equal(resolveBackupIntegrity({ id: 's2', sha256: sha, fileCount: 2 }).status, 'verified');
+  assert.equal(resolveBackupIntegrity({ id: 's3', sha256Verified: true, fileCount: 1 }).status, 'verified');
+  assert.equal(resolveBackupIntegrity({ id: 's4', files: [{ relPath: 'a.json', sha256: sha }, { relPath: 'b.json', sha256: sha }] }).status, 'verified');
+  assert.equal(resolveBackupIntegrity({ id: 's5', files: [{ relPath: 'a.json', sha256: sha }, { relPath: 'b.json' }] }).status, 'partial');
+  assert.equal(resolveBackupIntegrity({ id: 's6', checksums: { status: 'legacy-unverified', verified: 0, unverified: 2, total: 2 } }).status, 'legacy');
+  assert.equal(resolveBackupIntegrity({ id: 's7', createdAt: '2026-12-12T00:00:00.000Z', fileCount: 2 }).status, 'legacy');
+  assert.equal(resolveBackupIntegrity(null).status, 'legacy');
+
+  // Catalog / preset slug resolution & Quick CLI Apply command builder
+  assert.equal(resolveCatalogSlug({ recipe: { basePreset: 'winter-snow' } }), 'winter-snow');
+  assert.equal(resolveCatalogSlug({ recipe: { basePreset: 'qq-chibi', meta: { id: 'catppuccin-mocha' } } }), 'catppuccin-mocha');
+  assert.equal(resolveCatalogSlug({ recipe: { basePreset: 'winter-snow' }, slug: 'night-sakura-velvet' }), 'sakura');
+  assert.equal(resolveCatalogSlug({ recipe: { basePreset: 'winter-snow', surface: { opacity: 0.77, blur: 18 } } }), null);
+  assert.equal(resolveCatalogSlug({ recipe: { basePreset: 'winter-snow', surface: { opacity: 0.77 } }, slug: 'bad; rm -rf /' }), null);
+
+  assert.deepEqual(buildQuickCliApplyCommand({ recipe: { basePreset: 'winter-snow' } }), {
+    command: 'npx agent-bubbles apply winter-snow',
+    slug: 'winter-snow',
+    isCustom: false,
+  });
+  assert.deepEqual(buildQuickCliApplyCommand({ recipe: { basePreset: 'qq-chibi', meta: { id: 'catppuccin-mocha' } }, target: 'codex' }), {
+    command: 'npx agent-bubbles apply catppuccin-mocha --target codex',
+    slug: 'catppuccin-mocha',
+    isCustom: false,
+  });
+  assert.deepEqual(buildQuickCliApplyCommand({ recipe: { basePreset: 'winter-snow', surface: { opacity: 0.72, blur: 16 } } }), {
+    command: 'npx agent-bubbles apply recipe.json',
+    slug: null,
+    isCustom: true,
+  });
+  assert.deepEqual(buildQuickCliApplyCommand({ recipe: { basePreset: 'winter-snow', surface: { opacity: 0.72 } }, target: 'dsh' }), {
+    command: 'npx agent-bubbles apply recipe.json --target dsh',
+    slug: null,
+    isCustom: true,
+  });
+  assert.throws(() => buildQuickCliApplyCommand({ recipe: { basePreset: 'imessage' }, target: 'codex; evil' }), TypeError);
+});
+
+test('setup renders SHA-256 backup integrity badges (verified vs legacy vs partial) and 1-click Quick CLI Apply copy in EN & ZH', browserRequired, async t => {
+  const page = await setupPage(t);
+  await page.evaluate(`const meta = document.createElement('meta');
+    meta.name = 'ab-studio-token'; meta.content = 'sample'; document.head.append(meta);
+    window.copied = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async text => { copied.push(text); } },
+    });
+    window.sha = 'f'.repeat(64);
+    window.integrityStudioInfo = {
+      backups: [
+        { id: 'ab-20261213-sha', createdAt: '2026-12-13T08:00:00.000Z', fileCount: 2, checksums: { status: 'verified', verified: 2, unverified: 0, total: 2 }, sha256: sha },
+        { id: 'ab-20261212-part', createdAt: '2026-12-12T18:00:00.000Z', fileCount: 2, files: [{ relPath: 'a.json', sha256: sha }, { relPath: 'b.json' }] },
+        { id: 'ab-20261210-old', createdAt: '2026-12-10T10:00:00.000Z', fileCount: 2 },
+      ],
+    };
+
+    // 1. Local Studio EN: SHA-256 verified -> Partial -> Legacy snapshot switching
+    setup({
+      recipe: { basePreset: 'winter-snow' },
+      online: false,
+      target: 'antigravity',
+      lang: 'en',
+      studioInfo: integrityStudioInfo,
+    });`);
+
+  assert.deepEqual(
+    await page.evaluate('[el("backup-integrity").hidden, el("backup-integrity").textContent, el("backup-integrity").dataset.integrity, el("backup-integrity").dataset.tone]'),
+    [false, 'SHA-256 verified', 'verified', 'ok'],
+  );
+  await page.evaluate(`change('backup-select', 'ab-20261212-part')`);
+  assert.deepEqual(
+    await page.evaluate('[el("backup-integrity").textContent, el("backup-integrity").dataset.integrity, el("backup-integrity").dataset.tone]'),
+    ['Partial SHA-256', 'partial', 'warn'],
+  );
+  await page.evaluate(`change('backup-select', 'ab-20261210-old')`);
+  assert.deepEqual(
+    await page.evaluate('[el("backup-integrity").textContent, el("backup-integrity").dataset.integrity, el("backup-integrity").dataset.tone]'),
+    ['Legacy backup', 'legacy', 'neutral'],
+  );
+
+  // Quick CLI Apply inside Local Studio (preset slug + target switching + 1-click Copy + feedback)
+  await page.evaluate(`el('guide').open = true`);
+  assert.equal(await page.evaluate('el("quick-cli").textContent'), 'npx agent-bubbles apply winter-snow');
+  assert.equal(await page.evaluate('el("quick-cli-badge").dataset.kind'), 'slug');
+  await page.evaluate(`el('quick-cli-copy').click()`);
+  assert.equal(await page.waitFor('copied[0]'), 'npx agent-bubbles apply winter-snow');
+  assert.equal(await page.evaluate('el("quick-cli-copy").textContent'), 'Copied!');
+  assert.equal(await page.evaluate('el("quick-cli-note").hidden'), false);
+
+  await page.evaluate(`change('target', 'codex')`);
+  assert.equal(await page.evaluate('el("quick-cli").textContent'), 'npx agent-bubbles apply winter-snow --target codex');
+
+  // 2. Online Studio ZH: no backup integrity badge (isolated), custom recipe falls back to recipe.json, catalog slug uses slug
+  await page.evaluate(`document.getElementById('ab-setup').close();
+    setup({
+      recipe: { basePreset: 'winter-snow', surface: { opacity: 0.72, blur: 18 } },
+      online: true,
+      target: 'antigravity',
+      lang: 'zh',
+      studioInfo: integrityStudioInfo,
+    });`);
+  assert.equal(await page.evaluate('el("backup-integrity")'), null);
+  assert.equal(await page.evaluate('el("quick-cli").textContent'), 'npx agent-bubbles apply recipe.json');
+  assert.equal(await page.evaluate('el("quick-cli-badge").dataset.kind'), 'custom');
+  await page.evaluate(`el('quick-cli-copy').click()`);
+  assert.equal(await page.waitFor('copied[1]'), 'npx agent-bubbles apply recipe.json');
+  assert.equal(await page.evaluate('el("quick-cli-copy").textContent'), '已复制');
+
+  // 3. Local Studio ZH: SHA-256 校验 vs 旧版备份 & catalog slug
+  await page.evaluate(`document.getElementById('ab-setup').close();
+    setup({
+      recipe: { basePreset: 'qq-chibi', meta: { id: 'catppuccin-mocha' } },
+      online: false,
+      target: 'antigravity',
+      lang: 'zh',
+      studioInfo: integrityStudioInfo,
+    });`);
+  assert.equal(await page.evaluate('el("backup-integrity").textContent'), 'SHA-256 校验');
+  await page.evaluate(`change('backup-select', 'ab-20261210-old')`);
+  assert.equal(await page.evaluate('el("backup-integrity").textContent'), '旧版备份');
+  assert.equal(await page.evaluate('el("quick-cli").textContent'), 'npx agent-bubbles apply catppuccin-mocha');
   assert.deepEqual(page.errors, []);
 });

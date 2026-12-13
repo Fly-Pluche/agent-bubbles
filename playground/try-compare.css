@@ -24,13 +24,40 @@
   background: var(--comparison-canvas);
 }
 .compare-grid .compare-title {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 12px 16px;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; padding: 11px 14px;
   font-size: 13px; background: var(--comparison-top); border-bottom: 1px solid var(--comparison-edge);
 }
 .compare-grid .compare-title i {
   width: 9px; height: 9px; border-radius: 50%; background: #df5552;
   margin-right: 28px; box-shadow: 14px 0 #e4a92b, 28px 0 #23af49;
 }
+.compare-grid .compare-wcag {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  padding: 2px 7px; border-radius: 999px;
+  font-size: 11px; font-weight: 650; line-height: 1.3; letter-spacing: .01em;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--compare-wcag-tone, #44bd93) 46%, transparent);
+  background: color-mix(in srgb, var(--compare-wcag-tone, #44bd93) 14%, var(--comparison-canvas));
+  color: color-mix(in srgb, var(--compare-wcag-tone, #44bd93) 38%, var(--comparison-ink));
+}
+.compare-grid .compare-wcag::before {
+  content: ""; width: 6px; height: 6px; border-radius: 999px; flex: none;
+  background: var(--compare-wcag-tone, #44bd93);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--compare-wcag-tone, #44bd93) 60%, transparent);
+}
+.compare-grid .compare-wcag[data-grade="AAA"] { --compare-wcag-tone: #34d399 }
+.compare-grid .compare-wcag[data-grade="AA"] { --compare-wcag-tone: #44bd93 }
+.compare-grid .compare-wcag[data-grade="WARN"] { --compare-wcag-tone: #e9ad50 }
+.compare-grid .compare-wcag[data-grade="FAIL"] { --compare-wcag-tone: #e77583 }
+[data-mode=light] .compare-grid .compare-wcag {
+  background: color-mix(in srgb, var(--compare-wcag-tone, #0f766e) 12%, #ffffff);
+  border-color: color-mix(in srgb, var(--compare-wcag-tone, #0f766e) 38%, transparent);
+  color: color-mix(in srgb, var(--compare-wcag-tone, #0f766e) 76%, #0f172a);
+}
+[data-mode=light] .compare-grid .compare-wcag[data-grade="AAA"] { --compare-wcag-tone: #059669 }
+[data-mode=light] .compare-grid .compare-wcag[data-grade="AA"] { --compare-wcag-tone: #0f766e }
+[data-mode=light] .compare-grid .compare-wcag[data-grade="WARN"] { --compare-wcag-tone: #b45309 }
+[data-mode=light] .compare-grid .compare-wcag[data-grade="FAIL"] { --compare-wcag-tone: #be123c }
 .compare-grid .compare-title a { margin-left: auto; color: var(--comparison-muted); font-size: 12px }
 .compare-grid .compare-title a:hover { color: var(--comparison-ink); text-decoration: underline }
 .compare-grid [data-compare-theme] {
@@ -97,4 +124,101 @@
 }
 @container compare (max-width: 370px) {
   #try-comparison .compare-snippet pre { white-space: pre-wrap; overflow-wrap: anywhere }
+}
+
+@media (prefers-contrast: more) {
+  .compare-grid {
+    --comparison-edge: color-mix(in srgb, var(--comparison-ink) 56%, transparent);
+    --comparison-muted: color-mix(in srgb, var(--comparison-ink) 88%, var(--comparison-canvas));
+  }
+  .compare-grid .compare-card,
+  .compare-grid .compare-snippet,
+  .compare-grid .compare-wcag,
+  .compare-grid .compare-tabs button,
+  #try-collection {
+    border-width: 1.5px;
+  }
+  .compare-grid .compare-wcag[data-grade="AAA"] { --compare-wcag-tone: #6ee7b7 }
+  .compare-grid .compare-wcag[data-grade="AA"] { --compare-wcag-tone: #7dd3fc }
+  [data-mode=light] .compare-grid .compare-wcag[data-grade="AAA"] { --compare-wcag-tone: #047857 }
+  [data-mode=light] .compare-grid .compare-wcag[data-grade="AA"] { --compare-wcag-tone: #0369a1 }
+  .compare-grid [data-compare-input]:empty::before { opacity: 1 }
+  .compare-grid :focus-visible,
+  .compare-grid form:has([data-compare-input]:focus-visible),
+  #try-collection:focus-visible {
+    outline: 3px solid var(--ab-focus-color, var(--accent));
+    outline-offset: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  .compare-grid,
+  .compare-grid .compare-card,
+  .compare-grid .compare-title,
+  .compare-grid [data-compare-theme],
+  .compare-grid [data-preview-mode=light],
+  .compare-grid [data-preview-mode=dark],
+  .compare-grid .compare-snippet,
+  .compare-grid .compare-snippet > div,
+  .compare-grid .compare-wcag {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+  .compare-grid .compare-card,
+  .compare-grid .compare-snippet,
+  .compare-grid .compare-wcag,
+  .compare-grid [data-ab-role] {
+    border: 1px solid CanvasText;
+  }
+  .compare-grid .compare-title {
+    border-bottom: 1px solid CanvasText;
+  }
+  .compare-grid .compare-title i {
+    background: CanvasText;
+    box-shadow: 14px 0 CanvasText, 28px 0 CanvasText;
+  }
+  .compare-grid .compare-wcag::before {
+    background: CanvasText;
+    box-shadow: none;
+  }
+  .compare-grid .compare-title a {
+    color: LinkText;
+  }
+  .compare-grid .compare-note,
+  .compare-grid .compare-controls span {
+    color: CanvasText;
+  }
+  .compare-grid .compare-controls button,
+  .compare-grid .compare-tabs button,
+  #try-collection {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  .compare-grid .compare-tabs [aria-pressed=true] {
+    background: ButtonFace;
+    color: Highlight;
+    border: 2px solid Highlight;
+  }
+  .compare-grid .compare-controls button:disabled {
+    color: GrayText;
+    border-color: GrayText;
+    opacity: 1;
+  }
+  .compare-grid :focus-visible,
+  .compare-grid form:has([data-compare-input]:focus-visible),
+  #try-collection:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compare-grid,
+  .compare-grid * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

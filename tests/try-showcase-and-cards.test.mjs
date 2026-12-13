@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -753,4 +754,247 @@ test('Upgraded Try page and Quick-Use dialog have zero horizontal overflow in EN
     assert.equal(row.dialogFits, true, `Snippet dialog exceeded viewport at ${row.width}px ${row.lang}`);
   }
   assert.deepEqual([...httpErrors, ...host.errors], []);
+});
+
+async function connectCdp(t, debuggingPort, expectedUrlPrefix = '') {
+  const targets = await (await fetch(`http://127.0.0.1:${debuggingPort}/json/list`)).json();
+  const target = targets.find(item => item.type === 'page' && (!expectedUrlPrefix || item.url.startsWith(expectedUrlPrefix)))
+    || targets.find(item => item.type === 'page');
+  assert.ok(target, `CDP page target not found on port ${debuggingPort}`);
+
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await once(ws, 'open');
+
+  const pending = new Map();
+  let seq = 0;
+  ws.addEventListener('message', event => {
+    const msg = JSON.parse(event.data);
+    if (!pending.has(msg.id)) return;
+    const { resolve: ok, reject: fail, timer } = pending.get(msg.id);
+    clearTimeout(timer);
+    pending.delete(msg.id);
+    if (msg.error) fail(new Error(msg.error.message || JSON.stringify(msg.error)));
+    else ok(msg.result);
+  });
+
+  t.after(() => {
+    for (const { reject: fail, timer } of pending.values()) {
+      clearTimeout(timer);
+      fail(new Error('CDP socket closed during teardown'));
+    }
+    pending.clear();
+    ws.close();
+  });
+
+  function send(method, params = {}) {
+    return new Promise((resolveReq, rejectReq) => {
+      const id = ++seq;
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        rejectReq(new Error(`CDP timeout for ${method}`));
+      }, 10_000).unref();
+      pending.set(id, { resolve: resolveReq, reject: rejectReq, timer });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  return {
+    send,
+    setEmulatedMedia(features) {
+      return send('Emulation.setEmulatedMedia', { features });
+    },
+    setViewport(width, height = 900, deviceScaleFactor = 2) {
+      return send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor,
+        mobile: width <= 500,
+      });
+    },
+  };
+}
+
+test('Try Side-by-Side Compare renders pure-DOM cards with live WCAG contrast pills, zero overflow in EN & ZH, and crisp forced-colors borders', browserRequired, async t => {
+  // Confirm zero innerHTML in playground/try-compare.mjs
+  const compareSrc = await readFile(resolve('playground/try-compare.mjs'), 'utf8');
+  assert.doesNotMatch(compareSrc, /\.innerHTML\s*[+]?=/, 'playground/try-compare.mjs must use pure DOM APIs (zero innerHTML)');
+
+  const out = await tempDir(t);
+  await buildStudio({ out, shareBase: '' });
+  const { url, httpErrors } = await serveBuiltSite(t, out, '/agent-bubbles/');
+
+  // Precompute expected WCAG contrast grades/ratios for Night voyage and Classic trio
+  const loadAudit = async (slug, mode) => {
+    const entry = THEME_PAGES.find(p => p.slug === slug);
+    const recipe = entry.preset
+      ? normalizeRecipe({ basePreset: entry.id })
+      : JSON.parse(await readFile(resolve(`examples/recipes/${entry.id}.json`), 'utf8'));
+    return auditRecipeContrast(recipe, { mode });
+  };
+  const expectedNight = await Promise.all([
+    loadAudit('starship', 'dark'),
+    loadAudit('tokyo-rain', 'dark'),
+    loadAudit('whale-fall', 'dark'),
+  ]);
+  const expectedClassicDark = await Promise.all([
+    loadAudit('starlight', 'dark'),
+    loadAudit('sakura', 'dark'),
+    loadAudit('frost', 'dark'),
+  ]);
+
+  const page = await openTestPage(t, url + 'themes/tokyo-rain/', { monitor: true });
+  await page.waitFor('document.body.dataset.ready === "true"');
+  const cdp = await connectCdp(t, page.debuggingPort, url);
+  await cdp.setViewport(1280, 900, 2);
+
+  await page.evaluate(`if (document.documentElement.lang !== 'en') document.getElementById('try-lang').click();`);
+  await page.evaluate(`document.getElementById('try-compare').click();`);
+  await page.waitFor('document.querySelectorAll("#try-comparison[open] .compare-card .compare-wcag").length === 3');
+
+  const nightReport = await page.evaluate(`(() => {
+    const dlg = document.getElementById('try-comparison');
+    const cards = [...dlg.querySelectorAll('.compare-card')];
+    return {
+      collection: document.getElementById('try-collection').value,
+      dialogOverflow: dlg.scrollWidth - dlg.clientWidth,
+      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      cards: cards.map(card => {
+        const badge = card.querySelector('.compare-wcag');
+        return {
+          slug: card.querySelector('[data-compare-theme]').dataset.compareTheme,
+          app: card.querySelector('.compare-title strong').textContent,
+          wcagText: badge.textContent,
+          grade: badge.dataset.grade,
+          ok: badge.dataset.ok,
+          ariaLabel: badge.getAttribute('aria-label'),
+          codeText: card.querySelector('.compare-snippet code').textContent,
+        };
+      }),
+    };
+  })()`);
+
+  assert.equal(nightReport.collection, 'night');
+  assert.ok(nightReport.dialogOverflow <= 1, `Night compare dialog overflow: +${nightReport.dialogOverflow}px`);
+  assert.ok(nightReport.pageOverflow <= 1, `Night compare page overflow: +${nightReport.pageOverflow}px`);
+  assert.deepEqual(nightReport.cards.map(c => c.slug), ['starship', 'tokyo-rain', 'whale-fall']);
+  assert.deepEqual(nightReport.cards.map(c => c.app), ['Antigravity', 'Codex Desktop', 'DSH Harness']);
+  for (let i = 0; i < 3; i++) {
+    const card = nightReport.cards[i];
+    const audit = expectedNight[i];
+    assert.equal(card.wcagText, `${audit.grade} · ${audit.minRatio.toFixed(1)}:1`);
+    assert.equal(card.grade, audit.grade);
+    assert.equal(card.ok, 'true');
+    assert.match(card.ariaLabel, /WCAG 2\.1.*dark mode/i);
+    assert.match(card.codeText, /chat\.setBackdrop/);
+  }
+
+  // Switch collection to classic and test live synced typing + message send
+  await page.evaluate(`(() => {
+    const sel = document.getElementById('try-collection');
+    sel.value = 'classic';
+    sel.dispatchEvent(new Event('change'));
+  })()`);
+  await page.waitFor('document.querySelectorAll("#try-comparison[open] [data-compare-theme=starlight]").length === 1 && document.querySelectorAll("#try-comparison[open] .compare-wcag").length === 3');
+
+  const classicReport = await page.evaluate(`(() => {
+    const dlg = document.getElementById('try-comparison');
+    const inputs = [...dlg.querySelectorAll('[data-compare-input]')];
+    inputs[0].textContent = 'Synced pure DOM check';
+    inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+    return {
+      mirrored: inputs.map(el => el.textContent),
+      wcagTexts: [...dlg.querySelectorAll('.compare-wcag')].map(b => b.textContent),
+    };
+  })()`);
+  assert.deepEqual(classicReport.mirrored, ['Synced pure DOM check', 'Synced pure DOM check', 'Synced pure DOM check']);
+  assert.deepEqual(
+    classicReport.wcagTexts,
+    expectedClassicDark.map(a => `${a.grade} · ${a.minRatio.toFixed(1)}:1`),
+  );
+
+  // Switch to ZH and verify localized WCAG labels + zero overflow at 1280px and 390px
+  await page.evaluate(`(() => {
+    document.getElementById('try-comparison').close();
+    document.getElementById('try-lang').click();
+    document.getElementById('try-compare').click();
+  })()`);
+  await page.waitFor('document.querySelectorAll("#try-comparison[open] .compare-card .compare-wcag").length === 3');
+
+  const zhDesktop = await page.evaluate(`(() => {
+    const dlg = document.getElementById('try-comparison');
+    return {
+      lang: document.documentElement.lang,
+      dialogOverflow: dlg.scrollWidth - dlg.clientWidth,
+      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      labels: [...dlg.querySelectorAll('.compare-wcag')].map(b => b.getAttribute('aria-label')),
+    };
+  })()`);
+  assert.equal(zhDesktop.lang, 'zh');
+  assert.ok(zhDesktop.dialogOverflow <= 1, `ZH desktop compare dialog overflow: +${zhDesktop.dialogOverflow}px`);
+  assert.ok(zhDesktop.pageOverflow <= 1, `ZH desktop compare page overflow: +${zhDesktop.pageOverflow}px`);
+  for (const label of zhDesktop.labels) {
+    assert.match(label, /WCAG 2\.1.*深色模式/);
+  }
+
+  await cdp.setViewport(390, 844, 2);
+  const zhMobile = await page.evaluate(`(() => {
+    const dlg = document.getElementById('try-comparison');
+    return {
+      dialogOverflow: dlg.scrollWidth - dlg.clientWidth,
+      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      tabsVisible: getComputedStyle(dlg.querySelector('.compare-tabs')).display !== 'none',
+    };
+  })()`);
+  assert.ok(zhMobile.dialogOverflow <= 1, `ZH mobile compare dialog overflow: +${zhMobile.dialogOverflow}px`);
+  assert.ok(zhMobile.pageOverflow <= 1, `ZH mobile compare page overflow: +${zhMobile.pageOverflow}px`);
+  assert.equal(zhMobile.tabsVisible, true);
+
+  // Emulate forced-colors: active at desktop viewport and verify crisp high-contrast borders
+  await cdp.setViewport(1280, 900, 2);
+  await cdp.setEmulatedMedia([
+    { name: 'forced-colors', value: 'active' },
+    { name: 'prefers-color-scheme', value: 'dark' },
+  ]);
+
+  const hcReport = await page.evaluate(`(() => {
+    const bw = el => {
+      if (!el) return 0;
+      const s = getComputedStyle(el);
+      return Math.max(
+        parseFloat(s.borderTopWidth) || 0,
+        parseFloat(s.borderRightWidth) || 0,
+        parseFloat(s.borderBottomWidth) || 0,
+        parseFloat(s.borderLeftWidth) || 0,
+      );
+    };
+    const dlg = document.getElementById('try-comparison');
+    const card = dlg.querySelector('.compare-card');
+    const badge = dlg.querySelector('.compare-wcag');
+    const snippet = dlg.querySelector('.compare-snippet');
+    const select = document.getElementById('try-collection');
+    const sendBtn = dlg.querySelector('.compare-controls button');
+    return {
+      forcedMatches: matchMedia('(forced-colors: active)').matches,
+      dialogOverflow: dlg.scrollWidth - dlg.clientWidth,
+      dialogBorder: bw(dlg),
+      cardBorder: bw(card),
+      badgeBorder: bw(badge),
+      badgeFca: getComputedStyle(badge).forcedColorAdjust,
+      snippetBorder: bw(snippet),
+      selectBorder: bw(select),
+      sendBtnBorder: bw(sendBtn),
+    };
+  })()`);
+
+  assert.equal(hcReport.forcedMatches, true);
+  assert.ok(hcReport.dialogOverflow <= 1, `Forced-colors compare dialog overflow: +${hcReport.dialogOverflow}px`);
+  assert.ok(hcReport.dialogBorder >= 2, `Expected >= 2px forced-colors dialog border, got ${hcReport.dialogBorder}`);
+  assert.ok(hcReport.cardBorder >= 1, `Expected >= 1px forced-colors card border, got ${hcReport.cardBorder}`);
+  assert.ok(hcReport.badgeBorder >= 1, `Expected >= 1px forced-colors WCAG badge border, got ${hcReport.badgeBorder}`);
+  assert.equal(hcReport.badgeFca, 'auto', 'WCAG badge must NOT disable forced-color-adjust');
+  assert.ok(hcReport.snippetBorder >= 1, `Expected >= 1px forced-colors snippet border, got ${hcReport.snippetBorder}`);
+  assert.ok(hcReport.selectBorder >= 1, `Expected >= 1px forced-colors select border, got ${hcReport.selectBorder}`);
+  assert.ok(hcReport.sendBtnBorder >= 1, `Expected >= 1px forced-colors send button border, got ${hcReport.sendBtnBorder}`);
+
+  assert.deepEqual([...httpErrors, ...page.errors], []);
 });

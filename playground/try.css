@@ -628,13 +628,6 @@ h1 { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; wh
 @media (max-width: 420px) {
   .split-before-form { padding-inline: 8px }
 }
-@media (prefers-reduced-motion: reduce) {
-  .split-pill,
-  .split-knob,
-  #try-fx,
-  .snippet-copy,
-  .snippet-tabs [role="tab"] { transition: none }
-}
 
 /* Live WCAG 2.1 Contrast Badge */
 .wcag-pill {
@@ -921,4 +914,234 @@ h1 { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; wh
 }
 @media (max-width: 359px) {
   .wcag-pill { font-size: 10.5px; padding: 2px 7px }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --edge: color-mix(in srgb, var(--ink) 56%, transparent);
+    --muted: color-mix(in srgb, var(--ink) 88%, var(--bg));
+  }
+  .mast,
+  .library,
+  .inspector,
+  .title-bar,
+  #try-compare,
+  .title-bar :is(button, select),
+  #try-comparison header button,
+  #try-cmdk,
+  #try-cast button,
+  #try-states button,
+  .composer-tools select,
+  #try-play,
+  .wcag-pill,
+  .library-hint kbd,
+  .snippet-tabs,
+  .snippet-code,
+  .snippet-meta,
+  #try-snippet-close,
+  .split-pill {
+    border-width: 1.5px;
+  }
+  #try-comparison,
+  #try-snippet-dialog,
+  .feedback {
+    border-width: 2px;
+  }
+  .wcag-pill[data-grade="AAA"] { --wcag-tone: #6ee7b7 }
+  .wcag-pill[data-grade="AA"] { --wcag-tone: #7dd3fc }
+  :root[data-mode=light] .wcag-pill[data-grade="AAA"] { --wcag-tone: #047857 }
+  :root[data-mode=light] .wcag-pill[data-grade="AA"] { --wcag-tone: #0369a1 }
+  #try-input:empty::before { opacity: 1 }
+  #try-send:disabled,
+  #try-card[disabled],
+  #try-install[disabled],
+  #try-quick-use[disabled],
+  .snippet-copy[disabled] {
+    opacity: .78;
+  }
+  :focus-visible,
+  #try-form:has(#try-input:focus-visible),
+  .split-handle:focus-visible .split-knob {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  body,
+  .mast,
+  .library,
+  .inspector,
+  .title-bar,
+  #try-chat,
+  .split-before,
+  .split-before [data-plain-role],
+  .split-before :is(.scene-code, .scene-table, .scene-diff),
+  .split-before .scene-code > div,
+  .split-before th,
+  .split-before :is(p, td) code,
+  .split-before-form,
+  .split-before-chip,
+  .split-pill,
+  .wcag-pill,
+  .library-hint kbd,
+  .snippet-tabs,
+  .snippet-meta,
+  .snippet-code,
+  #try-snippet-fallback,
+  .feedback {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  #try-transcript,
+  .split-before-transcript {
+    mask-image: none;
+  }
+  a,
+  #try-market,
+  .contribute,
+  #try-snippet-desktop {
+    color: LinkText;
+  }
+  .mast .brand {
+    color: CanvasText;
+  }
+  .brand i {
+    background: Highlight;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .mast button,
+  .title-bar :is(button, select),
+  #try-cmdk,
+  #try-compare,
+  #try-comparison header button,
+  #try-cast button,
+  #try-states button,
+  .composer-tools select,
+  #try-play,
+  #try-send,
+  #try-install,
+  #try-dismiss,
+  #try-snippet-close,
+  .snippet-tabs [role="tab"],
+  .snippet-copy,
+  .split-knob {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+    background-image: none;
+    box-shadow: none;
+  }
+  .mast .primary,
+  .snippet-copy:not([disabled]),
+  #try-send:not(:disabled),
+  #try-themes [aria-current],
+  #try-cast [aria-pressed=true],
+  #try-states [aria-pressed=true],
+  #try-zen[aria-pressed=true],
+  #try-split[aria-pressed=true],
+  #try-fx[data-fx-custom="true"],
+  .snippet-tabs [role="tab"][aria-selected="true"],
+  .snippet-copy[data-copied="true"] {
+    background: ButtonFace;
+    color: Highlight;
+    border: 2px solid Highlight;
+    box-shadow: none;
+    filter: none;
+  }
+  #try-themes a {
+    border: 1px solid transparent;
+    color: LinkText;
+  }
+  #try-themes a:hover {
+    border-color: Highlight;
+  }
+  #try-themes a[aria-current]::after {
+    background: Highlight;
+    box-shadow: none;
+  }
+  #try-comparison,
+  #try-snippet-dialog {
+    background: Canvas;
+    color: CanvasText;
+    border: 2px solid CanvasText;
+    box-shadow: none;
+  }
+  #try-comparison::backdrop,
+  #try-snippet-dialog::backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .wcag-pill,
+  .split-pill,
+  .snippet-meta,
+  .snippet-tabs,
+  .snippet-code,
+  .library-hint kbd,
+  .feedback,
+  #try-copy-url,
+  #try-snippet-fallback {
+    border: 1px solid CanvasText;
+  }
+  .wcag-pill::before,
+  .split-pill::before,
+  #try-states button::before {
+    background: CanvasText;
+    box-shadow: none;
+  }
+  .split-rail {
+    background: Highlight;
+    box-shadow: none;
+  }
+  .split-knob {
+    border: 2px solid Highlight;
+  }
+  button[disabled],
+  select[disabled],
+  #try-send:disabled,
+  #try-card[disabled],
+  #try-install[disabled],
+  #try-quick-use[disabled],
+  .snippet-copy[disabled] {
+    color: GrayText;
+    border-color: GrayText;
+    opacity: 1;
+  }
+  .tile,
+  .tile::before,
+  .tile::after {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+  }
+  :focus-visible,
+  #try-form:has(#try-input:focus-visible),
+  .split-handle:focus-visible .split-knob {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #try-cast img,
+  .tile img,
+  .split-pill,
+  .split-knob,
+  #try-fx,
+  .snippet-copy,
+  .snippet-tabs [role="tab"] {
+    animation: none !important;
+    transition: none !important;
+  }
+  #try-cast button:hover img,
+  .tile:hover img,
+  .split-handle:hover .split-knob,
+  #try-stage[data-dragging] .split-knob,
+  .split-handle:focus-visible .split-knob {
+    transform: none;
+  }
 }

@@ -96,3 +96,71 @@
 .scene .scene-diff ins { background: #dcf7e9; color: #0a5d38 }
 [data-ab-mode="dark"] .scene .scene-diff del { background: #411f2c; color: #ffb4c3 }
 [data-ab-mode="dark"] .scene .scene-diff ins { background: #153a32; color: #97edc5 }
+
+@media (prefers-contrast: more) {
+  .scene > [data-ab-role="assistant"] {
+    --scene-rule: color-mix(in srgb, var(--ab-ink) 56%, transparent);
+  }
+  .scene :is(.scene-code, .scene-table, .scene-diff),
+  .scene :is(p, td) code {
+    border-width: 1.5px;
+  }
+  .scene .scene-copy:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: -3px;
+  }
+}
+
+@media (forced-colors: active) {
+  .scene :is(.scene-code, .scene-table, .scene-diff),
+  .scene .scene-code > div,
+  .scene th,
+  .scene :is(p, td) code {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+  .scene :is(.scene-code, .scene-table, .scene-diff),
+  .scene :is(p, td) code {
+    border: 1px solid CanvasText;
+  }
+  .scene .scene-code > div,
+  .scene :is(th, tr:not(:last-child) td) {
+    border-bottom: 1px solid CanvasText;
+  }
+  .scene .scene-copy {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  .scene .scene-copy::before {
+    border-color: ButtonText;
+    box-shadow: -3px -3px 0 -1px ButtonFace, -3px -3px 0 0 ButtonText;
+  }
+  .scene .scene-copy:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .scene pre :is(b, samp, em) {
+    color: CanvasText;
+  }
+  .scene .scene-diff del {
+    background: Canvas;
+    color: CanvasText;
+    text-decoration: line-through;
+    border-inline-start: 3px solid CanvasText;
+  }
+  .scene .scene-diff ins {
+    background: Canvas;
+    color: Highlight;
+    border-inline-start: 3px solid Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene,
+  .scene * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

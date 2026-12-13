@@ -253,3 +253,114 @@
   #ai-theme-dialog .ai-changes li { flex-direction: column; gap: 2px }
   #ai-theme-dialog .ai-diff-val { text-align: left }
 }
+
+@media (prefers-contrast: more) {
+  #ai-theme-dialog {
+    border-width: 2px;
+  }
+  #ai-theme-open,
+  #ai-undo,
+  #ai-theme-dialog textarea,
+  #ai-theme-dialog .ai-chip,
+  #ai-theme-dialog button,
+  #ai-theme-dialog .ai-preview,
+  #ai-theme-dialog .ai-mini-stage,
+  #ai-theme-dialog .ai-badge {
+    border-width: 1.5px;
+  }
+  #ai-theme-dialog button:disabled {
+    opacity: .78;
+  }
+  #ai-theme-dialog :focus-visible,
+  #ai-theme-open:focus-visible,
+  #ai-undo:focus-visible {
+    outline: 3px solid var(--ai-action, var(--active));
+    outline-offset: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  #ai-theme-dialog {
+    background: Canvas;
+    color: CanvasText;
+    border: 2px solid CanvasText;
+    box-shadow: none;
+  }
+  #ai-theme-dialog::backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  #ai-theme-dialog .ai-preview,
+  #ai-theme-dialog .ai-mini-stage,
+  #ai-theme-dialog .ai-mini-bubble,
+  #ai-theme-dialog .ai-badge,
+  #ai-theme-dialog .ai-footer,
+  #ai-theme-dialog .ai-prompt-details,
+  #ai-theme-dialog .ai-changes-details,
+  #ai-theme-dialog .ai-changes li,
+  #ai-theme-dialog textarea {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+  #ai-theme-dialog .ai-preview,
+  #ai-theme-dialog .ai-mini-stage,
+  #ai-theme-dialog .ai-mini-bubble,
+  #ai-theme-dialog .ai-badge,
+  #ai-theme-dialog textarea {
+    border: 1px solid CanvasText;
+  }
+  #ai-theme-dialog h3,
+  #ai-theme-dialog .ai-chips-label,
+  #ai-theme-dialog .ai-note,
+  #ai-theme-dialog .ai-local-hint,
+  #ai-theme-dialog .ai-preview-summary,
+  #ai-theme-dialog .ai-changes-empty,
+  #ai-theme-dialog .ai-diff-key,
+  #ai-theme-dialog .ai-status,
+  #ai-theme-dialog .ai-preserved {
+    color: CanvasText;
+  }
+  #ai-theme-dialog .ai-prompt-details summary,
+  #ai-theme-dialog .ai-changes-summary {
+    color: LinkText;
+  }
+  #ai-theme-open,
+  #ai-undo,
+  #ai-theme-dialog button,
+  #ai-theme-dialog .ai-chip {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  #ai-theme-dialog .ai-primary,
+  #ai-undo {
+    background: ButtonFace;
+    color: Highlight;
+    border: 2px solid Highlight;
+  }
+  #ai-theme-dialog button:disabled {
+    color: GrayText;
+    border-color: GrayText;
+    opacity: 1;
+  }
+  #ai-theme-dialog textarea[aria-invalid="true"] {
+    border: 2px solid Highlight;
+  }
+  #ai-theme-dialog :focus-visible,
+  #ai-theme-open:focus-visible,
+  #ai-undo:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ai-theme-dialog,
+  #ai-theme-dialog *,
+  #ai-theme-open,
+  #ai-undo {
+    animation: none !important;
+    transition: none !important;
+  }
+}

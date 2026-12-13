@@ -1,4 +1,5 @@
 import { createBubbleEngine } from '../src/core/engine.mjs';
+import { auditRecipeContrast } from '../src/core/contrast.mjs';
 import { getPersona } from '../src/personas/assets.mjs';
 import { THEME_PAGES, loadThemePage } from './theme-pages.mjs';
 
@@ -108,38 +109,92 @@ export async function mountComparison(container, { lang = 'en', mode = 'dark', g
       const card = document.createElement('section');
       card.className = 'compare-card';
       card.setAttribute('aria-label', app);
-      card.innerHTML = `
-        <div class="compare-title">
-          <i aria-hidden="true"></i><strong>${app}</strong>
-          <a href="../${slug}/">${zh ? page.titleZh : page.title} ↗</a>
-        </div>
-        <div data-compare-theme="${slug}">
-          <div data-ab-role="user"><span class="compare-prompt"></span></div>
-          <div data-ab-role="assistant" data-ab-live-turn="true">
-            <span class="compare-reply"></span>
-            <div class="compare-snippet">
-              <div>&lt;/&gt; JavaScript</div>
-              <pre><code>chat.setBackdrop({\n  effect: '${recipe.backdrop.effect}'\n})</code></pre>
-            </div>
-          </div>
-          <form data-ab-role="composer">
-            <div data-compare-input contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="false"
-              aria-label="${app} ${zh ? '模拟输入' : 'preview message'}" data-placeholder="${zh ? '在这里试打几个字…' : 'Try typing here…'}"></div>
-            <div class="compare-controls">
-              <span>✦ ${zh ? persona.labelZh : persona.label}</span>
-              <button type="submit" aria-label="${zh ? '发送模拟消息' : 'Send preview message'}" disabled>↑</button>
-            </div>
-          </form>
-        </div>`;
-      columns.append(card);
-      const root = card.querySelector('[data-compare-theme]');
-      const input = card.querySelector('[data-compare-input]');
-      const prompt = card.querySelector('.compare-prompt');
-      const reply = card.querySelector('.compare-reply');
-      const form = card.querySelector('form');
-      const send = form.querySelector('button');
+
+      const previewMode = group === 'classic' ? mode : page.previewMode;
+      const audit = auditRecipeContrast(recipe, { mode: previewMode });
+      const ratioText = `${audit.minRatio.toFixed(1)}:1`;
+      const modeLabel = zh
+        ? (previewMode === 'dark' ? '深色模式' : '浅色模式')
+        : (previewMode === 'dark' ? 'dark mode' : 'light mode');
+      const wcagSummary = zh
+        ? `WCAG 2.1 ${audit.grade} 对比度校验（${modeLabel} · 最低 ${ratioText}）`
+        : `WCAG 2.1 ${audit.grade} verified (${modeLabel} · min ${ratioText} contrast)`;
+
+      const titleBar = document.createElement('div');
+      titleBar.className = 'compare-title';
+      const dots = document.createElement('i');
+      dots.setAttribute('aria-hidden', 'true');
+      const appLabel = document.createElement('strong');
+      appLabel.textContent = app;
+      const wcagBadge = document.createElement('span');
+      wcagBadge.className = 'compare-wcag';
+      wcagBadge.dataset.compareWcag = slug;
+      wcagBadge.dataset.grade = audit.grade;
+      wcagBadge.dataset.ok = String(audit.ok);
+      wcagBadge.dataset.ratio = audit.minRatio.toFixed(2);
+      wcagBadge.textContent = `${audit.grade} · ${ratioText}`;
+      wcagBadge.title = wcagSummary;
+      wcagBadge.setAttribute('aria-label', wcagSummary);
+      const themeLink = document.createElement('a');
+      themeLink.href = `../${slug}/`;
+      themeLink.textContent = `${zh ? page.titleZh : page.title} ↗`;
+      titleBar.append(dots, appLabel, wcagBadge, themeLink);
+
+      const root = document.createElement('div');
+      root.dataset.compareTheme = slug;
+
+      const userTurn = document.createElement('div');
+      userTurn.dataset.abRole = 'user';
+      const prompt = document.createElement('span');
+      prompt.className = 'compare-prompt';
       prompt.textContent = question;
+      userTurn.append(prompt);
+
+      const assistantTurn = document.createElement('div');
+      assistantTurn.dataset.abRole = 'assistant';
+      assistantTurn.dataset.abLiveTurn = 'true';
+      const reply = document.createElement('span');
+      reply.className = 'compare-reply';
       reply.textContent = answer;
+
+      const snippet = document.createElement('div');
+      snippet.className = 'compare-snippet';
+      const snippetHead = document.createElement('div');
+      snippetHead.textContent = '</> JavaScript';
+      const pre = document.createElement('pre');
+      const code = document.createElement('code');
+      code.textContent = `chat.setBackdrop({\n  effect: '${recipe.backdrop.effect}'\n})`;
+      pre.append(code);
+      snippet.append(snippetHead, pre);
+      assistantTurn.append(reply, snippet);
+
+      const form = document.createElement('form');
+      form.dataset.abRole = 'composer';
+      const input = document.createElement('div');
+      input.setAttribute('data-compare-input', '');
+      input.setAttribute('contenteditable', 'plaintext-only');
+      input.setAttribute('role', 'textbox');
+      input.setAttribute('aria-multiline', 'true');
+      input.setAttribute('spellcheck', 'false');
+      input.setAttribute('aria-label', `${app} ${zh ? '模拟输入' : 'preview message'}`);
+      input.dataset.placeholder = zh ? '在这里试打几个字…' : 'Try typing here…';
+
+      const controls = document.createElement('div');
+      controls.className = 'compare-controls';
+      const personaTag = document.createElement('span');
+      personaTag.textContent = `✦ ${zh ? persona.labelZh : persona.label}`;
+      const send = document.createElement('button');
+      send.type = 'submit';
+      send.setAttribute('aria-label', zh ? '发送模拟消息' : 'Send preview message');
+      send.disabled = true;
+      send.textContent = '↑';
+      controls.append(personaTag, send);
+      form.append(input, controls);
+
+      root.append(userTurn, assistantTurn, form);
+      card.replaceChildren(titleBar, root);
+      columns.append(card);
+
       const engine = createBubbleEngine(root, { recipe, observe: false });
       panes.push({ engine, card, tab, input, send, prompt, reply, answer });
       tab.onclick = () => {
@@ -150,8 +205,8 @@ export async function mountComparison(container, { lang = 'en', mode = 'dark', g
       };
       if (!index) tab.onclick();
       else tab.setAttribute('aria-pressed', 'false');
-      root.dataset.previewMode = group === 'classic' ? mode : page.previewMode;
-      engine.refresh({ persona: page.previewPersona, mode: root.dataset.previewMode }).mount();
+      root.dataset.previewMode = previewMode;
+      engine.refresh({ persona: page.previewPersona, mode: previewMode }).mount();
       input.textContent = draft;
       send.disabled = !draft.trim();
       form.oninput = () => mirror(input);

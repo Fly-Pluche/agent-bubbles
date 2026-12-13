@@ -425,8 +425,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .qe-bar,
+  .qe-bar *,
+  .qe-panel,
+  .qe-panel *,
   .qe-swatch,
-  #preview #chat [data-ab-role] { transition: none; }
+  #preview #chat [data-ab-role] {
+    animation: none !important;
+    transition: none !important;
+  }
   .qe-swatch[aria-pressed="true"] { transform: none; }
 }
 
@@ -444,4 +451,119 @@
 @media (max-width: 700px) and (max-height: 759px) {
   .mobile-nav:has(+ .workbench #preview[data-qe-role]) { position: static; }
   .qe-bar { scroll-margin-top: 8px; }
+}
+
+@media (prefers-contrast: more) {
+  .qe-bar,
+  .qe-panel,
+  .qe-roles,
+  .qe-state,
+  .qe-sample,
+  #qe-color,
+  .qe-role,
+  .qe-auto,
+  .qe-shape,
+  #qe-reference,
+  #qe-restore,
+  #qe-close {
+    border-width: 1.5px;
+    border-color: var(--line);
+  }
+  .qe-role[aria-pressed="true"],
+  .qe-auto[aria-pressed="true"],
+  .qe-shape[aria-pressed="true"],
+  #qe-reference[aria-pressed="true"] {
+    border: 2px solid var(--active);
+  }
+  .qe-bar :focus-visible,
+  .qe-panel :focus-visible {
+    outline: 3px solid var(--active);
+    outline-offset: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  .qe-bar,
+  .qe-panel,
+  .qe-roles,
+  .qe-state {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+  .qe-bar,
+  .qe-panel {
+    border-bottom: 1px solid CanvasText;
+  }
+  .qe-roles,
+  .qe-state {
+    border: 1px solid CanvasText;
+  }
+  .qe-label,
+  .qe-hint,
+  .qe-field-top,
+  .qe-field-top output,
+  .qe-panel h3 {
+    color: CanvasText;
+  }
+  .qe-role,
+  .qe-auto,
+  .qe-shape,
+  #qe-reference,
+  #qe-restore,
+  #qe-close,
+  #qe-color {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  .qe-role[aria-pressed="true"],
+  .qe-auto[aria-pressed="true"],
+  .qe-shape[aria-pressed="true"],
+  #qe-reference[aria-pressed="true"] {
+    background: ButtonFace;
+    color: Highlight;
+    border: 2px solid Highlight;
+  }
+  .qe-role[data-qe-custom="true"]::after {
+    background: Highlight;
+  }
+  .qe-state[data-qe-custom="true"],
+  .qe-field-top output[data-qe-override="true"] {
+    color: Highlight;
+    border-color: Highlight;
+  }
+  .qe-panel button:disabled {
+    color: GrayText;
+    border-color: GrayText;
+    opacity: 1;
+  }
+  .qe-swatch,
+  .qe-sample,
+  .qe-sample-fill {
+    forced-color-adjust: none;
+  }
+  .qe-swatch,
+  .qe-sample {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .qe-swatch[aria-pressed="true"] {
+    border: 2px solid Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+  #preview[data-qe-role="user"] #chat [data-ab-role="user"],
+  #preview[data-qe-role="assistant"] #chat [data-ab-role="assistant"],
+  #preview[data-qe-role="composer"] #chat [data-ab-role="composer"] {
+    outline: 2px solid Highlight;
+    outline-offset: 3px;
+  }
+  .qe-bar :focus-visible,
+  .qe-panel :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }

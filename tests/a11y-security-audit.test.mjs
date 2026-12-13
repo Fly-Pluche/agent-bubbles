@@ -239,88 +239,6 @@ function scanSecuritySinks(source) {
   return findings;
 }
 
-/**
- * Extract template literal RHS and its `${...}` interpolation expressions for
- * an audited `.innerHTML = \`...\`` assignment, correctly handling nested
- * quotes and template literals inside expressions.
- */
-function extractInnerHtmlTemplate(source, assignmentIndex) {
-  const afterEq = source.slice(assignmentIndex).match(/^\.innerHTML\s*=\s*/);
-  if (!afterEq) return null;
-  let pos = assignmentIndex + afterEq[0].length;
-  if (source[pos] !== '`') return null;
-
-  function readExpression() {
-    let depth = 1;
-    let expr = '';
-    while (pos < source.length && depth > 0) {
-      const ch = source[pos];
-      if (ch === "'" || ch === '"') {
-        const quote = ch;
-        expr += quote;
-        pos++;
-        while (pos < source.length && source[pos] !== quote) {
-          if (source[pos] === '\\' && pos + 1 < source.length) {
-            expr += source[pos] + source[pos + 1];
-            pos += 2;
-          } else {
-            expr += source[pos++];
-          }
-        }
-        if (pos < source.length) expr += source[pos++];
-        continue;
-      }
-      if (ch === '`') {
-        expr += '`';
-        pos++;
-        while (pos < source.length && source[pos] !== '`') {
-          if (source[pos] === '\\' && pos + 1 < source.length) {
-            expr += source[pos] + source[pos + 1];
-            pos += 2;
-          } else if (source[pos] === '$' && source[pos + 1] === '{') {
-            expr += '${';
-            pos += 2;
-            expr += readExpression() + '}';
-          } else {
-            expr += source[pos++];
-          }
-        }
-        if (pos < source.length) expr += source[pos++];
-        continue;
-      }
-      if (ch === '{') depth++;
-      else if (ch === '}') {
-        depth--;
-        if (depth === 0) {
-          pos++;
-          return expr;
-        }
-      }
-      expr += source[pos++];
-    }
-    return expr;
-  }
-
-  pos++;
-  let staticMarkup = '';
-  const expressions = [];
-  while (pos < source.length && source[pos] !== '`') {
-    if (source[pos] === '\\' && pos + 1 < source.length) {
-      staticMarkup += source[pos] + source[pos + 1];
-      pos += 2;
-      continue;
-    }
-    if (source[pos] === '$' && source[pos + 1] === '{') {
-      pos += 2;
-      expressions.push(readExpression().trim());
-      staticMarkup += '${EXPR}';
-      continue;
-    }
-    staticMarkup += source[pos++];
-  }
-  return { staticMarkup, expressions };
-}
-
 // ---------------------------------------------------------------------------
 // 1. Browser-Safety Graph Check (Zero transitive node:* imports)
 // ---------------------------------------------------------------------------
@@ -389,122 +307,53 @@ test('browser-safety graph: zero transitive node:* imports across all browser-sh
 });
 
 // ---------------------------------------------------------------------------
-// 2. Static Security Sink Audit
+// 2. Static Security Sink Audit (Permanent Repo-Wide Zero-Unsafe-Sink Gate)
 // ---------------------------------------------------------------------------
 
-test('static security sink audit: zero eval, Function, document.write, or unsanitized innerHTML across src/, playground/, extension/', () => {
+test('static security sink audit: literal zero innerHTML, outerHTML, insertAdjacentHTML, document.write, eval, and Function sinks across src/, playground/, extension/, and bin/', () => {
   // Self-test: prove our scanner catches synthetic dangerous sinks, including after complex regex literals.
   assert.equal(scanSecuritySinks('const x = eval(userInput);').some(f => f.kind === 'eval'), true);
   assert.equal(scanSecuritySinks('if (/["\'`]/u.test(v)) eval(userInput);').some(f => f.kind === 'eval'), true);
   assert.equal(scanSecuritySinks('const fn = new Function("a", payload);').some(f => f.kind === 'Function'), true);
   assert.equal(scanSecuritySinks('document.write(raw);').some(f => f.kind === 'document.write'), true);
+  assert.equal(scanSecuritySinks('el.outerHTML = untrusted;').some(f => f.kind === 'outerHTML'), true);
   assert.equal(scanSecuritySinks('el.innerHTML = untrusted;').some(f => f.kind === 'innerHTML'), true);
+  assert.equal(scanSecuritySinks('el.innerHTML += untrusted;').some(f => f.kind === 'innerHTML'), true);
   assert.equal(scanSecuritySinks('el.insertAdjacentHTML("beforeend", x);').some(f => f.kind === 'insertAdjacentHTML'), true);
 
-  const STATIC_T_CALL = "t\\(\\s*'[^']*'\\s*,\\s*'[^']*'\\s*\\)";
-  const STATIC_T_CALL_RE = new RegExp(`^${STATIC_T_CALL}$`);
-  const LOCAL_T_TERNARY_RE = new RegExp(`^local\\s*\\?\\s*${STATIC_T_CALL}\\s*:\\s*${STATIC_T_CALL}$`);
-
-  // Only these 3 audited playground UI dialog/card template files may use innerHTML,
-  // and ONLY with template literals whose interpolations contain zero untrusted input.
-  const AUDITED_INNER_HTML_ALLOWLIST = new Map([
-    [
-      'playground/setup.mjs',
-      {
-        maxCount: 1,
-        allowedExpr: expr => {
-          if (STATIC_T_CALL_RE.test(expr) || LOCAL_T_TERNARY_RE.test(expr)) return true;
-          if (/^local\s*\?\s*''\s*:\s*'open'$/.test(expr)) return true;
-          const branchMatch = expr.match(/^local(?:\s*&&\s*installedApps)?\s*\?\s*`([\s\S]*)`\s*:\s*''$/);
-          if (!branchMatch) return false;
-          const nested = extractInnerHtmlTemplate(`.innerHTML = \`${branchMatch[1]}\``, 0);
-          return Boolean(
-            nested &&
-            !ACTIVE_MARKUP_RE.test(nested.staticMarkup) &&
-            nested.expressions.every(sub => STATIC_T_CALL_RE.test(sub)),
-          );
-        },
-      },
-    ],
-    [
-      'playground/share-card.mjs',
-      {
-        maxCount: 1,
-        allowedExpr: expr => /^(?:t\.[a-zA-Z]+|optionsMarkup|aspectPillsMarkup)$/.test(expr),
-      },
-    ],
-    [
-      'playground/try-compare.mjs',
-      {
-        maxCount: 1,
-        allowedExpr: expr =>
-          /^(?:app|slug|recipe\.backdrop\.effect)$/.test(expr) ||
-          /^zh\s*\?\s*(?:page\.titleZh\s*:\s*page\.title|persona\.labelZh\s*:\s*persona\.label|'[^']+'\s*:\s*'[^']+')$/.test(expr),
-      },
-    ],
-  ]);
-
-  const UNTRUSTED_EXPR_RE = /\b(?:location|search|hash|href|prompt|localStorage|sessionStorage|cookie|error|customAvatars|wallpaper|query|params|authorUrl|homepage)\b/i;
-  const ACTIVE_MARKUP_RE = /<script\b|\bon[a-z]+\s*=|javascript:/i;
+  // Self-test: comments and string documentation mentioning sinks must NOT false-positive.
+  assert.deepEqual(
+    scanSecuritySinks(`
+      // Build dialog strictly via DOM APIs (zero innerHTML / outerHTML / eval(x))
+      /* Avoid el.innerHTML = raw; or document.write(x); or new Function("x") */
+      const doc = "Never use el.innerHTML = x or el.insertAdjacentHTML('beforeend', y)";
+      const tpl = \`strictly zero el.innerHTML = x\`;
+    `),
+    [],
+  );
 
   const files = [
     ...walkFiles('src', /\.mjs$/),
     ...walkFiles('playground', /\.mjs$/),
     ...walkFiles('extension', /\.mjs$/),
+    ...walkFiles('bin', /\.mjs$/),
   ];
-  assert.ok(files.length >= 60, `Expected >= 60 source files to audit, found ${files.length}`);
+  assert.ok(files.length >= 65, `Expected >= 65 source files across src/, playground/, extension/, and bin/, found ${files.length}`);
+  assert.ok(files.some(f => f.startsWith('bin/')), 'Expected bin/*.mjs files to be included in repo-wide sink audit');
 
-  const hardViolations = [];
-  const innerHtmlViolations = [];
-
+  const violations = [];
   for (const rel of files) {
     const source = readFileSync(join(REPO_ROOT, rel), 'utf8');
-    const findings = scanSecuritySinks(source);
-
-    const innerHits = [];
-    for (const hit of findings) {
-      if (hit.kind === 'innerHTML') {
-        innerHits.push(hit);
-      } else {
-        hardViolations.push({ file: rel, kind: hit.kind, line: hit.line });
-      }
-    }
-
-    if (innerHits.length === 0) continue;
-
-    // src/ and extension/ must have strictly ZERO innerHTML assignments.
-    const rule = AUDITED_INNER_HTML_ALLOWLIST.get(rel);
-    if (!rule) {
-      innerHtmlViolations.push({ file: rel, reason: 'Unallowlisted innerHTML assignment', lines: innerHits.map(h => h.line) });
-      continue;
-    }
-    if (innerHits.length > rule.maxCount) {
-      innerHtmlViolations.push({ file: rel, reason: `Expected at most ${rule.maxCount} innerHTML assignment(s), found ${innerHits.length}` });
-      continue;
-    }
-
-    for (const hit of innerHits) {
-      const parsed = extractInnerHtmlTemplate(source, hit.index);
-      if (!parsed) {
-        innerHtmlViolations.push({ file: rel, line: hit.line, reason: 'innerHTML RHS must be a static template literal' });
-        continue;
-      }
-      if (ACTIVE_MARKUP_RE.test(parsed.staticMarkup)) {
-        innerHtmlViolations.push({ file: rel, line: hit.line, reason: 'innerHTML template contains active script/handler markup' });
-      }
-      for (const expr of parsed.expressions) {
-        if (UNTRUSTED_EXPR_RE.test(expr)) {
-          innerHtmlViolations.push({ file: rel, line: hit.line, reason: `Untrusted identifier in innerHTML interpolation: ${expr}` });
-        }
-        if (!rule.allowedExpr(expr)) {
-          innerHtmlViolations.push({ file: rel, line: hit.line, reason: `Unexpected innerHTML interpolation expression: ${expr}` });
-        }
-      }
+    for (const hit of scanSecuritySinks(source)) {
+      violations.push({ file: rel, kind: hit.kind, line: hit.line });
     }
   }
 
-  assert.deepEqual(hardViolations, [], `Prohibited dynamic execution/DOM sinks found: ${JSON.stringify(hardViolations)}`);
-  assert.deepEqual(innerHtmlViolations, [], `Unsanitized or unexpected innerHTML assignments found: ${JSON.stringify(innerHtmlViolations)}`);
+  assert.deepEqual(
+    violations,
+    [],
+    `Prohibited HTML injection or dynamic execution sinks found (repo-wide zero-sink invariant violated): ${JSON.stringify(violations)}`,
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -689,6 +538,51 @@ test('reduced-motion CSS audit: every animation stylesheet respects prefers-redu
   const compiledCss = compileThemeCss({ target: 'generic', bundleAllModules: true });
   const mediaMatches = compiledCss.match(/@media[^{]*prefers-reduced-motion/g) ?? [];
   assert.ok(mediaMatches.length >= 3, `Expected >= 3 prefers-reduced-motion rules in compiled CSS, found ${mediaMatches.length}`);
+});
+
+test('high-contrast & reduced-motion CSS audit: remaining 5 playground stylesheets cover forced-colors, prefers-contrast, prefers-reduced-motion, and swatch-only forced-color-adjust', () => {
+  const auditedStylesheets = [
+    'playground/try.css',
+    'playground/try-compare.css',
+    'playground/try-scenes.css',
+    'playground/quick-edit.css',
+    'playground/ai-theme.css',
+  ];
+  const allowedSwatchSelectors = new Set([
+    '.tile',
+    '.tile::before',
+    '.tile::after',
+    '.qe-swatch',
+    '.qe-sample',
+    '.qe-sample-fill',
+  ]);
+
+  for (const rel of auditedStylesheets) {
+    const css = readFileSync(join(REPO_ROOT, rel), 'utf8');
+    assert.match(css, /@media\s*\(\s*forced-colors\s*:\s*active\s*\)/, `${rel} missing @media (forced-colors: active)`);
+    assert.match(css, /@media\s*\(\s*prefers-contrast\s*:\s*more\s*\)/, `${rel} missing @media (prefers-contrast: more)`);
+    assert.match(css, /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/, `${rel} missing @media (prefers-reduced-motion: reduce)`);
+    assert.match(css, /:focus-visible\b/, `${rel} missing :focus-visible outline rule`);
+    assert.match(css, /\bCanvas\b/, `${rel} forced-colors should use Canvas system color`);
+    assert.match(css, /\bCanvasText\b/, `${rel} forced-colors should use CanvasText system color`);
+    assert.match(css, /\bButtonFace\b/, `${rel} forced-colors should use ButtonFace system color`);
+    assert.match(css, /\bButtonText\b/, `${rel} forced-colors should use ButtonText system color`);
+    assert.match(css, /\bHighlight\b/, `${rel} forced-colors should use Highlight system color`);
+
+    const ruleRe = /([^{}@]+)\{([^{}]+)\}/g;
+    let match;
+    while ((match = ruleRe.exec(css))) {
+      const selectorList = match[1].trim();
+      const body = match[2];
+      if (!/forced-color-adjust\s*:\s*none/i.test(body)) continue;
+      for (const sel of selectorList.split(',').map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean)) {
+        assert.ok(
+          allowedSwatchSelectors.has(sel),
+          `${rel}: forced-color-adjust: none must ONLY target color swatches, found unexpected selector "${sel}"`,
+        );
+      }
+    }
+  }
 });
 
 test('HTML entrypoint a11y audit: lang, title, main landmark, and accessible labels on icon-only controls', () => {

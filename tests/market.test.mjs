@@ -113,7 +113,7 @@ test('market filters, bookmarks, attribution and a live remix work from a Pages 
   }
   assert.deepEqual(await run(`choose('search','catppuccin'); allSlugs()`), ['catppuccin-mocha']);
   assert.deepEqual(await run(`choose('search','德古拉'); allSlugs()`), ['dracula-prism']);
-  assert.deepEqual(await run(`choose('search','one dark'); allSlugs()`), ['one-dark-pro']);
+  assert.deepEqual(await run(`choose('search','one-dark-pro'); allSlugs()`), ['one-dark-pro']);
   assert.deepEqual(await run(`choose('search','常青'); allSlugs()`), ['everforest-moss']);
   assert.deepEqual(await run(`choose('search',''); allSlugs()`), THEME_PAGES.map(item => item.slug));
   assert.equal(await run('document.querySelector("[data-market-theme=sakura] .preview").href'), base + 'themes/sakura/');

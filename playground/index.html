@@ -52,9 +52,11 @@
     <main id="main" class="shell">
       <div class="heading"><div><h1 data-i18n="studioTitle">Customizer Studio</h1>
         <span id="online-badge" data-i18n="onlineBadge">Online Studio · Share &amp; Export</span>
-      </div><div class="actions">
-        <button type="button" id="undo-recipe" aria-label="Undo theme edit" title="Undo theme edit" disabled>↶</button>
-        <button type="button" id="redo-recipe" aria-label="Redo theme edit" title="Redo theme edit" disabled>↷</button>
+      </div><div class="actions ab-toolbar-actions">
+        <div class="ab-toolbar-group" role="group" aria-label="History">
+          <button type="button" id="undo-recipe" aria-label="Undo theme edit" title="Undo theme edit" disabled>↶</button>
+          <button type="button" id="redo-recipe" aria-label="Redo theme edit" title="Redo theme edit" disabled>↷</button>
+        </div>
         <select id="target-host-top" aria-label="Target host">
           <option value="antigravity">Antigravity</option>
           <option value="codex">Codex Desktop</option>
@@ -68,18 +70,29 @@
         </span>
         <button type="button" class="primary" data-apply-live data-local-only data-i18n="applyLive">Apply to Antigravity</button>
         <button type="button" id="save-recipe" data-local-only data-i18n="saveRecipe">Save theme</button>
+        <button type="button" id="export-colors" class="ab-toolbar-sync-btn" aria-haspopup="dialog" data-i18n="exportColorsSync">Export colors / Sync</button>
         <button type="button" id="desktop-setup" aria-haspopup="dialog" data-i18n="desktopSetup">Use on desktop</button>
-        <button type="button" id="share-link" data-i18n="shareLink">Share link</button>
-        <button type="button" id="share-card-open" aria-haspopup="dialog" data-i18n="shareCard">Create card</button>
-        <button type="button" id="ai-theme-open" aria-haspopup="dialog">AI theme</button>
-        <button type="button" id="open-harmony-lab" aria-haspopup="dialog" data-i18n="harmonyLab">Harmony Lab</button>
-        <button type="button" id="open-mixer" aria-haspopup="dialog" data-i18n="mixAndDiff">Mix &amp; Diff</button>
-        <button type="button" id="surprise-remix" data-i18n="surpriseMe">Surprise me</button>
-        <button type="button" id="import" data-i18n="importRecipe">Import recipe</button><input type="file" id="recipe-file" accept=".json,application/json" hidden>
-        <button type="button" id="open-import-ide" aria-haspopup="dialog" data-i18n="importIde">Import IDE / Terminal</button>
-        <button type="button" data-export data-i18n="exportRecipe">Export recipe</button>
-        <button type="button" id="export-colors" aria-haspopup="dialog" data-i18n="exportColors">Export colors</button>
-        <button type="button" id="reset" data-i18n="reset" title="Restore the selected preset">Reset</button>
+        <details class="ab-toolbar-menu" id="toolbar-design-menu">
+          <summary data-i18n="toolbarDesignTools">Design tools</summary>
+          <div class="ab-toolbar-menu-panel" role="group" aria-label="Design tools">
+            <button type="button" id="open-harmony-lab" aria-haspopup="dialog" data-i18n="harmonyLab">Harmony Lab</button>
+            <button type="button" id="open-mixer" aria-haspopup="dialog" data-i18n="mixAndDiff">Mix &amp; Diff</button>
+            <button type="button" id="ai-theme-open" aria-haspopup="dialog">AI theme</button>
+            <button type="button" id="surprise-remix" data-i18n="surpriseMe">Surprise me</button>
+          </div>
+        </details>
+        <details class="ab-toolbar-menu" id="toolbar-share-menu">
+          <summary data-i18n="toolbarImportShare">Import &amp; share</summary>
+          <div class="ab-toolbar-menu-panel" role="group" aria-label="Import and share">
+            <button type="button" id="open-import-ide" aria-haspopup="dialog" data-i18n="importIde">Import IDE / Terminal</button>
+            <button type="button" id="import" data-i18n="importRecipe">Import recipe</button>
+            <button type="button" data-export data-i18n="exportRecipe">Export recipe</button>
+            <button type="button" id="share-link" data-i18n="shareLink">Share link</button>
+            <button type="button" id="share-card-open" aria-haspopup="dialog" data-i18n="shareCard">Create card</button>
+            <button type="button" id="reset" data-i18n="reset" title="Restore the selected preset">Reset</button>
+          </div>
+        </details>
+        <input type="file" id="recipe-file" accept=".json,application/json" hidden>
       </div></div>
       <p id="notice" role="status" aria-live="polite"></p>
       <dialog id="color-dialog" aria-labelledby="color-title" aria-describedby="color-description">

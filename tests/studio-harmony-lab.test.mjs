@@ -295,8 +295,10 @@ test('Studio E2E: Harmony Lab opens via toolbar & ⌘K, live 6-rule grid, vibes,
 
   const initialRecipe = await page.evaluate('window.readRecipe()');
 
-  // 1. Open via toolbar button, verify focus & 6 cards, close via Escape, reopen via ⌘K ("oklch" and "seed")
+  // 1. Open via toolbar dropdown button, verify focus & 6 cards, close via Escape, reopen via ⌘K ("oklch" and "seed")
   const openFlow = await page.evaluate(`(() => {
+    const menu = document.getElementById('toolbar-design-menu');
+    if (menu) menu.open = true;
     const trigger = document.getElementById('open-harmony-lab');
     trigger.focus();
     trigger.click();
@@ -307,10 +309,11 @@ test('Studio E2E: Harmony Lab opens via toolbar & ⌘K, live 6-rule grid, vibes,
     const vibeCount = dlg.querySelectorAll('#harmony-vibe-group [role="radio"]').length;
     const focusedHex = document.activeElement === document.getElementById('harmony-seed-hex');
 
-    // Escape closes dialog and restores focus to trigger
+    // Escape closes dialog and restores focus to trigger or its toolbar menu summary
     dlg.dispatchEvent(new Event('cancel', { cancelable: true }));
     const closedByEsc = !dlg.open;
-    const restoredTrigger = document.activeElement === trigger;
+    const summary = menu?.querySelector(':scope > summary');
+    const restoredTrigger = document.activeElement === trigger || document.activeElement === summary;
 
     // Backdrop click also closes dialog
     trigger.click();

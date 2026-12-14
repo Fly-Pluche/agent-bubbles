@@ -1030,7 +1030,9 @@ export function openImportIdeDialog(options = {}) {
     const target = previousFocus;
     previousFocus = null;
     if (restoreFocus && target?.isConnected && typeof target.focus === 'function') {
-      target.focus({ preventScroll: true });
+      const closedMenu = target.closest?.('details.ab-toolbar-menu:not([open])');
+      const focusTarget = closedMenu?.querySelector(':scope > summary') || target;
+      focusTarget.focus({ preventScroll: true });
     }
   }
 

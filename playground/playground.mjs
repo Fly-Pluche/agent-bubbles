@@ -2400,6 +2400,40 @@ const harmonyLab = mountHarmonyLab({
   onDownload: (jsonText, filename) => downloadText(jsonText, filename, 'application/json; charset=utf-8'),
 });
 
+const toolbarMenus = [...document.querySelectorAll('details.ab-toolbar-menu')];
+function closeToolbarMenus(except = null) {
+  for (const menu of toolbarMenus) {
+    if (menu !== except && menu.open) menu.open = false;
+  }
+}
+for (const menu of toolbarMenus) {
+  menu.querySelector(':scope > summary')?.addEventListener('click', () => {
+    if (!menu.open) closeToolbarMenus(menu);
+  });
+  menu.addEventListener('toggle', () => {
+    if (menu.open) closeToolbarMenus(menu);
+  });
+  menu.addEventListener('click', event => {
+    if (event.target instanceof Element && event.target.closest('.ab-toolbar-menu-panel button')) {
+      menu.open = false;
+    }
+  });
+  menu.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && menu.open) {
+      event.preventDefault();
+      event.stopPropagation();
+      menu.open = false;
+      menu.querySelector(':scope > summary')?.focus({ preventScroll: true });
+    }
+  });
+}
+document.addEventListener('pointerdown', event => {
+  if (!(event.target instanceof Node)) return;
+  for (const menu of toolbarMenus) {
+    if (menu.open && !menu.contains(event.target)) menu.open = false;
+  }
+});
+
 const commandPalette = mountCommandPalette({
   trigger: $('cmdk-trigger'),
   getLang: () => lang,

@@ -69,7 +69,7 @@ const MASCOT_KEYS = new Set([
   'enabled', 'bindMode', 'singlePersona', 'assetPack', 'modelBindings',
   'customAvatars', 'assistantPlacement', 'composerPlacement', 'scale', 'nameplate', 'motion',
 ]);
-const POLICY_KEYS = new Set(['scope', 'assistantRestraint', 'dedupeTurnMascot', 'quietOnDialog']);
+const POLICY_KEYS = new Set(['scope', 'assistantRestraint', 'dedupeTurnMascot', 'quietOnDialog', 'statusSignal']);
 const MODEL_BINDING_KEYS = new Set(['id', 'name', 'character', 'accent', 'accentDark', 'avatars', 'match']);
 
 function isPlainObject(value) {
@@ -810,6 +810,7 @@ export function validateRecipe(input, options = {}) {
         if (node.policy.assistantRestraint !== undefined) checkChoice(node.policy.assistantRestraint, REGISTRY.restraints, joinPath(p, 'assistantRestraint'));
         if (node.policy.dedupeTurnMascot !== undefined) checkBoolean(node.policy.dedupeTurnMascot, joinPath(p, 'dedupeTurnMascot'));
         if (node.policy.quietOnDialog !== undefined) checkBoolean(node.policy.quietOnDialog, joinPath(p, 'quietOnDialog'));
+        if (node.policy.statusSignal !== undefined) checkChoice(node.policy.statusSignal, REGISTRY.statusSignals, joinPath(p, 'statusSignal'));
       }
     }
 

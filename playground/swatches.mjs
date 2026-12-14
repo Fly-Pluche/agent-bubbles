@@ -9,6 +9,7 @@ const materials = {
 };
 
 const featuredSwatches = {
+  'harness-focus': ['#131722', '#263044', '#60a5fa', '#1a2030'],
   starship: ['#0d1025', '#453887', '#a697ff', '#141932'],
   'whale-fall': ['#021a2a', '#126786', '#46cadd', '#062c40'],
   'tokyo-rain': ['#18142e', '#84315b', '#ff75b8', '#231830'],

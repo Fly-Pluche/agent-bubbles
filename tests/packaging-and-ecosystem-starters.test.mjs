@@ -440,7 +440,7 @@ test('examples/catalog-api-consumer/index.mjs consumes real buildStudio catalog.
   assert.ok(existsSync(catalogPath), 'buildStudio should emit catalog.json');
 
   const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
-  assert.equal(catalog.themeCount, 30);
+  assert.equal(catalog.themeCount, 31);
   assert.equal(DEFAULT_CATALOG_URL, 'https://fly-pluche.github.io/agent-bubbles/catalog.json');
 
   // Pure helper unit assertions
@@ -469,25 +469,25 @@ test('examples/catalog-api-consumer/index.mjs consumes real buildStudio catalog.
 
   const scriptPath = join(REPO_ROOT, 'examples', 'catalog-api-consumer', 'index.mjs');
 
-  // CLI --format json (all 30)
+  // CLI --format json (all 31)
   const jsonAll = JSON.parse(
     execFileSync(process.execPath, [scriptPath, '--file', catalogPath, '--format', 'json'], { encoding: 'utf8' }),
   );
-  assert.equal(jsonAll.total, 30);
-  assert.equal(jsonAll.count, 30);
-  assert.equal(jsonAll.themes.length, 30);
+  assert.equal(jsonAll.total, 31);
+  assert.equal(jsonAll.count, 31);
+  assert.equal(jsonAll.themes.length, 31);
 
   // CLI --format alfred
   const alfredOut = JSON.parse(
     execFileSync(process.execPath, [scriptPath, '--file', catalogPath, '--format', 'alfred'], { encoding: 'utf8' }),
   );
   assert.equal(Array.isArray(alfredOut.items), true);
-  assert.equal(alfredOut.items.length, 30);
+  assert.equal(alfredOut.items.length, 31);
 
   // CLI --format fzf
   const fzfOut = execFileSync(process.execPath, [scriptPath, '--file', catalogPath, '--format', 'fzf'], { encoding: 'utf8' });
   const fzfParsedLines = fzfOut.trim().split('\n');
-  assert.equal(fzfParsedLines.length, 30);
+  assert.equal(fzfParsedLines.length, 31);
   for (const line of fzfParsedLines) {
     assert.equal(line.split('\t').length, 6, `Expected 6 tab-delimited columns in fzf line: ${line}`);
   }

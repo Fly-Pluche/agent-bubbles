@@ -228,7 +228,7 @@ test('all built-in presets, example recipes, and 30 theme pages pass schema and 
   }
 
   t.mock.method(globalThis, 'fetch', async url => Response.json(JSON.parse(await readFile(url, 'utf8'))));
-  assert.equal(THEME_PAGES.length, 30);
+  assert.equal(THEME_PAGES.length, 31);
   for (const page of THEME_PAGES) {
     const recipe = await loadThemePage(page);
     assert.deepEqual(evaluateSchema(recipe, schema), [], `Schema failed for theme page ${page.id}`);

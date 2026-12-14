@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Harness Focus HUD theme cover">
+  <defs>
+    <linearGradient id="hf-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d111a"/>
+      <stop offset="55%" stop-color="#131926"/>
+      <stop offset="100%" stop-color="#0f141e"/>
+    </linearGradient>
+    <radialGradient id="hf-glow" cx="18%" cy="16%" r="54%">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity=".18"/>
+      <stop offset="60%" stop-color="#3b82f6" stop-opacity=".04"/>
+      <stop offset="100%" stop-color="#0d111a" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="hf-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#94a3b8" stroke-opacity=".06" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#hf-bg)"/>
+  <rect width="1200" height="630" fill="url(#hf-glow)"/>
+  <rect x="24" y="24" width="1152" height="582" rx="18" fill="url(#hf-grid)" stroke="#334155" stroke-opacity=".45" stroke-width="1"/>
+
+  <!-- Left HUD card: Thinking (2px blue rail) -->
+  <g transform="translate(88 92)">
+    <rect width="580" height="122" rx="10" fill="#182032" stroke="#334155" stroke-width="1.2"/>
+    <rect x="0" y="10" width="4" height="102" rx="2" fill="#60a5fa"/>
+    <rect x="382" y="-12" width="178" height="26" rx="13" fill="#111827" stroke="#60a5fa" stroke-opacity=".65" stroke-width="1"/>
+    <circle cx="398" cy="1" r="4" fill="#60a5fa"/>
+    <rect x="410" y="-3" width="132" height="8" rx="4" fill="#e2e8f0" fill-opacity=".86"/>
+    <rect x="28" y="34" width="320" height="11" rx="5.5" fill="#e2e8f0" fill-opacity=".84"/>
+    <rect x="28" y="58" width="464" height="9" rx="4.5" fill="#94a3b8" fill-opacity=".54"/>
+    <rect x="28" y="80" width="388" height="9" rx="4.5" fill="#94a3b8" fill-opacity=".42"/>
+  </g>
+
+  <!-- Right HUD card: User turn -->
+  <g transform="translate(620 242)">
+    <rect width="492" height="86" rx="10" fill="#1e3358" stroke="#60a5fa" stroke-opacity=".55" stroke-width="1.2"/>
+    <rect x="24" y="26" width="330" height="10" rx="5" fill="#f8fafc" fill-opacity=".92"/>
+    <rect x="24" y="48" width="248" height="9" rx="4.5" fill="#cbd5e1" fill-opacity=".72"/>
+  </g>
+
+  <!-- Bottom HUD composer: Approval Needed (2px amber rail + outer focus ring) -->
+  <g transform="translate(88 366)">
+    <rect x="-3" y="-3" width="1030" height="162" rx="13" fill="none" stroke="#f59e0b" stroke-opacity=".42" stroke-width="2"/>
+    <rect width="1024" height="156" rx="10" fill="#161e2e" stroke="#f59e0b" stroke-opacity=".75" stroke-width="1.4"/>
+    <rect x="0" y="10" width="4.5" height="136" rx="2" fill="#f59e0b"/>
+    <rect x="786" y="-13" width="218" height="27" rx="13.5" fill="#1f1a10" stroke="#f59e0b" stroke-opacity=".8" stroke-width="1.1"/>
+    <circle cx="803" cy="0.5" r="4.2" fill="#f59e0b"/>
+    <rect x="816" y="-3.5" width="168" height="8" rx="4" fill="#fde68a" fill-opacity=".92"/>
+    <rect x="30" y="38" width="420" height="11" rx="5.5" fill="#e2e8f0" fill-opacity=".86"/>
+    <rect x="30" y="64" width="590" height="9" rx="4.5" fill="#94a3b8" fill-opacity=".5"/>
+    <!-- Status legend dots -->
+    <g transform="translate(30 110)">
+      <circle cx="6" cy="6" r="5" fill="#60a5fa"/>
+      <rect x="20" y="2" width="76" height="8" rx="4" fill="#94a3b8" fill-opacity=".6"/>
+      <circle cx="132" cy="6" r="5" fill="#f59e0b"/>
+      <rect x="146" y="2" width="90" height="8" rx="4" fill="#fde68a" fill-opacity=".75"/>
+      <circle cx="272" cy="6" r="5" fill="#34d399"/>
+      <rect x="286" y="2" width="56" height="8" rx="4" fill="#94a3b8" fill-opacity=".6"/>
+      <circle cx="378" cy="6" r="5" fill="#f87171"/>
+      <rect x="392" y="2" width="60" height="8" rx="4" fill="#94a3b8" fill-opacity=".6"/>
+    </g>
+  </g>
+</svg>

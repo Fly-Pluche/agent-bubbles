@@ -254,7 +254,7 @@ test('built popup has no remote code, eval or inline scripts and generates all 3
 
   // Import generated catalog from the isolated build directory and verify all 30 themes match source recipes.
   const { THEMES } = await import(pathToFileURL(join(out, 'popup/catalog.mjs')).href);
-  assert.equal(THEMES.length, 30);
+  assert.equal(THEMES.length, 31);
   assert.deepEqual(THEMES.map(item => item.id), THEME_PAGES.map(page => page.id));
   for (const classicId of [
     'catppuccin-mocha', 'tokyo-night-storm', 'rose-pine-moon', 'nord-aurora', 'gruvbox-warm',
@@ -455,7 +455,7 @@ test('built extension popup renders cleanly in Chromium with search, category fi
   const { port } = server.address();
 
   const { evaluate, waitFor, errors } = await openTestPage(t, `http://127.0.0.1:${port}/popup/popup.html`, { monitor: true });
-  await waitFor('document.querySelectorAll(".theme-item").length === 30');
+  await waitFor('document.querySelectorAll(".theme-item").length === 31');
 
   const result = await evaluate(`(async () => {
     const check = (ok, msg) => { if (!ok) throw new Error(msg); };
@@ -506,7 +506,7 @@ test('built extension popup renders cleanly in Chromium with search, category fi
     search.dispatchEvent(new Event('input', { bubbles: true }));
     check(document.querySelectorAll('.theme-item').length === 1, 'ZH title search should match 1 theme');
     check(document.querySelector('.theme-item').dataset.themeId === 'kyoto-autumn', 'ZH search should match kyoto-autumn');
-    check(document.getElementById('theme-count').textContent === '1 / 30', 'Count should show 1 / 30');
+    check(document.getElementById('theme-count').textContent === '1 / 31', 'Count should show 1 / 31');
     check(document.getElementById('search-clear').hidden === false, 'Search clear button should be visible');
 
     search.value = 'catppuccin';
@@ -526,20 +526,20 @@ test('built extension popup renders cleanly in Chromium with search, category fi
     check(document.querySelectorAll('.theme-item').length >= 6, 'Mood search for neon should match neon themes');
 
     search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    check(search.value === '' && document.querySelectorAll('.theme-item').length === 30, 'Esc should clear search and restore all 30 themes');
+    check(search.value === '' && document.querySelectorAll('.theme-item').length === 31, 'Esc should clear search and restore all 31 themes');
 
     // Category filter pills.
     const clickFilter = id => document.querySelector('.filter-pill[data-filter="' + id + '"]').click();
     clickFilter('pinned');
     check(document.querySelectorAll('.theme-item').length === 0 && Boolean(document.querySelector('.empty-reset-btn')), 'Empty pinned filter should render empty state');
     document.querySelector('.empty-reset-btn').click();
-    check(document.querySelectorAll('.theme-item').length === 30, 'Empty reset button should restore All');
+    check(document.querySelectorAll('.theme-item').length === 31, 'Empty reset button should restore All');
 
     clickFilter('dark');
     const darkCount = document.querySelectorAll('.theme-item').length;
     clickFilter('light');
     const lightCount = document.querySelectorAll('.theme-item').length;
-    check(darkCount === 24 && lightCount === 6 && darkCount + lightCount === 30, 'Dark (24) + Light (6) should partition all 30 themes');
+    check(darkCount === 25 && lightCount === 6 && darkCount + lightCount === 31, 'Dark (25) + Light (6) should partition all 31 themes');
 
     clickFilter('atmospheric');
     const atmoCount = document.querySelectorAll('.theme-item').length;

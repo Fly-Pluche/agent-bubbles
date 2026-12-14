@@ -365,7 +365,7 @@ test('diffRecipes tracks nested surface roles, models (incl. dotted IDs), custom
   assert.deepEqual(after, afterSnapshot);
 });
 
-test('diffRecipes and applyRecipeDiff satisfy round-trip identity across all 7 presets and all 30 catalog themes', () => {
+test('diffRecipes and applyRecipeDiff satisfy round-trip identity across all 7 presets and all 31 catalog themes', () => {
   const presets = Object.values(BUILTIN_PRESETS);
   assert.equal(presets.length, 7);
   for (const a of presets) {
@@ -378,9 +378,9 @@ test('diffRecipes and applyRecipeDiff satisfy round-trip identity across all 7 p
 
   const catalog = loadAllCatalogRecipes();
   assert.equal(catalog.length, THEME_PAGES.length);
-  assert.equal(catalog.length, 30);
+  assert.equal(catalog.length, 31);
 
-  // Verify every ordered pair across all 30 themes (900 pairs) for symmetry and exact round-trip identity.
+  // Verify every ordered pair across all 31 themes (961 pairs) for symmetry and exact round-trip identity.
   let checkedPairs = 0;
   for (const a of catalog) {
     for (const b of catalog) {

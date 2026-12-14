@@ -648,9 +648,9 @@ test('Live Typing FX switcher, WCAG 2.1 contrast badge, Quick-Use snippets, and 
   assert.equal(zhCheck.tabExt, '浏览器扩展');
 
   // 5. Gallery keyboard navigation ([ / ] and j / k) wraps cleanly and NEVER intercepts typing in #try-input or open dialogs
-  await page.evaluate(`document.querySelector('[data-try-theme="starship"]').click()`);
-  await page.waitFor(`document.documentElement.dataset.themeSlug === 'starship'`);
-  assert.equal(THEME_PAGES[0].slug, 'starship');
+  await page.evaluate(`document.querySelector('[data-try-theme="harness-focus"]').click()`);
+  await page.waitFor(`document.documentElement.dataset.themeSlug === 'harness-focus'`);
+  assert.equal(THEME_PAGES[0].slug, 'harness-focus');
   const lastSlug = THEME_PAGES.at(-1).slug;
   const secondSlug = THEME_PAGES[1].slug;
 
@@ -663,13 +663,13 @@ test('Live Typing FX switcher, WCAG 2.1 contrast badge, Quick-Use snippets, and 
 
   // Press ']' to wrap from last theme back to first theme
   await page.evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ']', bubbles: true, cancelable: true }))`);
-  await page.waitFor(`document.documentElement.dataset.themeSlug === 'starship'`);
+  await page.waitFor(`document.documentElement.dataset.themeSlug === 'harness-focus'`);
 
-  // Press 'j' -> next theme (whale-fall), then 'k' -> previous theme (starship)
+  // Press 'j' -> next theme, then 'k' -> previous theme (harness-focus)
   await page.evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true }))`);
   await page.waitFor(`document.documentElement.dataset.themeSlug === ${JSON.stringify(secondSlug)}`);
   await page.evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true }))`);
-  await page.waitFor(`document.documentElement.dataset.themeSlug === 'starship'`);
+  await page.waitFor(`document.documentElement.dataset.themeSlug === 'harness-focus'`);
 
   // Focus #try-input: pressing j, k, [, ] must NOT change the theme!
   const ignoredInInput = await page.evaluate(`(async () => {
@@ -682,7 +682,7 @@ test('Live Typing FX switcher, WCAG 2.1 contrast badge, Quick-Use snippets, and 
     await new Promise(r => setTimeout(r, 80));
     return document.documentElement.dataset.themeSlug;
   })()`);
-  assert.equal(ignoredInInput, 'starship');
+  assert.equal(ignoredInInput, 'harness-focus');
 
   // Open Quick-Use dialog: pressing j or ] must NOT change theme while modal is open!
   const ignoredInDialog = await page.evaluate(`(async () => {
@@ -695,7 +695,7 @@ test('Live Typing FX switcher, WCAG 2.1 contrast badge, Quick-Use snippets, and 
     document.getElementById('try-snippet-dialog').close();
     return slug;
   })()`);
-  assert.equal(ignoredInDialog, 'starship');
+  assert.equal(ignoredInDialog, 'harness-focus');
 
   assert.deepEqual([...httpErrors, ...page.errors], []);
 });

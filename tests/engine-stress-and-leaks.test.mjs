@@ -64,7 +64,7 @@ function randomNumber(rand, min, max, decimals = 2) {
 }
 
 function loadAllCatalogThemes() {
-  assert.equal(THEME_PAGES.length, 30, `Expected 30 catalog themes, found ${THEME_PAGES.length}`);
+  assert.equal(THEME_PAGES.length, 31, `Expected 31 catalog themes, found ${THEME_PAGES.length}`);
   return THEME_PAGES.map(page => {
     const raw = page.preset
       ? { basePreset: page.id, mode: 'auto', persona: 'auto', status: 'auto', policy: { scope: 'bubbles+composer' } }
@@ -94,9 +94,9 @@ function makeTempDir(t, prefix = 'ab-stress-') {
 // 1. Node Stress & Fuzz Suite: 500 Randomized Valid & Edge-Case Mutations
 // ---------------------------------------------------------------------------
 
-test('Node stress: 500 randomized valid & edge-case recipe mutations across all 30 themes, all typing FX, and all ambient backdrops', async () => {
+test('Node stress: 500 randomized valid & edge-case recipe mutations across all 31 themes, all typing FX, and all ambient backdrops', async () => {
   const themes = loadAllCatalogThemes();
-  assert.equal(themes.length, 30);
+  assert.equal(themes.length, 31);
 
   // Ensure the newest FX and ambients are present in the live registry.
   for (const fx of ['aurora-ribbon', 'matrix-glyph', 'ink-ripple']) {
@@ -495,7 +495,7 @@ test('Node stress: 500 randomized valid & edge-case recipe mutations across all 
 
   // Final assertions: exact 500 mutations, 100% coverage of themes/FX/ambients, zero prototype pollution
   assert.equal(validMutations + edgeMutations, 500, 'Expected exactly 500 stress & fuzz mutations');
-  assert.equal(seenThemes.size, 30, `Expected all 30 themes covered, got ${seenThemes.size}`);
+  assert.equal(seenThemes.size, 31, `Expected all 31 themes covered, got ${seenThemes.size}`);
   assert.equal(seenTypingFx.size, REGISTRY.typingFx.length, 'Expected 100% typing FX coverage');
   assert.equal(seenAmbients.size, REGISTRY.ambient.length, 'Expected 100% ambient backdrop coverage');
   assert.equal(seenBackdrops.size, REGISTRY.backdrops.length, 'Expected 100% particle backdrop coverage');
@@ -877,7 +877,7 @@ async function runChromiumZeroLeakSuite(createBubbleEngine, payload) {
 }
 
 test(
-  'headless Chromium zero-leak stress: 30 themes, all typing FX, all ambients, toggles, and 20 mount-type-destroy cycles',
+  'headless Chromium zero-leak stress: 31 themes, all typing FX, all ambients, toggles, and 20 mount-type-destroy cycles',
   browserRequired,
   async t => {
     const themes = loadAllCatalogThemes().map(t => ({ id: t.id, recipe: t.normalized }));
@@ -928,7 +928,7 @@ test(
     await page.waitFor('typeof window.__RUN_ZERO_LEAK_STRESS__ === "function"');
     const summary = await page.evaluate('window.__RUN_ZERO_LEAK_STRESS__()');
 
-    assert.equal(summary.themesTested, 30);
+    assert.equal(summary.themesTested, 31);
     assert.equal(summary.typingFxTested, REGISTRY.typingFx.length);
     assert.equal(summary.ambientsTested, REGISTRY.ambient.length);
     assert.equal(summary.lifecycleCycles, 20);

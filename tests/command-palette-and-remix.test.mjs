@@ -114,8 +114,8 @@ test('WCAG 2.1 contrast math, recipe evaluation, and 1-click remediation work ac
   assert.equal(wcagGrade(3.4), 'AA-Large');
   assert.equal(wcagGrade(2.1), 'Fail');
 
-  // All 30 catalog themes pass WCAG AA in their native preview modes
-  assert.equal(THEME_PAGES.length, 30);
+  // All 31 catalog themes pass WCAG AA in their native preview modes
+  assert.equal(THEME_PAGES.length, 31);
   for (const page of THEME_PAGES) {
     const raw = page.preset
       ? { basePreset: page.id, policy: { scope: 'bubbles+composer' } }
@@ -391,7 +391,7 @@ test('Online Studio & Theme Market ⌘K keyboard navigation, theme switching, an
   })()`);
   assert.equal(marketCheck.opened, true);
   assert.equal(marketCheck.themeCount, THEME_PAGES.length);
-  assert.equal(marketCheck.themeCount, 30);
+  assert.equal(marketCheck.themeCount, 31);
   assert.notEqual(marketCheck.toggledMode, marketCheck.startMode);
 
   // Verify ⌘K search in Theme Market discovers existing & Wave 6 developer classics

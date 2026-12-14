@@ -207,7 +207,7 @@ test('local sharing copies a portable URL and shows the correct link when clipbo
   const hash = new URL(copied).hash;
   assert.equal(copied, 'https://fly-pluche.github.io/agent-bubbles/' + hash);
   assert.equal(await page.evaluate('location.href'), localUrl + hash);
-  assert.deepEqual((await decodeShareRecipe(hash)).recipe, await readExample('night-sakura-velvet.json'));
+  assert.deepEqual((await decodeShareRecipe(hash)).recipe, normalizeRecipe(await readExample('night-sakura-velvet.json'), { strict: true }));
   assert.equal(await page.evaluate('document.querySelector("#share-url")'), null);
 
   await page.evaluate(`Object.defineProperty(navigator, 'clipboard', {value: undefined});
@@ -297,7 +297,7 @@ test('static Online Studio shares and restores editable recipes under a strict P
   const recipient = await openTestPage(t, url + hash, { monitor: true });
   await recipient.waitFor(studioReady);
   await recipient.waitFor('document.querySelector("#notice").textContent.includes("Loaded shared recipe")');
-  const expected = await readExample('night-sakura-velvet.json');
+  const expected = normalizeRecipe(await readExample('night-sakura-velvet.json'), { strict: true });
   expected.surface.blur = 19;
   assert.deepEqual(await displayedRecipe(recipient), expected);
   assert.equal(await recipient.evaluate('document.querySelector("#surface-blur").value'), '19');
@@ -378,7 +378,7 @@ test('all 30 theme pages ship with working social covers and a configurable publ
   const out = await tempDir(t);
   const shareBase = 'https://example.org/lab/studio';
   const { files } = await buildStudio({ out, shareBase });
-  assert.equal(THEME_PAGES.length, 30);
+  assert.equal(THEME_PAGES.length, 31);
   for (const { slug, id, preset, classic, cover } of THEME_PAGES) {
     const path = 'themes/' + slug + '/';
     const html = await readFile(join(out, path, 'index.html'), 'utf8');
@@ -406,7 +406,7 @@ test('all 30 theme pages ship with working social covers and a configurable publ
     const html = await readFile(join(out, file), 'utf8');
     assert.ok(html.includes('<meta name="ab-share-base" content="' + shareBase + '/">'));
     const href = html.match(/href="([^"]+)" data-i18n="tryThemes"/)[1];
-    assert.equal(new URL(href, shareBase + '/' + file).href, shareBase + '/themes/sakura/');
+    assert.equal(new URL(href, shareBase + '/' + file).href, shareBase + '/themes/harness-focus/');
   }
   await assert.rejects(buildStudio({ out, shareBase: 'https://example.org/?private=value' }), TypeError);
 });
@@ -437,7 +437,7 @@ test('a subpath visitor can type, switch mode, copy a clean URL and remix the un
     document.getElementById('try-share').click()`);
   assert.equal(await page.waitFor('document.getElementById("try-copy-url").value'), url + 'themes/sakura/');
   const remix = await page.evaluate('document.getElementById("try-remix").href');
-  const expected = await readExample('night-sakura-velvet.json');
+  const expected = normalizeRecipe(await readExample('night-sakura-velvet.json'), { strict: true });
   assert.deepEqual((await decodeShareRecipe(new URL(remix).hash)).recipe, expected);
   const studio = await openTestPage(t, remix, { monitor: true });
   await studio.waitFor(studioReady);

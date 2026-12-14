@@ -26,7 +26,9 @@ export const I18N = {
     unreachable: 'CDP unreachable', themeInstalled: 'Theme installed',
     partialHost: (host, port, n) => `Partially applied to ${host} on port ${port}. Updated ${n} window(s).`,
     zeroHost: (host, port, skipped, failed) => `Recipe saved for ${host}. Port ${port}: 0 updated, ${skipped} skipped, ${failed} failed. Open a chat and check the port.`,
-    featuredTitle: 'Theme library', previewStatus: 'Preview status', zenMode: 'Zen mode',
+    featuredTitle: 'Theme library', previewStatus: 'Preview status', zenMode: 'Zen mode', focusHud: 'Focus HUD',
+    focusHudEnabled: 'Focus HUD enabled: mascots and particles hidden, 2px semantic status rail active.',
+    focusHudDisabled: 'Status HUD signal turned off.',
     featuredNames: {
       ...collectionEN,
       'obsidian-starlight-cyber': 'Obsidian Starlight', 'night-sakura-velvet': 'Night Sakura Velvet',
@@ -235,6 +237,7 @@ export const I18N = {
       assistantRestraint: 'Assistant restraint',
       oneMascotPerTurn: 'One mascot per turn',
       quietOnDialogs: 'Quiet on dialogs',
+      statusSignal: 'Status HUD signal',
       colorMode: 'Host color mode', liveStatus: 'Host status',
     },
     options: {
@@ -245,6 +248,7 @@ export const I18N = {
       'winter-snow': 'Winter Snow', 'pixel-retro': 'Pixel Retro', 'cyber-neon': 'Cyber Neon', 'paper-journal': 'Paper Journal',
       'user': 'User', 'assistant': 'Assistant', 'composer': 'Composer',
       'auto': 'Auto', 'none': 'None', 'default': 'Default', 'custom': 'Custom', 'inherit': 'Use global color',
+      'off': 'Off', 'subtle': 'Subtle rim + pill', 'rail': '2px semantic rail + pill',
       'rounded': 'Rounded', 'pill': 'Pill', 'sharp': 'Sharp', 'pixel': 'Pixel', 'paper': 'Paper',
       'hairline': 'Hairline', 'double': 'Double', 'glow-thin': 'Glow thin',
       'frost': 'Frost', 'pastel-velvet': 'Pastel velvet', 'sakura': 'Sakura', 'cyber': 'Cyber', 'journal': 'Journal',
@@ -361,7 +365,9 @@ export const I18N = {
     unreachable: 'CDP 未连接', themeInstalled: '主题已安装',
     partialHost: (host, port, n) => `部分应用到 ${host}（端口 ${port}），已更新 ${n} 个窗口。`,
     zeroHost: (host, port, skipped, failed) => `配方已保存，但未命中可更新的 ${host} 聊天窗口（端口 ${port}，0 个更新，${skipped} 个跳过，${failed} 个失败）。请打开聊天并检查端口。`,
-    featuredTitle: '主题库', previewStatus: '预览状态', zenMode: '专注模式',
+    featuredTitle: '主题库', previewStatus: '预览状态', zenMode: '专注模式', focusHud: '专注 HUD',
+    focusHudEnabled: '已开启专注 HUD：隐藏萌宠与粒子特效，启用 2px 语义态势色轨。',
+    focusHudDisabled: '已关闭态势 HUD 信号。',
     featuredNames: {
       ...collectionZH,
       'obsidian-starlight-cyber': '星夜黑曜石', 'night-sakura-velvet': '夜樱物语',
@@ -570,6 +576,7 @@ export const I18N = {
       assistantRestraint: '克制渲染级别',
       oneMascotPerTurn: '每轮仅首段挂人偶',
       quietOnDialogs: '弹窗时自动避让',
+      statusSignal: '态势 HUD 信号',
       colorMode: '宿主配色模式', liveStatus: '宿主运行状态',
     },
     options: {
@@ -580,6 +587,7 @@ export const I18N = {
       'winter-snow': '冬日积雪', 'pixel-retro': '复古像素', 'cyber-neon': '赛博霓虹', 'paper-journal': '奶油手账',
       'user': '用户气泡', 'assistant': 'AI 回复卡片', 'composer': '底部输入框',
       light: '浅色', dark: '深色', 'auto': '自动跟随', 'none': '无', 'default': '默认', 'custom': '自定义', 'inherit': '跟随全局颜色',
+      'off': '关闭', 'subtle': '极简边框 + 微标', 'rail': '2px 语义色轨 + 微标',
       'rounded': '圆润圆角', 'pill': '胶囊圆角', 'sharp': '利落微方', 'pixel': '像素切角', 'paper': '手账纸角',
       'hairline': '极细单边', 'double': '双层描边', 'glow-thin': '细霓虹边',
       'frost': '冰晶冷调', 'pastel-velvet': '粉彩绒感', 'sakura': '和风绯樱', 'cyber': '暗夜钛银', 'journal': '暖纸手账',

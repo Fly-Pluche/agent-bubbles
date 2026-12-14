@@ -115,6 +115,7 @@ const copy = {
 
 // These are sample messages, never pulled from the visitor’s own conversation.
 const samples = {
+  'harness-focus': ['Run full suite and flag blockers.', '581 checks passed · zero regressions.', '跑一下全量测试并标注阻塞项。', '581 项全部通过 · 零回归，可合并。'],
   starship: ['Ready for launch?', 'Next stop, the stars.', '准备起航了吗？', '下一站，星辰大海。'],
   'whale-fall': ['How deep are we?', 'Deep enough to hear the whales.', '我们潜到哪儿了？', '听，鲸群正在远处唱歌。'],
   'tokyo-rain': ['Is Tokyo still awake?', 'Neon lights are dancing in the rain.', '东京睡了吗？', '雨还在下，霓虹还在闪。'],

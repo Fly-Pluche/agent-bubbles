@@ -138,13 +138,13 @@ test('Compare-before hold previews prior undo snapshot without mutating controls
     return results;
   })()`);
   for (const { name, held, released } of pairs) {
-    assert.deepEqual(held.state, ['1', '0.38', '1', false, true], name + ' held');
+    assert.deepEqual(held.state, ['0.96', '0.38', '0.98', false, true], name + ' held');
     assert.deepEqual(held.exported, beforeHold, name + ' held export');
-    assert.deepEqual(released.state, ['0.38', '0.38', '1', false, true], name + ' released');
+    assert.deepEqual(released.state, ['0.38', '0.38', '0.98', false, true], name + ' released');
     assert.deepEqual(released.exported, beforeHold, name + ' released export');
   }
   await page.evaluate('document.getElementById("undo-recipe").click()');
-  assert.deepEqual(await page.evaluate('[document.getElementById("chat").style.getPropertyValue("--ab-assistant-opacity"), document.getElementById("undo-recipe").disabled]'), ['1', true]);
+  assert.deepEqual(await page.evaluate('[document.getElementById("chat").style.getPropertyValue("--ab-assistant-opacity"), document.getElementById("undo-recipe").disabled]'), ['0.96', true]);
   assert.deepEqual(page.errors, []);
 });
 

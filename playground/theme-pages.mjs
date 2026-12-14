@@ -57,8 +57,28 @@ const catalog = {
   'paper-journal': ['2026-12-04', null, 'cozy'],
 };
 
-// Ten iconic developer-classic recipes promoted from examples/recipes/*.json.
+// Eleven iconic engineer & developer-classic recipes promoted from examples/recipes/*.json.
 export const DEVELOPER_CLASSICS = [
+  {
+    id: 'harness-focus',
+    title: 'Harness Focus HUD',
+    titleZh: '工程师专注 HUD',
+    description: 'Restrained, zero-distraction engineer HUD with 2px semantic status rails (thinking, approval, error, done), minimal text-only Model · Status pills, zero mascots, zero particles, and WCAG AA+/AAA contrast in dark and light modes.',
+    descriptionZh: '极克制工程师生产力皮肤：2px 语义态势色轨（思考/等待确认/报错/完成）、无萌宠纯文字 Model · Status 微标、零粒子零特效、深浅双模高对比度。',
+    mood: 'Engineer HUD',
+    moodZh: '工程师专注',
+    swatches: ['#131722', '#263044', '#60a5fa', '#1a2030'],
+    author: 'Agent Bubbles',
+    authorUrl: 'https://github.com/Fly-Pluche',
+    published: '2026-12-14',
+    sourceSlug: 'imessage',
+    tags: ['minimal'],
+    previewMode: 'dark',
+    previewPersona: 'claude',
+    collection: 'classics',
+    classic: true,
+    focus: true,
+  },
   {
     id: 'catppuccin-mocha',
     title: 'Catppuccin Mocha',
@@ -252,11 +272,10 @@ export const DEVELOPER_CLASSICS = [
 ];
 
 // Studio and the live preview use the same ordered catalog. Keep each recipe
-// once, including presets that already have a curated card and preview model.
+// once, prioritizing Engineer Focus & Developer Classics before Ambient & Mascots.
 const mixes = new Map();
-for (const mix of featuredMixes.slice(0, 6)) mixes.set(mix.id, mix);
 for (const mix of DEVELOPER_CLASSICS) mixes.set(mix.id, mix);
-for (const mix of featuredMixes.slice(6)) mixes.set(mix.id, mix);
+for (const mix of featuredMixes) mixes.set(mix.id, mix);
 for (const id of Object.keys(BUILTIN_PRESETS)) {
   if (mixes.has(id)) continue;
   const previewMode = ['imessage', 'sakura-breeze'].includes(id) ? 'light' : 'dark';

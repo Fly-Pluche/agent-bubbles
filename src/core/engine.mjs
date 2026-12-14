@@ -7,6 +7,30 @@ import { renderMascot } from '../modules/mascot/mascot.mjs';
 import { mountBackdrop, mountTypingFx, mountOrnament } from '../modules/visual.mjs';
 
 const mountedEngines = new WeakMap();
+const STATUS_HUD_LABELS = Object.freeze({
+  idle: 'Ready',
+  thinking: 'Thinking',
+  approval: 'Approval Needed',
+  error: 'Error',
+  done: 'Done',
+});
+
+function renderStatusHud(ctx, attention) {
+  const slot = ctx.slots.ensureSlot(ctx.host, 'status-hud', 'span');
+  slot.className = 'ab-status-hud';
+  slot.setAttribute('data-ab-status-hud', 'true');
+  slot.setAttribute('data-ab-attention', attention);
+  slot.setAttribute('data-ab-role-host', ctx.role);
+  slot.setAttribute('aria-hidden', 'true');
+  const dot = ctx.doc.createElement('span');
+  dot.className = 'ab-status-hud-dot';
+  const text = ctx.doc.createElement('span');
+  text.className = 'ab-status-hud-text';
+  const modelName = ctx.binding?.name || ctx.binding?.id || ctx.persona || 'Agent';
+  const statusText = STATUS_HUD_LABELS[attention] || STATUS_HUD_LABELS.idle;
+  text.textContent = `${modelName} · ${statusText}`;
+  slot.replaceChildren(dot, text);
+}
 
 export function createBubbleEngine(root, options = {}) {
   if (root?.nodeType === 9) root = root.documentElement;
@@ -118,8 +142,26 @@ export function createBubbleEngine(root, options = {}) {
       const accentOf = binding => mode === 'dark' ? binding.accentDark || binding.accent : binding.accent;
       const vars = resolveSurfaceVars(recipe, mode, accentOf(model));
       for (const [key, value] of Object.entries(vars)) write(root, key, value);
+      const ownedHosts = [];
+      let hasApprovalComposer = false;
+      for (const host of root.querySelectorAll('[data-ab-role]')) {
+        if (host.closest('[data-ab-skin]') !== root) continue;
+        const role = host.getAttribute('data-ab-role');
+        if (!roles.includes(role)) continue;
+        if (role === 'composer' && host.getAttribute('data-ab-composer-quiet') === 'true') {
+          hasApprovalComposer = true;
+        }
+        if (role === 'composer' ? policy.scope === 'bubbles-only' : policy.scope === 'composer-only') continue;
+        ownedHosts.push({ host, role });
+      }
+      const attention = hasApprovalComposer ? 'approval'
+        : status === 'error' ? 'error'
+        : status === 'thinking' ? 'thinking'
+        : status === 'done' ? 'done'
+        : 'idle';
       const attrs = { skin: recipe.basePreset, shape: surface.shape, border: surface.border, palette: surface.palette,
-        scope: policy.scope, 'ambient-mode': backdrop.ambient, mode, persona: model.id, status, nameplate: mascot.nameplate,
+        scope: policy.scope, 'ambient-mode': backdrop.ambient, mode, persona: model.id, status,
+        attention, 'status-signal': policy.statusSignal, nameplate: mascot.nameplate,
         'mascot-motion': mascot.motion, 'mascot-placement': mascot.assistantPlacement,
         'composer-placement': mascot.composerPlacement, restraint: policy.assistantRestraint };
       for (const [attr, value] of Object.entries(attrs)) write(root, 'data-ab-' + attr, value);
@@ -144,22 +186,32 @@ export function createBubbleEngine(root, options = {}) {
         reconcile(ctx, 'backdrop', JSON.stringify([background, mode, model.id]), () => mountBackdrop(ctx, background), active);
       }
 
-      for (const host of root.querySelectorAll('[data-ab-role]')) {
-        if (host.closest('[data-ab-skin]') !== root) continue;
-        const role = host.getAttribute('data-ab-role');
-        if (!roles.includes(role) || (role === 'composer' ? policy.scope === 'bubbles-only' : policy.scope === 'composer-only')) continue;
+      for (const { host, role } of ownedHosts) {
         painted.add(host);
         const turn = role === 'assistant' && host.getAttribute('data-ab-turn-persona');
         const binding = turn ? matchModel(turn, mascot.modelBindings, model.id) : model;
         const nodeStatus = role === 'composer' || host.getAttribute('data-ab-live-turn') === 'true' ? status : 'idle';
+        const hostAttention = role === 'composer'
+          ? (host.getAttribute('data-ab-composer-quiet') === 'true' ? 'approval' : attention)
+          : role === 'assistant' && host.getAttribute('data-ab-live-turn') === 'true'
+            ? attention
+            : 'idle';
         const ctx = { ...base, host, role, model: binding, binding, persona: binding.id, status: nodeStatus };
         const local = { ...surface, ...surface[role] };
         write(host, 'data-ab-surface', 'active');
         for (const attr of ['shape', 'border', 'palette']) write(host, 'data-ab-' + attr, local[attr]);
         write(host, 'data-ab-blur', String(local.blur > 0));
         write(host, 'data-ab-color-source', local.colorSource);
+        write(host, 'data-ab-turn-attention', hostAttention);
         write(host, '--ab-accent', accentOf(binding));
         write(host, '--ab-' + role + '-accent', vars['--ab-' + role + '-accent']);
+        const showStatusHud = !mascot.enabled && policy.statusSignal !== 'off' && (
+          role === 'composer' || (role === 'assistant' && host.getAttribute('data-ab-live-turn') === 'true' && hostAttention !== 'idle')
+        );
+        if (showStatusHud) {
+          reconcile(ctx, 'status-hud', [role, binding.id, binding.name || binding.id, hostAttention, policy.statusSignal, mode].join('|'),
+            () => { renderStatusHud(ctx, hostAttention); }, active, true);
+        }
         const quiet = role === 'composer' && policy.quietOnDialog && host.getAttribute('data-ab-composer-quiet') === 'true';
         if (quiet) continue;
         const nativeFrost = role === 'composer' && base.target === 'antigravity' && backdrop.respectHostNative &&

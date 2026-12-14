@@ -558,7 +558,7 @@ test('built Firefox MV3 popup pre-selects per-site themes without auto-injecting
       check(Boolean(link), 'Missing #studio-link');
       check(link.getAttribute('rel') === 'noopener noreferrer', 'Studio link must have rel="noopener noreferrer"');
       check(link.getAttribute('target') === '_blank', 'Studio link must open in new tab');
-      check(link.href === ${JSON.stringify(`${STUDIO_BASE_URL}themes/starship/`)}, 'Initial Studio link href mismatch: ' + link.href);
+      check(link.href === ${JSON.stringify(`${STUDIO_BASE_URL}themes/harness-focus/`)}, 'Initial Studio link href mismatch: ' + link.href);
 
       // Selecting an aliased theme updates Studio link to its real deployed slug page.
       document.querySelector('.theme-item[data-theme-id="obsidian-starlight-cyber"]').click();

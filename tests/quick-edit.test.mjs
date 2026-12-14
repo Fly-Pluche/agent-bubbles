@@ -221,7 +221,7 @@ test('Quick edit isolates chosen role, coalesces slider drag, obeys Undo/Redo, r
   assert.equal(afterUndo3.opacity, 0.45);
 
   const afterUndo4 = await page.evaluate('document.getElementById("undo-recipe").click(); readRecipe().surface.user');
-  assert.deepEqual(afterUndo4, {});
+  assert.deepEqual(afterUndo4, before.surface.user);
   assert.equal(await page.evaluate('document.getElementById("undo-recipe").disabled'), true);
 
   // Redo all 4 back
@@ -368,7 +368,7 @@ test('Tokyo Rain quick edit keeps the composer visible and the live turn in sync
     await page.evaluate(`(() => {
       const doc = document.querySelector('iframe').contentDocument;
       doc.querySelector('[name=lang][value=zh]').click();
-      doc.querySelectorAll('#featured-strip button')[2].click();
+      doc.querySelector('#featured-strip [data-featured="tokyo-rain"]').click();
     })()`);
     await page.waitFor("document.querySelector('iframe').contentDocument.querySelector('#chat[data-ab-palette=tokyo-rain]')");
     const result = await page.evaluate(`(async () => {

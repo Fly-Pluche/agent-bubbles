@@ -232,7 +232,7 @@ test('themes --preview --json returns { id, mode, recipe, colors, contrast } wit
     assert.equal(res.status, 0, `preset ${presetId}: ${res.stderr}`);
     assert.equal(res.stdout.includes('\x1b['), false);
   }
-  assert.equal(THEME_PAGES.length, 30);
+  assert.equal(THEME_PAGES.length, 31);
 });
 
 // ---------------------------------------------------------------------------

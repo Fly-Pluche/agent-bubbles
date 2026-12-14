@@ -117,8 +117,8 @@ test('buildStudio emits catalog.json, sitemap.xml, robots.txt, manifest.webmanif
   assert.equal(catalog.version, pkg.version);
   assert.equal(catalog.baseUrl, expectedBase);
   assert.equal(catalog.themeCount, THEME_PAGES.length);
-  assert.equal(catalog.themeCount, 30);
-  assert.equal(catalog.themes.length, 30);
+  assert.equal(catalog.themeCount, 31);
+  assert.equal(catalog.themes.length, 31);
   assert.deepEqual(catalog.themes.map(item => item.slug), THEME_PAGES.map(page => page.slug));
 
   const hexRe = /^#[0-9a-f]{6}$/;
@@ -199,8 +199,8 @@ test('buildStudio emits catalog.json, sitemap.xml, robots.txt, manifest.webmanif
   const sitemapXml = await readFile(join(out, 'sitemap.xml'), 'utf8');
   assertWellFormedSitemapXml(sitemapXml);
   const urlEntries = extractUrlEntries(sitemapXml);
-  assert.equal(urlEntries.length, 32, 'sitemap.xml must contain exactly 32 <url> entries (root + market + 30 themes)');
-  assert.equal(extractLocs(sitemapXml).length, 32);
+  assert.equal(urlEntries.length, 33, 'sitemap.xml must contain exactly 33 <url> entries (root + market + 31 themes)');
+  assert.equal(extractLocs(sitemapXml).length, 33);
   assert.equal(urlEntries[0].loc, expectedBase);
   assert.equal(urlEntries[0].priority, '1.0');
   assert.equal(urlEntries[1].loc, `${expectedBase}market/`);
@@ -344,7 +344,7 @@ test('studio-pages helpers escape XML special characters, normalize bases, and r
   const marketTemplate = '<!doctype html><html lang="en"><head><!-- PAGE_META --></head><body></body></html>';
   const localThemeHtml = themePage(tryTemplate, THEME_PAGES[0], 'https://example.org/app', null);
   assert.ok(localThemeHtml.includes('<meta name="ab-share-base" content="https://example.org/app/">'));
-  assert.ok(localThemeHtml.includes('<link rel="canonical" href="https://example.org/app/themes/starship/">'));
+  assert.ok(localThemeHtml.includes('<link rel="canonical" href="https://example.org/app/themes/harness-focus/">'));
   assert.ok(localThemeHtml.includes(`<meta name="theme-color" content="${STUDIO_THEME_COLOR}">`));
   assert.equal(localThemeHtml.includes('rel="manifest"'), false);
 
@@ -417,7 +417,7 @@ test('built Online Studio serves manifest, icon, catalog.json, sitemap.xml, and 
 
   const originUrl = `http://127.0.0.1:${server.address().port}${prefix}`;
   const page = await openTestPage(t, originUrl, { monitor: true });
-  await page.waitFor('document.querySelectorAll("#featured-strip .swatch").length === 30');
+  await page.waitFor('document.querySelectorAll("#featured-strip .swatch").length === 31');
 
   const result = await page.evaluate(`(async () => {
     const canonical = document.querySelector('link[rel="canonical"]')?.getAttribute('href');
@@ -447,7 +447,7 @@ test('built Online Studio serves manifest, icon, catalog.json, sitemap.xml, and 
   assert.equal(result.manifestLink, './manifest.webmanifest');
   assert.equal(result.themeColor, STUDIO_THEME_COLOR);
   assert.deepEqual(result.statuses, [200, 200, 200, 200]);
-  assert.equal(result.themeCount, 30);
+  assert.equal(result.themeCount, 31);
   assert.equal(result.hasUrlset, true);
   assert.equal(result.hasSitemapLine, true);
   assert.equal(result.manifestName, 'Agent Bubbles Studio');

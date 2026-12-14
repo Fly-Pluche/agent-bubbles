@@ -415,10 +415,10 @@ test('extension least-privilege & CSP invariant: Chromium and Firefox MV3 builds
 });
 
 // ---------------------------------------------------------------------------
-// 4. WCAG 2.1 AA Universal Conformance (7 presets, 30 THEME_PAGES, 23 recipes)
+// 4. WCAG 2.1 AA Universal Conformance (7 presets, 31 THEME_PAGES, 24 recipes)
 // ---------------------------------------------------------------------------
 
-test('WCAG 2.1 AA universal conformance: all 7 presets, all 30 THEME_PAGES, and all 23 example recipes pass dark & light contrast', () => {
+test('WCAG 2.1 AA universal conformance: all 7 presets, all 31 THEME_PAGES, and all 24 example recipes pass dark & light contrast', () => {
   const presetEntries = Object.entries(BUILTIN_PRESETS);
   assert.equal(presetEntries.length, 7, `Expected 7 builtin presets, found ${presetEntries.length}`);
 
@@ -431,7 +431,7 @@ test('WCAG 2.1 AA universal conformance: all 7 presets, all 30 THEME_PAGES, and 
   }
 
   const recipeFiles = walkFiles('examples/recipes', /\.json$/);
-  assert.equal(recipeFiles.length, 23, `Expected 23 example recipes, found ${recipeFiles.length}`);
+  assert.equal(recipeFiles.length, 24, `Expected 24 example recipes, found ${recipeFiles.length}`);
 
   for (const relPath of recipeFiles) {
     const raw = JSON.parse(readFileSync(join(REPO_ROOT, relPath), 'utf8'));
@@ -445,7 +445,7 @@ test('WCAG 2.1 AA universal conformance: all 7 presets, all 30 THEME_PAGES, and 
     assert.ok(audit.minRatio >= 4.5, `${relPath} minRatio ${audit.minRatio} < 4.5`);
   }
 
-  assert.equal(THEME_PAGES.length, 30, `Expected 30 THEME_PAGES, found ${THEME_PAGES.length}`);
+  assert.equal(THEME_PAGES.length, 31, `Expected 31 THEME_PAGES, found ${THEME_PAGES.length}`);
   for (const page of THEME_PAGES) {
     const recipe = page.preset
       ? { basePreset: page.id, mode: 'auto', persona: 'auto', status: 'auto', policy: { scope: 'bubbles+composer' } }

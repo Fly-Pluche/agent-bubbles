@@ -23,7 +23,7 @@ export const DEFAULT_RECIPE = freezeCatalog({
     modelBindings: [], customAvatars: {}, assistantPlacement: 'inline', composerPlacement: 'top-right',
     scale: 1, nameplate: 'minimal', motion: 'reactive',
   },
-  policy: { scope: 'bubbles-only', assistantRestraint: 'balanced', dedupeTurnMascot: true, quietOnDialog: true },
+  policy: { scope: 'bubbles-only', assistantRestraint: 'balanced', dedupeTurnMascot: true, quietOnDialog: true, statusSignal: 'off' },
 });
 
 function recipeRecord(value) {
@@ -221,6 +221,7 @@ export function normalizeRecipe(input = {}, { strict = false } = {}) {
     scope: choice(p, 'scope', REGISTRY.scopes, dp), assistantRestraint: choice(p, 'assistantRestraint', REGISTRY.restraints, dp),
     dedupeTurnMascot: recipeBoolean(p.dedupeTurnMascot, true, 'dedupeTurnMascot', strict),
     quietOnDialog: recipeBoolean(p.quietOnDialog, true, 'quietOnDialog', strict),
+    statusSignal: choice(p, 'statusSignal', REGISTRY.statusSignals, dp),
   };
   return result;
 }

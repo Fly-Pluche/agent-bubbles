@@ -131,13 +131,54 @@ const previewState = { mode: colorScheme.matches ? 'dark' : 'light', persona: 'g
 function studioPreset(basePreset) {
   return normalizeRecipe({ basePreset, mode: 'auto', persona: 'auto', status: 'auto', policy: { scope: 'bubbles+composer' } });
 }
+const HARNESS_FOCUS_DEFAULT = normalizeRecipe({
+  basePreset: 'imessage',
+  mode: 'auto',
+  persona: 'auto',
+  status: 'auto',
+  surface: {
+    shape: 'sharp',
+    border: 'hairline',
+    palette: 'default',
+    colorSource: 'follow-model',
+    accent: '#2563eb',
+    opacity: 0.98,
+    blur: 0,
+    borderOpacity: 0.92,
+    user: { colorSource: 'neutral', opacity: 0.98 },
+    assistant: { opacity: 0.96 },
+    composer: { opacity: 0.98, blur: 0, radius: 10, minHeight: 54, focusGlow: 0.24 },
+  },
+  backdrop: { ambient: 'none', effect: 'none', intensity: 0, wallpaper: '', dim: 0.2, blur: 0, respectHostNative: true, forceEffect: false },
+  typingFx: { effect: 'none', anchor: 'composer-rim', intensity: 0, palette: 'follow-model', accent: '#2563eb' },
+  ornaments: { tail: 'none', innerFx: 'none', cornerCharm: 'none', composerTop: 'none' },
+  mascot: { enabled: false, bindMode: 'per-model', singlePersona: 'claude', assetPack: 'builtin-svg', modelBindings: [], customAvatars: {}, assistantPlacement: 'off', composerPlacement: 'off', scale: 1, nameplate: 'none', motion: 'static' },
+  policy: { scope: 'bubbles+composer', assistantRestraint: 'balanced', dedupeTurnMascot: true, quietOnDialog: true, statusSignal: 'rail' },
+});
 let dualPreview = null;
 let visionSim = null;
-const engine = createBubbleEngine($('chat'), studioPreset('qq-chibi')).mount();
+const engine = createBubbleEngine($('chat'), HARNESS_FOCUS_DEFAULT).mount();
 const zenButton = $('toggle-zen');
+const focusHudButton = $('toggle-focus-hud');
 zenButton.addEventListener('click', () => {
   engine.toggleZen();
   dualPreview?.setZen(engine.isZen());
+});
+focusHudButton?.addEventListener('click', () => {
+  const isFocus = !recipe.mascot.enabled && recipe.policy.statusSignal !== 'off';
+  if (isFocus) {
+    commit({ policy: { statusSignal: 'off' } });
+    notify(dict().focusHudDisabled);
+  } else {
+    commit({
+      backdrop: { ambient: 'none', effect: 'none', intensity: 0, forceEffect: false },
+      typingFx: { effect: 'none', intensity: 0 },
+      ornaments: { tail: 'none', innerFx: 'none', cornerCharm: 'none', composerTop: 'none' },
+      mascot: { enabled: false, assetPack: 'builtin-svg', assistantPlacement: 'off', composerPlacement: 'off', nameplate: 'none', motion: 'static' },
+      policy: { scope: 'bubbles+composer', statusSignal: 'rail' },
+    });
+    notify(dict().focusHudEnabled, 'success');
+  }
 });
 new MutationObserver(() => {
   const isZen = engine.isZen();
@@ -921,6 +962,7 @@ function syncModels() {
 
 const policy = panel('policy');
 select(policy, 'styleScope', 'policy.scope', REGISTRY.scopes);
+select(policy, 'statusSignal', 'policy.statusSignal', REGISTRY.statusSignals);
 select(policy, 'assistantRestraint', 'policy.assistantRestraint', REGISTRY.restraints);
 control(policy, 'oneMascotPerTurn', 'policy.dedupeTurnMascot', 'checkbox');
 control(policy, 'quietOnDialogs', 'policy.quietOnDialog', 'checkbox');
@@ -1034,6 +1076,7 @@ function syncSample(current, role = quickEdit.activeRole()) {
 function refresh() {
   endCompare();
   updateHistoryButtons();
+  focusHudButton?.setAttribute('aria-pressed', String(!recipe.mascot.enabled && recipe.policy.statusSignal !== 'off'));
   const size = $('recipe-size');
   size.hidden = !hasInlineImage(recipe);
   size.textContent = size.hidden ? '' : '~' + Math.ceil(new Blob([JSON.stringify(recipe)]).size / 1024) + ' KB / 10 MB';

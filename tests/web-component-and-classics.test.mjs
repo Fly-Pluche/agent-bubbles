@@ -26,6 +26,7 @@ import { browserRequired, openTestPage } from './chromium.mjs';
 const repoRoot = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const recipesDir = new URL('../examples/recipes/', import.meta.url);
 const classicIds = [
+  'harness-focus',
   'catppuccin-mocha',
   'tokyo-night-storm',
   'rose-pine-moon',
@@ -319,7 +320,7 @@ test('<agent-bubbles-chat> mounts on web-component-demo, reacts to attributes & 
     return { classicSnapshots, lightMode, fxSlotEffect, zenOn, zenOff, eventCount: events.length, lastEvent: events.at(-1) };
   })()`);
 
-  assert.equal(attrFlow.classicSnapshots.length, 10);
+  assert.equal(attrFlow.classicSnapshots.length, 11);
   for (const snap of attrFlow.classicSnapshots) {
     assert.equal(snap.theme, snap.id);
     assert.equal(snap.contrastOk, true, `Classic ${snap.id} failed live auditContrast()`);

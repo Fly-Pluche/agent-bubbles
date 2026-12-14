@@ -38,4 +38,5 @@ export const REGISTRY = freezeCatalog({
   },
   scopes: ['bubbles-only', 'bubbles+composer', 'composer-only'],
   restraints: ['strict', 'balanced', 'full'],
+  statusSignals: ['off', 'subtle', 'rail'],
 });

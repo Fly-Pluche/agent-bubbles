@@ -15,7 +15,7 @@ const HEX6_RE = /^#[0-9a-f]{6}$/;
 
 async function loadAllThemePages(t) {
   t.mock.method(globalThis, 'fetch', async url => Response.json(JSON.parse(await readFile(url, 'utf8'))));
-  assert.equal(THEME_PAGES.length, 30);
+  assert.equal(THEME_PAGES.length, 31);
   const loaded = [];
   for (const page of THEME_PAGES) {
     loaded.push({ page, recipe: await loadThemePage(page) });
@@ -399,7 +399,7 @@ test('Plain CSS :root (hex, rgb/rgba, hsl, var() indirection), [data-theme], and
   assert.equal(cssObjRes.extractedColors.accent, '#2563eb');
 });
 
-test('Full 30-theme × 4-format (vscode, zed, css-vars, tailwind) × 2-mode round-trip fidelity (240 imports)', async t => {
+test('Full 31-theme × 4-format (vscode, zed, css-vars, tailwind) × 2-mode round-trip fidelity (248 imports)', async t => {
   const pages = await loadAllThemePages(t);
   const targets = [
     { target: 'vscode', expectedFormat: 'vscode' },
@@ -439,7 +439,7 @@ test('Full 30-theme × 4-format (vscode, zed, css-vars, tailwind) × 2-mode roun
       }
     }
   }
-  assert.equal(totalVerified, 30 * 4 * 2);
+  assert.equal(totalVerified, 31 * 4 * 2);
 });
 
 test('Low-contrast hostile palettes are automatically upgraded to WCAG AA (>= 4.5:1) and AAA (>= 7:1) with warnings', () => {
@@ -837,7 +837,7 @@ palette = 2 = #a6e3a1 # green
   assert.equal(importExternalTheme(brokenCssComment).code, 'PARSE_ERROR');
 });
 
-test('Full 30-theme × 3-terminal-format (ghostty, kitty, alacritty) × 2-mode round-trip symmetry (180 imports)', async t => {
+test('Full 31-theme × 3-terminal-format (ghostty, kitty, alacritty) × 2-mode round-trip symmetry (186 imports)', async t => {
   const pages = await loadAllThemePages(t);
   const targets = ['ghostty', 'kitty', 'alacritty'];
   let totalVerified = 0;
@@ -878,7 +878,7 @@ test('Full 30-theme × 3-terminal-format (ghostty, kitty, alacritty) × 2-mode r
     }
   }
 
-  assert.equal(totalVerified, 180);
+  assert.equal(totalVerified, 31 * 3 * 2);
 });
 
 test('Terminal importers upgrade low-contrast accents to WCAG AA/AAA and neutralize adversarial/ReDoS/oversized inputs', () => {

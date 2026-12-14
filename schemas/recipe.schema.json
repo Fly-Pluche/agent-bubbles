@@ -850,6 +850,12 @@
           "type": "boolean",
           "default": true,
           "description": "Suppress composer decorations and mascots while host approval/modal dialogs are open."
+        },
+        "statusSignal": {
+          "type": "string",
+          "enum": ["off", "subtle", "rail"],
+          "default": "off",
+          "description": "Engineer status HUD signal mode: 'off' disables status rails/pills, 'subtle' highlights the composer rim and text pill, 'rail' adds a 2px semantic status rail for thinking, approval, error, done, and idle states."
         }
       }
     }

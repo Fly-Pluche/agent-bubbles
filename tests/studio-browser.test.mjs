@@ -32,7 +32,7 @@ async function useStudio() {
   el('recipe-file').files = transfer.files;
   el('recipe-file').dispatchEvent(new Event('change'));
   const command = () => el('command').textContent;
-  await wait(() => command().endsWith('--recipe recipe.json'));
+  await wait(() => el('notice').textContent.includes('custom.json') && command().endsWith('--recipe recipe.json'));
   const blur = el('surface-blur');
   function editBlur(n) {
     blur.value = n;

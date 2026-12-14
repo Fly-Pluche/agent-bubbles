@@ -74,11 +74,11 @@ test('--version and -v print exact package.json version and exit 0 while keeping
 });
 
 // ---------------------------------------------------------------------------
-// 2. All 30 Catalog Theme Slugs (`--dry-run --json`) + Built-in Presets
+// 2. All 31 Catalog Theme Slugs (`--dry-run --json`) + Built-in Presets
 // ---------------------------------------------------------------------------
 
-test('apply resolves all 30 catalog theme slugs in --dry-run --json with strict-valid recipes & WCAG AA+ without mutating disk', t => {
-  assert.equal(THEME_PAGES.length, 30, 'Expected 30 themes in THEME_PAGES catalog');
+test('apply resolves all 31 catalog theme slugs in --dry-run --json with strict-valid recipes & WCAG AA+ without mutating disk', t => {
+  assert.equal(THEME_PAGES.length, 31, 'Expected 31 themes in THEME_PAGES catalog');
   const dir = makeTempDir(t);
   const untouchedDir = join(dir, 'never-created-user-dir');
 

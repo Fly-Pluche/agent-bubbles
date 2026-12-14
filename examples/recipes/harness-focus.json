@@ -1,0 +1,91 @@
+{
+  "$schema": "../../schemas/recipe.schema.json",
+  "schemaVersion": 2,
+  "meta": {
+    "id": "harness-focus",
+    "name": "Harness Focus HUD",
+    "nameZh": "工程师专注 HUD",
+    "description": "Restrained, zero-distraction engineer HUD with 2px semantic status rails (thinking, approval, error, done), minimal text-only Model · Status pills, zero mascots, zero particles, and WCAG AA+/AAA contrast in dark and light modes.",
+    "descriptionZh": "极克制工程师生产力皮肤：2px 语义态势色轨（思考/等待确认/报错/完成）、无萌宠纯文字 Model · Status 微标、零粒子零特效、深浅双模高对比度。",
+    "author": "Agent Bubbles",
+    "authorUrl": "https://github.com/Fly-Pluche",
+    "license": "MIT",
+    "version": "1.0.0",
+    "published": "2026-12-14",
+    "tags": ["minimal"],
+    "previewMode": "dark",
+    "previewPersona": "claude",
+    "sourcePreset": "imessage"
+  },
+  "basePreset": "imessage",
+  "mode": "auto",
+  "persona": "auto",
+  "status": "auto",
+  "surface": {
+    "shape": "sharp",
+    "border": "hairline",
+    "palette": "default",
+    "colorSource": "follow-model",
+    "accent": "#2563eb",
+    "opacity": 0.98,
+    "blur": 0,
+    "borderOpacity": 0.92,
+    "user": {
+      "colorSource": "neutral",
+      "opacity": 0.98
+    },
+    "assistant": {
+      "opacity": 0.96
+    },
+    "composer": {
+      "opacity": 0.98,
+      "blur": 0,
+      "radius": 10,
+      "minHeight": 54,
+      "focusGlow": 0.24
+    }
+  },
+  "backdrop": {
+    "ambient": "none",
+    "effect": "none",
+    "intensity": 0,
+    "wallpaper": "",
+    "dim": 0.2,
+    "blur": 0,
+    "respectHostNative": true,
+    "forceEffect": false
+  },
+  "typingFx": {
+    "effect": "none",
+    "anchor": "composer-rim",
+    "intensity": 0,
+    "palette": "follow-model",
+    "accent": "#2563eb"
+  },
+  "ornaments": {
+    "tail": "none",
+    "innerFx": "none",
+    "cornerCharm": "none",
+    "composerTop": "none"
+  },
+  "mascot": {
+    "enabled": false,
+    "bindMode": "per-model",
+    "singlePersona": "claude",
+    "assetPack": "builtin-svg",
+    "modelBindings": [],
+    "customAvatars": {},
+    "assistantPlacement": "off",
+    "composerPlacement": "off",
+    "scale": 1,
+    "nameplate": "none",
+    "motion": "static"
+  },
+  "policy": {
+    "scope": "bubbles+composer",
+    "assistantRestraint": "balanced",
+    "dedupeTurnMascot": true,
+    "quietOnDialog": true,
+    "statusSignal": "rail"
+  }
+}

@@ -325,7 +325,7 @@ test('built extension popup updates live mini-chat preview across themes & modes
   const { port } = server.address();
 
   const { evaluate, waitFor, errors } = await openTestPage(t, `http://127.0.0.1:${port}/popup/popup.html`, { monitor: true });
-  await waitFor('document.querySelectorAll(".theme-item").length === 30');
+  await waitFor('document.querySelectorAll(".theme-item").length === 31');
 
   const result = await evaluate(`(async () => {
     const check = (ok, msg) => { if (!ok) throw new Error(msg); };

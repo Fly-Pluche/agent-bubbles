@@ -62,9 +62,9 @@ test('market filters, bookmarks, attribution and a live remix work from a Pages 
     window.allSlugs = () => [...el('grid').children].map(row => row.dataset.marketTheme);
     window.choose = (id, value) => { el(id).value=value; el(id).dispatchEvent(new Event(id==='search'?'input':'change')) };
     if (document.documentElement.lang !== 'en') el('language').click();`);
-  assert.equal(THEME_PAGES.length, 30);
+  assert.equal(THEME_PAGES.length, 31);
   assert.deepEqual(await run('allSlugs()'), THEME_PAGES.map(item => item.slug));
-  assert.equal(await run('el("count").textContent'), '30 themes');
+  assert.equal(await run('el("count").textContent'), '31 themes');
   // Classics filter pill showcases all 10 developer-classic themes with bespoke SVG covers.
   const classicsState = await run(`(async () => {
     const pill = document.querySelector('#market-style [data-tag="classics"]');
@@ -100,12 +100,12 @@ test('market filters, bookmarks, attribution and a live remix work from a Pages 
   })()`);
   const expectedClassics = THEME_PAGES.filter(p => p.classic).map(p => p.slug);
   assert.deepEqual(classicsState.slugs, expectedClassics);
-  assert.equal(classicsState.count, '10 themes');
+  assert.equal(classicsState.count, '11 themes');
   assert.equal(classicsState.pressed, 'true');
   assert.equal(classicsState.bannerVisible, true);
-  assert.equal(classicsState.restoredCount, '30 themes');
+  assert.equal(classicsState.restoredCount, '31 themes');
   assert.equal(classicsState.bannerHiddenAfter, true);
-  assert.equal(classicsState.covers.length, 10);
+  assert.equal(classicsState.covers.length, 11);
   for (let i = 0; i < expectedClassics.length; i++) {
     assert.equal(classicsState.covers[i].hidden, false);
     assert.equal(classicsState.covers[i].src, `../playground/covers/${expectedClassics[i]}.svg`);

@@ -13,6 +13,7 @@ import { matchModel } from '../src/modules/mascot/matcher.mjs';
 const examples = new URL('../examples/recipes/', import.meta.url);
 const covers = new URL('../playground/covers/', import.meta.url);
 const CLASSIC_IDS = [
+  'harness-focus',
   'catppuccin-mocha',
   'tokyo-night-storm',
   'rose-pine-moon',
@@ -25,8 +26,8 @@ const CLASSIC_IDS = [
   'everforest-moss',
 ];
 
-test('the preview catalog preserves Studio order, every base preset, all 10 classics and stable public links', () => {
-  assert.equal(THEME_PAGES.length, 30);
+test('the preview catalog preserves Studio order, every base preset, all 11 classics and stable public links', () => {
+  assert.equal(THEME_PAGES.length, 31);
   const featured = THEME_PAGES.filter(page => page.featured);
   const classics = THEME_PAGES.filter(page => page.classic);
   const presets = THEME_PAGES.filter(page => page.preset);

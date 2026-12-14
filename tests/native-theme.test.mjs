@@ -21,7 +21,7 @@ const unpack = text => JSON.parse(text.slice('codex-theme-v1:'.length));
 
 async function loadAllThemePages(t) {
   t.mock.method(globalThis, 'fetch', async url => Response.json(JSON.parse(await readFile(url, 'utf8'))));
-  assert.equal(THEME_PAGES.length, 30);
+  assert.equal(THEME_PAGES.length, 31);
   const loaded = [];
   for (const page of THEME_PAGES) {
     loaded.push({ page, recipe: await loadThemePage(page) });
@@ -823,7 +823,7 @@ test('Base16 YAML export covers all 30 THEME_PAGES in dark and light modes with 
   }
 });
 
-test('Full 30-theme × 2-mode Base16 round-trip via importExternalTheme produces strict valid WCAG AA+ recipes', async t => {
+test('Full 31-theme × 2-mode Base16 round-trip via importExternalTheme produces strict valid WCAG AA+ recipes', async t => {
   const pages = await loadAllThemePages(t);
   let roundTripped = 0;
 
@@ -864,7 +864,7 @@ test('Full 30-theme × 2-mode Base16 round-trip via importExternalTheme produces
     }
   }
 
-  assert.equal(roundTripped, 60);
+  assert.equal(roundTripped, 62);
 });
 
 test('Ghostty and Alacritty exports cover all 30 THEME_PAGES in dark and light modes with ANSI parity and >= 4.5:1 contrast', async t => {
@@ -1056,7 +1056,7 @@ test('CLI export-native supports base16, ghostty, and alacritty via --target, --
   }
 });
 
-test('WezTerm TOML, Kitty .conf, and Warp YAML exports cover all 30 THEME_PAGES × 2 modes (real Python tomllib + Ruby YAML.safe_load + >= 4.5:1 contrast)', async t => {
+test('WezTerm TOML, Kitty .conf, and Warp YAML exports cover all 31 THEME_PAGES × 2 modes (real Python tomllib + Ruby YAML.safe_load + >= 4.5:1 contrast)', async t => {
   const pages = await loadAllThemePages(t);
   const chromaticAnsiKeys = ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan'];
 
@@ -1101,11 +1101,11 @@ test('WezTerm TOML, Kitty .conf, and Warp YAML exports cover all 30 THEME_PAGES 
     }
   }
 
-  // Validate all 60 WezTerm TOMLs with Python 3 tomllib and all 60 Warp YAMLs with Ruby YAML.safe_load.
+  // Validate all 62 WezTerm TOMLs with Python 3 tomllib and all 62 Warp YAMLs with Ruby YAML.safe_load.
   const parsedWezterms = parseTomlBatchWithPython(weztermBatch);
   const parsedWarps = parseYamlBatchWithRuby(warpBatch);
-  assert.equal(parsedWezterms.length, 60);
-  assert.equal(parsedWarps.length, 60);
+  assert.equal(parsedWezterms.length, 62);
+  assert.equal(parsedWarps.length, 62);
 
   for (let idx = 0; idx < records.length; idx++) {
     const { page, mode, ghostty, parsedKitty } = records[idx];

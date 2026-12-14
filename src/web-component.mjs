@@ -132,6 +132,31 @@ const FLAGSHIP_THEME_DEFINITIONS = {
 };
 
 const DEVELOPER_CLASSIC_DEFINITIONS = {
+  'harness-focus': {
+    schemaVersion: 2,
+    basePreset: 'imessage',
+    mode: 'auto',
+    persona: 'auto',
+    status: 'auto',
+    surface: {
+      shape: 'sharp',
+      border: 'hairline',
+      palette: 'default',
+      colorSource: 'follow-model',
+      accent: '#2563eb',
+      opacity: 0.98,
+      blur: 0,
+      borderOpacity: 0.92,
+      user: { colorSource: 'neutral', opacity: 0.98 },
+      assistant: { opacity: 0.96 },
+      composer: { opacity: 0.98, blur: 0, radius: 10, minHeight: 54, focusGlow: 0.24 },
+    },
+    backdrop: { ambient: 'none', effect: 'none', intensity: 0, wallpaper: '', dim: 0.2, blur: 0, respectHostNative: true, forceEffect: false },
+    typingFx: { effect: 'none', anchor: 'composer-rim', intensity: 0, palette: 'follow-model', accent: '#2563eb' },
+    ornaments: { tail: 'none', innerFx: 'none', cornerCharm: 'none', composerTop: 'none' },
+    mascot: { enabled: false, bindMode: 'per-model', singlePersona: 'claude', assetPack: 'builtin-svg', modelBindings: [], customAvatars: {}, assistantPlacement: 'off', composerPlacement: 'off', scale: 1, nameplate: 'none', motion: 'static' },
+    policy: { scope: 'bubbles+composer', assistantRestraint: 'balanced', dedupeTurnMascot: true, quietOnDialog: true, statusSignal: 'rail' },
+  },
   'catppuccin-mocha': {
     schemaVersion: 2,
     basePreset: 'qq-chibi',

@@ -98,6 +98,8 @@ export type MascotMotion = 'reactive' | 'static';
 
 export type PolicyScope = 'bubbles-only' | 'bubbles+composer' | 'composer-only';
 export type AssistantRestraint = 'strict' | 'balanced' | 'full';
+export type StatusSignalMode = 'off' | 'subtle' | 'rail';
+export type AttentionState = 'approval' | 'error' | 'thinking' | 'done' | 'idle';
 
 export type DesktopTarget = 'antigravity' | 'codex' | 'dsh';
 export type HostTarget = 'generic' | DesktopTarget;
@@ -307,6 +309,7 @@ export interface PolicyConfig {
   assistantRestraint: AssistantRestraint;
   dedupeTurnMascot: boolean;
   quietOnDialog: boolean;
+  statusSignal: StatusSignalMode;
 }
 
 export type PartialPolicyConfig = Partial<PolicyConfig>;
@@ -869,6 +872,7 @@ export interface Registry {
   };
   readonly scopes: readonly PolicyScope[];
   readonly restraints: readonly AssistantRestraint[];
+  readonly statusSignals: readonly StatusSignalMode[];
 }
 
 export interface SkinManifest {
@@ -1803,6 +1807,7 @@ export type FlagshipThemeId =
   | 'liquid-glass';
 
 export type DeveloperClassicThemeId =
+  | 'harness-focus'
   | 'catppuccin-mocha'
   | 'tokyo-night-storm'
   | 'rose-pine-moon'

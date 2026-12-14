@@ -135,10 +135,13 @@ test('Slimmed Studio toolbar preserves all action IDs, toggles mutually exclusiv
         for (let i = 0; i < 60 && fdoc.querySelectorAll('#featured-strip .swatch').length < 31; i++) {
           await new Promise(r => setTimeout(r, 25));
         }
-        const fdesign = fdoc.getElementById('toolbar-design-menu');
-        if (fdesign) fdesign.open = true;
-        const delta = fdoc.documentElement.scrollWidth - fdoc.documentElement.clientWidth;
-        if (delta > 1) issues.push({ lang, width, delta });
+        for (const menuId of ['toolbar-design-menu', 'toolbar-share-menu']) {
+          const menu = fdoc.getElementById(menuId);
+          if (menu) menu.open = true;
+          const delta = fdoc.documentElement.scrollWidth - fdoc.documentElement.clientWidth;
+          if (delta > 1) issues.push({ lang, width, menuId, delta });
+          if (menu) menu.open = false;
+        }
         frame.remove();
       }
     }

@@ -116,7 +116,17 @@ html[data-studio-mode="online"] .ab-toolbar-sync-btn {
   outline-offset: -2px;
 }
 @media (max-width: 700px) {
-  .ab-toolbar-menu-panel { left: 0; right: auto }
+  .ab-toolbar-actions { position: relative; width: 100% }
+  .ab-toolbar-menu { position: static }
+  .ab-toolbar-menu-panel {
+    left: 0;
+    right: 0;
+    top: calc(100% + 6px);
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ab-toolbar-menu > summary { transition: none }

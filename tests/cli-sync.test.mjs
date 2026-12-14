@@ -346,6 +346,9 @@ test('Studio Export Colors modal displays live Zero-Injection CLI Sync bar and c
       value: { writeText: async text => { window.__copiedSync = text; } },
     });
 
+    // Force deterministic Dark preview mode so the test is independent of host OS prefers-color-scheme.
+    document.querySelector('[name=mode][value=dark]')?.click();
+
     const dlg = document.getElementById('color-dialog');
     const waitOpen = async () => {
       for (let i = 0; i < 80 && !dlg.open; i++) await new Promise(r => setTimeout(r, 15));

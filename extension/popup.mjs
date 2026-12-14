@@ -9,6 +9,7 @@ import {
 import { THEMES } from './catalog.mjs';
 import {
   DEFAULT_QUICK_OVERRIDES,
+  HOST_LABELS,
   MAX_CUSTOM_NAME_LENGTH,
   MAX_CUSTOM_RECIPES,
   STUDIO_BASE_URL,
@@ -21,17 +22,22 @@ import {
   countActiveQuickOverrides,
   createCustomRecipeId,
   deleteCustomRecipe,
+  disableSitePersistence,
+  enableSitePersistence,
   getActiveTab,
   getSiteTheme,
   hasActiveQuickOverrides,
   isCustomThemeId,
   loadState,
   probeTabState,
+  reconcilePersistedOrigins,
   removeThemeFromTab,
   renameCustomRecipe,
   resolveExtensionApi,
+  revokeAllSitePersistence,
   sanitizeQuickOverrides,
   saveState,
+  syncPersistedSiteRecipe,
 } from './controller.mjs';
 import { detectLang, getCopy } from './i18n.mjs';
 import {
@@ -98,6 +104,14 @@ const dom = {
   statusBar: document.getElementById('status-bar'),
   statusText: document.getElementById('status-text'),
   hostCompatBadge: document.getElementById('host-compat-badge'),
+  persistBar: document.getElementById('persist-bar'),
+  persistLabel: document.getElementById('persist-label'),
+  persistToggle: document.getElementById('persist-toggle'),
+  persistState: document.getElementById('persist-state'),
+  persistSitesDetails: document.getElementById('persist-sites-details'),
+  persistSitesSummary: document.getElementById('persist-sites-summary'),
+  persistSitesList: document.getElementById('persist-sites-list'),
+  revokeAllPersistBtn: document.getElementById('revoke-all-persist-btn'),
   heroCard: document.getElementById('hero-card'),
   heroScene: document.getElementById('hero-scene'),
   heroCompanion: document.getElementById('hero-companion'),
@@ -189,6 +203,7 @@ const ui = {
   copiedCustomTimer: null,
   pinnedThemes: [],
   siteThemes: {},
+  persistedOrigins: {},
   modeOverride: 'auto',
   quickOverrides: { ...DEFAULT_QUICK_OVERRIDES },
   finetuneOpen: false,
@@ -899,6 +914,56 @@ function renderStatus() {
   dom.hostCompatBadge.textContent = badge.text;
   dom.hostCompatBadge.title = badge.title;
   dom.hostCompatBadge.setAttribute('aria-label', badge.title);
+  renderPersistence();
+}
+
+function renderPersistence() {
+  const copy = getCopy(ui.lang);
+  const tabInfo = ui.tabState.tabInfo;
+  const origin = tabInfo?.supported ? tabInfo.origin : null;
+  const hostLabel = tabInfo?.supported ? tabInfo.hostLabel : null;
+  const isPersisted = Boolean(origin && ui.persistedOrigins?.[origin] === true);
+
+  if (dom.persistBar) {
+    dom.persistBar.hidden = !origin;
+    if (origin) {
+      dom.persistLabel.textContent = isPersisted && hostLabel ? copy.persistLabelOn(hostLabel) : copy.persistLabel;
+      dom.persistToggle.setAttribute('aria-checked', String(isPersisted));
+      dom.persistToggle.disabled = Boolean(ui.busy);
+      dom.persistState.textContent = isPersisted ? copy.persistOn : copy.persistOff;
+    }
+  }
+
+  const persistedEntries = Object.keys(ui.persistedOrigins || {}).filter(key => ui.persistedOrigins[key] === true);
+  if (dom.persistSitesDetails) {
+    dom.persistSitesDetails.hidden = persistedEntries.length === 0;
+    dom.persistSitesSummary.textContent = copy.persistSitesSummary(persistedEntries.length);
+    dom.revokeAllPersistBtn.textContent = copy.persistRevokeAll;
+    dom.revokeAllPersistBtn.disabled = Boolean(ui.busy);
+    const fragment = document.createDocumentFragment();
+    for (const siteOrigin of persistedEntries) {
+      const chip = document.createElement('span');
+      chip.className = 'persist-site-chip';
+      const label = HOST_LABELS[siteOrigin] || siteOrigin;
+      const text = document.createElement('span');
+      text.textContent = label;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'persist-site-revoke';
+      btn.dataset.revokeOrigin = siteOrigin;
+      btn.setAttribute('aria-label', copy.persistRevokeOneAria(label));
+      btn.textContent = '×';
+      chip.append(text, btn);
+      fragment.append(chip);
+    }
+    dom.persistSitesList.replaceChildren(fragment);
+  }
+
+  if (dom.refreshNote) {
+    dom.refreshNote.textContent = isPersisted && hostLabel
+      ? copy.refreshNotePersisted(hostLabel)
+      : copy.refreshNote;
+  }
 }
 
 function renderHero() {
@@ -1542,7 +1607,7 @@ function renderChrome() {
     btn.setAttribute('aria-pressed', String(btn.dataset.lang === ui.lang));
   }
   dom.importBtn.textContent = copy.importRecipe;
-  dom.refreshNote.textContent = copy.refreshNote;
+  renderPersistence();
   renderPastePanel();
   renderStudioLink();
 }
@@ -1561,6 +1626,18 @@ function renderAll() {
   renderImportFeedback();
 }
 
+async function syncActivePersistedRecipe() {
+  const origin = ui.tabState.tabInfo?.supported ? ui.tabState.tabInfo.origin : null;
+  if (!origin || ui.persistedOrigins?.[origin] !== true) return;
+  const selection = currentSelection();
+  await syncPersistedSiteRecipe(resolveExtensionApi(), origin, selection.recipe, {
+    themeId: selection.id,
+    modeOverride: ui.modeOverride,
+    quickOverrides: ui.quickOverrides,
+    validThemeIds: getValidThemeIds(),
+  });
+}
+
 async function selectTheme(id) {
   if (!hasThemeId(id)) return;
   ui.userChangedSelection = true;
@@ -1573,6 +1650,7 @@ async function selectTheme(id) {
   renderCatalog();
   renderImportFeedback();
   await saveState(resolveExtensionApi(), { selectedThemeId: id }, { validThemeIds: CATALOG_BY_ID });
+  await syncActivePersistedRecipe();
 }
 
 function highlightAndSelectItem(targetId, { focus = true, scroll = true } = {}) {
@@ -1663,12 +1741,12 @@ function resetFiltersAndSearch({ focusSearch = false } = {}) {
   if (focusSearch) dom.searchInput.focus();
 }
 
-async function runApply() {
+async function runApply({ preserveNotice = false } = {}) {
   if (ui.busy) return;
   const api = resolveExtensionApi();
   const selection = currentSelection();
   ui.busy = 'apply';
-  ui.importNotice = null;
+  if (!preserveNotice) ui.importNotice = null;
   renderActions();
   renderImportFeedback();
   try {
@@ -1682,6 +1760,9 @@ async function runApply() {
     });
     if (result.ok && result.siteThemes) {
       ui.siteThemes = result.siteThemes;
+    }
+    if (result.ok) {
+      await syncActivePersistedRecipe();
     }
     ui.tabState = {
       status: result.status,
@@ -1707,6 +1788,7 @@ async function setModeOverride(nextMode) {
   renderModeSwitch();
   renderHero();
   await saveState(resolveExtensionApi(), { modeOverride: nextMode }, { validThemeIds: CATALOG_BY_ID });
+  await syncActivePersistedRecipe();
   if (!ui.seedOpen && ui.tabState.active && ui.tabState.tabInfo?.supported && !ui.busy) {
     await runApply();
   }
@@ -1883,6 +1965,7 @@ async function updateQuickOverrides(patch) {
   renderFineTune();
   renderStudioLink();
   await saveState(resolveExtensionApi(), { quickOverrides: next }, { validThemeIds: CATALOG_BY_ID });
+  await syncActivePersistedRecipe();
   if (!ui.tabState.active || !ui.tabState.tabInfo?.supported) return;
   if (ui.busy) {
     ui.reapplyPending = true;
@@ -2605,6 +2688,110 @@ dom.themeGrid.addEventListener('keydown', event => {
   highlightAndSelectItem(items[next].dataset.themeId, { focus: true, scroll: true });
 });
 
+async function handleToggleSitePersistence() {
+  if (ui.busy) return;
+  const tabInfo = ui.tabState.tabInfo;
+  if (!tabInfo?.supported || !tabInfo.origin) return;
+  const api = resolveExtensionApi();
+  const copy = getCopy(ui.lang);
+  const origin = tabInfo.origin;
+  const hostLabel = tabInfo.hostLabel || origin;
+  const currentlyOn = ui.persistedOrigins?.[origin] === true;
+
+  ui.busy = 'persist';
+  renderActions();
+  renderPersistence();
+  let shouldMountTab = false;
+  try {
+    if (currentlyOn) {
+      const res = await disableSitePersistence(api, origin, { validThemeIds: getValidThemeIds() });
+      if (res.ok) {
+        ui.persistedOrigins = res.persistedOrigins;
+        ui.importNotice = { tone: 'ok', text: copy.persistDisabledNotice(hostLabel) };
+      }
+    } else {
+      const selection = currentSelection();
+      const res = await enableSitePersistence(api, origin, selection.recipe, {
+        themeId: selection.id,
+        modeOverride: ui.modeOverride,
+        quickOverrides: ui.quickOverrides,
+        validThemeIds: getValidThemeIds(),
+      });
+      if (res.ok) {
+        ui.persistedOrigins = res.persistedOrigins;
+        ui.importNotice = { tone: 'ok', text: copy.persistEnabledNotice(hostLabel) };
+        shouldMountTab = !ui.tabState.active;
+      } else if (res.status === 'denied') {
+        ui.importNotice = { tone: 'ok', text: copy.persistDeniedNotice };
+      } else if (res.status === 'unavailable') {
+        ui.importNotice = { tone: 'error', text: copy.persistUnavailableNotice };
+      } else {
+        ui.importNotice = { tone: 'error', text: copy.statusError(res.error || 'Unknown error') };
+      }
+    }
+  } finally {
+    ui.busy = null;
+    renderPersistence();
+    renderActions();
+    renderImportFeedback();
+  }
+  if (shouldMountTab) {
+    await runApply({ preserveNotice: true });
+  }
+}
+
+async function handleRevokeSingleOrigin(origin) {
+  if (ui.busy || !origin) return;
+  const api = resolveExtensionApi();
+  const copy = getCopy(ui.lang);
+  ui.busy = 'persist';
+  renderPersistence();
+  try {
+    const res = await disableSitePersistence(api, origin, { validThemeIds: getValidThemeIds() });
+    if (res.ok) {
+      ui.persistedOrigins = res.persistedOrigins;
+      ui.importNotice = { tone: 'ok', text: copy.persistDisabledNotice(HOST_LABELS[origin] || origin) };
+    }
+  } finally {
+    ui.busy = null;
+    renderPersistence();
+    renderImportFeedback();
+  }
+}
+
+async function handleRevokeAllPersistence() {
+  if (ui.busy) return;
+  const api = resolveExtensionApi();
+  const copy = getCopy(ui.lang);
+  ui.busy = 'persist';
+  renderPersistence();
+  try {
+    const res = await revokeAllSitePersistence(api, { validThemeIds: getValidThemeIds() });
+    if (res.ok) {
+      ui.persistedOrigins = res.persistedOrigins;
+      ui.importNotice = { tone: 'ok', text: copy.persistRevokedAllNotice(res.revokedCount) };
+    }
+  } finally {
+    ui.busy = null;
+    renderPersistence();
+    renderImportFeedback();
+  }
+}
+
+dom.persistToggle?.addEventListener('click', () => {
+  handleToggleSitePersistence();
+});
+
+dom.persistSitesList?.addEventListener('click', event => {
+  const btn = event.target.closest('.persist-site-revoke');
+  if (!btn) return;
+  handleRevokeSingleOrigin(btn.dataset.revokeOrigin);
+});
+
+dom.revokeAllPersistBtn?.addEventListener('click', () => {
+  handleRevokeAllPersistence();
+});
+
 dom.applyBtn.addEventListener('click', () => {
   runApply();
 });
@@ -2703,12 +2890,18 @@ async function init() {
   ui.quickOverrides = sanitizeQuickOverrides(saved.quickOverrides);
   ui.customRecipes = Array.isArray(saved.customRecipes) ? saved.customRecipes : [];
   ui.siteThemes = saved.siteThemes || {};
+  ui.persistedOrigins = saved.persistedOrigins || {};
 
   if (saved.selectedThemeId && hasThemeId(saved.selectedThemeId)) {
     ui.selectedId = saved.selectedThemeId;
   }
   ui.highlightedId = ui.selectedId;
   renderAll();
+
+  const reconciled = await reconcilePersistedOrigins(api, saved);
+  if (reconciled.changed) {
+    ui.persistedOrigins = reconciled.persistedOrigins;
+  }
 
   ui.tab = await getActiveTab(api);
   ui.tabState = await probeTabState(api, ui.tab, saved);

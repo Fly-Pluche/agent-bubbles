@@ -14,6 +14,7 @@ import { marketPage, themePage } from '../bin/studio-pages.mjs';
 import { THEME_PAGES } from '../playground/theme-pages.mjs';
 import { runBenchmarks } from '../scripts/benchmark.mjs';
 import { buildExtension } from '../scripts/build-extension.mjs';
+import { SUPPORTED_ORIGINS } from '../extension/controller.mjs';
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('../', import.meta.url)));
 
@@ -373,11 +374,16 @@ test('extension least-privilege & CSP invariant: Chromium and Firefox MV3 builds
     const rawManifest = readFileSync(manifestPath, 'utf8');
     const manifest = JSON.parse(rawManifest);
 
+    const expectedOptionalHosts = SUPPORTED_ORIGINS.map(origin => `${origin}/*`);
     assert.equal(manifest.manifest_version, 3, `${target}: must be MV3`);
     assert.deepEqual(manifest.permissions, expectedPermissions, `${target}: permissions must be strictly ${expectedPermissions.join(', ')}`);
     assert.equal(manifest.host_permissions, undefined, `${target}: must have zero host_permissions`);
     assert.equal(manifest.optional_permissions, undefined, `${target}: must have zero optional_permissions`);
-    assert.equal(manifest.optional_host_permissions, undefined, `${target}: must have zero optional_host_permissions`);
+    assert.deepEqual(
+      manifest.optional_host_permissions,
+      expectedOptionalHosts,
+      `${target}: optional_host_permissions must match the exact ${expectedOptionalHosts.length} supported origins with zero wildcards`,
+    );
     assert.equal(manifest.content_scripts, undefined, `${target}: must not declare ambient content_scripts`);
     assert.equal(manifest.background, undefined, `${target}: must not declare persistent/background service worker`);
     assert.doesNotMatch(rawManifest, /<all_urls>|\*:\/\/\*|https?:\/\/\*/i, `${target}: manifest must not contain wildcard URL permissions`);

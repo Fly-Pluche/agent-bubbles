@@ -8,6 +8,20 @@
     "scripting",
     "storage"
   ],
+  "optional_host_permissions": [
+    "https://chatgpt.com/*",
+    "https://gemini.google.com/*",
+    "https://claude.ai/*",
+    "https://chat.deepseek.com/*",
+    "https://www.perplexity.ai/*",
+    "https://grok.com/*",
+    "https://chat.qwen.ai/*",
+    "https://chat.mistral.ai/*",
+    "https://poe.com/*",
+    "https://www.kimi.com/*",
+    "https://copilot.microsoft.com/*",
+    "https://www.meta.ai/*"
+  ],
   "action": {
     "default_title": "Agent Bubbles",
     "default_popup": "popup/popup.html",

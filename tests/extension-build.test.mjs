@@ -8,6 +8,7 @@ import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { buildExtension } from '../scripts/build-extension.mjs';
+import { SUPPORTED_ORIGINS } from '../extension/controller.mjs';
 import { createZipBuffer, packageExtension, verifyZipBuffer } from '../scripts/package-extension.mjs';
 import { compileThemeCss } from '../src/core/compile.mjs';
 import { normalizeRecipe } from '../src/core/recipe.mjs';
@@ -111,13 +112,16 @@ test('buildExtension creates a self-contained MV3 package with strict manifest, 
   for (const perm of manifest.permissions) {
     assert.ok(allowedPerms.has(perm), 'Disallowed manifest permission: ' + perm);
   }
+  const expectedOptionalHosts = SUPPORTED_ORIGINS.map(origin => `${origin}/*`);
   assert.equal(manifest.host_permissions, undefined);
-  assert.equal(manifest.optional_host_permissions, undefined);
+  assert.deepEqual(manifest.optional_host_permissions, expectedOptionalHosts);
   assert.equal(manifest.background, undefined);
   assert.equal(manifest.content_scripts, undefined);
   assert.equal(manifest.web_accessible_resources, undefined);
   assert.equal(manifest.externally_connectable, undefined);
-  assert.doesNotMatch(JSON.stringify(manifest), /<all_urls>|http:\/\/|https:\/\//i);
+  assert.doesNotMatch(JSON.stringify(manifest), /<all_urls>|http:\/\/|\*:\/\/\*|https?:\/\/\*/i);
+  const { optional_host_permissions: _optHosts, ...manifestWithoutOptionalHosts } = manifest;
+  assert.doesNotMatch(JSON.stringify(manifestWithoutOptionalHosts), /https?:\/\//i);
 
   const csp = manifest.content_security_policy?.extension_pages ?? '';
   assert.match(csp, /script-src 'self'/);

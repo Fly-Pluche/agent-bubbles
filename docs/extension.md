@@ -4,7 +4,7 @@
 
 ## 中文指南
 
-Agent Bubbles 提供一个**零依赖、纯本地运行**的 Manifest V3 跨浏览器扩展，支持 **Chrome / Edge** 与 **Firefox（121+）**，可在 **12 个主流网页版 AI 聊天站点**上按需切换全部 **30 套内置主题**（含 10 套开发者经典配色），支持实时迷你聊天预览、折叠式微调迷你工作台、一键粘贴/复制 `#r=` 分享链接或导入本地 Studio 导出的 `recipe.json` 配方。
+Agent Bubbles 提供一个**零依赖、纯本地运行**的 Manifest V3 跨浏览器扩展，支持 **Chrome / Edge** 与 **Firefox（121+）**，可在 **12 个主流网页版 AI 聊天站点**上按需切换全部 **31 套内置主题**（含默认旗舰 **Harness Focus HUD** 与 10 套开发者经典配色），支持按站可选刷新自动保持（`optional_host_permissions`）、实时迷你聊天预览、折叠式微调迷你工作台、OKLCH 种子配色、一键粘贴/复制 `#r=` 分享链接或导入本地 Studio 导出的 `recipe.json` 配方。
 
 ### 1. 构建与打包扩展
 
@@ -64,6 +64,7 @@ CI 在 `push` 时也会自动构建并上传归档产物。解压后同样可通
 
    ![扩展弹窗：当前站点兼容徽章、迷你聊天预览中的实时 WCAG 徽章、7 项筛选栏与已保存自定义配方库](extension-preview.png)
 
+   - **按站可选刷新自动保持（Per-Site Opt-In Persistence）**：在受支持的 12 个站点上，顶部状态栏下方提供 **「此站点刷新后自动保持」** 开关——默认关闭且**零默认站点权限**；开启时仅向浏览器申请该单个精确站点的 `optional_host_permissions` 并通过 `scripting.registerContentScripts({ persistAcrossSessions: true })` 在 `document_idle` 自动挂载主题（刷新或新开标签页自动恢复）；底部折叠区可随时查看已开启站点并一键 **「撤销全部站点权限」**。
    - **当前标签页站点兼容徽章（Host Compatibility Pill）**：弹窗顶部实时显示当前标签页状态——`ChatGPT · 就绪`、`Claude · 已生效`、`<站点> · 已刷新`、`<站点> · 加载中`、`<站点> · 未开对话`、`普通网页`（不在 12 个支持站点内）或 `受限页面`（浏览器内部页），应用前即可判断能否生效。
    - **实时 WCAG 2.1 对比度徽章**：迷你聊天预览卡内实时显示当前主题在生效模式下的 `AAA` / `AA` / `FAIL` 评级与最低对比度，切换主题、深浅模式或微调滑块时同步更新。
    - **实时迷你聊天预览（Live Mini-Chat Preview）**：顶部预览卡内置实时同步的用户气泡、助手气泡、迷你输入框与角色徽章——切换 30 套主题、切换深浅模式或拖动微调滑块时即时反映气泡颜色、圆角、边框、不透明度与毛玻璃模糊效果。
@@ -78,20 +79,21 @@ CI 在 `push` 时也会自动构建并上传归档产物。解压后同样可通
      - **在 Studio 微调 ↗**：在新标签页打开当前主题的在线 Studio / 试玩页。
 3. 点击**应用到当前页**生效；切换主题或微调后点击**重新应用**会无重复样式、无重复监听器地平滑替换；点击**移除**可彻底恢复当前标签页默认外观。
 
-### 4. 权限与隐私说明（零额外权限）
+### 4. 权限与隐私说明（零默认站点权限 + 按站可选持久化）
 
-扩展适配从 2 个站点扩展至 **12 个站点**，新增 Firefox MV3、实时迷你预览、微调迷你工作台与 `#r=` 链接粘贴/复制，**未申请任何新增权限**：
+扩展严守最小权限与零后台架构：
 
-- 仅声明 `activeTab`、`scripting`、`storage` 三项最小权限：
-  - **无** `host_permissions`、**无** `<all_urls>`、**无**后台 Service Worker、**无**内容脚本自动注入。
+- 默认仅声明 `activeTab`、`scripting`、`storage` 三项最小权限：
+  - **无**默认 `host_permissions`、**无** `<all_urls>` 或通配符域名、**无**后台 Service Worker、**无**默认自动注入 `content_scripts`。
+  - 仅声明 12 个精确受支持站点的 `optional_host_permissions`（如 `https://chatgpt.com/*`），只有当你主动开启某站的「刷新后自动保持」并在浏览器弹窗中同意后，才会为该单站注册持久化脚本；关闭或点击「撤销全部站点权限」立即注销脚本并调用 `permissions.remove()` 撤回权限。
   - **无**遥测、**无**远程脚本、**无**远程字体或网络请求（弹窗 CSP 强制 `connect-src 'none'`）。
-- 仅在用户主动点击弹窗中的**应用**按钮时，才会向当前活动标签页的顶层隔离世界（top-frame `ISOLATED` world）注入本地 CSS 与运行时（跨浏览器自动适配 `browser.*` / `chrome.*` API）。
-- 本地存储（`storage.local`）仅保存你的界面语言、当前选中主题、置顶列表、外观覆盖模式、微调滑块参数（`quickOverrides`）、按站点记忆的主题 ID、本地导入配方以及用于检测页面刷新的最小标签页状态，不保存或上传任何聊天内容。扩展仅在当前页面检查对话结构与文本长度以识别气泡。
+- 未开启持久化时，仅在用户主动点击弹窗中的**应用**按钮后，才向当前活动标签页的顶层隔离世界（top-frame `ISOLATED` world）注入本地 CSS 与运行时（跨浏览器自动适配 `browser.*` / `chrome.*` API）。
+- 本地存储（`storage.local`）仅保存你的界面语言、当前选中主题、置顶列表、外观覆盖模式、微调滑块参数（`quickOverrides`）、按站点记忆的主题 ID、已开启自动保持的站点快照、本地导入配方以及用于检测页面刷新的最小标签页状态，不保存或上传任何聊天内容。扩展仅在当前页面检查对话结构与文本长度以识别气泡。
 - 导入 `recipe.json` 或粘贴 `#r=` / JSON 时均执行严格校验（JSON 512 KiB / 分享链接 64 KiB 解压上限、嵌套深度限制、禁止原型污染键、仅允许 HTTPS 链接或裸 `#r=v1.…` 片段、严格 Schema 校验），并**拒绝任何远程或外部图片链接**（仅允许本地内联的 PNG/WebP/GIF/JPEG/AVIF Base64 `data:image/` 数据）。
 
 ### 5. 已知限制与测试说明
 
-- **刷新页面会重置主题**：由于扩展故意不申请全站主机权限、也不启用后台常驻脚本，刷新页面或整页跳转后浏览器会清除已注入的样式与运行时。再次打开弹窗时会提示「页面已刷新，主题已重置」，并已帮你定位到该站点上次使用的主题，点击**应用到当前页**即可一键恢复。
+- **未开启自动保持时刷新页面会重置主题**：默认采用零站点权限模式，刷新或整页跳转会清除已注入样式；如需刷新后自动恢复，可为当前站点开启顶部的 **「此站点刷新后自动保持」** 开关，或在刷新后重新打开弹窗一键应用。
 - **非对话页与空白状态**：即使位于受支持的精确 HTTPS 源，如果当前页面尚未加载出可见对话区域或输入框（如登录页、设置页），运行时会主动拒绝挂载并自动清理临时样式，弹窗会提示打开对话后重试。
 - **实验性站点与合成布局测试**：`claude.ai`、`chat.deepseek.com`、`www.perplexity.ai`、`grok.com`、`chat.qwen.ai`、`chat.mistral.ai`、`poe.com`、`www.kimi.com`、`copilot.microsoft.com` 与 `www.meta.ai` 属于**实验性支持**，基于保守的已知结构标记实现，并在隔离的合成 HTML 布局（synthetic layouts）中完成自动化验证，未接触真实登录态账号。
 - **站点 DOM 变更**：各 AI 聊天网页的前端结构可能随官方更新而变化；如更新后未检测到对话区域，请优先确认已打开实际对话或升级到最新构建。
@@ -101,7 +103,7 @@ CI 在 `push` 时也会自动构建并上传归档产物。解压后同样可通
 
 ## English
 
-Agent Bubbles ships a **zero-dependency, local-only** Manifest V3 cross-browser extension for **Chrome / Edge** and **Firefox (121+)** that applies all **30 built-in themes** (including all 10 Developer Classics)—with a live mini-chat preview, collapsible Fine-Tune Mini-Studio, 1-click `#r=` share link paste/copy, or imported local `recipe.json`—on demand across **12 AI web chat hosts**.
+Agent Bubbles ships a **zero-dependency, local-only** Manifest V3 cross-browser extension for **Chrome / Edge** and **Firefox (121+)** that applies all **31 built-in themes** (including the flagship **Harness Focus HUD** and 10 Developer Classics)—with optional per-site refresh persistence (`optional_host_permissions`), a live mini-chat preview, collapsible Fine-Tune Mini-Studio, OKLCH Seed Color generator, 1-click `#r=` share link paste/copy, or imported local `recipe.json`—across **12 AI web chat hosts**.
 
 ### 1. Build & Package the Extension
 
@@ -161,6 +163,7 @@ CI also builds and uploads extension packages on `push`. Unzipped archives can b
 
    ![Extension popup with the active-tab host compatibility pill, live WCAG pill in the mini-chat preview, the 7-pill filter bar, and the saved custom recipes library](extension-preview.en.png)
 
+   - **Per-Site Opt-In Persistence**: Below the status bar on any of the 12 supported sites, toggle **Auto-apply on this site** to keep your theme across refreshes and new tabs. Off by default with **zero default host permissions**; enabling requests `optional_host_permissions` for that single exact origin only and registers a `document_idle` content script via `scripting.registerContentScripts({ persistAcrossSessions: true })`. Manage or revoke all granted sites in one click from the collapsible footer panel.
    - **Active-Tab Host Compatibility Pill**: The popup header shows the current tab's state — `ChatGPT · Ready`, `Claude · Active`, `<Host> · Reloaded`, `<Host> · Loading`, `<Host> · Open chat`, `Generic page` (not one of the 12 supported sites), or `Restricted page` (browser-internal pages) — so you know whether a theme can apply before you click.
    - **Live WCAG 2.1 Contrast Pill**: The Mini-Chat Preview shows the active theme's `AAA` / `AA` / `FAIL` grade and minimum ratio for the effective mode, updating with every theme, mode, and Fine-Tune change.
    - **Live Mini-Chat Preview**: The hero card embeds a live mini conversation (user bubble, assistant bubble, mini composer pill, and companion portrait) that updates instantaneously as you browse all 30 themes, toggle color modes, or adjust Fine-Tune sliders.
@@ -175,20 +178,21 @@ CI also builds and uploads extension packages on `push`. Unzipped archives can b
      - **Customize in Studio ↗**: Open the active theme in Online Studio / Try page in a new tab.
 3. Click **Apply to Tab** to theme the active tab. **Reapply Theme** swaps cleanly without duplicate CSS or observers; **Remove** restores the page's default appearance cleanly.
 
-### 4. Permissions & Privacy (Zero Extra Permissions)
+### 4. Permissions & Privacy (Zero Default Host Permissions + Per-Site Opt-In)
 
-Expanding to **12 web chat hosts**, Firefox MV3, Live Mini-Chat Preview, Fine-Tune Mini-Studio, and `#r=` share link paste/copy added **zero new permissions**:
+The extension enforces strict least privilege and a zero-background architecture:
 
-- Strictly declares only `activeTab`, `scripting`, and `storage`:
-  - **No** `host_permissions`, **no** `<all_urls>`, **no** background service worker, **no** automatic `content_scripts`.
+- Required permissions stay strictly `activeTab`, `scripting`, and `storage`:
+  - **No** default `host_permissions`, **no** `<all_urls>` or wildcard hosts, **no** background service worker, **no** ambient `content_scripts`.
+  - Declares `optional_host_permissions` strictly matching the 12 exact supported HTTPS origins (e.g. `https://chatgpt.com/*`). Permissions are requested one site at a time only when you turn on **Auto-apply on this site**, and turning it off or clicking **Revoke all site permissions** unregisters scripts and calls `permissions.remove()`.
   - **No** telemetry, **no** remote scripts, **no** remote fonts or network requests (popup CSP enforces `connect-src 'none'`).
-- Injection runs strictly on explicit user click inside the active tab's top-frame `ISOLATED` world (resolving `globalThis.browser ?? globalThis.chrome` cleanly across Firefox and Chromium).
-- `storage.local` stores only UI language, selected theme ID, pinned theme IDs, mode override, Fine-Tune quick overrides (`quickOverrides`), per-site theme memory (allowlisted origins only), your locally imported recipe, and minimal tab reset metadata—never conversation content. The adapter checks DOM structure and text length locally on-page to locate bubbles.
+- Without per-site persistence enabled, injection runs strictly on explicit user click inside the active tab's top-frame `ISOLATED` world (resolving `globalThis.browser ?? globalThis.chrome` cleanly across Firefox and Chromium).
+- `storage.local` stores only UI language, selected theme ID, pinned theme IDs, mode override, Fine-Tune quick overrides (`quickOverrides`), per-site theme memory, opted-in site snapshots, your locally imported recipes, and minimal tab reset metadata—never conversation content. The adapter checks DOM structure and text length locally on-page to locate bubbles.
 - Both `recipe.json` and pasted `#r=` / JSON inputs enforce strict validation (512 KiB JSON / 64 KiB decompressed share payload caps, nesting depth guard, prototype-pollution guard, HTTPS-only or bare `#r=v1.…` link validation, strict schema normalization) and **reject all remote or external image URLs** (inline raster Base64 `data:image/` data only).
 
 ### 5. Limitations & Testing Notes
 
-- **Page refresh resets the theme**: Because the extension intentionally avoids broad host permissions and background scripts, reloading or full navigation clears injected CSS and runtime state. Reopening the popup detects the reload, pre-selects your remembered theme for that site, and prompts you to click **Apply to Tab**.
+- **Refresh behavior**: By default (with zero host permissions granted), refreshing resets the page until you click **Apply to Tab** again. Enable **Auto-apply on this site** for any supported host to keep themes active automatically across refreshes and new tabs.
 - **Empty or non-chat views**: Even on exact supported HTTPS origins, pages without a visible chat or composer (such as login or settings pages) decline to mount, remove temporary CSS, and display an actionable status message.
 - **Experimental hosts & synthetic fixtures**: Support for `claude.ai`, `chat.deepseek.com`, `www.perplexity.ai`, `grok.com`, `chat.qwen.ai`, `chat.mistral.ai`, `poe.com`, `www.kimi.com`, `copilot.microsoft.com`, and `www.meta.ai` is **experimental**, relies on conservative structural markers, and is verified offline against isolated synthetic HTML fixtures rather than live signed-in accounts.
 - **Upstream DOM changes**: Web chat frontends evolve over time. If an active conversation reports no visible chat after an upstream site change, verify you are on a conversation view or rebuild from the latest commit.

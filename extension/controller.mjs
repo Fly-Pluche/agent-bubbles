@@ -37,6 +37,9 @@ export const DEFAULT_QUICK_OVERRIDES = Object.freeze({
 });
 export const RUNTIME_CSS_FILE = 'runtime/theme.css';
 export const RUNTIME_JS_FILE = 'runtime/runtime.js';
+export const AUTO_APPLY_JS_FILE = 'runtime/auto-apply.js';
+export const PERSIST_SCRIPT_ID_PREFIX = 'ab-persist-';
+export const OPTIONAL_HOST_PERMISSIONS = Object.freeze(SUPPORTED_ORIGINS.map(origin => `${origin}/*`));
 export const STORAGE_KEY = 'agentBubblesExtensionState';
 export const STUDIO_BASE_URL = 'https://fly-pluche.github.io/agent-bubbles/';
 export const MAX_SITE_THEMES = SUPPORTED_ORIGINS.length;
@@ -329,6 +332,69 @@ export function getSiteTheme(siteThemes, origin, validThemeIds = null) {
   return Object.hasOwn(sanitized, origin) ? sanitized[origin] : null;
 }
 
+export function originToHostSlug(origin) {
+  if (typeof origin !== 'string' || !SUPPORTED_ORIGINS.includes(origin)) return null;
+  try {
+    const hostname = new URL(origin).hostname.toLowerCase();
+    const slug = hostname.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return slug || null;
+  } catch {
+    return null;
+  }
+}
+
+export function persistScriptIdForOrigin(origin) {
+  const slug = originToHostSlug(origin);
+  return slug ? `${PERSIST_SCRIPT_ID_PREFIX}${slug}` : null;
+}
+
+export function originToMatchPattern(origin) {
+  if (typeof origin !== 'string' || !SUPPORTED_ORIGINS.includes(origin)) return null;
+  return `${origin}/*`;
+}
+
+export function sanitizePersistedOrigins(raw) {
+  if (!isPlainObject(raw)) return {};
+  const out = {};
+  for (const origin of SUPPORTED_ORIGINS) {
+    if (Object.hasOwn(raw, origin) && raw[origin] === true) {
+      out[origin] = true;
+    }
+  }
+  return out;
+}
+
+export function sanitizePersistedRecipes(raw, persistedOrigins = null, { validateRecipe = null } = {}) {
+  if (!isPlainObject(raw)) return {};
+  const allowedOrigins = isPlainObject(persistedOrigins) ? persistedOrigins : null;
+  const out = {};
+  for (const origin of SUPPORTED_ORIGINS) {
+    if (allowedOrigins && allowedOrigins[origin] !== true) continue;
+    if (!Object.hasOwn(raw, origin)) continue;
+    const entry = raw[origin];
+    if (!isPlainObject(entry) || !isPlainObject(entry.recipe)) continue;
+    let recipe = entry.recipe;
+    if (typeof validateRecipe === 'function') {
+      try {
+        recipe = validateRecipe(entry.recipe);
+      } catch {
+        continue;
+      }
+      if (!isPlainObject(recipe)) continue;
+    }
+    const themeId = typeof entry.themeId === 'string' && SAFE_THEME_ID_RE.test(entry.themeId) && !DANGEROUS_KEYS.has(entry.themeId)
+      ? entry.themeId
+      : null;
+    out[origin] = {
+      recipe,
+      zen: Boolean(entry.zen),
+      themeId,
+      updatedAt: sanitizeTimestamp(entry.updatedAt, Date.now()),
+    };
+  }
+  return out;
+}
+
 export function buildStudioThemeUrl(theme) {
   if (theme && typeof theme === 'object' && !theme.isCustom) {
     const rawSlug = typeof theme.slug === 'string' && theme.slug.trim()
@@ -607,6 +673,8 @@ export async function loadState(chromeApi = resolveExtensionApi(), options = {})
     modeOverride: 'auto',
     siteThemes: {},
     quickOverrides: { ...DEFAULT_QUICK_OVERRIDES },
+    persistedOrigins: {},
+    persistedRecipes: {},
   };
   if (!chromeApi?.storage?.local?.get) return defaults;
   try {
@@ -640,6 +708,10 @@ export async function loadState(chromeApi = resolveExtensionApi(), options = {})
       : rawSelectedId;
 
     const effectiveValidThemeIds = combineValidThemeIds(validThemeIds, customRecipes);
+    const persistedOrigins = hasSavedObject ? sanitizePersistedOrigins(saved.persistedOrigins) : {};
+    const persistedRecipes = hasSavedObject
+      ? sanitizePersistedRecipes(saved.persistedRecipes, persistedOrigins, { validateRecipe })
+      : {};
     return {
       lang: hasSavedObject && (saved.lang === 'zh' || saved.lang === 'en') ? saved.lang : null,
       selectedThemeId,
@@ -652,6 +724,8 @@ export async function loadState(chromeApi = resolveExtensionApi(), options = {})
       modeOverride: hasSavedObject ? sanitizeModeOverride(saved.modeOverride) : 'auto',
       siteThemes: hasSavedObject ? sanitizeSiteThemes(saved.siteThemes, effectiveValidThemeIds) : {},
       quickOverrides: hasSavedObject ? sanitizeQuickOverrides(saved.quickOverrides) : { ...DEFAULT_QUICK_OVERRIDES },
+      persistedOrigins,
+      persistedRecipes,
     };
   } catch {
     return defaults;
@@ -690,6 +764,14 @@ export async function saveState(chromeApi = resolveExtensionApi(), patch = {}, o
   }
 
   const effectiveValidThemeIds = combineValidThemeIds(validThemeIds, nextCustomRecipes);
+  const nextPersistedOrigins = sanitizePersistedOrigins(
+    Object.hasOwn(patch, 'persistedOrigins') ? patch.persistedOrigins : current.persistedOrigins,
+  );
+  const nextPersistedRecipes = sanitizePersistedRecipes(
+    Object.hasOwn(patch, 'persistedRecipes') ? patch.persistedRecipes : current.persistedRecipes,
+    nextPersistedOrigins,
+    { validateRecipe },
+  );
   const next = {
     ...current,
     ...patch,
@@ -701,6 +783,8 @@ export async function saveState(chromeApi = resolveExtensionApi(), patch = {}, o
     modeOverride: sanitizeModeOverride(patch.modeOverride ?? current.modeOverride),
     siteThemes: sanitizeSiteThemes(patch.siteThemes ?? current.siteThemes, effectiveValidThemeIds),
     quickOverrides: sanitizeQuickOverrides(patch.quickOverrides ?? current.quickOverrides),
+    persistedOrigins: nextPersistedOrigins,
+    persistedRecipes: nextPersistedRecipes,
   };
   if (chromeApi?.storage?.local?.set) {
     try {
@@ -917,5 +1001,284 @@ export async function removeThemeFromTab(chromeApi = resolveExtensionApi(), tab)
     status: hadRuntime || hadRecorded ? 'removed' : 'already-clean',
     hadRuntime,
     tabInfo,
+  };
+}
+
+export async function syncPersistedSiteRecipe(
+  chromeApi = resolveExtensionApi(),
+  origin,
+  recipe,
+  meta = {},
+) {
+  if (!SUPPORTED_ORIGINS.includes(origin) || !isPlainObject(recipe)) {
+    return { ok: false, updated: false };
+  }
+  const current = await loadState(chromeApi, { validThemeIds: meta?.validThemeIds ?? null });
+  if (current.persistedOrigins[origin] !== true) {
+    return { ok: true, updated: false, persistedRecipes: current.persistedRecipes };
+  }
+  const sanitizedQuick = sanitizeQuickOverrides(meta.quickOverrides);
+  const effectiveRecipe = applyPopupOverrides(recipe, {
+    modeOverride: meta.modeOverride,
+    quickOverrides: sanitizedQuick,
+  });
+  const nextPersistedRecipes = {
+    ...current.persistedRecipes,
+    [origin]: {
+      recipe: effectiveRecipe,
+      zen: sanitizedQuick.zen === true,
+      themeId: typeof meta.themeId === 'string' ? meta.themeId : null,
+      updatedAt: Date.now(),
+    },
+  };
+  const saved = await saveState(
+    chromeApi,
+    { persistedRecipes: nextPersistedRecipes },
+    { validThemeIds: meta?.validThemeIds ?? null },
+  );
+  return { ok: true, updated: true, persistedRecipes: saved.persistedRecipes };
+}
+
+export async function reconcilePersistedOrigins(chromeApi = resolveExtensionApi(), state = null) {
+  const current = state ?? await loadState(chromeApi);
+  const origins = Object.keys(current.persistedOrigins || {});
+  if (!origins.length || typeof chromeApi?.permissions?.contains !== 'function') {
+    return {
+      persistedOrigins: sanitizePersistedOrigins(current.persistedOrigins),
+      persistedRecipes: sanitizePersistedRecipes(current.persistedRecipes, current.persistedOrigins),
+      changed: false,
+    };
+  }
+  const nextOrigins = { ...current.persistedOrigins };
+  const nextRecipes = { ...current.persistedRecipes };
+  let changed = false;
+  for (const origin of origins) {
+    const pattern = originToMatchPattern(origin);
+    if (!pattern) {
+      delete nextOrigins[origin];
+      delete nextRecipes[origin];
+      changed = true;
+      continue;
+    }
+    let hasPerm = false;
+    try {
+      hasPerm = Boolean(await chromeApi.permissions.contains({ origins: [pattern] }));
+    } catch {
+      hasPerm = true;
+    }
+    if (!hasPerm) {
+      delete nextOrigins[origin];
+      delete nextRecipes[origin];
+      changed = true;
+      const scriptId = persistScriptIdForOrigin(origin);
+      if (scriptId && typeof chromeApi?.scripting?.unregisterContentScripts === 'function') {
+        try {
+          await chromeApi.scripting.unregisterContentScripts({ ids: [scriptId] });
+        } catch {}
+      }
+    }
+  }
+  if (changed) {
+    const saved = await saveState(chromeApi, {
+      persistedOrigins: nextOrigins,
+      persistedRecipes: nextRecipes,
+    });
+    return {
+      persistedOrigins: saved.persistedOrigins,
+      persistedRecipes: saved.persistedRecipes,
+      changed: true,
+    };
+  }
+  return {
+    persistedOrigins: current.persistedOrigins,
+    persistedRecipes: current.persistedRecipes,
+    changed: false,
+  };
+}
+
+export async function enableSitePersistence(
+  chromeApi = resolveExtensionApi(),
+  origin,
+  recipe,
+  meta = {},
+) {
+  const pattern = originToMatchPattern(origin);
+  const scriptId = persistScriptIdForOrigin(origin);
+  if (!pattern || !scriptId) {
+    return { ok: false, status: 'unsupported', origin };
+  }
+  if (!isPlainObject(recipe)) {
+    return { ok: false, status: 'error', error: 'Missing theme recipe', origin };
+  }
+  if (
+    typeof chromeApi?.permissions?.request !== 'function'
+    || typeof chromeApi?.scripting?.registerContentScripts !== 'function'
+  ) {
+    return { ok: false, status: 'unavailable', origin };
+  }
+
+  let granted = false;
+  try {
+    granted = Boolean(await chromeApi.permissions.request({ origins: [pattern] }));
+  } catch (error) {
+    return { ok: false, status: 'error', error: formatError(error), origin };
+  }
+  if (!granted) {
+    return { ok: false, status: 'denied', origin };
+  }
+
+  const sanitizedQuick = sanitizeQuickOverrides(meta.quickOverrides);
+  const effectiveRecipe = applyPopupOverrides(recipe, {
+    modeOverride: meta.modeOverride,
+    quickOverrides: sanitizedQuick,
+  });
+  const current = await loadState(chromeApi, { validThemeIds: meta?.validThemeIds ?? null });
+  const nextOrigins = { ...current.persistedOrigins, [origin]: true };
+  const nextRecipes = {
+    ...current.persistedRecipes,
+    [origin]: {
+      recipe: effectiveRecipe,
+      zen: sanitizedQuick.zen === true,
+      themeId: typeof meta.themeId === 'string' ? meta.themeId : null,
+      updatedAt: Date.now(),
+    },
+  };
+
+  await saveState(
+    chromeApi,
+    { persistedOrigins: nextOrigins, persistedRecipes: nextRecipes },
+    { validThemeIds: meta?.validThemeIds ?? null },
+  );
+
+  try {
+    if (typeof chromeApi.scripting.unregisterContentScripts === 'function') {
+      try {
+        await chromeApi.scripting.unregisterContentScripts({ ids: [scriptId] });
+      } catch {
+        // Script may not exist yet; unregistering first keeps registration idempotent.
+      }
+    }
+    await chromeApi.scripting.registerContentScripts([{
+      id: scriptId,
+      matches: [pattern],
+      css: [RUNTIME_CSS_FILE],
+      js: [RUNTIME_JS_FILE, AUTO_APPLY_JS_FILE],
+      runAt: 'document_idle',
+      world: 'ISOLATED',
+      persistAcrossSessions: true,
+    }]);
+  } catch (error) {
+    await saveState(
+      chromeApi,
+      { persistedOrigins: current.persistedOrigins, persistedRecipes: current.persistedRecipes },
+      { validThemeIds: meta?.validThemeIds ?? null },
+    );
+    return { ok: false, status: 'error', error: formatError(error), origin };
+  }
+
+  const saved = await loadState(chromeApi, { validThemeIds: meta?.validThemeIds ?? null });
+  return {
+    ok: true,
+    status: 'enabled',
+    origin,
+    scriptId,
+    persistedOrigins: saved.persistedOrigins,
+    persistedRecipes: saved.persistedRecipes,
+  };
+}
+
+export async function disableSitePersistence(
+  chromeApi = resolveExtensionApi(),
+  origin,
+  { removePermission = true, validThemeIds = null } = {},
+) {
+  const pattern = originToMatchPattern(origin);
+  const scriptId = persistScriptIdForOrigin(origin);
+  if (!pattern || !scriptId) {
+    return { ok: false, status: 'unsupported', origin };
+  }
+  if (typeof chromeApi?.scripting?.unregisterContentScripts === 'function') {
+    try {
+      await chromeApi.scripting.unregisterContentScripts({ ids: [scriptId] });
+    } catch {
+      // Unregistering an absent script is harmless.
+    }
+  }
+  if (removePermission && typeof chromeApi?.permissions?.remove === 'function') {
+    try {
+      await chromeApi.permissions.remove({ origins: [pattern] });
+    } catch {
+      // Permission may already be revoked by the browser UI.
+    }
+  }
+  const current = await loadState(chromeApi, { validThemeIds });
+  const nextOrigins = { ...current.persistedOrigins };
+  const nextRecipes = { ...current.persistedRecipes };
+  delete nextOrigins[origin];
+  delete nextRecipes[origin];
+  const saved = await saveState(
+    chromeApi,
+    { persistedOrigins: nextOrigins, persistedRecipes: nextRecipes },
+    { validThemeIds },
+  );
+  return {
+    ok: true,
+    status: 'disabled',
+    origin,
+    scriptId,
+    persistedOrigins: saved.persistedOrigins,
+    persistedRecipes: saved.persistedRecipes,
+  };
+}
+
+export async function revokeAllSitePersistence(chromeApi = resolveExtensionApi(), { validThemeIds = null } = {}) {
+  const current = await loadState(chromeApi, { validThemeIds });
+  const trackedOrigins = Object.keys(current.persistedOrigins || {});
+  const scriptIds = new Set(trackedOrigins.map(persistScriptIdForOrigin).filter(Boolean));
+  if (typeof chromeApi?.scripting?.getRegisteredContentScripts === 'function') {
+    try {
+      const existing = await chromeApi.scripting.getRegisteredContentScripts();
+      for (const item of existing || []) {
+        if (typeof item?.id === 'string' && item.id.startsWith(PERSIST_SCRIPT_ID_PREFIX)) {
+          scriptIds.add(item.id);
+        }
+      }
+    } catch {}
+  }
+  if (scriptIds.size > 0 && typeof chromeApi?.scripting?.unregisterContentScripts === 'function') {
+    try {
+      await chromeApi.scripting.unregisterContentScripts({ ids: [...scriptIds] });
+    } catch {
+      for (const id of scriptIds) {
+        try {
+          await chromeApi.scripting.unregisterContentScripts({ ids: [id] });
+        } catch {}
+      }
+    }
+  }
+  if (typeof chromeApi?.permissions?.remove === 'function') {
+    const patterns = trackedOrigins.length
+      ? trackedOrigins.map(originToMatchPattern).filter(Boolean)
+      : [...OPTIONAL_HOST_PERMISSIONS];
+    try {
+      await chromeApi.permissions.remove({ origins: patterns });
+    } catch {
+      for (const pattern of patterns) {
+        try {
+          await chromeApi.permissions.remove({ origins: [pattern] });
+        } catch {}
+      }
+    }
+  }
+  const saved = await saveState(
+    chromeApi,
+    { persistedOrigins: {}, persistedRecipes: {} },
+    { validThemeIds },
+  );
+  return {
+    ok: true,
+    revokedCount: Math.max(trackedOrigins.length, scriptIds.size),
+    persistedOrigins: saved.persistedOrigins,
+    persistedRecipes: saved.persistedRecipes,
   };
 }

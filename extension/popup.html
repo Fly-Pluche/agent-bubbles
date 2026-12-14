@@ -28,6 +28,14 @@
       <span class="host-compat-badge" id="host-compat-badge" data-compat="checking" data-state="checking">Checking…</span>
     </section>
 
+    <section class="persist-bar" id="persist-bar" hidden>
+      <span class="persist-label" id="persist-label">Auto-apply on this site</span>
+      <button type="button" class="persist-toggle" id="persist-toggle" role="switch" aria-checked="false" aria-labelledby="persist-label">
+        <span class="persist-knob" aria-hidden="true"></span>
+        <span class="persist-state" id="persist-state">Off</span>
+      </button>
+    </section>
+
     <section class="hero-card" id="hero-card" data-scene-style="clean" aria-labelledby="selected-name">
       <img class="hero-scene" id="hero-scene" alt="" hidden>
       <div class="hero-scrim" aria-hidden="true"></div>
@@ -222,7 +230,7 @@
     <section class="catalog-section">
       <div class="section-head">
         <h2 class="section-title" id="theme-list-title">Themes</h2>
-        <span class="section-count" id="theme-count">30</span>
+        <span class="section-count" id="theme-count">31</span>
       </div>
 
       <div class="search-wrap">
@@ -289,6 +297,13 @@
         </a>
       </div>
       <input type="file" id="import-file" accept=".json,application/json" hidden>
+      <details class="persist-sites-details" id="persist-sites-details" hidden>
+        <summary class="persist-sites-summary" id="persist-sites-summary">Auto-apply sites (0)</summary>
+        <div class="persist-sites-body">
+          <div class="persist-sites-list" id="persist-sites-list"></div>
+          <button type="button" class="persist-revoke-all" id="revoke-all-persist-btn">Revoke all site permissions</button>
+        </div>
+      </details>
       <p class="refresh-note" id="refresh-note">Current tab only · Refreshing the page resets the theme</p>
     </footer>
   </main>

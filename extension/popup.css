@@ -129,6 +129,7 @@ body {
 
 .header,
 .status-bar,
+.persist-bar,
 .hero-card,
 .actions,
 .mode-bar,
@@ -2231,6 +2232,176 @@ body {
   line-height: 1.24;
 }
 
+.persist-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3.5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.persist-bar[hidden] {
+  display: none;
+}
+
+.persist-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.persist-toggle {
+  appearance: none;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 2px 3px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.persist-toggle:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.persist-knob {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: background-color 0.14s ease;
+}
+
+.persist-toggle[aria-checked="true"] {
+  background: var(--tone-ok-bg);
+  border-color: var(--tone-ok-dot);
+  color: var(--tone-ok-text);
+}
+
+.persist-toggle[aria-checked="true"] .persist-knob {
+  background: var(--tone-ok-dot);
+}
+
+.persist-sites-details {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  padding: 3px 7px;
+  font-size: 10.5px;
+}
+
+.persist-sites-details[hidden] {
+  display: none;
+}
+
+.persist-sites-summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-muted);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.persist-sites-summary::-webkit-details-marker {
+  display: none;
+}
+
+.persist-sites-summary::after {
+  content: '▾';
+  font-size: 9px;
+  opacity: 0.75;
+}
+
+.persist-sites-details[open] .persist-sites-summary::after {
+  content: '▴';
+}
+
+.persist-sites-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--border);
+}
+
+.persist-sites-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.persist-site-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.persist-site-revoke {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+  transition: color 0.12s ease;
+}
+
+.persist-site-revoke:hover {
+  color: var(--tone-err-text);
+}
+
+.persist-revoke-all {
+  appearance: none;
+  align-self: flex-start;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  color: var(--tone-err-text);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  padding: 3px 7px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.persist-revoke-all:hover {
+  background: var(--tone-err-bg);
+  border-color: var(--tone-err-dot);
+}
+
 button:focus-visible,
 a:focus-visible,
 textarea:focus-visible,
@@ -2307,7 +2478,11 @@ input[type="color"]:focus-visible,
   .theme-pin,
   .custom-recipe-card,
   .custom-action-btn,
-  .hero-pin-btn {
+  .hero-pin-btn,
+  .persist-toggle,
+  .persist-knob,
+  .persist-site-revoke,
+  .persist-revoke-all {
     transition: none;
   }
 

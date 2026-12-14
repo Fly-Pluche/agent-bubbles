@@ -15,6 +15,7 @@ import { liquidGlass } from '../src/modules/backdrop/liquid-glass.mjs';
 import { THEME_PAGES } from '../playground/theme-pages.mjs';
 import { swatchColors } from '../playground/swatches.mjs';
 import { renderIconPng } from '../extension/icons.mjs';
+import { SUPPORTED_ORIGINS } from '../extension/controller.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 export const EXTENSION_TARGETS = Object.freeze(['chromium', 'firefox']);
@@ -147,6 +148,23 @@ function buildRuntimeBundle() {
   );
 }
 
+async function buildAutoApplyBundle() {
+  const raw = await readFile(join(root, 'extension/auto-apply.mjs'), 'utf8');
+  const body = raw
+    .replace(/^export\s+(?=(?:const|function|async\s+function)\b)/gm, '')
+    .trim();
+  return (
+    licenseBanner +
+    ';(() => {\n' +
+    '  "use strict";\n' +
+    '  if (globalThis.__AB_EXT_AUTO_APPLY_STARTED__) return;\n' +
+    '  globalThis.__AB_EXT_AUTO_APPLY_STARTED__ = true;\n' +
+    body + '\n' +
+    '  void runAutoApply();\n' +
+    '})();\n'
+  );
+}
+
 function resolveSceneMeta(recipe) {
   const effect = recipe.backdrop.effect;
   if (Object.hasOwn(FLAGSHIP_SCENES, effect)) {
@@ -246,6 +264,7 @@ export function buildManifestForTarget(baseManifest, { version, target = 'chromi
   const resolvedTarget = normalizeTarget(target);
   const manifest = structuredClone(baseManifest);
   if (version) manifest.version = version;
+  manifest.optional_host_permissions = SUPPORTED_ORIGINS.map(origin => `${origin}/*`);
   if (resolvedTarget === 'firefox') {
     manifest.browser_specific_settings = {
       gecko: {
@@ -282,6 +301,7 @@ export async function buildExtension({ target = 'chromium', out } = {}) {
     await writeFile(join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
     await writeFile(join(stage, 'runtime/theme.css'), compileThemeCss({ target: 'generic', bundleAllModules: true }));
     await writeFile(join(stage, 'runtime/runtime.js'), buildRuntimeBundle());
+    await writeFile(join(stage, 'runtime/auto-apply.js'), await buildAutoApplyBundle());
     await writeFile(join(stage, 'popup/catalog.mjs'), await buildCatalogModule());
 
     for (const persona of WEBP_PERSONAS) {

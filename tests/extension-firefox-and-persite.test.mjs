@@ -74,16 +74,19 @@ function readZipEntry(zipBuffer, targetName) {
 }
 
 function assertStrictManifestSecurity(manifest) {
+  const expectedOptionalHosts = SUPPORTED_ORIGINS.map(origin => `${origin}/*`);
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.version, pkg.version);
   assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'scripting', 'storage']);
   assert.equal(manifest.host_permissions, undefined);
-  assert.equal(manifest.optional_host_permissions, undefined);
+  assert.deepEqual(manifest.optional_host_permissions, expectedOptionalHosts);
   assert.equal(manifest.background, undefined);
   assert.equal(manifest.content_scripts, undefined);
   assert.equal(manifest.web_accessible_resources, undefined);
   assert.equal(manifest.externally_connectable, undefined);
-  assert.doesNotMatch(JSON.stringify(manifest), /<all_urls>|http:\/\/|https:\/\//i);
+  assert.doesNotMatch(JSON.stringify(manifest), /<all_urls>|http:\/\/|\*:\/\/\*|https?:\/\/\*/i);
+  const { optional_host_permissions: _optHosts, ...manifestWithoutOptionalHosts } = manifest;
+  assert.doesNotMatch(JSON.stringify(manifestWithoutOptionalHosts), /https?:\/\//i);
   const csp = manifest.content_security_policy?.extension_pages ?? '';
   assert.equal(csp, STRICT_MV3_CSP);
 }

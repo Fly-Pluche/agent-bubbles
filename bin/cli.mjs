@@ -30,6 +30,15 @@ import { runDoctor, formatDoctorReport } from '../src/adapters/doctor.mjs';
 import { launchHost, resolveLaunchCommand } from '../src/adapters/launch.mjs';
 import { getAutostartStatus, installAutostart, uninstallAutostart } from '../src/adapters/autostart.mjs';
 import { watchHost } from '../src/adapters/watch.mjs';
+import {
+  SYNC_ALL_TARGETS,
+  SYNC_DIRECT_TARGETS,
+  SYNC_MODES,
+  SYNC_PASTE_TARGETS,
+  detectSyncTargets,
+  executeNativeSync,
+  planNativeSync,
+} from '../src/adapters/native-sync.mjs';
 import { preview } from './preview.mjs';
 
 const themeFlags = ['recipe', 'preset', 'skin', 'persona', 'mode', 'status', 'snowfall', 'character-pack',
@@ -38,6 +47,7 @@ const bundleFlags = ['lean', 'bundle-all-modules'];
 const commands = {
   list: [],
   info: ['json'],
+  sync: ['seed', 'harmony', 'vibe', 'contrast', 'from', 'format', 'theme-index', 'targets', 'mode', 'write', 'dry-run', 'home-dir', 'out-dir', 'name', 'slug', 'json'],
   apply: ['mode', 'target', 'typing-fx', 'user-dir', 'port', 'dry-run', 'no-backup', 'json'],
   themes: ['preview', 'mode', 'no-color', 'json'],
   doctor: ['target', 'port', 'port-file', 'user-dir', 'app-path', 'fix-hint', 'json'],
@@ -74,6 +84,8 @@ function help() {
   console.log('agent-bubbles <command> [options]  (-v | --version | -h | --help)\n\n' + Object.keys(commands).join(' | ') +
     '\n\n  -v, --version                        Print the installed package version and exit.' +
     '\n  info [--json]                        Show version, environment, targets, theme catalog, export and import formats.' +
+    '\n  sync [<slug-or-preset-or-recipe> | --seed <#hex> | --from <file>] [--targets auto|all|' + SYNC_ALL_TARGETS.join(',') + '] [--mode dark|light|both] [--write | --dry-run] [--home-dir <dir>] [--out-dir <dir>] [--json]' +
+    '\n    Zero-injection static color sync across editors & terminals (dry-run by default; --write writes atomically with backups; never edits VS Code settings.json).' +
     '\n  apply <slug-or-preset-or-recipe-file-or-#r-token> [--mode dark|light|auto] [--target antigravity|codex|dsh|all] [--typing-fx <fx>] [--user-dir <dir>] [--port <n>] [--dry-run] [--no-backup] [--json]' +
     '\n    Resolve a built-in preset, catalog slug, #r=v1... share token, or local recipe JSON, back up existing config, and apply it to desktop host(s).' +
     '\n  themes [--preview <id>] [--mode dark|light] [--no-color] [--json]' +
@@ -144,10 +156,10 @@ function wallpaperSource(value) {
 }
 
 const positionalCommands = new Set([
-  'apply', 'validate', 'audit', 'diff', 'init-theme', 'import-theme', 'generate-theme', 'import-bundle', 'export-native',
+  'sync', 'apply', 'validate', 'audit', 'diff', 'init-theme', 'import-theme', 'generate-theme', 'import-bundle', 'export-native',
 ]);
 const booleanFlags = new Set([
-  'clean', 'clean-on-stop', 'json', 'markdown', 'exit-code', 'no-inject', 'no-color', 'dry-run', 'auto-relaunch', 'defer-codex-theme',
+  'clean', 'clean-on-stop', 'json', 'markdown', 'exit-code', 'no-inject', 'no-color', 'dry-run', 'write', 'auto-relaunch', 'defer-codex-theme',
   'no-auto-relaunch', 'no-defer-codex-theme', 'no-start', 'backup', 'no-backup', 'include-inline-assets',
   'strict', 'fix', 'fix-hint', 'force', 'all',
   ...bundleFlags,
@@ -2650,6 +2662,241 @@ async function main([command, ...args]) {
     case 'info': {
       const data = await collectInfo();
       console.log(options.json ? JSON.stringify(data, null, 2) : formatInfoReport(data));
+      break;
+    }
+    case 'sync': {
+      const asJson = Boolean(options.json);
+      const emitSyncError = (payload) => {
+        if (asJson) {
+          console.log(JSON.stringify({ ok: false, ...payload }, null, 2));
+        } else {
+          console.error(sanitizeCliText(payload.message ?? payload.error ?? 'Native sync failed.', 400));
+        }
+      };
+      const SYNC_USAGE =
+        'agent-bubbles sync [<slug-or-preset-or-recipe> | --seed <#hex> | --from <file>] ' +
+        '[--targets auto|all|csv] [--mode dark|light|both] [--write | --dry-run] [--home-dir <dir>] [--out-dir <dir>] [--json]';
+      try {
+        const positionals = options._ ?? [];
+        if (options.dryRun && options.write) {
+          emitSyncError({
+            code: 'CONFLICTING_OPTIONS',
+            message: 'Conflicting --dry-run and --write flags. Omit --write for dry-run preview, or pass --write to apply.',
+          });
+          process.exitCode = 1;
+          break;
+        }
+        if (positionals.length > 1) {
+          emitSyncError({ code: 'INVALID_ARGS', message: 'Usage: ' + SYNC_USAGE });
+          process.exitCode = 1;
+          break;
+        }
+        const hasPositional = positionals.length === 1 && Boolean(positionals[0].trim());
+        const hasSeed = options.seed !== undefined;
+        const hasFrom = options.from !== undefined;
+        const sourceCount = Number(hasPositional) + Number(hasSeed) + Number(hasFrom);
+        if (sourceCount === 0) {
+          emitSyncError({ code: 'MISSING_SOURCE', message: 'Usage: ' + SYNC_USAGE });
+          process.exitCode = 1;
+          break;
+        }
+        if (sourceCount > 1) {
+          emitSyncError({
+            code: 'CONFLICTING_SOURCE',
+            message: 'Pass only one input source: a theme slug/recipe path, --seed <#hex>, or --from <file>.',
+          });
+          process.exitCode = 1;
+          break;
+        }
+
+        const dryRun = !options.write;
+        let recipeInput;
+        let resolvedSlug = options.slug;
+        let resolvedName = options.name;
+        let sourceInfo;
+        let syncMode = options.mode;
+        let warnings = [];
+
+        if (hasPositional) {
+          const resolved = await resolveApplyTheme(positionals[0]);
+          if (!resolved.ok) {
+            emitSyncError({
+              code: resolved.code ?? 'UNKNOWN_THEME',
+              message: resolved.message ?? `Unknown theme "${sanitizeCliText(positionals[0], 64)}".`,
+              ...(resolved.suggestions ? { suggestions: resolved.suggestions } : {}),
+            });
+            process.exitCode = 1;
+            break;
+          }
+          recipeInput = resolved.recipe;
+          resolvedSlug ??= resolved.slug ?? resolved.id;
+          resolvedName ??= resolved.title;
+          sourceInfo = { kind: resolved.source ?? 'catalog', input: positionals[0] };
+        } else if (hasSeed) {
+          if (typeof options.seed !== 'string' || !options.seed.trim() || CONTROL_CHARS_RE.test(options.seed)) {
+            emitSyncError({
+              code: 'INVALID_SEED',
+              message: `Invalid --seed "${sanitizeCliText(options.seed, 32)}". Expected a 3-digit or 6-digit hex color (e.g. "#7c3aed").`,
+            });
+            process.exitCode = 1;
+            break;
+          }
+          const harmonyMode = syncMode === 'light' ? 'light' : 'dark';
+          const generated = generateHarmonyTheme({
+            seed: options.seed,
+            ...(options.harmony !== undefined && { harmony: options.harmony }),
+            ...(options.vibe !== undefined && { vibe: options.vibe }),
+            mode: harmonyMode,
+            ...(options.contrast !== undefined && { contrastTarget: options.contrast }),
+            ...(options.name !== undefined && { name: options.name }),
+            ...(options.slug !== undefined && { slug: options.slug }),
+          });
+          recipeInput = generated.recipe;
+          resolvedSlug ??= generated.recipe.meta.id;
+          resolvedName ??= generated.recipe.meta.name;
+          sourceInfo = {
+            kind: 'seed',
+            seed: generated.seed,
+            harmony: generated.harmony,
+            vibe: generated.vibe,
+            contrastTarget: generated.contrastTarget,
+          };
+        } else {
+          const importFormat = options.format ?? 'auto';
+          if (!IMPORT_THEME_FORMATS.includes(importFormat)) {
+            emitSyncError({
+              code: 'UNSUPPORTED_FORMAT',
+              message: `Invalid --format "${sanitizeCliText(importFormat, 32)}". Expected one of: ${IMPORT_THEME_FORMATS.join(', ')}.`,
+            });
+            process.exitCode = 1;
+            break;
+          }
+          let themeIndex = 0;
+          if (options.themeIndex !== undefined) {
+            const rawIndex = String(options.themeIndex).trim();
+            if (!/^\d+$/.test(rawIndex) || !Number.isSafeInteger(Number(rawIndex))) {
+              emitSyncError({
+                code: 'INVALID_OPTIONS',
+                message: `Invalid --theme-index "${sanitizeCliText(options.themeIndex, 32)}". Expected a non-negative integer.`,
+              });
+              process.exitCode = 1;
+              break;
+            }
+            themeIndex = Number(rawIndex);
+          }
+          const loaded = readExternalThemeFile(options.from, IMPORT_THEME_MAX_BYTES);
+          if (!loaded.ok) {
+            emitSyncError({ code: loaded.code ?? 'READ_ERROR', message: loaded.error ?? 'Failed to read --from file.' });
+            process.exitCode = 1;
+            break;
+          }
+          const imported = importExternalTheme(loaded.text, {
+            format: importFormat,
+            themeIndex,
+            ...(options.name !== undefined && { name: options.name }),
+            maxBytes: IMPORT_THEME_MAX_BYTES,
+          });
+          if (!imported.ok) {
+            emitSyncError({ code: imported.code ?? 'IMPORT_ERROR', message: imported.error ?? 'Failed to import external theme.' });
+            process.exitCode = 1;
+            break;
+          }
+          recipeInput = imported.recipe;
+          resolvedSlug ??= slugFromThemeName(imported.name);
+          resolvedName ??= imported.name;
+          syncMode ??= imported.mode;
+          warnings = [...imported.warnings];
+          sourceInfo = {
+            kind: 'from',
+            file: loaded.file,
+            format: imported.format,
+            detectedMode: imported.mode,
+          };
+        }
+
+        const plan = planNativeSync(recipeInput, {
+          targets: options.targets ?? 'auto',
+          mode: syncMode ?? 'dark',
+          slug: resolvedSlug,
+          name: resolvedName,
+          ...(options.homeDir !== undefined && { homeDir: options.homeDir }),
+          ...(options.outDir !== undefined && { outDir: options.outDir }),
+        });
+        const result = executeNativeSync(plan, { dryRun });
+
+        if (asJson) {
+          console.log(JSON.stringify({
+            ok: true,
+            dryRun: result.dryRun,
+            source: sourceInfo,
+            slug: result.slug,
+            name: result.name,
+            modes: result.modes,
+            homeDir: result.homeDir,
+            outDir: result.outDir,
+            targetSelection: result.targetSelection,
+            detectedTargets: result.detectedTargets,
+            availableDirectTargets: result.availableDirectTargets,
+            contrast: result.contrast,
+            warnings,
+            writes: result.writes.map(({ text: _text, ...meta }) => meta),
+            paste: result.paste,
+            written: result.written,
+            backups: result.backups,
+          }, null, 2));
+        } else {
+          const lines = [
+            `Agent Bubbles · Zero-Injection Native Sync (${result.dryRun ? 'DRY RUN — no files written' : 'WRITTEN'})`,
+            `Theme:   ${sanitizeCliText(result.name, 80)} (${result.slug}) · Mode: ${result.modes.join(' + ')} · WCAG ${result.contrast.grade} (${result.contrast.minRatio.toFixed(2)}:1)`,
+            `Detected local targets (${result.detectedTargets.length}): ${result.detectedTargets.length ? result.detectedTargets.join(', ') : 'none'}`,
+          ];
+          if (warnings.length) {
+            lines.push(`Notes:   ${warnings.map(w => sanitizeCliText(w, 160)).join(' | ')}`);
+          }
+          if (result.writes.length > 0) {
+            lines.push('', result.dryRun ? 'Planned direct theme files:' : 'Written direct theme files:');
+            for (const item of result.writes) {
+              const status = result.dryRun
+                ? (item.exists ? 'overwrite (backup)' : 'create')
+                : (item.exists ? 'overwritten (backed up)' : 'created');
+              lines.push(`  [${status}] ${item.target} (${item.mode}) -> ${item.path}`);
+              lines.push(`    Activate: ${item.activation}`);
+            }
+          } else if (result.targetSelection === 'auto') {
+            lines.push(
+              '',
+              `No direct editor/terminal config directories detected under ${result.homeDir}.`,
+              `Supported direct targets: ${SYNC_DIRECT_TARGETS.join(', ')}`,
+              'Tip: pass --targets zed,ghostty to create them, or --out-dir ./theme-pack for all snippets.',
+            );
+          }
+          if (result.paste.length > 0) {
+            lines.push('', 'Paste / merge targets (user settings.json is never auto-modified):');
+            for (const item of result.paste) {
+              const status = item.outPath
+                ? (result.dryRun ? `plan -> ${item.outPath}` : `written -> ${item.outPath}`)
+                : 'paste-only';
+              lines.push(`  [${status}] ${item.target} (${item.mode}) · ${item.activation}`);
+            }
+          }
+          if (result.backups.length > 0) {
+            lines.push('', 'Backups created:');
+            for (const bak of result.backups) {
+              lines.push(`  ${bak.backupPath}`);
+            }
+          }
+          if (result.dryRun) {
+            lines.push('', 'Dry run only — zero files modified. Re-run with --write to apply atomically with backups.');
+          }
+          console.log(lines.join('\n'));
+        }
+      } catch (error) {
+        emitSyncError({
+          code: error?.code && typeof error.code === 'string' ? error.code : 'SYNC_ERROR',
+          message: error?.message ?? 'Native sync failed.',
+        });
+        process.exitCode = 1;
+      }
       break;
     }
     case 'apply': {

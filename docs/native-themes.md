@@ -4,6 +4,34 @@
 
 **Static color & token export only.** `exportNativeTheme()` and `agent-bubbles export-native` convert any Agent Bubbles recipe into 12 developer and terminal ecosystem formats: Codex Desktop, OpenCode, VS Code / Cursor / Windsurf, Zed, plain CSS Custom Properties, Tailwind CSS v4 `@theme`, Base16 YAML, Ghostty, Alacritty, WezTerm, Kitty, and Warp. Companion `importExternalTheme()` and `agent-bubbles import-theme` support 7 external theme formats (`vscode`, `zed`, `base16`, `css-vars`, `ghostty`, `kitty`, `alacritty`) with automatic format detection and round-trip symmetry. Export and import are **text-only, zero-dependency, and browser + Node safe** — they never touch desktop apps, modify local settings, or embed images. Back up your current theme before importing.
 
+## 一键零注入全栈配色同步 / Zero-Injection Full-Stack Sync (`agent-bubbles sync`)
+
+如果你不想开启 CDP 调试端口、不想重启任何桌面客户端，或主力使用 OpenCode / Zed / Cursor / Ghostty / Kitty / Alacritty / WezTerm / Warp / Neovim，推荐直接使用 **`agent-bubbles sync`**。它默认以 `--dry-run` 预览所有计划写入路径与 WCAG 对比度，显式加 `--write` 后才原子写入目标的 `themes/` / `colors/` 子目录（覆写已有文件前自动创建同目录备份），并严格拒绝符号链接、越界路径与 `.app` 应用包，且**绝不自动改写你的 VS Code / Cursor `settings.json`**。
+
+Use **`agent-bubbles sync`** to distribute one WCAG-verified color system across all your local editors and terminals with **zero CDP ports and zero app restarts**. It defaults to `--dry-run` (zero disk writes), writes atomically with automatic same-directory backups only when `--write` is passed, rejects symlinks and path traversal, and **never mutates VS Code / Cursor `settings.json`**.
+
+```sh
+# 1. 从 31 套目录主题或 7 个基础预设同步（默认 dry-run 预览）
+npx agent-bubbles sync catppuccin-mocha
+npx agent-bubbles sync harness-focus --mode both --write
+
+# 2. 从任意单个种子色 OKLCH 合成并同步
+npx agent-bubbles sync --seed "#7c3aed" --harmony triadic --vibe midnight --contrast AAA --dry-run
+
+# 3. 从现有编辑器 / 终端主题反向导入并同步到其他工具
+npx agent-bubbles sync --from ~/.config/ghostty/themes/my.conf --targets auto --write
+
+# 4. 仅针对指定目标或把粘贴类片段一并导出到目录（codex / vscode / tailwind / css-vars）
+npx agent-bubbles sync tokyo-night-storm --targets zed,ghostty,kitty,vscode --out-dir ./theme-snippets --write --json
+```
+
+| 同步分类 / Category | 目标 / Targets | 默认路径 / Target Directory | 行为 / Behavior |
+| --- | --- | --- | --- |
+| **自动探测直写目录** (`--targets auto`) | `opencode`, `zed`, `ghostty`, `alacritty`, `wezterm`, `kitty`, `warp`, `base16` | 各自的 `~/.config/<app>/themes/`（WezTerm `colors/`、Warp `~/.warp/themes/`、Tinty `custom-schemes/base16/`） | 检测父配置目录存在时自动选中；`--write` 带备份原子写入 |
+| **粘贴 / 合并目标**（永不改写 `settings.json`） | `codex`, `vscode`, `tailwind`, `css-vars` | 仅输出激活说明与可复制片段（传 `--out-dir <dir>` 时一并写出独立文件） | 保护用户既有编辑器配置，零侵入 |
+
+---
+
 ## 支持的 12 种导出目标 / Supported Export Formats
 
 | Target (`--target`) | 适用生态 / Ecosystem | 文件名后缀 / Filename | MIME Type | 说明 / Notes |

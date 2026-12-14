@@ -77,6 +77,7 @@
     "./adapters/autostart": "./src/adapters/autostart.mjs",
     "./adapters/relaunch": "./src/adapters/antigravity/relaunch.mjs",
     "./adapters/watch": "./src/adapters/watch.mjs",
+    "./adapters/native-sync": "./src/adapters/native-sync.mjs",
     "./theme.css": "./src/modules/theme.css",
     "./engine": "./src/core/engine.mjs",
     "./share": "./src/core/share.mjs",

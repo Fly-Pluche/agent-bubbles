@@ -1556,6 +1556,18 @@ function renderPalette() {
     swatches.replaceChildren();
   }
   $('color-copy').disabled = $('color-download').disabled = !palette;
+  const syncCmdNode = $('color-sync-cmd');
+  if (syncCmdNode) {
+    const activeCard = document.querySelector('#featured-strip [aria-pressed="true"]');
+    const activeId = activeCard?.dataset?.featured;
+    const activePage = activeId ? THEME_PAGES.find(page => page.id === activeId) : null;
+    const targetArg = activePage?.slug
+      ? activePage.slug
+      : (recipe.surface?.colorSource === 'custom' && /^#[0-9a-f]{6}$/i.test(recipe.surface?.accent || '')
+        ? `--seed "${recipe.surface.accent}"`
+        : (recipe.basePreset || 'harness-focus'));
+    syncCmdNode.textContent = `npx agent-bubbles sync ${targetArg} --mode ${mode} --dry-run`;
+  }
 }
 
 function setColorFormat(format, focusTab = false) {
@@ -1626,6 +1638,16 @@ $('color-download').addEventListener('click', () => {
   if (!palette) return;
   downloadText(palette.text, palette.filename, palette.mime);
   setColorNotice(dict().colorDownloaded(palette.filename), 'success');
+});
+$('color-sync-copy')?.addEventListener('click', async () => {
+  const cmd = $('color-sync-cmd')?.textContent?.trim();
+  if (!cmd) return;
+  try {
+    await navigator.clipboard.writeText(cmd);
+    setColorNotice(dict().colorSyncCopied, 'success');
+  } catch {
+    setColorNotice(dict().colorSyncCopyManual, 'warning');
+  }
 });
 for (const copyBtn of document.querySelectorAll('[data-copy]')) copyBtn.addEventListener('click', async () => {
   const code = $(copyBtn.dataset.copy);

@@ -91,6 +91,16 @@
           <form method="dialog"><button type="submit" id="color-close" data-i18n="closeDialog">Close</button></form>
         </div>
         <p id="color-description" data-i18n="colorDescription"></p>
+        <div class="color-sync-bar" id="color-sync-bar">
+          <div class="color-sync-meta">
+            <strong class="color-sync-title" data-i18n="colorSyncTitle">Zero-Injection CLI Sync</strong>
+            <span class="color-sync-note" data-i18n="colorSyncNote">No CDP debugging port · no app restart · dry-run preview first</span>
+          </div>
+          <div class="color-sync-cmd-row">
+            <code id="color-sync-cmd" class="color-sync-cmd" dir="ltr">npx agent-bubbles sync harness-focus --mode dark --dry-run</code>
+            <button type="button" id="color-sync-copy" data-i18n="copySyncCmd">Copy sync cmd</button>
+          </div>
+        </div>
         <div id="color-format-tabs" class="color-format-tabs" role="tablist" aria-label="Export formats">
           <button type="button" role="tab" id="color-tab-vscode" aria-selected="true" aria-controls="color-panel" data-color-format="vscode">
             <span class="color-tab-name" data-i18n="colorFmtVscode">VS Code / Cursor</span>

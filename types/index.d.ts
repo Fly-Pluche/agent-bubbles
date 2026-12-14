@@ -2361,6 +2361,113 @@ export interface WatchSubpathModule {
   watchHost: typeof watchHost;
 }
 
+export type SyncDirectTarget = 'opencode' | 'zed' | 'ghostty' | 'alacritty' | 'wezterm' | 'kitty' | 'warp' | 'base16';
+export type SyncPasteTarget = 'codex' | 'vscode' | 'tailwind' | 'css-vars';
+export type SyncTarget = SyncDirectTarget | SyncPasteTarget;
+export type SyncMode = 'dark' | 'light' | 'both';
+
+export interface DetectedSyncTarget {
+  target: SyncDirectTarget;
+  kind: 'direct';
+  label: string;
+  detected: boolean;
+  configDir: string;
+  themesDir: string;
+}
+
+export interface NativeSyncWritePlan {
+  target: SyncDirectTarget;
+  label: string;
+  kind: 'direct';
+  mode: ResolvedColorMode;
+  dir: string;
+  filename: string;
+  path: string;
+  mime: string;
+  exists: boolean;
+  action: 'create' | 'overwrite';
+  activation: string;
+  bytes: number;
+  colors: NativeThemeColors;
+  text: string;
+}
+
+export interface NativeSyncPastePlan {
+  target: SyncPasteTarget;
+  label: string;
+  kind: 'paste';
+  mode: ResolvedColorMode;
+  filename: string;
+  mime: string;
+  outPath: string | null;
+  exists: boolean;
+  action: 'paste-only' | 'write-out-dir' | 'overwrite-out-dir';
+  activation: string;
+  bytes: number;
+  colors: NativeThemeColors;
+  text: string;
+}
+
+export interface NativeSyncWrittenEntry {
+  target: SyncTarget;
+  kind: 'direct' | 'paste';
+  mode: ResolvedColorMode;
+  path: string;
+  bytes: number;
+  overwrote: boolean;
+  backupPath: string | null;
+}
+
+export interface NativeSyncBackupEntry {
+  target: SyncTarget;
+  mode: ResolvedColorMode;
+  sourcePath: string;
+  backupPath: string;
+}
+
+export interface NativeSyncOptions {
+  targets?: 'auto' | 'all' | string | readonly SyncTarget[];
+  mode?: SyncMode;
+  slug?: string;
+  name?: string;
+  homeDir?: string;
+  outDir?: string | null;
+}
+
+export interface NativeSyncPlan {
+  ok: true;
+  dryRun: boolean;
+  slug: string;
+  name: string;
+  modes: ResolvedColorMode[];
+  homeDir: string;
+  outDir: string | null;
+  targetSelection: 'auto' | 'all' | 'explicit';
+  detectedTargets: SyncDirectTarget[];
+  availableDirectTargets: SyncDirectTarget[];
+  contrast: {
+    ok: boolean;
+    grade: ContrastGrade;
+    minRatio: number;
+    modes: ResolvedColorMode[];
+  };
+  writes: NativeSyncWritePlan[];
+  paste: NativeSyncPastePlan[];
+  written: NativeSyncWrittenEntry[];
+  backups: NativeSyncBackupEntry[];
+}
+
+/** Module contract for `agent-bubbles/adapters/native-sync`. */
+export interface NativeSyncSubpathModule {
+  readonly SYNC_DIRECT_TARGETS: readonly SyncDirectTarget[];
+  readonly SYNC_PASTE_TARGETS: readonly SyncPasteTarget[];
+  readonly SYNC_ALL_TARGETS: readonly SyncTarget[];
+  readonly SYNC_MODES: readonly SyncMode[];
+  detectSyncTargets(options?: { homeDir?: string }): DetectedSyncTarget[];
+  planNativeSync(recipeInput: PartialRecipe, options?: NativeSyncOptions): NativeSyncPlan;
+  executeNativeSync(plan: NativeSyncPlan, options?: { dryRun?: boolean }): NativeSyncPlan;
+}
+
 /** Module contract for `agent-bubbles/web-component` (`./src/web-component.mjs`). */
 export interface WebComponentSubpathModule {
   readonly DEFAULT_ELEMENT_NAME: 'agent-bubbles-chat';
@@ -2403,6 +2510,7 @@ export interface PackageSubpathExports {
   './adapters/autostart': AutostartSubpathModule;
   './adapters/relaunch': RelaunchSubpathModule;
   './adapters/watch': WatchSubpathModule;
+  './adapters/native-sync': NativeSyncSubpathModule;
   './engine': EngineSubpathModule;
   './share': ShareSubpathModule;
   './native-theme': NativeThemeSubpathModule;

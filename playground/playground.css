@@ -202,6 +202,32 @@ code { font: .95em "IBM Plex Mono", ui-monospace, monospace }
   white-space: nowrap;
 }
 #color-dialog #color-description { margin: 10px 0 12px; font-size: .84rem; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere }
+.color-sync-bar {
+  display: grid; gap: 6px; padding: 9px 11px; margin-bottom: 12px;
+  border-radius: 10px; border: 1px solid color-mix(in srgb, var(--active) 32%, var(--line));
+  background: color-mix(in srgb, var(--tint) 58%, var(--wash));
+  min-width: 0;
+}
+.color-sync-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0 }
+.color-sync-title { font-size: .78rem; font-weight: 700; color: var(--active); letter-spacing: .01em }
+.color-sync-note { font-size: .74rem; color: var(--muted); overflow-wrap: anywhere }
+.color-sync-cmd-row {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+}
+.color-sync-cmd {
+  flex: 1 1 auto; min-width: 0; overflow-x: auto; white-space: nowrap;
+  padding: 5px 8px; border-radius: 7px; border: 1px solid var(--line);
+  background: var(--paper); color: var(--ink);
+  font: .76rem/1.4 "IBM Plex Mono", ui-monospace, monospace;
+}
+#color-sync-copy { flex: none; padding: 5px 10px; font-size: .76rem; white-space: nowrap }
+@media (max-width: 540px) {
+  .color-sync-cmd-row { flex-direction: column; align-items: stretch }
+  #color-sync-copy { width: 100% }
+}
+@media (forced-colors: active) {
+  .color-sync-bar, .color-sync-cmd { border-color: CanvasText }
+}
 .color-format-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px }
 .color-format-tabs [role="tab"] {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px;

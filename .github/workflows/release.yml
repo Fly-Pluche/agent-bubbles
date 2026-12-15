@@ -81,20 +81,21 @@ jobs:
           tarball="$(npm pack --pack-destination release-dist | tail -n 1)"
           tarball_path="release-dist/$tarball"
           test -f "$tarball_path"
-          size_bytes="$(wc -c < "$tarball_path")"
+          size_bytes="$(wc -c < "$tarball_path" | tr -d ' ')"
           echo "Packed $tarball_path ($size_bytes bytes)"
           if [ "$size_bytes" -ge 1048576 ]; then
             echo "::error::npm tarball exceeds 1 MB compressed limit ($size_bytes bytes)"
             exit 1
           fi
-          webp_list="$(tar -tzf "$tarball_path" | grep -i '\.webp$' | sort)"
+          tar_list="$(tar -tzf "$tarball_path")"
+          webp_list="$(printf '%s\n' "$tar_list" | grep -i '\.webp$' | sort)"
           webp_count="$(printf '%s\n' "$webp_list" | grep -c '^package/assets/chibi/.*\.webp$')"
           total_webps="$(printf '%s\n' "$webp_list" | wc -l | tr -d ' ')"
           if [ "$webp_count" -ne 13 ] || [ "$total_webps" -ne 13 ]; then
             echo "::error::Expected exactly 13 credited assets/chibi/*.webp files inside npm tarball (found $webp_count / $total_webps)"
             exit 1
           fi
-          if ! tar -tzf "$tarball_path" | grep -qx 'package/assets/chibi/ATTRIBUTION.md'; then
+          if ! printf '%s\n' "$tar_list" | grep -x 'package/assets/chibi/ATTRIBUTION.md' >/dev/null; then
             echo "::error::Missing package/assets/chibi/ATTRIBUTION.md inside npm tarball"
             exit 1
           fi

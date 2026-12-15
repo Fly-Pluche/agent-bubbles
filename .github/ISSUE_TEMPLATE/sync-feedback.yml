@@ -1,0 +1,71 @@
+name: "Sync feedback (worked / failed) / 配色同步实测反馈"
+description: "Report whether 'npx agent-bubbles sync' worked or failed on your editor or terminal (with OS & tool version). 反馈零注入配色同步在你本机编辑器/终端上的实测结果。"
+title: "[Sync]: "
+labels: ["sync-feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing `npx agent-bubbles sync`! Both **"it worked cleanly"** reports and **"it failed / path mismatch / contrast issue"** reports help us prioritize real-world editor & terminal compatibility.
+
+        感谢实测 `npx agent-bubbles sync`！无论是**同步生效成功**，还是遇到**路径未探测、激活摩擦或配色对比度问题**，都欢迎用此表单快速反馈（请勿包含个人凭证或隐私路径）。
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: "Sync outcome / 实测结果"
+      options:
+        - "Worked cleanly / 同步并激活成功"
+        - "Partially worked (contrast or palette tweak needed) / 部分生效（配色或对比度待调整）"
+        - "Failed to auto-detect target directory / 未自动探测到工具目录"
+        - "Failed to write or tool rejected generated theme / 写入失败或工具无法加载生成的主题"
+        - "Request a new editor or terminal target / 希望新增支持的编辑器或终端"
+    validations:
+      required: true
+  - type: checkboxes
+    id: targets
+    attributes:
+      label: "Editor / Terminal targets tested / 测试的工具目标"
+      description: "Select all tools you tested with `sync`. 勾选你实测过的全部工具。"
+      options:
+        - label: "Zed (`~/.config/zed/themes/`)"
+        - label: "Ghostty (`~/.config/ghostty/themes/`)"
+        - label: "OpenCode (`~/.config/opencode/themes/`)"
+        - label: "Warp (`~/.warp/themes/`)"
+        - label: "Kitty (`~/.config/kitty/themes/`)"
+        - label: "Alacritty (`~/.config/alacritty/themes/`)"
+        - label: "WezTerm (`~/.config/wezterm/colors/`)"
+        - label: "Base16 / Tinty (`~/.config/tinted-theming/tinty/custom-schemes/base16/`)"
+        - label: "Codex Desktop (paste-only `codex-theme-v1:...`)"
+        - label: "VS Code / Cursor / Windsurf (paste-only `workbench.colorCustomizations`)"
+        - label: "Tailwind CSS v4 / CSS Variables"
+        - label: "Other (mention in details below)"
+  - type: input
+    id: environment
+    attributes:
+      label: "OS, tool version(s) & Node.js version / 操作系统、工具版本与 Node 版本"
+      description: "Include OS/arch, editor/terminal version(s), and `node -v`. 请注明操作系统、对应编辑器/终端版本及 Node.js 版本。"
+      placeholder: "macOS 15.3 (arm64) · Zed 0.175 / Ghostty 1.1.2 · Node v22.14.0"
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: "Command run / 执行的命令"
+      placeholder: "npx agent-bubbles sync --seed \"#7c3aed\" --write"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: "What worked, what failed, or activation notes / 实测详情、报错或激活体验"
+      description: "Share any error output, redacted `npx agent-bubbles sync ... --json` snippet, or activation friction. 可附带脱敏后的终端输出或截图。"
+      placeholder: "Example: Dry-run detected Zed and Ghostty cleanly. After --write, Zed loaded the theme right away via Cmd+K Cmd+T..."
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: "Before submitting / 提交前确认"
+      options:
+        - label: "I redacted personal file paths, tokens, credentials, and private chat content. 我已移除个人敏感路径、令牌与隐私内容。"
+          required: true

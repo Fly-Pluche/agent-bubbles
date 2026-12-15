@@ -18,7 +18,7 @@ npm run build:extension
 npm run build:extension -- --target firefox
 ```
 
-构建产物完全自包含，内置 `manifest.json`、弹窗界面、运行时脚本、本地编译 CSS、30 套双语主题目录、本地场景与角色资源、图标以及 `LICENSE` / `ATTRIBUTION.md`。Firefox 构建会额外写入 `browser_specific_settings.gecko`（ID `agent-bubbles@fly-pluche.github.io`、`strict_min_version: "121.0"` 及 `data_collection_permissions.required: ["none"]`）。
+构建产物完全自包含，内置 `manifest.json`、弹窗界面、运行时脚本、本地编译 CSS、31 套双语主题目录、纯 MIT 矢量 SVG 头像（**0 `.webp` 资源**）、图标以及 `LICENSE` / `ATTRIBUTION.md`（当前仅支持源码构建，**未上架 Chrome Web Store / Edge / Firefox 扩展商店**）。Firefox 构建会额外写入 `browser_specific_settings.gecko`（ID `agent-bubbles@fly-pluche.github.io`、`strict_min_version: "121.0"` 及 `data_collection_permissions.required: ["none"]`）。
 
 如需生成确定性、纯 Node.js 打包并自动校验 CRC-32 与中央目录的 zip 归档（零外部 `zip` 命令依赖），运行：
 
@@ -67,9 +67,9 @@ CI 在 `push` 时也会自动构建并上传归档产物。解压后同样可通
    - **按站可选刷新自动保持（Per-Site Opt-In Persistence）**：在受支持的 12 个站点上，顶部状态栏下方提供 **「此站点刷新后自动保持」** 开关——默认关闭且**零默认站点权限**；开启时仅向浏览器申请该单个精确站点的 `optional_host_permissions` 并通过 `scripting.registerContentScripts({ persistAcrossSessions: true })` 在 `document_idle` 自动挂载主题（刷新或新开标签页自动恢复）；底部折叠区可随时查看已开启站点并一键 **「撤销全部站点权限」**。
    - **当前标签页站点兼容徽章（Host Compatibility Pill）**：弹窗顶部实时显示当前标签页状态——`ChatGPT · 就绪`、`Claude · 已生效`、`<站点> · 已刷新`、`<站点> · 加载中`、`<站点> · 未开对话`、`普通网页`（不在 12 个支持站点内）或 `受限页面`（浏览器内部页），应用前即可判断能否生效。
    - **实时 WCAG 2.1 对比度徽章**：迷你聊天预览卡内实时显示当前主题在生效模式下的 `AAA` / `AA` / `FAIL` 评级与最低对比度，切换主题、深浅模式或微调滑块时同步更新。
-   - **实时迷你聊天预览（Live Mini-Chat Preview）**：顶部预览卡内置实时同步的用户气泡、助手气泡、迷你输入框与角色徽章——切换 30 套主题、切换深浅模式或拖动微调滑块时即时反映气泡颜色、圆角、边框、不透明度与毛玻璃模糊效果。
+   - **实时迷你聊天预览（Live Mini-Chat Preview）**：顶部预览卡内置实时同步的用户气泡、助手气泡、迷你输入框与角色徽章——切换 31 套主题、切换深浅模式或拖动微调滑块时即时反映气泡颜色、圆角、边框、不透明度与毛玻璃模糊效果。
    - **外观快速覆盖与折叠式微调迷你工作台（Fine-Tune Mini-Studio）**：一键切换 `自动 / 深色 / 浅色`，点右侧 **「微调」** 展开滑块与快捷开关，直接调节 **气泡不透明度（0–100%）**、**毛玻璃模糊（0–24 px）**、**专注模式（Zen）** 与 **隐藏角色（Hide Companion）**（带生效项计数徽章与一键 **恢复默认**，所有微调均会同步写入实际应用与复制出的 `#r=` 分享链接）。
-   - **实时搜索、全键盘导航与 7 项筛选**：按中/英文名称、风格标签、预设、动效或 ID 即时筛选全部 30 套主题，支持 `全部`、`置顶`、`自定`、`深色`、`浅色`、`氛围`、`极简` 筛选胶囊与 `★` 置顶收藏；按 **`/`** 聚焦搜索，**`↓` / `↑`** 在主题间移动，**`Enter`** 应用，**`Esc`** 依次关闭重命名 / 粘贴抽屉 / 微调面板或清空搜索。
+   - **实时搜索、全键盘导航与 7 项筛选**：按中/英文名称、风格标签、预设、动效或 ID 即时筛选全部 31 套主题，支持 `全部`、`置顶`、`自定`、`深色`、`浅色`、`氛围`、`极简` 筛选胶囊与 `★` 置顶收藏；按 **`/`** 聚焦搜索，**`↓` / `↑`** 在主题间移动，**`Enter`** 应用，**`Esc`** 依次关闭重命名 / 粘贴抽屉 / 微调面板或清空搜索。
    - **12 套已保存自定义配方库（Saved Custom Recipes）**：粘贴的 `#r=` 链接与导入的 `recipe.json` 自动保存到本地配方库（最多 12 套，标题显示 `自定义配方库 · n/12`，旧版单槽自定义配方自动迁移），每条支持内联 **重命名**（纯文本渲染，防 XSS）、**复制 `#r=`** 与 **删除**；库满时会提示先删除旧配方。
    - **按站点记忆主题**：扩展会记住你在每个受支持站点上次应用的主题，再次打开弹窗时自动选中并在预览卡显示「上次在 `<站点>` 使用」。
    - **2×2 底部工具栏（`recipe.json`、`#r=` 粘贴/复制与 Studio 直达）**：
@@ -117,7 +117,7 @@ npm run build:extension
 npm run build:extension -- --target firefox
 ```
 
-Each build outputs a self-contained unpacked directory with `manifest.json`, popup UI, bundled runtime, compiled local CSS, the generated 30-theme catalog, local scene/avatar assets, icons, `LICENSE`, and `ATTRIBUTION.md`. Firefox builds inject `browser_specific_settings.gecko` (`id: "agent-bubbles@fly-pluche.github.io"`, `strict_min_version: "121.0"`, and `data_collection_permissions.required: ["none"]`).
+Each build outputs a self-contained unpacked directory with `manifest.json`, popup UI, bundled runtime, compiled local CSS, the generated 31-theme catalog, pure-MIT vector SVG avatars (**0 `.webp` assets**), icons, `LICENSE`, and `ATTRIBUTION.md` (source-built only — **not yet listed on Chrome Web Store, Edge Add-ons, or Firefox AMO**). Firefox builds inject `browser_specific_settings.gecko` (`id: "agent-bubbles@fly-pluche.github.io"`, `strict_min_version: "121.0"`, and `data_collection_permissions.required: ["none"]`).
 
 To build a deterministic, CRC-32 verified zip archive using pure Node.js (zero external `zip` binary needed):
 
@@ -166,9 +166,9 @@ CI also builds and uploads extension packages on `push`. Unzipped archives can b
    - **Per-Site Opt-In Persistence**: Below the status bar on any of the 12 supported sites, toggle **Auto-apply on this site** to keep your theme across refreshes and new tabs. Off by default with **zero default host permissions**; enabling requests `optional_host_permissions` for that single exact origin only and registers a `document_idle` content script via `scripting.registerContentScripts({ persistAcrossSessions: true })`. Manage or revoke all granted sites in one click from the collapsible footer panel.
    - **Active-Tab Host Compatibility Pill**: The popup header shows the current tab's state — `ChatGPT · Ready`, `Claude · Active`, `<Host> · Reloaded`, `<Host> · Loading`, `<Host> · Open chat`, `Generic page` (not one of the 12 supported sites), or `Restricted page` (browser-internal pages) — so you know whether a theme can apply before you click.
    - **Live WCAG 2.1 Contrast Pill**: The Mini-Chat Preview shows the active theme's `AAA` / `AA` / `FAIL` grade and minimum ratio for the effective mode, updating with every theme, mode, and Fine-Tune change.
-   - **Live Mini-Chat Preview**: The hero card embeds a live mini conversation (user bubble, assistant bubble, mini composer pill, and companion portrait) that updates instantaneously as you browse all 30 themes, toggle color modes, or adjust Fine-Tune sliders.
+   - **Live Mini-Chat Preview**: The hero card embeds a live mini conversation (user bubble, assistant bubble, mini composer pill, and companion portrait) that updates instantaneously as you browse all 31 themes, toggle color modes, or adjust Fine-Tune sliders.
    - **Quick Mode & Collapsible Fine-Tune Mini-Studio**: Switch `Auto` / `Dark` / `Light` in one click, or expand **Fine-tune** to adjust **Bubble Opacity (`0–100%`)**, **Glass Blur (`0–24 px`)**, **Zen Mode**, and **Hide Companion** right inside the popup (complete with an active-override badge and **Reset** button; active overrides apply live and flow cleanly into copied `#r=` share links).
-   - **Live search, full keyboard navigation & 7 filter pills**: Filter all 30 themes instantaneously by English/Chinese title, tags, mood, preset, effect, or ID across `All`, `Pinned`, `Custom`, `Dark`, `Light`, `Atmospheric`, and `Minimal`, with `★` pinned favorites kept at the top of the grid. Press **`/`** to focus search, **`ArrowDown` / `ArrowUp`** to move between themes, **`Enter`** to apply, and **`Escape`** to close the rename / paste / Fine-Tune panels or clear the search.
+   - **Live search, full keyboard navigation & 7 filter pills**: Filter all 31 themes instantaneously by English/Chinese title, tags, mood, preset, effect, or ID across `All`, `Pinned`, `Custom`, `Dark`, `Light`, `Atmospheric`, and `Minimal`, with `★` pinned favorites kept at the top of the grid. Press **`/`** to focus search, **`ArrowDown` / `ArrowUp`** to move between themes, **`Enter`** to apply, and **`Escape`** to close the rename / paste / Fine-Tune panels or clear the search.
    - **12-Theme Saved Custom Recipes Library**: Pasted `#r=` links and imported `recipe.json` files are saved to a local library (up to 12, titled `Saved Custom · n/12`, with automatic migration of the legacy single custom slot). Each entry offers inline **Rename** (rendered as plain text, XSS-safe), **Copy `#r=`**, and **Delete**; when the library is full you are asked to delete one first.
    - **Per-site theme memory**: Remembers the last theme you applied on each supported origin and surfaces a `Last used on <Host>` hint in the hero card.
    - **2×2 Footer Actions (`recipe.json`, `#r=` Paste/Copy & Studio)**:

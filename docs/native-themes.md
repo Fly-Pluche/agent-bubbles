@@ -15,8 +15,8 @@ Use **`agent-bubbles sync`** to distribute one WCAG-verified color system across
 npx agent-bubbles sync catppuccin-mocha
 npx agent-bubbles sync harness-focus --mode both --write
 
-# 2. 从任意单个种子色 OKLCH 合成并同步
-npx agent-bubbles sync --seed "#7c3aed" --harmony triadic --vibe midnight --contrast AAA --dry-run
+# 2. 从任意单个种子色 OKLCH 合成并预览（默认 dry-run；加 --write 写入）
+npx agent-bubbles sync --seed "#7c3aed" --harmony triadic --vibe midnight --contrast AAA
 
 # 3. 从现有编辑器 / 终端主题反向导入并同步到其他工具
 npx agent-bubbles sync --from ~/.config/ghostty/themes/my.conf --targets auto --write
@@ -533,9 +533,9 @@ Open **Settings → Appearance → Themes** in Warp and pick `Agent Bubbles — 
 
 ## 支持的 7 种外部主题导入格式 / Supported External Theme Imports (7 Formats)
 
-`importExternalTheme()`（`agent-bubbles/import-theme`）、`agent-bubbles import-theme` 与 Studio 的 **「导入编辑器 / 终端主题（Import IDE / Terminal）」** 拖放弹窗（内置 **6 个一键示例**：VS Code JSONC、Base16 YAML、Tailwind `@theme`、Ghostty、Kitty、Alacritty）支持线性 O(n)、零依赖、浏览器与 Node.js 通用的外部主题解析与自动识别（`format: 'auto'`），导入后自动匹配和谐材质、校验 WCAG 2.1 AA（`>= 4.5:1`）并输出严格合规的 `ThemeRecipe v2`，且通过全部 30 套主题 × 3 终端格式 × 深浅双模式的 **180/180 终端双向往返对称验证**：
+`importExternalTheme()`（`agent-bubbles/import-theme`）、`agent-bubbles import-theme` 与 Studio 的 **「导入编辑器 / 终端主题（Import IDE / Terminal）」** 拖放弹窗（内置 **6 个一键示例**：VS Code JSONC、Base16 YAML、Tailwind `@theme`、Ghostty、Kitty、Alacritty）支持线性 O(n)、零依赖、浏览器与 Node.js 通用的外部主题解析与自动识别（`format: 'auto'`），导入后自动匹配和谐材质、校验 WCAG 2.1 AA（`>= 4.5:1`）并输出严格合规的 `ThemeRecipe v2`，且通过全部 31 套主题 × 3 终端格式 × 深浅双模式的 **186/186 终端双向往返对称验证**：
 
-`importExternalTheme()` (`agent-bubbles/import-theme`), `agent-bubbles import-theme`, and Studio's drag-and-drop **Import IDE / Terminal** modal (with **6 one-click samples**: VS Code JSONC, Base16 YAML, Tailwind `@theme`, Ghostty, Kitty, Alacritty) parse and auto-detect 7 external editor, CSS, and terminal theme ecosystems in linear O(n) time with zero dependencies, browser + Node safety, automatic WCAG 2.1 AA+ contrast enforcement, strict `ThemeRecipe v2` validation, and **180/180 terminal round-trip symmetry** (all 30 themes × 3 terminal formats × dark & light modes):
+`importExternalTheme()` (`agent-bubbles/import-theme`), `agent-bubbles import-theme`, and Studio's drag-and-drop **Import IDE / Terminal** modal (with **6 one-click samples**: VS Code JSONC, Base16 YAML, Tailwind `@theme`, Ghostty, Kitty, Alacritty) parse and auto-detect 7 external editor, CSS, and terminal theme ecosystems in linear O(n) time with zero dependencies, browser + Node safety, automatic WCAG 2.1 AA+ contrast enforcement, strict `ThemeRecipe v2` validation, and **186/186 terminal round-trip symmetry** (all 31 themes × 3 terminal formats × dark & light modes):
 
 | Format (`--format`) | 适用生态 / Ecosystem | 支持语法 / Supported Syntax | 双向往返 / Round-Trip |
 | --- | --- | --- | --- |
@@ -554,7 +554,7 @@ Open **Settings → Appearance → Themes** in Warp and pick `Agent Bubbles — 
 - **会导出什么 / What carries over**：全局材质（`surface.palette`）、明暗模式（`light` / `dark`）、颜色来源（`follow-model` / `custom` / `neutral`）、显式指定的模型强调色、语义 diff/状态色、16 色 ANSI / Base16 调色板，以及（在 `css-vars` / `tailwind` 中）圆角、模糊度与用户气泡自定义色。所有核心前景/背景、光标、标签栏与选区色对均保证 `>= 4.5:1` 对比度，且 `name` / `slug` 会经过严格白名单净化与转义，杜绝 CSS / YAML / TOML / 配置文件注入。
 - **不会导出什么 / What requires the Engine or Extension**：气泡尖角与装饰件（`ornaments`）、打字粒子特效（`typingFx`）、背景动态粒子与壁纸（`backdrop`）、随模型切换的 Q 版角色与多状态动画（`mascot`），以及实时 DOM 注入能力。这些视觉与交互特性需要运行 [Agent Bubbles 引擎 / SDK](sdk.md) 或[浏览器扩展](extension.md)。
 - **单向快照与双向往返 / Snapshots vs Round-Trip**：`vscode`、`zed`、`base16`、`css-vars`、`tailwind`、`ghostty`、`kitty` 与 `alacritty` 全部支持通过 `agent-bubbles import-theme` / `importExternalTheme()` 双向往返为严格合规且符合 WCAG AA+ 的配方（但会丢失动效、饰件等非色彩层）；`codex`、`opencode`、`wezterm` 与 `warp` 为单向静态配色快照。若要在 Studio 中保留完整动效并继续二次编辑，请始终另存完整的 `recipe.json`。
-- **验证边界 / Verification Scope**：所有 12 种导出格式与 7 种导入格式均经过自动化结构解析（含 Python `tomllib` 验证 Alacritty / WezTerm TOML 与 Ruby `YAML.safe_load` 验证 Base16 / Warp YAML）、防注入与抗 ReDoS 安全测试，以及全部 30 套主题 × 明暗双模式（60 组）的 WCAG 2.1 AA 对比度验证与 **180/180 终端往返对称验证**（全部 30 主题 × Ghostty / Kitty / Alacritty × 深浅双模式，外加 Base16、VS Code、Zed、CSS 往返）；各生态格式均依据公开文档与官方 Schema 生成，不同客户端版本间仍建议在导入前做好备份。
+- **验证边界 / Verification Scope**：所有 12 种导出格式与 7 种导入格式均经过自动化结构解析（含 Python `tomllib` 验证 Alacritty / WezTerm TOML 与 Ruby `YAML.safe_load` 验证 Base16 / Warp YAML）、防注入与抗 ReDoS 安全测试，以及全部 31 套主题 × 明暗双模式（62 组）的 WCAG 2.1 AA 对比度验证与 **186/186 终端往返对称验证**（全部 31 主题 × Ghostty / Kitty / Alacritty × 深浅双模式，外加 Base16、VS Code、Zed、CSS 往返）；各生态格式均依据公开文档与官方 Schema 生成，不同客户端版本间仍建议在导入前做好备份。
 
 ---
 
@@ -589,7 +589,7 @@ node bin/cli.mjs import-theme whale-fall.kitty.conf --format kitty --out importe
 node bin/cli.mjs import-theme tokyo-night.alacritty.toml --format alacritty --out imported-alacritty.json
 ```
 
-> **`--all <out-dir>` 批量导出说明 / Batch Export Notes**：`export-native` 接受可选位置参数（内置预设 ID、30 套目录主题 slug 或配方 JSON 路径），传入 `--all <out-dir>` 后会原子写出全部 12 份格式文件与一份对齐排版的 `INDEX.txt`（列出每种格式的文件名、生态与安装路径），内置路径遍历与控制字符防护，可加 `--json` 输出结构化清单。
+> **`--all <out-dir>` 批量导出说明 / Batch Export Notes**：`export-native` 接受可选位置参数（内置预设 ID、31 套目录主题 slug 或配方 JSON 路径），传入 `--all <out-dir>` 后会原子写出全部 12 份格式文件与一份对齐排版的 `INDEX.txt`（列出每种格式的文件名、生态与安装路径），内置路径遍历与控制字符防护，可加 `--json` 输出结构化清单。
 
 ### Browser & Node ESM SDK
 

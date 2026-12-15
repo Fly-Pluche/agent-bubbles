@@ -14,6 +14,8 @@ body:
     attributes:
       label: "Affected component / 涉及模块"
       options:
+        - "Zero-Injection Native Sync (`sync` / `export-native` / `import-theme`)"
+        - "Harness Focus HUD (`harness-focus` / `status-signal`)"
         - "Core Theme Engine (src/core, src/modules)"
         - "Online or Local Studio (playground/)"
         - "Theme Market (/market/)"
@@ -21,7 +23,7 @@ body:
         - "Antigravity Desktop Adapter"
         - "Codex Desktop Adapter"
         - "DSH Harness Desktop Adapter"
-        - "Chrome / Edge Browser Extension (extension/)"
+        - "Chrome / Edge / Firefox Browser Extension (extension/)"
         - "SDK, Build, or Documentation"
     validations:
       required: true
@@ -39,7 +41,7 @@ body:
       label: "Steps to reproduce / 复现步骤"
       description: "Minimal steps to reproduce the issue (commands, clicks, mode, or sample recipe). 请提供最小复现步骤。"
       placeholder: |
-        1. Run `npm run preview` (or load extension / run CLI command)
+        1. Run `npx agent-bubbles sync harness-focus` (or `npm run preview` / load extension)
         2. Select theme / preset '...'
         3. Observe error or visual issue
     validations:
@@ -61,7 +63,7 @@ body:
       placeholder: |
         {
           "schemaVersion": 2,
-          "basePreset": "imessage"
+          "basePreset": "paper-journal"
         }
     validations:
       required: false
@@ -69,7 +71,7 @@ body:
     id: logs
     attributes:
       label: "Diagnostics or error output (optional) / 诊断日志或报错（可选）"
-      description: "Optional output from `node bin/cli.mjs doctor --json` or browser console errors (redact any personal paths)."
+      description: "Optional output from `npx agent-bubbles doctor --json` or `npx agent-bubbles sync ... --json` (redact any personal paths)."
       render: shell
     validations:
       required: false

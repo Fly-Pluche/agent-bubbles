@@ -2,8 +2,8 @@
 
 <h1>Agent Bubbles</h1>
 
-<p><strong>Zero-dependency visual status layer &amp; zero-injection full-stack color sync for AI harness engineers.</strong><br>
-One portable JSON recipe powering editor/terminal color sync, restrained agent status HUD skins, and a 12-site MV3 browser extension.</p>
+<p><strong>Give one seed color or preset → WCAG-verified native themes across Zed, Ghostty, OpenCode, Warp, Codex &amp; VS Code.</strong><br>
+Zero-dependency OKLCH color harmony &amp; zero-injection theme sync CLI (dry-run by default), plus a calm <strong>Harness Focus HUD</strong> for AI desktop clients.</p>
 
 <p>
   <a href="https://fly-pluche.github.io/agent-bubbles/"><strong>Open Online Studio</strong></a> ·
@@ -20,130 +20,85 @@ One portable JSON recipe powering editor/terminal color sync, restrained agent s
   <a href="LICENSE"><img src="https://img.shields.io/static/v1?label=license&message=MIT&color=475569&labelColor=262937" alt="MIT License"></a>
 </p>
 
+<p>
+  <a href="https://fly-pluche.github.io/agent-bubbles/">
+    <img src="https://raw.githubusercontent.com/Fly-Pluche/agent-bubbles/main/docs/hero-studio.png" width="760" alt="Agent Bubbles Online Studio defaulting to Harness Focus HUD (WCAG AAA) with 2px semantic status rails, pure-text Model · Status pills, and one-click 12-format native color sync">
+  </a><br>
+  <sub><strong>Online Studio · Harness Focus HUD (WCAG AAA, pure MIT, 0 WebP)</strong><br>
+  OKLCH Seed Harmony Lab, 31 built-in themes, and one-click zero-injection sync commands for 12 editor &amp; terminal formats.</sub>
+</p>
+
 </div>
-
-<table>
-  <tr>
-    <td width="64%" align="center" valign="top">
-      <a href="https://fly-pluche.github.io/agent-bubbles/"><img src="docs/hero-studio.png" width="560" alt="Agent Bubbles Studio defaulting to Harness Focus HUD with a 5-slot slim toolbar, 2px semantic status rails, and a live WCAG AAA badge"></a><br>
-      <sub><strong>Online Studio · Default Harness Focus HUD (WCAG AAA)</strong><br>2px semantic status rails, pure-text <code>Model · Status</code> pills, zero mascots or particles, and one-click 12-format color sync.</sub>
-    </td>
-    <td width="36%" align="center" valign="top">
-      <a href="#browser-extension"><img src="docs/extension-preview.en.png" width="248" alt="Chrome/Edge/Firefox MV3 extension popup with per-site opt-in auto-apply persistence toggle, live WCAG AAA pill, and one-click revoke-all"></a><br>
-      <sub><strong>12-Site MV3 Extension (Per-Site Opt-In Persistence)</strong><br>Zero default host permissions; toggle one site at a time to persist across refreshes, or revoke all in one click.</sub>
-    </td>
-  </tr>
-</table>
-
-<a id="quick-start" name="quick-start"></a>
-
-## Three Ways to Use It
-
-Pick the entry point that matches your workflow — each works independently:
-
----
 
 <a id="sync" name="sync"></a>
 
-### 1. Zero-Injection Full-Stack Color Sync (Start here for 90% of developers)
+## 1. Zero-Injection AI Coding Stack Color Sync (`npx agent-bubbles sync`)
 
-**No CDP debugging port. No app restart. Never touches VS Code `settings.json`.** Sync any built-in theme, a single OKLCH seed color, or an existing terminal/editor theme across your local tools:
+**No CDP debugging port. No app restart. Never touches VS Code `settings.json`.** Pass one seed hex color, any of 31 built-in themes, or an existing terminal/editor theme to generate WCAG 2.1 AA/AAA native theme files across your coding tools:
 
 ```sh
 # 1) Default dry-run preview: auto-detects installed tools with zero disk writes
-npx agent-bubbles sync catppuccin-mocha
+npx agent-bubbles sync --seed "#7c3aed" --harmony triadic --vibe midnight --contrast AAA
 
-# 2) Apply atomically with automatic same-directory backups
+# 2) Review planned paths & contrast, then append --write to apply atomically with backups
+npx agent-bubbles sync catppuccin-mocha --write
 npx agent-bubbles sync harness-focus --mode both --write
 
-# 3) Synthesize a WCAG AAA dark + light palette from one seed hex and preview
-npx agent-bubbles sync --seed "#7c3aed" --harmony triadic --vibe midnight --contrast AAA --dry-run
-
-# 4) Reverse-import an existing Ghostty / Kitty / Alacritty / VS Code / Zed / Base16 theme and sync
+# 3) Reverse-import an existing Ghostty / Kitty / Alacritty / VS Code / Zed / Base16 theme and sync
 npx agent-bubbles sync --from ~/.config/ghostty/themes/my.conf --targets auto --write
 ```
 
-- **Auto-detected `themes/` directory targets (8)**: OpenCode, Zed, Ghostty, Alacritty, WezTerm, Kitty, Warp, Base16/Tinty (atomic writes with `.bak` backups before overwrite; symlinks, path traversal, and `.app` bundles are refused).
-- **Paste / merge-only targets (4)**: Codex Desktop, VS Code / Cursor / Windsurf, Tailwind CSS v4 `@theme`, plain CSS Variables (never auto-edits `settings.json`; pass `--out-dir <dir>` to save standalone snippets).
-- Full format matrix and activation steps: [Native Theme & Sync Guide](docs/native-themes.md).
+### How `sync` actually works (honest boundaries)
+
+- **Dry-run by default**: omitting `--write` prints detected local targets, planned file paths, WCAG contrast grades, and exact activation steps with zero disk writes. Append `--write` to apply (do not combine `--dry-run` and `--write`).
+- **Direct `themes/` directory targets (8 auto-detected)**: `opencode`, `zed`, `ghostty`, `alacritty`, `wezterm`, `kitty`, `warp`, and `base16` (Tinty). `--write` writes standalone theme files atomically into each tool's native `themes/` (or `colors/`) directory, creates a same-directory `.bak` backup before overwriting, rejects symlinks, path traversal, and `.app` bundles, and prints a one-line activation instruction (never edits your main config or force-reloads apps).
+- **Paste / merge-only targets (4)**: `codex` (Codex Desktop), `vscode` (VS Code / Cursor / Windsurf), `tailwind` (Tailwind CSS v4 `@theme`), and `css-vars` (plain CSS Variables). **Never auto-mutates VS Code `settings.json`**; pass `--out-dir <dir>` to save standalone snippet files.
+- Full 12-format export & 7-format import matrix: [Native Theme & Sync Guide](docs/native-themes.md).
 
 ---
 
-<a id="desktop" name="desktop"></a>
+<a id="harness-focus" name="harness-focus"></a>
 
-### 2. Restrained Harness Status HUD Skins (Antigravity · Codex Desktop · DSH)
+## 2. Harness Focus HUD (Antigravity · Codex Desktop · DSH)
 
-The default flagship theme **`harness-focus`** (pure MIT, 0 WebP, WCAG AAA `9.05:1` dark / `13.01:1` light) turns runtime agent awareness into calm, high-signal engineer cues:
+Want calm, glanceable runtime status alongside unified colors when running multiple AI agents? The flagship default theme **`harness-focus`** (pure MIT, 0 WebP, WCAG AAA `9.05:1` dark / `13.01:1` light) turns agent state into high-signal engineer cues:
 
-- **2px left semantic rail + pure-text HUD pill (`policy.statusSignal: "rail"`)**: distinguishes `thinking`, `approval` (amber focus ring when awaiting confirmation without blocking buttons), `error`, and `done` even with mascots and particles turned off.
-- **Honest CDP boundaries**: temporary desktop trials attach strictly over loopback CDP (`127.0.0.1`), never modify `.app` bundles, and cleanly revert with one command.
+- **2px left semantic rail + pure-text badge (`policy.statusSignal: "rail"`)**: distinguishes `thinking` (accent rail), `approval` (amber focus ring when awaiting confirmation without covering buttons), `error` (alert red), and `done` (calm green) — zero mascots, zero particles.
+- **Honest injection boundary**: temporary desktop trials attach strictly over loopback CDP (`127.0.0.1`) to active windows, **never modify `.app` bundles**, and revert cleanly with one command.
 
 ```sh
-git clone https://github.com/Fly-Pluche/agent-bubbles.git
-cd agent-bubbles
-npm run preview                              # Start local Studio (no npm install)
+# Read-only desktop client & CDP diagnostics
+npx agent-bubbles doctor --target codex --fix-hint
 
-# Or run CLI diagnostics, temporary apply, and clean restore directly
-node bin/cli.mjs doctor --target codex --fix-hint
-node bin/cli.mjs apply harness-focus --target codex --dry-run
-node bin/cli.mjs clean-inject --target codex
+# Preview desktop config plan (dry-run) or cleanly remove temporary injection
+npx agent-bubbles apply harness-focus --target codex --dry-run
+npx agent-bubbles clean-inject --target codex
 ```
 
-Full setup, SHA-256 backup/restore, autostart health checks, and OS matrix: [Desktop & CLI Guide](docs/setup.md) and [Compatibility Matrix](docs/desktop-compatibility.md).
+Full desktop setup, SHA-256 backup/restore, local Studio (`npm run preview`), and OS matrix: [Desktop & CLI Guide](docs/setup.md) and [Compatibility Matrix](docs/desktop-compatibility.md).
 
 ---
 
-<a id="browser-extension" name="browser-extension"></a>
+<a id="more" name="more"></a>
 
-### 3. 12-Site Cross-Browser Extension (Chrome / Edge / Firefox MV3)
+## Additional Surfaces & Documentation
 
-Build locally with zero dependencies for ChatGPT, Gemini, and experimental Claude, DeepSeek, Perplexity, Grok, Qwen, Mistral, Poe, Kimi, Copilot, and Meta AI:
+Beyond the core zero-injection color sync CLI and Harness Focus HUD, the repository includes optional standalone surfaces:
 
-```sh
-npm run build:extension                      # Chrome / Edge -> dist-extension/
-npm run build:extension -- --target firefox  # Firefox 121+  -> dist-extension-firefox/
-```
+- **12-Site MV3 Browser Extension (build from source)**: Chrome, Edge, and Firefox 121+ via `npm run build:extension` (**not yet listed on browser extension stores**). Only **ChatGPT and Gemini are real-site verified**; the other 10 hosts (Claude, DeepSeek, Perplexity, Grok, Qwen, Mistral, Poe, Kimi, Copilot, Meta AI) are experimental and synthetic-layout verified. Ships with zero default host permissions and optional per-site persistence — see [docs/extension.md](docs/extension.md).
+- **Web SDK & 16 Framework Starters**: zero-dependency ESM with [TypeScript definitions](types/index.d.ts), [JSON Schema 2020-12](schemas/recipe.schema.json), and `<agent-bubbles-chat>` Web Component covering Next.js 15, Vercel AI SDK, React 19, Vue 3, Svelte 5, SolidJS, Astro, Tailwind v4, HTMX, Open WebUI, and more — see [docs/sdk.md](docs/sdk.md) and [examples/README.md](https://github.com/Fly-Pluche/agent-bubbles/blob/main/examples/README.md).
 
-- **Zero default host permissions, zero background service worker, zero network calls**: requires only `activeTab`, `scripting`, and `storage`, with strict `connect-src 'none'` CSP.
-- **Per-site opt-in persistence**: toggle **Auto-apply on this site** on any of the 12 supported hosts to grant `optional_host_permissions` for that exact origin only and register a `document_idle` script via `scripting.registerContentScripts`. Revoke any site or all sites in one click from the footer panel.
-- Installation, Fine-Tune sliders, and `#r=` link import/copy: [Extension Guide](docs/extension.md).
-
----
-
-## Web SDK & Framework Starters
-
-Zero-dependency native ESM with complete [TypeScript definitions](types/index.d.ts), [JSON Schema 2020-12](schemas/recipe.schema.json), and an SSR-safe `<agent-bubbles-chat>` Web Component:
-
-```html
-<link rel="stylesheet" href="https://unpkg.com/agent-bubbles/src/modules/theme.css">
-<script type="module">
-  import 'agent-bubbles/web-component';
-</script>
-<agent-bubbles-chat preset="harness-focus" mode="dark">
-  <div data-ab-role="user">Check the failing test cases.</div>
-  <article data-ab-role="assistant" data-ab-live-turn="true">Tracing the root cause…</article>
-</agent-bubbles-chat>
-```
-
-Includes **16 copy-paste starters** for Next.js 15, Vercel AI SDK (`useChat`), React 19, Vue 3, Svelte 5, SolidJS, Astro, Tailwind v4, HTMX, Open WebUI, and dotfiles workflows — see the [Examples Catalog](examples/README.md) and [Web SDK Guide](docs/sdk.md).
-
----
-
-## Documentation Index
-
-Looking for the full **31-theme catalog** (11 Developer Classics plus optional ambient & companion themes), OKLCH Harmony Lab, Theme Mixer, CVD color-vision simulator, or security/performance benchmarks?
-
-| Topic | Documentation |
+| Topic | Documentation & Links |
 | --- | --- |
 | **Zero-injection sync, 12-format export & 7-format import** | [docs/native-themes.md](docs/native-themes.md) |
-| **31-theme catalog, compare arena & ambient/mascot themes** | [docs/market.md](docs/market.md) · [Online Market](https://fly-pluche.github.io/agent-bubbles/market/) |
-| **Desktop clients (Antigravity / Codex / DSH) & full CLI reference** | [docs/setup.md](docs/setup.md) · [docs/desktop-compatibility.md](docs/desktop-compatibility.md) |
-| **Cross-browser MV3 extension & per-site persistence privacy** | [docs/extension.md](docs/extension.md) |
-| **Web SDK, OKLCH engine & 16 framework starters** | [docs/sdk.md](docs/sdk.md) · [examples/README.md](examples/README.md) |
-| **Offline/local AI theme synthesis & PNG share cards** | [docs/ai-themes.md](docs/ai-themes.md) · [docs/share-cards.md](docs/share-cards.md) |
-| **Architecture, zero-`innerHTML` security audit & benchmarks** | [docs/architecture.md](docs/architecture.md) · [docs/benchmarks.md](docs/benchmarks.md) |
-| **Contributing themes, changelog & security policy** | [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) |
+| **31-theme catalog, compare arena & Studio tools** | [docs/market.md](docs/market.md) · [Online Market](https://fly-pluche.github.io/agent-bubbles/market/) |
+| **Harness Focus HUD desktop setup & full CLI reference** | [docs/setup.md](docs/setup.md) · [docs/desktop-compatibility.md](docs/desktop-compatibility.md) |
+| **MV3 browser extension (source build & privacy boundaries)** | [docs/extension.md](docs/extension.md) |
+| **Web SDK, OKLCH engine & 16 framework starters** | [docs/sdk.md](docs/sdk.md) · [examples/README.md](https://github.com/Fly-Pluche/agent-bubbles/blob/main/examples/README.md) |
+| **Offline AI theme synthesis & PNG share cards** | [docs/ai-themes.md](docs/ai-themes.md) · [docs/share-cards.md](docs/share-cards.md) |
+| **Architecture, zero-`innerHTML` gate & benchmarks** | [docs/architecture.md](docs/architecture.md) · [docs/benchmarks.md](docs/benchmarks.md) |
+| **Sync feedback, contributing, changelog & security** | [Report sync result](https://github.com/Fly-Pluche/agent-bubbles/issues/new?template=sync-feedback.yml) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) |
 
 ## License
 
-Code is released under the [MIT License](LICENSE). The default `harness-focus` theme and `--mascot builtin-svg --lean` builds are pure MIT with zero external assets; optional bundled chibi portraits are documented in [ATTRIBUTION.md](assets/chibi/ATTRIBUTION.md).
+Code is released under the [MIT License](LICENSE). Published npm packages, Online Studio builds, MV3 extension builds, and the default `harness-focus` theme are **pure MIT with 0 bundled WebP assets**; attribution notes for optional source-only assets live in [ATTRIBUTION.md](assets/chibi/ATTRIBUTION.md).

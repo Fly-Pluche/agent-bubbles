@@ -1,11 +1,14 @@
 blank_issues_enabled: false
 contact_links:
+  - name: "💬 GitHub Discussions (Q&A, Setups & Ideas) / 社区讨论与配色晒图"
+    url: https://github.com/Fly-Pluche/agent-bubbles/discussions
+    about: "Ask questions, share synced editor/terminal setups, or discuss new theme ideas with the community."
   - name: "🎨 Try Online Studio & Theme Market / 在线工作台与主题市场"
     url: https://fly-pluche.github.io/agent-bubbles/market/
-    about: "Preview all 20 themes, remix recipes, and test ideas directly in your browser without installing anything."
+    about: "Preview all 31 themes, generate OKLCH seed palettes, and copy zero-injection sync commands in your browser."
+  - name: "📖 Native Sync & Desktop Setup Guides / 同步与桌面排障文档"
+    url: https://github.com/Fly-Pluche/agent-bubbles/blob/main/docs/native-themes.md
+    about: "Read zero-injection sync activation steps, 12-format export details, and troubleshooting guides."
   - name: "🔒 Report a Security Vulnerability / 私密上报安全漏洞"
     url: https://github.com/Fly-Pluche/agent-bubbles/security/advisories/new
     about: "Report security bugs privately via GitHub Security Advisories instead of opening a public issue."
-  - name: "📖 Desktop Setup & Browser Extension Guides / 使用与排障文档"
-    url: https://github.com/Fly-Pluche/agent-bubbles/blob/main/docs/setup.md
-    about: "Read setup, backup/restore, and troubleshooting instructions before opening a support issue."

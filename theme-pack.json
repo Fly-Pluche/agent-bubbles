@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "id": "agent-bubbles",
   "name": "Agent Bubbles",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Modular recipe-driven chat surfaces, backdrops, ornaments, typing effects and model companions.",
   "entry": {
     "esm": "./src/index.mjs",

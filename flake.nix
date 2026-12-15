@@ -1,5 +1,5 @@
 {
-  description = "Zero-dependency modular AI chat customization engine with portable JSON theme recipes for web chat, Antigravity, Codex Desktop and DSH Harness Desktop.";
+  description = "Zero-dependency OKLCH color harmony & zero-injection native theme sync for AI coding tools (Zed, Ghostty, OpenCode, Warp, Kitty, Alacritty, WezTerm, Codex, VS Code) + Harness Focus HUD.";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -26,7 +26,7 @@
         let
           agent-bubbles = pkgs.stdenvNoCC.mkDerivation {
             pname = "agent-bubbles";
-            version = "0.1.0";
+            version = "0.2.0";
             src = pkgs.lib.cleanSource ./.;
 
             nativeBuildInputs = [ pkgs.makeWrapper ];
@@ -49,6 +49,7 @@
                 theme-pack.json \
                 LICENSE \
                 "$out/lib/agent-bubbles/"
+              rm -f "$out/lib/agent-bubbles/assets/chibi/"*.webp
 
               makeWrapper "${pkgs.nodejs_22}/bin/node" "$out/bin/agent-bubbles" \
                 --add-flags "$out/lib/agent-bubbles/bin/cli.mjs"
@@ -57,7 +58,7 @@
             '';
 
             meta = with pkgs.lib; {
-              description = "Zero-dependency modular AI chat customization engine with portable JSON theme recipes for web chat, Antigravity, Codex Desktop and DSH Harness Desktop.";
+              description = "Zero-dependency OKLCH color harmony & zero-injection native theme sync for AI coding tools (Zed, Ghostty, OpenCode, Warp, Kitty, Alacritty, WezTerm, Codex, VS Code) + Harness Focus HUD.";
               homepage = "https://github.com/Fly-Pluche/agent-bubbles#readme";
               license = licenses.mit;
               mainProgram = "agent-bubbles";

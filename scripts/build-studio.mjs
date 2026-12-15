@@ -74,13 +74,22 @@ export async function buildStudio({ out = 'dist-studio', shareBase = process.env
   try {
     // A normal directory inherits the build user's umask and can be served by another user.
     await mkdir(stage);
-    for (const input of inputs) await cp(join(root, input), join(stage, input), { recursive: true });
+    for (const input of inputs) {
+      await cp(join(root, input), join(stage, input), {
+        recursive: true,
+        filter: source => !/\.webp$/i.test(source),
+      });
+    }
+    const stageOrnamentsCss = join(stage, 'src/modules/ornaments/ornaments.css');
+    const cleanedOrnamentsCss = (await readFile(stageOrnamentsCss, 'utf8'))
+      .replace(/[ \t]*\/\* ab-webp-only:start \*\/[\s\S]*?\/\* ab-webp-only:end \*\/[ \t]*\r?\n?/g, '');
+    await writeFile(stageOrnamentsCss, cleanedOrnamentsCss);
     const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
     const template = await readFile(join(stage, 'playground/index.html'), 'utf8');
     const bootstrap = template.match(/<script>([\s\S]*?)<\/script>/)?.[1];
     if (!bootstrap?.includes("import('/playground/playground.mjs')")) throw new Error('Missing local Studio bootstrap');
     await writeFile(join(stage, 'playground/boot.mjs'), bootstrap.trim().replace("'/playground/playground.mjs'", "'./playground.mjs'") + '\n');
-    await writeFile(join(stage, 'playground/theme.css'), compileThemeCss({ target: 'generic', bundleAllModules: true }));
+    await writeFile(join(stage, 'playground/theme.css'), compileThemeCss({ target: 'generic', bundleAllModules: true, characterPack: false }));
     await writeFile(join(stage, 'index.html'), onlineIndex(template, './playground/', base));
     await writeFile(join(stage, 'playground/index.html'), onlineIndex(template, './', base));
     const demo = await readFile(join(stage, 'playground/try.html'), 'utf8');

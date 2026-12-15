@@ -1,14 +1,14 @@
 {
   "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
-  "version": "0.1.0",
-  "description": "Zero-dependency modular AI chat customization engine with portable JSON theme recipes for web chat, Antigravity, Codex Desktop and DSH Harness Desktop.",
+  "version": "0.2.0",
+  "description": "Zero-dependency OKLCH color harmony & zero-injection native theme sync for AI coding tools (Zed, Ghostty, OpenCode, Warp, Kitty, Alacritty, WezTerm, Codex, VS Code) + Harness Focus HUD.",
   "homepage": "https://github.com/Fly-Pluche/agent-bubbles#readme",
   "license": "MIT",
   "depends": [
     "nodejs-lts"
   ],
-  "url": "https://github.com/Fly-Pluche/agent-bubbles/archive/refs/tags/v0.1.0.zip",
-  "extract_dir": "agent-bubbles-0.1.0",
+  "url": "https://github.com/Fly-Pluche/agent-bubbles/archive/refs/tags/v0.2.0.zip",
+  "extract_dir": "agent-bubbles-0.2.0",
   "pre_install": [
     "Set-Content -Path \"$dir\\agent-bubbles.cmd\" -Value \"@echo off`r`nnode `\"%~dp0bin\\cli.mjs`\" %*\" -Encoding ASCII"
   ],
@@ -21,7 +21,8 @@
     "extract_dir": "agent-bubbles-$version"
   },
   "notes": [
+    "Status: Unreleased template — no public Scoop bucket is published yet.",
     "Verify installation with: agent-bubbles info --json",
-    "Inspect detected hosts and theme health with: agent-bubbles doctor"
+    "Preview zero-injection theme sync with: agent-bubbles sync catppuccin-mocha"
   ]
 }

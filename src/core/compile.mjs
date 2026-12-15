@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { renderRuntimeScript } from '../adapters/runtime.mjs';
 import { getHost } from '../adapters/hosts.mjs';
-import { licenseBanner, resolveBuildOptions } from './compile-options.mjs';
+import { hasDefaultChibiAssets, licenseBanner, resolveBuildOptions } from './compile-options.mjs';
 export { resolveCompileRecipe } from './compile-options.mjs';
 import { recipeToCssVars } from './recipe.mjs';
 
@@ -12,9 +12,15 @@ const manifest = JSON.parse(read('../../theme-pack.json'));
 export const getThemePackManifest = () => structuredClone(manifest);
 
 function usesWebpAssets({ recipe, bundleAllModules }, options = {}) {
-  return options.characterPack !== false && Boolean(
+  if (options.characterPack === false) return false;
+  const wantsChibi = Boolean(
     bundleAllModules || (recipe.mascot.enabled && recipe.mascot.assetPack === 'builtin-chibi'),
   );
+  if (!wantsChibi) return false;
+  if (options.builtinAvatars != null) {
+    return Object.keys(options.builtinAvatars).length > 0;
+  }
+  return hasDefaultChibiAssets(options.defaultPackPath);
 }
 
 function stripWebpOnlyBlocks(css) {

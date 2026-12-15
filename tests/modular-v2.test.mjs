@@ -11,6 +11,7 @@ import { compileRuntimeScript, compileThemeCss } from '../src/index.mjs';
 import { BUILTIN_PRESETS, DEFAULT_RECIPE, normalizeRecipe, recipeToCssVars } from '../src/core/recipe.mjs';
 import { matchModel } from '../src/modules/mascot/matcher.mjs';
 
+const pkgVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const presetIds = ['imessage', 'winter-snow', 'qq-chibi', 'sakura-breeze', 'pixel-retro', 'cyber-neon', 'paper-journal'];
 const recipe = {
   basePreset: 'cyber-neon',
@@ -95,12 +96,12 @@ for (const target of ['generic', 'antigravity']) {
   test('mixed modules compile into standalone browser CSS and JS for ' + target, () => {
     const options = { recipe, target };
     const js = compileRuntimeScript(options);
-    assert.match(js, /^\/\*! agent-bubbles v0\.1\.0 \| MIT License \*\//);
+    assert.ok(js.startsWith(`/*! agent-bubbles v${pkgVersion} | MIT License */`));
     assert.doesNotMatch(js, /data:image\/webp|Bundled WebP portraits: AI Gijinka/);
     assert.doesNotThrow(() => new Script(js));
     assert.doesNotMatch(js, /^\s*(?:export\s|import\s)|\b(?:require|import)\s*\(|(?:from\s*|['"])node:/m);
     const css = compileThemeCss(options);
-    assert.match(css, /^\/\*! agent-bubbles v0\.1\.0 \| MIT License \*\//);
+    assert.ok(css.startsWith(`/*! agent-bubbles v${pkgVersion} | MIT License */`));
     assert.doesNotMatch(compileThemeCss({ target }), /:\s*(?:null|undefined)\s*;/);
     for (const role of ['user', 'assistant', 'composer']) {
       assert.ok(css.includes('--ab-' + role + '-opacity'), role);

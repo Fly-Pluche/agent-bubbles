@@ -321,7 +321,7 @@ test('built extension popup updates live mini-chat preview across themes & modes
     res.end(readFileSync(filePath));
   });
   await new Promise(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
-  t.after(() => new Promise(resolveClose => server.close(resolveClose)));
+  t.after(() => new Promise(resolveClose => { server.close(resolveClose); server.closeAllConnections(); }));
   const { port } = server.address();
 
   const { evaluate, waitFor, errors } = await openTestPage(t, `http://127.0.0.1:${port}/popup/popup.html`, { monitor: true });
@@ -822,7 +822,7 @@ test('built extension popup OKLCH Seed Color generator updates live preview & AA
     res.end(readFileSync(filePath));
   });
   await new Promise(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
-  t.after(() => new Promise(resolveClose => server.close(resolveClose)));
+  t.after(() => new Promise(resolveClose => { server.close(resolveClose); server.closeAllConnections(); }));
   const { port } = server.address();
   const bootUrl = `http://127.0.0.1:${port}/popup/test-seed-boot.html`;
 

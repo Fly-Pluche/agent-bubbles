@@ -1,8 +1,15 @@
 # Cross-Platform Packaging Guide
 
-**Agent Bubbles** ships with **zero runtime dependencies** and runs directly on **Node.js >= 22.13.0**. Because there is no native compilation or third-party `node_modules` tree to fetch, it packages cleanly across npm/npx, Nix Flakes, Homebrew, and Windows Scoop.
+**Agent Bubbles** ships with **zero runtime dependencies** and runs directly on **Node.js >= 22.13.0**. Because there is no native compilation or third-party `node_modules` tree to fetch, it packages cleanly across npm/npx and Nix Flakes, with maintainer templates prepared for Homebrew and Windows Scoop.
 
-> **Tarball hygiene:** [`flake.nix`](../flake.nix) and everything inside `packaging/` live at repository level and are intentionally excluded from `package.json#files` so the published npm tarball stays compact.
+| Channel | Status | Notes |
+| --- | --- | --- |
+| **npx / npm** (`agent-bubbles`) | Primary distribution | Slim `< 1 MB` pure-MIT tarball (0 `.webp` assets) |
+| **Nix Flake** ([`flake.nix`](../flake.nix)) | Available from GitHub | Pure offline `nodejs_22` derivation |
+| **Homebrew Tap** ([`packaging/homebrew/agent-bubbles.rb`](./homebrew/agent-bubbles.rb)) | **Unreleased template (not yet published)** | Template only — no public `Fly-Pluche/homebrew-tap` repo exists yet |
+| **Windows Scoop Bucket** ([`packaging/scoop/agent-bubbles.json`](./scoop/agent-bubbles.json)) | **Unreleased template (not yet published)** | Template only — no public `Fly-Pluche/scoop-bucket` repo exists yet |
+
+> **Tarball hygiene:** [`flake.nix`](../flake.nix) and everything inside `packaging/` live at repository level and are intentionally excluded from `package.json#files` so the published npm tarball stays compact (`< 1 MB` compressed).
 
 ---
 
@@ -11,7 +18,7 @@
 Run any command immediately with zero installation:
 
 ```bash
-npx agent-bubbles doctor
+npx agent-bubbles sync catppuccin-mocha
 npx agent-bubbles info --json
 npx agent-bubbles themes
 ```
@@ -20,7 +27,7 @@ Or install globally:
 
 ```bash
 npm install -g agent-bubbles
-agent-bubbles doctor
+agent-bubbles --version
 ```
 
 ---
@@ -32,7 +39,7 @@ agent-bubbles doctor
 ### Run directly without installing
 
 ```bash
-nix run github:Fly-Pluche/agent-bubbles -- doctor
+nix run github:Fly-Pluche/agent-bubbles -- sync catppuccin-mocha
 nix run github:Fly-Pluche/agent-bubbles -- info --json
 nix run github:Fly-Pluche/agent-bubbles -- themes
 ```
@@ -71,14 +78,16 @@ npm test
 
 ---
 
-## 3. Homebrew Formula (macOS & Linuxbrew)
+## 3. Homebrew Formula — Unreleased Template (Not Yet Published)
 
-[`packaging/homebrew/agent-bubbles.rb`](./homebrew/agent-bubbles.rb) wraps `bin/cli.mjs` against Homebrew's keg-only `node@22` runtime (`Formula["node@22"].opt_bin/"node"`).
+> **Not yet published:** There is currently **no** public Homebrew tap (`Fly-Pluche/homebrew-tap`). Do not run `brew tap Fly-Pluche/tap` yet — use `npx agent-bubbles` / `npm install -g agent-bubbles` instead.
 
-### Install from a tap or local checkout
+[`packaging/homebrew/agent-bubbles.rb`](./homebrew/agent-bubbles.rb) is a maintainer template that wraps `bin/cli.mjs` against Homebrew's keg-only `node@22` runtime (`Formula["node@22"].opt_bin/"node"`).
+
+### Test locally from a git checkout
 
 ```bash
-# Install HEAD directly from this repository's formula
+# Test HEAD directly from a local clone of this repository
 brew install --HEAD ./packaging/homebrew/agent-bubbles.rb
 
 # Verify the installed binary
@@ -86,53 +95,41 @@ agent-bubbles info --json
 brew test agent-bubbles
 ```
 
-### Publishing to a Homebrew Tap
+### Maintainer checklist for publishing a future Homebrew Tap
 
-1. Copy [`packaging/homebrew/agent-bubbles.rb`](./homebrew/agent-bubbles.rb) into `Formula/agent-bubbles.rb` in your tap repository (e.g., `Fly-Pluche/homebrew-tap`).
-2. Compute and uncomment the release tarball `sha256` after tagging a release:
+1. Create a tap repository (e.g., `Fly-Pluche/homebrew-tap`) and copy [`packaging/homebrew/agent-bubbles.rb`](./homebrew/agent-bubbles.rb) into `Formula/agent-bubbles.rb`.
+2. Compute and uncomment the release tarball `sha256` after tagging `v0.2.0`:
    ```bash
-   curl -sL https://github.com/Fly-Pluche/agent-bubbles/archive/refs/tags/v0.1.0.tar.gz | shasum -a 256
+   curl -sL https://github.com/Fly-Pluche/agent-bubbles/archive/refs/tags/v0.2.0.tar.gz | shasum -a 256
    ```
-3. Validate syntax and style:
+3. Validate syntax and style before announcing:
    ```bash
    ruby -c Formula/agent-bubbles.rb
    brew audit --strict Formula/agent-bubbles.rb
    ```
 
-Users can then install with:
-
-```bash
-brew tap Fly-Pluche/tap
-brew install agent-bubbles
-```
-
 ---
 
-## 4. Windows Scoop Manifest
+## 4. Windows Scoop Manifest — Unreleased Template (Not Yet Published)
 
-[`packaging/scoop/agent-bubbles.json`](./scoop/agent-bubbles.json) depends on `nodejs-lts`, creates an `agent-bubbles.cmd` shim pointing to `bin\cli.mjs`, and includes `checkver` + `autoupdate` metadata for GitHub Releases.
+> **Not yet published:** There is currently **no** public Scoop bucket (`Fly-Pluche/scoop-bucket`). Do not run `scoop bucket add fly-pluche ...` yet — use `npx agent-bubbles` / `npm install -g agent-bubbles` instead.
 
-### Install from a Scoop bucket or local manifest
+[`packaging/scoop/agent-bubbles.json`](./scoop/agent-bubbles.json) is a maintainer template that depends on `nodejs-lts`, creates an `agent-bubbles.cmd` shim pointing to `bin\cli.mjs`, and includes `checkver` + `autoupdate` metadata for GitHub Releases.
+
+### Test locally from a git checkout
 
 ```powershell
-# Add your bucket (once published) and install:
-scoop bucket add fly-pluche https://github.com/Fly-Pluche/scoop-bucket
-scoop install fly-pluche/agent-bubbles
-
-# Or test directly from a local checkout:
+# Test directly from a local clone (requires a published v0.2.0 GitHub tag archive):
 scoop install .\packaging\scoop\agent-bubbles.json
-```
 
-### Verify on Windows PowerShell / CMD
-
-```powershell
+# Verify on Windows PowerShell / CMD
 agent-bubbles info --json
-agent-bubbles doctor
+agent-bubbles sync catppuccin-mocha
 ```
 
-### Updating the Scoop manifest on release
+### Maintainer checklist for publishing a future Scoop bucket
 
-1. Copy [`packaging/scoop/agent-bubbles.json`](./scoop/agent-bubbles.json) into `bucket/agent-bubbles.json` in your Scoop bucket repository.
+1. Create a Scoop bucket repository (e.g., `Fly-Pluche/scoop-bucket`) and copy [`packaging/scoop/agent-bubbles.json`](./scoop/agent-bubbles.json) into `bucket/agent-bubbles.json`.
 2. Run Scoop's built-in updater (`bin\checkver.ps1 -dir bucket -u`) after cutting a GitHub release to automatically sync `version`, `url`, `extract_dir`, and SHA-256 `hash`.
 
 ---

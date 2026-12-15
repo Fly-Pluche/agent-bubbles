@@ -1,13 +1,14 @@
-# Homebrew Formula template for Agent Bubbles
-# Publish to a tap repository (e.g. Fly-Pluche/homebrew-tap as Formula/agent-bubbles.rb)
-# and populate the release tarball sha256 when cutting each GitHub tag:
-#   curl -sL https://github.com/Fly-Pluche/agent-bubbles/archive/refs/tags/v0.1.0.tar.gz | shasum -a 256
+# STATUS: UNRELEASED TEMPLATE (not yet published to a Homebrew tap).
+# Do not advertise `brew tap Fly-Pluche/tap` until a public tap repository exists.
+# Maintainers: copy to Formula/agent-bubbles.rb in the tap repo and populate
+# the release tarball sha256 when cutting a GitHub tag:
+#   curl -sL https://github.com/Fly-Pluche/agent-bubbles/archive/refs/tags/v0.2.0.tar.gz | shasum -a 256
 
 class AgentBubbles < Formula
-  desc "Zero-dependency modular AI chat customization engine with portable JSON theme recipes for web chat, Antigravity, Codex Desktop and DSH Harness Desktop."
+  desc "Zero-dependency OKLCH color harmony & zero-injection native theme sync for AI coding tools (Zed, Ghostty, OpenCode, Warp, Kitty, Alacritty, WezTerm, Codex, VS Code) + Harness Focus HUD."
   homepage "https://github.com/Fly-Pluche/agent-bubbles#readme"
-  url "https://github.com/Fly-Pluche/agent-bubbles/archive/refs/tags/v0.1.0.tar.gz"
-  version "0.1.0"
+  url "https://github.com/Fly-Pluche/agent-bubbles/archive/refs/tags/v0.2.0.tar.gz"
+  version "0.2.0"
   # sha256 "<populate-with-release-tarball-sha256>"
   license "MIT"
   head "https://github.com/Fly-Pluche/agent-bubbles.git", branch: "main"
@@ -17,6 +18,7 @@ class AgentBubbles < Formula
   def install
     libexec.install "bin", "src", "types", "schemas", "assets", "playground",
                     "examples", "package.json", "theme-pack.json", "LICENSE"
+    rm_f Dir[libexec/"assets/chibi/*.webp"]
 
     (bin/"agent-bubbles").write <<~EOS
       #!/bin/sh

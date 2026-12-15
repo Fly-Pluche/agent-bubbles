@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Agent Bubbles",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Chat themes & FX for 12 AI chats: ChatGPT, Gemini, Claude, DeepSeek, Perplexity, Grok, Qwen, Mistral, Poe, Kimi, Copilot, Meta AI.",
   "permissions": [
     "activeTab",

@@ -282,7 +282,11 @@ test('packaging/README.md, examples/README.md (16 starters), and tarball hygiene
   }
   assert.match(examplesReadme, /\b16\b/);
 
-  // Verify flake.nix and packaging/ do NOT leak into npm tarball, while the 3 new examples ARE included
+  // Verify packaging/README.md marks Homebrew and Scoop as unreleased templates
+  const packagingReadme = readFileSync(join(REPO_ROOT, 'packaging', 'README.md'), 'utf8');
+  assert.match(packagingReadme, /unreleased template/i, 'packaging/README.md should mark Homebrew/Scoop as unreleased templates');
+
+  // Verify flake.nix, packaging/, WebPs, heavy PNGs/covers, and non-recipe starters stay out of npm tarball
   const cache = makeTempDir(t, 'ab-pack-check-');
   const [pack] = JSON.parse(
     execSync('npm pack --dry-run --json --ignore-scripts', {
@@ -294,7 +298,10 @@ test('packaging/README.md, examples/README.md (16 starters), and tarball hygiene
   const paths = new Set(pack.files.map(file => file.path));
   assert.equal(paths.has('flake.nix'), false, 'flake.nix must NOT leak into npm tarball');
   assert.equal([...paths].some(p => p.startsWith('packaging/')), false, 'packaging/ must NOT leak into npm tarball');
-  for (const expected of [
+  assert.equal([...paths].some(p => /\.webp$/i.test(p)), false, '.webp assets must NOT leak into npm tarball');
+  assert.ok(paths.has('examples/README.md'), 'examples/README.md should ship with npm tarball');
+  assert.ok(paths.has('examples/recipes/harness-focus.json'), 'examples/recipes/ must ship with npm tarball');
+  for (const starterFile of [
     'examples/dotfiles-rice-workflow/sync-rice.mjs',
     'examples/dotfiles-rice-workflow/README.md',
     'examples/catalog-api-consumer/index.mjs',
@@ -302,7 +309,8 @@ test('packaging/README.md, examples/README.md (16 starters), and tarball hygiene
     'examples/htmx-alpine-starter/index.html',
     'examples/htmx-alpine-starter/README.md',
   ]) {
-    assert.ok(paths.has(expected), `Expected starter file in npm tarball: ${expected}`);
+    assert.ok(existsSync(join(REPO_ROOT, starterFile)), `Missing starter file in repo: ${starterFile}`);
+    assert.equal(paths.has(starterFile), false, `Starter file should stay out of slim npm tarball: ${starterFile}`);
   }
 });
 

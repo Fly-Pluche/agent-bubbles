@@ -547,7 +547,7 @@ test('built Firefox MV3 popup pre-selects per-site themes without auto-injecting
     res.end(readFileSync(filePath));
   });
   await new Promise(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
-  t.after(() => new Promise(resolveClose => server.close(resolveClose)));
+  t.after(() => new Promise(resolveClose => { server.close(resolveClose); server.closeAllConnections(); }));
   const { port } = server.address();
 
   // Part A: Unmodified built popup.html renders cleanly with safe Studio link and zero overflow.

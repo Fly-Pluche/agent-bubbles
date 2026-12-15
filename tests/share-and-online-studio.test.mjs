@@ -148,7 +148,8 @@ test('static build cleans previous output and protects source and unrelated dire
   const temp = await tempDir(t);
   const out = join(temp, 'site');
   const { files } = await buildStudio({ out });
-  for (const name of ['index.html', 'playground/boot.mjs', 'assets/chibi/gemini-idle.webp']) assert.ok(files.includes(name));
+  for (const name of ['index.html', 'playground/boot.mjs', 'assets/chibi/ATTRIBUTION.md']) assert.ok(files.includes(name));
+  assert.deepEqual(files.filter(name => /\.webp$/i.test(name)), [], 'buildStudio output must contain 0 .webp files');
   await writeFile(join(out, 'stale.txt'), 'stale');
   await buildStudio({ out });
   await assert.rejects(readFile(join(out, 'stale.txt')), { code: 'ENOENT' });
@@ -260,7 +261,9 @@ test('static Online Studio shares and restores editable recipes under a strict P
   assert.deepEqual(html.match(/<script\b[^>]*>/g), ['<script type="module" src="./playground/boot.mjs">']);
   assert.doesNotMatch(html, /["']\/(?:playground|src)\//);
   assert.equal(await readFile(join(out, '.nojekyll'), 'utf8'), '');
-  assert.equal(await readFile(join(out, 'playground/theme.css'), 'utf8'), compileThemeCss({ target: 'generic', bundleAllModules: true }));
+  const studioThemeCss = await readFile(join(out, 'playground/theme.css'), 'utf8');
+  assert.equal(studioThemeCss, compileThemeCss({ target: 'generic', bundleAllModules: true, characterPack: false }));
+  assert.equal(studioThemeCss.includes('data:image/webp'), false, 'Studio theme.css must contain 0 data:image/webp');
 
   const { url, errors } = await serveBuild(t, out, '/agent-bubbles/');
   const page = await openTestPage(t, url + '?lang=test', { monitor: true });
@@ -476,24 +479,28 @@ test('live theme switching preserves drafts and real companion assets, all scene
   await run(`window.el = id => document.getElementById('try-' + id);
     window.pick = slug => document.querySelector('[data-try-theme="' + slug + '"]').click();
     window.set = (id, value) => {el(id).value = value; el(id).dispatchEvent(new Event('change'));};
-    window.companion = () => el('form').querySelector('[data-ab-badge] img')?.src.split('/').at(-1);
+    window.companion = () => {
+      const img = el('form').querySelector('[data-ab-badge] img');
+      if (!img?.src?.startsWith('data:image/svg+xml')) return null;
+      return decodeURIComponent(img.src).match(/aria-label="([^"]+)"/)?.[1] ?? null;
+    };
     el('input').focus();`);
   assert.equal(await run('el("groups")'), null);
   assert.equal(await run('el("count").textContent'), String(THEME_PAGES.length));
   assert.deepEqual(await run('[...el("themes").children].map(el => el.dataset.tryTheme)'), THEME_PAGES.map(item => item.slug));
-  assert.equal(await run('companion()'), 'chatgpt-idle.webp');
+  assert.equal(await run('companion()'), 'chatgpt · idle');
   assert.deepEqual(await run('[el("scene-body").querySelectorAll("article").length, !!el("scene-body").querySelector("table"), !!el("scene-body").querySelector("pre")]'), [2, true, true]);
   await run('el("play").click()');
   if (!await run('matchMedia("(prefers-reduced-motion: reduce)").matches')) {
     await page.waitFor('el("echo").textContent && el("form").querySelector("[data-ab-typing] i") !== null');
   }
   await run(`el('input').textContent='Local draft'; el('input').dispatchEvent(new Event('input', {bubbles:true})); pick('frost')`);
-  await page.waitFor('location.pathname.endsWith("/themes/frost/") && companion()==="deepseek-idle.webp"');
+  await page.waitFor('location.pathname.endsWith("/themes/frost/") && companion()==="deepseek · idle"');
   assert.deepEqual(await run(`[el('echo').textContent,el('input').textContent,el('chat').querySelector('[data-ab-particles]').dataset.abParticles,
     el('form').querySelector('[data-ab-typing]').dataset.abTyping,!!el('form').querySelector('[data-ab-ornament="snow-drift"]')]`),
     ['', 'Local draft', 'snowfall', 'frost-melt', true]);
   await run(`set('model','claude'); set('status','thinking');set('scene','review')`);
-  assert.equal(await run('companion()'), 'claude-thinking.webp');
+  assert.equal(await run('companion()'), 'claude · thinking');
   assert.equal(await run('el("scene-body").querySelectorAll("article").length'), 3);
   assert.ok(await run('el("scene-body").querySelector("ins").textContent.includes("??")'));
   await run(`set('scene','code')`);
@@ -535,13 +542,16 @@ test('three simultaneous previews mirror input and submit with independent effec
     return [...document.querySelectorAll('[data-compare-theme]')].map(root => [
       root.dataset.abPersona, root.querySelector('[data-compare-input]').textContent,
       root.querySelector('[data-ab-typing]').dataset.abTyping, root.querySelector('[data-ab-particles]').dataset.abParticles,
-      root.querySelector('[data-ab-badge] img').src.split('/').at(-1),
+      (() => {
+        const src = root.querySelector('[data-ab-badge] img')?.src ?? '';
+        return src.startsWith('data:image/svg+xml') ? (decodeURIComponent(src).match(/aria-label="([^"]+)"/)?.[1] ?? '') : src;
+      })(),
     ]);
   })()`);
   assert.deepEqual(effects, [
-    ['gemini','Preview text','sparkles','starlight','gemini-idle.webp'],
-    ['chatgpt','Preview text','sakura-burst','sakura-rain','chatgpt-idle.webp'],
-    ['deepseek','Preview text','frost-melt','snowfall','deepseek-idle.webp'],
+    ['gemini','Preview text','sparkles','starlight','gemini · idle'],
+    ['chatgpt','Preview text','sakura-burst','sakura-rain','chatgpt · idle'],
+    ['deepseek','Preview text','frost-melt','snowfall','deepseek · idle'],
   ]);
   for (const [group, slugs] of [
     ['night', ['starship', 'tokyo-rain', 'whale-fall']],

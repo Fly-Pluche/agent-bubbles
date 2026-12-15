@@ -429,3 +429,29 @@ test('validate-theme-pr.yml validates recipes, WCAG contrast & XSS safety, write
   assert.ok(badReport.includes('| FAIL |'), 'Failure summary table must mark offending recipe FAIL');
   assert.ok(badReport.includes('### Failures'), 'Failure summary must include Failures section');
 });
+
+test('release.yml verifies slim zero-WebP npm tarball + SHA256SUMS and omits unverified extension ZIPs', () => {
+  const wf = parseYamlFile(join(WORKFLOWS_DIR, 'release.yml'));
+  const verifySteps = wf.jobs.verify?.steps ?? [];
+  const releaseSteps = wf.jobs.release?.steps ?? [];
+
+  const verifyRuns = verifySteps.map(step => step.run ?? '').join('\n');
+  assert.ok(verifyRuns.includes('npm run check'), 'release.yml must run npm run check');
+  assert.ok(verifyRuns.includes('npm run validate:recipes'), 'release.yml must run npm run validate:recipes');
+  assert.ok(verifyRuns.includes('npm pack'), 'release.yml must pack npm tarball');
+  assert.ok(verifyRuns.includes('1048576'), 'release.yml must enforce < 1 MB tarball size check');
+  assert.ok(verifyRuns.includes('\\.webp$'), 'release.yml must reject .webp files inside npm tarball');
+  assert.ok(verifyRuns.includes('sha256sum'), 'release.yml must generate and verify SHA256SUMS.txt');
+
+  const uploadStep = verifySteps.find(step => typeof step.uses === 'string' && step.uses.startsWith('actions/upload-artifact@'));
+  assert.ok(uploadStep, 'release.yml verify job must upload release artifacts');
+  assert.match(uploadStep.with?.path ?? '', /agent-bubbles-\*\.tgz/);
+  assert.match(uploadStep.with?.path ?? '', /SHA256SUMS\.txt/);
+  assert.doesNotMatch(uploadStep.with?.path ?? '', /extension.*\.zip/i, 'release.yml must not attach unverified extension ZIPs');
+
+  const ghRelease = releaseSteps.find(step => typeof step.uses === 'string' && step.uses.startsWith('softprops/action-gh-release@'));
+  assert.ok(ghRelease, 'release.yml release job must run softprops/action-gh-release');
+  assert.match(ghRelease.with?.files ?? '', /agent-bubbles-\*\.tgz/);
+  assert.match(ghRelease.with?.files ?? '', /SHA256SUMS\.txt/);
+  assert.doesNotMatch(ghRelease.with?.files ?? '', /extension.*\.zip/i, 'GitHub Release must not attach unverified extension ZIPs');
+});

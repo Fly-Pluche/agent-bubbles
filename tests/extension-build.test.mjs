@@ -55,10 +55,10 @@ test('buildExtension creates a self-contained MV3 package with strict manifest, 
     'icons/icon-32.png',
     'icons/icon-48.png',
     'icons/icon-128.png',
-    'assets/avatars/gemini-idle.webp',
-    'assets/avatars/claude-idle.webp',
-    'assets/avatars/chatgpt-idle.webp',
-    'assets/avatars/deepseek-idle.webp',
+    'assets/avatars/gemini-idle.svg',
+    'assets/avatars/claude-idle.svg',
+    'assets/avatars/chatgpt-idle.svg',
+    'assets/avatars/deepseek-idle.svg',
     'assets/avatars/qwen-idle.svg',
     'assets/avatars/grok-idle.svg',
     'assets/avatars/kimi-idle.svg',
@@ -80,9 +80,12 @@ test('buildExtension creates a self-contained MV3 package with strict manifest, 
     assert.ok(fileSet.has(required), 'Missing built file: ' + required);
   }
 
+  assert.deepEqual(result.files.filter(f => /\.webp$/i.test(f)), [], 'Chromium extension build must contain 0 .webp files');
+
   // Verify self-contained harmony module imports and synthesizes cleanly from both Chromium and Firefox builds.
   const firefoxOut = join(tmp, 'dist-extension-firefox');
   const firefoxResult = await buildExtension({ target: 'firefox', out: firefoxOut });
+  assert.deepEqual(firefoxResult.files.filter(f => /\.webp$/i.test(f)), [], 'Firefox extension build must contain 0 .webp files');
   assert.ok(firefoxResult.files.includes('src/core/harmony.mjs'), 'Firefox build missing src/core/harmony.mjs');
   assert.ok(firefoxResult.files.includes('src/core/validate.mjs'), 'Firefox build missing src/core/validate.mjs');
   for (const [label, dir] of [['chromium', out], ['firefox', firefoxOut]]) {
@@ -156,12 +159,13 @@ test('built runtime bundle follows the integration contract, deduplicates avatar
   await buildExtension({ out });
 
   const builtCss = readFileSync(join(out, 'runtime/theme.css'), 'utf8');
-  const expectedCss = compileThemeCss({ target: 'generic', bundleAllModules: true });
+  const expectedCss = compileThemeCss({ target: 'generic', bundleAllModules: true, characterPack: false });
   assert.equal(builtCss, expectedCss);
+  assert.equal(builtCss.includes('data:image/webp'), false, 'Extension theme.css must contain 0 data:image/webp');
 
   const runtimeJs = readFileSync(join(out, 'runtime/runtime.js'), 'utf8');
   assert.match(runtimeJs, /MIT License/);
-  assert.match(runtimeJs, /ATTRIBUTION\.md/);
+  assert.doesNotMatch(runtimeJs, /Bundled WebP portraits: AI Gijinka/);
   assert.match(runtimeJs, /globalThis\.__AB_EXT_MOUNT__\s*=/);
   for (const origin of [
     'https://chatgpt.com',
@@ -180,10 +184,9 @@ test('built runtime bundle follows the integration contract, deduplicates avatar
     assert.ok(runtimeJs.includes(origin), 'Missing supported origin in built runtime.js: ' + origin);
   }
 
-  // Verify embedded WebP portraits are deduplicated once in the images array.
+  // Verify runtime bundle is pure-MIT SVG with zero embedded WebP portraits.
   const webpMatches = runtimeJs.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) ?? [];
-  assert.ok(webpMatches.length >= 10, 'Expected bundled WebP portraits');
-  assert.equal(new Set(webpMatches).size, webpMatches.length, 'Each unique WebP should be inlined exactly once');
+  assert.equal(webpMatches.length, 0, 'Extension runtime.js must embed 0 WebP portraits');
 
   // Verify the runtime script evaluates cleanly in a fresh isolated VM context and is idempotent on re-run.
   const sandbox = { console };
@@ -455,7 +458,7 @@ test('built extension popup renders cleanly in Chromium with search, category fi
     res.end(readFileSync(filePath));
   });
   await new Promise(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
-  t.after(() => new Promise(resolveClose => server.close(resolveClose)));
+  t.after(() => new Promise(resolveClose => { server.close(resolveClose); server.closeAllConnections(); }));
   const { port } = server.address();
 
   const { evaluate, waitFor, errors } = await openTestPage(t, `http://127.0.0.1:${port}/popup/popup.html`, { monitor: true });

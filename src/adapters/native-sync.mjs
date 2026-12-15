@@ -318,6 +318,21 @@ function isDirNoSymlink(baseDir, segments) {
   return true;
 }
 
+function extractExportedThemeName(target, exportedText, fallback) {
+  if (target === 'zed') {
+    try {
+      const parsed = JSON.parse(exportedText);
+      const name = parsed?.themes?.[0]?.name;
+      if (typeof name === 'string' && name.trim()) return name;
+    } catch { /* fall back */ }
+  }
+  if (target === 'wezterm') {
+    const match = exportedText.match(/^\[metadata\][\s\S]*?^name\s*=\s*"((?:\\.|[^"\\])*)"/m);
+    if (match?.[1]) return match[1].replace(/\\(["\\])/g, '$1');
+  }
+  return fallback;
+}
+
 export function detectSyncTargets({ homeDir } = {}) {
   const resolvedHome = assertBaseDirSafe(homeDir ?? homedir(), '--home-dir');
   return SYNC_DIRECT_TARGETS.map(target => {
@@ -388,7 +403,8 @@ export function planNativeSync(recipeInput, options = {}) {
       assertTargetChainSafe(resolvedHome, destPath);
       const existingStat = lstatSafe(destPath);
       const exists = Boolean(existingStat);
-      const titleForActivation = `Agent Bubbles — ${displayName} (${mode === 'light' ? 'Light' : 'Dark'})`;
+      const fallbackTitle = `Agent Bubbles — ${displayName} ${mode === 'light' ? 'Light' : 'Dark'}`;
+      const titleForActivation = extractExportedThemeName(target, exported.text, fallbackTitle);
       writes.push({
         target,
         label: spec.label,

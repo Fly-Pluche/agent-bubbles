@@ -18,8 +18,8 @@ const copy = {
     saved: 'Saved', either: 'All modes', dark: 'Dark', light: 'Light', mode: 'Preview mode',
     sort: 'Sort themes', curated: 'Recommended', latest: 'Newest', contrast: 'Highest Contrast (WCAG)', alpha: 'A → Z', style: 'Style',
     copyCli: 'Copy CLI', copiedCli: 'Copied!',
-    copyCliAria: (title, cmd) => 'Copy CLI install command for ' + title + ': ' + cmd,
-    copiedCliStatus: (title, cmd) => 'Copied CLI command for ' + title + ': ' + cmd,
+    copyCliAria: (title, cmd) => 'Copy zero-injection CLI sync command for ' + title + ': ' + cmd,
+    copiedCliStatus: (title, cmd) => 'Copied zero-injection sync command for ' + title + ': ' + cmd + ' (dry-run by default; add --write to apply)',
     manualCopyCli: 'Copy the CLI command manually.',
     wcagLoading: 'Computing WCAG 2.1 contrast',
     wcagUnavailable: 'WCAG 2.1 contrast unavailable',
@@ -68,8 +68,8 @@ const copy = {
     saved: '收藏', either: '全部明暗', dark: '深色', light: '浅色', mode: '预览明暗',
     sort: '主题排序', curated: '编辑推荐', latest: '最新收录', contrast: '最高对比度 (WCAG)', alpha: '名称 A → Z', style: '主题风格',
     copyCli: '复制 CLI', copiedCli: '已复制',
-    copyCliAria: (title, cmd) => '复制 ' + title + ' 的 CLI 安装命令：' + cmd,
-    copiedCliStatus: (title, cmd) => '已复制 ' + title + ' 的 CLI 命令：' + cmd,
+    copyCliAria: (title, cmd) => '复制 ' + title + ' 的零注入 CLI 同步命令：' + cmd,
+    copiedCliStatus: (title, cmd) => '已复制 ' + title + ' 的零注入同步命令：' + cmd + '（默认 dry-run 预览，加 --write 写入）',
     manualCopyCli: '无法自动复制，请手动复制 CLI 命令。',
     wcagLoading: '正在计算 WCAG 2.1 对比度',
     wcagUnavailable: '暂时无法计算 WCAG 2.1 对比度',
@@ -174,7 +174,7 @@ const activePreviewMode = () => {
   if (filterMode === 'dark' || filterMode === 'light') return filterMode;
   return mode === 'light' ? 'light' : 'dark';
 };
-const cliCommandFor = page => 'npx agent-bubbles apply ' + page.slug + (activePreviewMode() === 'light' ? ' --mode light' : '');
+const cliCommandFor = page => 'npx agent-bubbles sync ' + page.slug + (activePreviewMode() === 'light' ? ' --mode light' : '');
 const previewUrl = page => '../themes/' + page.slug + '/';
 const facetUrl = (key, value) => '?' + new URLSearchParams({ [key]: value });
 const shareOptions = () => ({

@@ -106,8 +106,8 @@ function visualLayersSignature(normalized) {
 }
 
 /**
- * Resolve an allowlisted catalog or built-in preset slug for Quick CLI Apply (`npx agent-bubbles apply <slug>`).
- * Returns `null` for custom recipes so callers cleanly fall back to `npx agent-bubbles apply recipe.json`.
+ * Resolve an allowlisted catalog or built-in preset slug for Desktop CDP CLI Apply (`npx agent-bubbles apply <slug> --dry-run`).
+ * Returns `null` for custom recipes so callers cleanly fall back to `npx agent-bubbles apply recipe.json --dry-run`.
  */
 export function resolveCatalogSlug({ recipe, slug } = {}) {
   if (typeof slug === 'string' && slug.trim()) {
@@ -136,19 +136,21 @@ export function resolveCatalogSlug({ recipe, slug } = {}) {
 }
 
 /**
- * Build a safe, shell-injection-free 1-click Quick CLI Apply command.
- * Uses `npx agent-bubbles apply <slug>` for active catalog/preset themes, or
- * `npx agent-bubbles apply recipe.json` for custom recipes.
+ * Build a safe, shell-injection-free 1-click Desktop CDP CLI Apply command.
+ * Includes `--dry-run` by default so pasting previews changes without mutating desktop config until the user removes `--dry-run`.
+ * Uses `npx agent-bubbles apply <slug> --dry-run` for active catalog/preset themes, or
+ * `npx agent-bubbles apply recipe.json --dry-run` for custom recipes.
  */
-export function buildQuickCliApplyCommand({ recipe, slug, target = 'antigravity' } = {}) {
+export function buildQuickCliApplyCommand({ recipe, slug, target = 'antigravity', dryRun = true } = {}) {
   if (target !== undefined && !desktops.includes(target)) {
     throw new TypeError('Unknown desktop target.');
   }
   const activeSlug = resolveCatalogSlug({ recipe, slug });
   const ref = activeSlug || 'recipe.json';
   const suffix = target && target !== 'antigravity' ? ` --target ${target}` : '';
+  const previewFlag = dryRun ? ' --dry-run' : '';
   return {
-    command: `npx agent-bubbles apply ${ref}${suffix}`,
+    command: `npx agent-bubbles apply ${ref}${suffix}${previewFlag}`,
     slug: activeSlug,
     isCustom: !activeSlug,
   };
@@ -421,7 +423,7 @@ export function openSetup({ recipe, slug, lang = 'en', target, online = true, po
 
   const quickCliPanel = el('section', { id: 'setup-quick-cli-panel', className: 'setup-quick-cli' },
     el('div', { className: 'setup-quick-cli-head' },
-      el('span', { id: 'setup-quick-cli-title', className: 'setup-quick-cli-title', text: t('Quick CLI Apply', 'CLI 一键应用') }),
+      el('span', { id: 'setup-quick-cli-title', className: 'setup-quick-cli-title', text: t('Desktop CDP CLI Apply', '桌面端 CDP 应用（CLI）') }),
       el('span', { id: 'setup-quick-cli-badge', className: 'setup-quick-cli-badge' }),
     ),
     el('p', { id: 'setup-quick-cli-hint', className: 'setup-quick-cli-hint' }),
@@ -771,8 +773,14 @@ export function openSetup({ recipe, slug, lang = 'en', target, online = true, po
       ? t('Custom recipe.json', '自定义配方')
       : t(`Preset · ${quickCli.slug}`, `目录主题 · ${quickCli.slug}`);
     $('quick-cli-hint').textContent = quickCli.isCustom
-      ? t('Download recipe.json below, then apply your custom theme in one command.', '先下载下方 recipe.json，即可用一行 CLI 命令应用自定义主题。')
-      : t('Apply this catalog theme directly with npx — no git clone needed.', '无需克隆仓库，直接通过 npx 一键应用此目录主题。');
+      ? t(
+          `Download recipe.json below, then preview desktop CDP apply for ${host.name} (remove --dry-run to back up & apply).`,
+          `先下载下方 recipe.json，再带 --dry-run 预览 ${host.name} 桌面端 CDP 应用方案（去掉 --dry-run 即可备份并应用）。`,
+        )
+      : t(
+          `Preview desktop CDP apply for ${host.name} with npx — no git clone needed (remove --dry-run to back up & apply; for zero-injection editor/terminal colors use npx agent-bubbles sync).`,
+          `无需克隆仓库，直接通过 npx 预览 ${host.name} 桌面端 CDP 应用方案（去掉 --dry-run 即可备份并应用；零注入编辑器/终端配色请用 npx agent-bubbles sync）。`,
+        );
     $('quick-cli').textContent = quickCli.command;
     $('quick-cli-note').hidden = true;
     $('path-label').hidden = connect;

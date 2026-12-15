@@ -548,6 +548,7 @@ test('Live Typing FX switcher, WCAG 2.1 contrast badge, Quick-Use snippets, and 
     });
     document.getElementById('try-quick-use').click();
     const dlg = document.getElementById('try-snippet-dialog');
+    const cliDesc = document.getElementById('try-desc-cli').textContent;
     const cliCode = document.getElementById('try-code-cli').textContent;
     dlg.querySelector('[data-snippet-copy="cli"]').click();
     await new Promise(r => setTimeout(r, 20));
@@ -570,11 +571,14 @@ test('Live Typing FX switcher, WCAG 2.1 contrast badge, Quick-Use snippets, and 
     return {
       openBeforeClose: true,
       closedAfter: !dlg.open,
-      cliCode, cliCopiedStatus, wcVisible, wcCode, extVisible, extCode, copied,
+      cliDesc, cliCode, cliCopiedStatus, wcVisible, wcCode, extVisible, extCode, copied,
     };
   })()`);
   assert.equal(snippetDark.closedAfter, true);
-  assert.equal(snippetDark.cliCode, 'npx agent-bubbles apply tokyo-rain');
+  assert.equal(snippetDark.cliCode, 'npx agent-bubbles sync tokyo-rain');
+  assert.equal(snippetDark.cliCode.includes('--dry-run'), false);
+  assert.match(snippetDark.cliDesc, /dry-run/i);
+  assert.match(snippetDark.cliDesc, /--write/);
   assert.match(snippetDark.cliCopiedStatus, /copied/i);
   assert.equal(snippetDark.wcVisible, true);
   assert.equal(snippetDark.wcCode, '<agent-bubbles-chat preset="tokyo-rain" mode="dark" typing-fx="neon-pulse"></agent-bubbles-chat>');
@@ -601,7 +605,10 @@ test('Live Typing FX switcher, WCAG 2.1 contrast badge, Quick-Use snippets, and 
     document.getElementById('try-snippet-dialog').close();
     return result;
   })()`);
-  assert.equal(snippetLightCustom.cli, 'npx agent-bubbles apply tokyo-rain --mode light --typing-fx ink-ripple');
+  // Zero-injection sync omits unsupported --typing-fx while WC and Extension snippets preserve ink-ripple.
+  assert.equal(snippetLightCustom.cli, 'npx agent-bubbles sync tokyo-rain --mode light');
+  assert.equal(snippetLightCustom.cli.includes('--dry-run'), false);
+  assert.equal(snippetLightCustom.cli.includes('--typing-fx'), false);
   assert.equal(snippetLightCustom.wc, '<agent-bubbles-chat preset="tokyo-rain" mode="light" typing-fx="ink-ripple"></agent-bubbles-chat>');
   assert.equal(snippetLightCustom.ext, snippetLightCustom.remixHash);
   assert.equal((await decodeShareRecipe(snippetLightCustom.ext)).recipe.typingFx.effect, 'ink-ripple');

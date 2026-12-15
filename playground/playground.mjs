@@ -1566,7 +1566,7 @@ function renderPalette() {
       : (recipe.surface?.colorSource === 'custom' && /^#[0-9a-f]{6}$/i.test(recipe.surface?.accent || '')
         ? `--seed "${recipe.surface.accent}"`
         : (recipe.basePreset || 'harness-focus'));
-    syncCmdNode.textContent = `npx agent-bubbles sync ${targetArg} --mode ${mode} --dry-run`;
+    syncCmdNode.textContent = `npx agent-bubbles sync ${targetArg} --mode ${mode}`;
   }
 }
 

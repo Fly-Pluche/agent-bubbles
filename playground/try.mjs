@@ -37,7 +37,7 @@ const copy = {
     quickUse: 'Quick Use', quickUseTitle: 'Get 1-click CLI, Web Component & Extension snippets',
     snippetTitle: 'Use this theme', snippetTabs: 'Integration methods',
     tabCli: 'CLI', tabWc: 'Web Component', tabExt: 'Browser Extension',
-    snippetCliDesc: 'Apply this theme from your terminal in one command:',
+    snippetCliDesc: 'Zero-injection color sync across editors & terminals (dry-run by default; add --write to apply). For desktop bubbles or Harness HUD, use Full desktop setup below:',
     snippetWcDesc: 'Drop into any web app after import "agent-bubbles/web-component":',
     snippetExtDesc: 'Paste this live #r= recipe string into the Chrome or Firefox extension popup:',
     copySnippet: 'Copy', copiedSnippet: 'Copied',
@@ -71,7 +71,7 @@ const copy = {
     quickUse: '快速使用', quickUseTitle: '一键复制 CLI、Web 组件与浏览器扩展代码片段',
     snippetTitle: '使用这套主题', snippetTabs: '接入方式',
     tabCli: '命令行 CLI', tabWc: 'Web 组件', tabExt: '浏览器扩展',
-    snippetCliDesc: '在终端运行一行命令即可应用当前主题：',
+    snippetCliDesc: '零注入同步编辑器与终端配色（默认 dry-run 预览，加 --write 写入）。如需桌面端气泡或 Harness HUD，请点击下方「桌面端完整安装指南」：',
     snippetWcDesc: '引入 import "agent-bubbles/web-component" 后直接嵌入页面：',
     snippetExtDesc: '将下方实时 #r= 配方字符串粘贴到 Chrome / Firefox 扩展弹窗中导入：',
     copySnippet: '复制', copiedSnippet: '已复制',
@@ -287,9 +287,8 @@ function updateWcagBadge() {
 }
 
 function buildSnippets() {
-  const cliParts = ['npx agent-bubbles apply', page.slug];
+  const cliParts = ['npx agent-bubbles sync', page.slug];
   if (mode === 'light') cliParts.push('--mode light');
-  if (fxOverride !== 'default') cliParts.push('--typing-fx ' + fxOverride);
   const activeFx = recipe?.typingFx?.effect || 'none';
   return {
     cli: cliParts.join(' '),

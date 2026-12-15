@@ -777,22 +777,27 @@ test('setup helpers: zero innerHTML, SHA-256 backup integrity detection, and Qui
   assert.equal(resolveCatalogSlug({ recipe: { basePreset: 'winter-snow', surface: { opacity: 0.77 } }, slug: 'bad; rm -rf /' }), null);
 
   assert.deepEqual(buildQuickCliApplyCommand({ recipe: { basePreset: 'winter-snow' } }), {
+    command: 'npx agent-bubbles apply winter-snow --dry-run',
+    slug: 'winter-snow',
+    isCustom: false,
+  });
+  assert.deepEqual(buildQuickCliApplyCommand({ recipe: { basePreset: 'winter-snow' }, dryRun: false }), {
     command: 'npx agent-bubbles apply winter-snow',
     slug: 'winter-snow',
     isCustom: false,
   });
   assert.deepEqual(buildQuickCliApplyCommand({ recipe: { basePreset: 'qq-chibi', meta: { id: 'catppuccin-mocha' } }, target: 'codex' }), {
-    command: 'npx agent-bubbles apply catppuccin-mocha --target codex',
+    command: 'npx agent-bubbles apply catppuccin-mocha --target codex --dry-run',
     slug: 'catppuccin-mocha',
     isCustom: false,
   });
   assert.deepEqual(buildQuickCliApplyCommand({ recipe: { basePreset: 'winter-snow', surface: { opacity: 0.72, blur: 16 } } }), {
-    command: 'npx agent-bubbles apply recipe.json',
+    command: 'npx agent-bubbles apply recipe.json --dry-run',
     slug: null,
     isCustom: true,
   });
   assert.deepEqual(buildQuickCliApplyCommand({ recipe: { basePreset: 'winter-snow', surface: { opacity: 0.72 } }, target: 'dsh' }), {
-    command: 'npx agent-bubbles apply recipe.json --target dsh',
+    command: 'npx agent-bubbles apply recipe.json --target dsh --dry-run',
     slug: null,
     isCustom: true,
   });
@@ -841,17 +846,20 @@ test('setup renders SHA-256 backup integrity badges (verified vs legacy vs parti
     ['Legacy backup', 'legacy', 'neutral'],
   );
 
-  // Quick CLI Apply inside Local Studio (preset slug + target switching + 1-click Copy + feedback)
+  // Desktop CDP Quick CLI Apply inside Local Studio (preset slug + target switching + 1-click Copy + feedback)
   await page.evaluate(`el('guide').open = true`);
-  assert.equal(await page.evaluate('el("quick-cli").textContent'), 'npx agent-bubbles apply winter-snow');
+  assert.match(await page.evaluate('el("quick-cli-title").textContent'), /Desktop CDP/i);
+  assert.match(await page.evaluate('el("quick-cli-hint").textContent'), /--dry-run/);
+  assert.doesNotMatch(await page.evaluate('el("quick-cli-hint").textContent'), /--write/);
+  assert.equal(await page.evaluate('el("quick-cli").textContent'), 'npx agent-bubbles apply winter-snow --dry-run');
   assert.equal(await page.evaluate('el("quick-cli-badge").dataset.kind'), 'slug');
   await page.evaluate(`el('quick-cli-copy').click()`);
-  assert.equal(await page.waitFor('copied[0]'), 'npx agent-bubbles apply winter-snow');
+  assert.equal(await page.waitFor('copied[0]'), 'npx agent-bubbles apply winter-snow --dry-run');
   assert.equal(await page.evaluate('el("quick-cli-copy").textContent'), 'Copied!');
   assert.equal(await page.evaluate('el("quick-cli-note").hidden'), false);
 
   await page.evaluate(`change('target', 'codex')`);
-  assert.equal(await page.evaluate('el("quick-cli").textContent'), 'npx agent-bubbles apply winter-snow --target codex');
+  assert.equal(await page.evaluate('el("quick-cli").textContent'), 'npx agent-bubbles apply winter-snow --target codex --dry-run');
 
   // 2. Online Studio ZH: no backup integrity badge (isolated), custom recipe falls back to recipe.json, catalog slug uses slug
   await page.evaluate(`document.getElementById('ab-setup').close();
@@ -863,10 +871,11 @@ test('setup renders SHA-256 backup integrity badges (verified vs legacy vs parti
       studioInfo: integrityStudioInfo,
     });`);
   assert.equal(await page.evaluate('el("backup-integrity")'), null);
-  assert.equal(await page.evaluate('el("quick-cli").textContent'), 'npx agent-bubbles apply recipe.json');
+  assert.match(await page.evaluate('el("quick-cli-title").textContent'), /桌面端 CDP/);
+  assert.equal(await page.evaluate('el("quick-cli").textContent'), 'npx agent-bubbles apply recipe.json --dry-run');
   assert.equal(await page.evaluate('el("quick-cli-badge").dataset.kind'), 'custom');
   await page.evaluate(`el('quick-cli-copy').click()`);
-  assert.equal(await page.waitFor('copied[1]'), 'npx agent-bubbles apply recipe.json');
+  assert.equal(await page.waitFor('copied[1]'), 'npx agent-bubbles apply recipe.json --dry-run');
   assert.equal(await page.evaluate('el("quick-cli-copy").textContent'), '已复制');
 
   // 3. Local Studio ZH: SHA-256 校验 vs 旧版备份 & catalog slug
@@ -881,6 +890,6 @@ test('setup renders SHA-256 backup integrity badges (verified vs legacy vs parti
   assert.equal(await page.evaluate('el("backup-integrity").textContent'), 'SHA-256 校验');
   await page.evaluate(`change('backup-select', 'ab-20261210-old')`);
   assert.equal(await page.evaluate('el("backup-integrity").textContent'), '旧版备份');
-  assert.equal(await page.evaluate('el("quick-cli").textContent'), 'npx agent-bubbles apply catppuccin-mocha');
+  assert.equal(await page.evaluate('el("quick-cli").textContent'), 'npx agent-bubbles apply catppuccin-mocha --dry-run');
   assert.deepEqual(page.errors, []);
 });

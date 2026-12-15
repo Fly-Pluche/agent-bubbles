@@ -25,6 +25,10 @@ import {
   planNativeSync,
 } from '../src/adapters/native-sync.mjs';
 import { preview } from '../bin/preview.mjs';
+import { resolveCardCliCommand } from '../playground/card-painter.mjs';
+import { I18N } from '../playground/i18n.mjs';
+import { buildQuickCliApplyCommand } from '../playground/setup.mjs';
+import { THEME_PAGES } from '../playground/theme-pages.mjs';
 import { browserRequired, openTestPage } from './chromium.mjs';
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('../', import.meta.url)));
@@ -385,12 +389,107 @@ test('Studio Export Colors modal displays live Zero-Injection CLI Sync bar and c
     return { initialCmd, lightCmd, copiedAfterClick, noticeAfterCopy, catppuccinCmd, zhTitle, zhOverflow };
   })()`);
 
-  assert.equal(check.initialCmd, 'npx agent-bubbles sync harness-focus --mode dark --dry-run');
-  assert.equal(check.lightCmd, 'npx agent-bubbles sync harness-focus --mode light --dry-run');
-  assert.equal(check.copiedAfterClick, 'npx agent-bubbles sync harness-focus --mode light --dry-run');
+  assert.equal(check.initialCmd, 'npx agent-bubbles sync harness-focus --mode dark');
+  assert.equal(check.lightCmd, 'npx agent-bubbles sync harness-focus --mode light');
+  assert.equal(check.copiedAfterClick, 'npx agent-bubbles sync harness-focus --mode light');
+  assert.equal(check.copiedAfterClick.includes('--dry-run'), false);
   assert.match(check.noticeAfterCopy, /--write/);
-  assert.equal(check.catppuccinCmd, 'npx agent-bubbles sync catppuccin-mocha --mode dark --dry-run');
+  assert.match(check.noticeAfterCopy, /dry-run/i);
+  assert.equal(check.catppuccinCmd, 'npx agent-bubbles sync catppuccin-mocha --mode dark');
   assert.match(check.zhTitle, /零注入/);
   assert.equal(check.zhOverflow, false);
   assert.deepEqual(page.errors, []);
+
+  // Appending --write to the exact copied Studio command must execute cleanly (no CONFLICTING_OPTIONS).
+  const home = makeTempDir(t, 'ab-sync-studio-write-');
+  seedLocalApps(home, ['ghostty', 'zed']);
+  const copiedArgs = check.copiedAfterClick.replace(/^npx agent-bubbles\s+/, '').split(/\s+/);
+  const dryRes = runCli([...copiedArgs, '--home-dir', home]);
+  assert.equal(dryRes.status, 0, `Copied dry-run command failed: ${dryRes.stderr}`);
+  const writeRes = runCli([...copiedArgs, '--write', '--home-dir', home]);
+  assert.equal(writeRes.status, 0, `Copied command + --write failed: ${writeRes.stderr}`);
+  assert.ok(existsSync(join(home, '.config', 'ghostty', 'themes', 'agent-bubbles-harness-focus-light')));
+});
+
+test('UI-generated CLI command audit: registered subcommands only and zero --dry-run / --write conflicts', t => {
+  const infoOut = JSON.parse(execFileSync(process.execPath, [CLI_PATH, 'info', '--json'], { encoding: 'utf8' }));
+  const registered = new Set(infoOut.commands);
+  assert.equal(registered.has('studio'), false, 'studio is not a registered CLI subcommand');
+  assert.equal(registered.has('sync'), true);
+  assert.equal(registered.has('apply'), true);
+  assert.equal(registered.has('preview'), true);
+
+  // 1. Scan every playground/*.mjs and playground/*.html file for `npx agent-bubbles <cmd>` references.
+  const playgroundDir = join(REPO_ROOT, 'playground');
+  const uiFiles = readdirSync(playgroundDir)
+    .filter(name => /\.(?:mjs|html)$/.test(name))
+    .sort();
+  const cmdRe = /\bnpx\s+agent-bubbles\s+([a-z][a-z0-9-]*)([^\n`'"<>]*)/g;
+  const matchedCommands = [];
+  for (const name of uiFiles) {
+    const rel = `playground/${name}`;
+    const src = readFileSync(join(playgroundDir, name), 'utf8');
+    let match;
+    while ((match = cmdRe.exec(src))) {
+      const subcommand = match[1];
+      const rest = match[2] || '';
+      matchedCommands.push({ file: rel, subcommand, rest });
+      assert.ok(
+        registered.has(subcommand),
+        `${rel} references unregistered CLI subcommand "npx agent-bubbles ${subcommand}"`,
+      );
+      if (subcommand === 'sync') {
+        assert.equal(
+          rest.includes('--dry-run'),
+          false,
+          `${rel} must not include --dry-run on sync commands (appending --write fails with CONFLICTING_OPTIONS): npx agent-bubbles ${subcommand}${rest}`,
+        );
+      }
+    }
+  }
+  assert.ok(matchedCommands.length >= 6, `Expected >= 6 UI CLI command references across playground/, found ${matchedCommands.length}`);
+  assert.equal(
+    matchedCommands.some(m => m.subcommand === 'studio'),
+    false,
+    'No UI file may reference nonexistent `npx agent-bubbles studio`',
+  );
+
+  // 2. Static index.html initial #color-sync-cmd & EN/ZH i18n copy stay conflict-free.
+  const indexHtml = readFileSync(join(playgroundDir, 'index.html'), 'utf8');
+  const syncCodeMatch = indexHtml.match(/id="color-sync-cmd"[^>]*>([^<]+)</);
+  assert.ok(syncCodeMatch, 'index.html must contain #color-sync-cmd');
+  assert.equal(syncCodeMatch[1].trim(), 'npx agent-bubbles sync harness-focus --mode dark');
+  assert.equal(syncCodeMatch[1].includes('--dry-run'), false);
+  for (const locale of ['en', 'zh']) {
+    assert.match(I18N[locale].colorSyncNote, /dry-run/i);
+    assert.match(I18N[locale].colorSyncNote, /--write/);
+    assert.match(I18N[locale].colorSyncCopied, /dry-run/i);
+    assert.match(I18N[locale].colorSyncCopied, /--write/);
+  }
+
+  // 3. Card CLI helper & Setup Desktop CDP helper only emit valid registered commands.
+  assert.equal(resolveCardCliCommand({ slug: 'catppuccin-mocha' }), 'npx agent-bubbles sync catppuccin-mocha');
+  assert.equal(resolveCardCliCommand(null), 'npx agent-bubbles preview');
+  assert.equal(resolveCardCliCommand({ slug: '../bad' }), 'npx agent-bubbles preview');
+  for (const page of THEME_PAGES) {
+    const cardCmd = resolveCardCliCommand(page);
+    assert.equal(cardCmd, `npx agent-bubbles sync ${page.slug}`);
+    assert.equal(cardCmd.includes('--dry-run'), false);
+  }
+  const setupCmd = buildQuickCliApplyCommand({ recipe: { basePreset: 'winter-snow' } });
+  assert.equal(setupCmd.command, 'npx agent-bubbles apply winter-snow --dry-run');
+  const setupCustomCmd = buildQuickCliApplyCommand({ recipe: { basePreset: 'winter-snow', surface: { opacity: 0.72 } }, target: 'codex' });
+  assert.equal(setupCustomCmd.command, 'npx agent-bubbles apply recipe.json --target codex --dry-run');
+
+  // 4. Execute representative UI-generated commands against bin/cli.mjs to confirm exit code 0.
+  const home = makeTempDir(t, 'ab-ui-cmd-audit-');
+  seedLocalApps(home, ['zed']);
+  for (const args of [
+    ['sync', 'catppuccin-mocha', '--home-dir', home],
+    ['sync', 'catppuccin-mocha', '--mode', 'light', '--write', '--home-dir', home],
+    ['apply', 'winter-snow', '--dry-run'],
+  ]) {
+    const res = runCli(args);
+    assert.equal(res.status, 0, `UI command failed (${args.join(' ')}): ${res.stderr}`);
+  }
 });

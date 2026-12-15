@@ -383,23 +383,27 @@ test('Chromium E2E: live WCAG badges update on Dark/Light toggle, contrast & alp
     };
   })()`);
 
-  assert.equal(cliTest.darkState.copiedText, 'npx agent-bubbles apply dracula-prism');
+  assert.equal(cliTest.darkState.copiedText, 'npx agent-bubbles sync dracula-prism');
+  assert.equal(cliTest.darkState.copiedText.includes('--dry-run'), false);
   assert.equal(cliTest.darkState.dataCopied, 'true');
   assert.equal(cliTest.darkState.label, 'Copied!');
-  assert.ok(cliTest.darkState.srStatus.includes('npx agent-bubbles apply dracula-prism'));
+  assert.ok(cliTest.darkState.srStatus.includes('npx agent-bubbles sync dracula-prism'));
+  assert.match(cliTest.darkState.srStatus, /--write/);
 
-  assert.equal(cliTest.lightState.copiedText, 'npx agent-bubbles apply dracula-prism --mode light');
+  assert.equal(cliTest.lightState.copiedText, 'npx agent-bubbles sync dracula-prism --mode light');
+  assert.equal(cliTest.lightState.copiedText.includes('--dry-run'), false);
   assert.equal(cliTest.lightState.dataCopied, 'true');
   assert.equal(cliTest.lightState.label, 'Copied!');
   assert.ok(cliTest.lightState.srStatus.includes('--mode light'));
 
-  assert.equal(cliTest.zhState.copiedText, 'npx agent-bubbles apply starship --mode light');
+  assert.equal(cliTest.zhState.copiedText, 'npx agent-bubbles sync starship --mode light');
   assert.equal(cliTest.zhState.beforeLabel, '复制 CLI');
   assert.equal(cliTest.zhState.afterLabel, '已复制');
-  assert.ok(cliTest.zhState.srStatus.includes('npx agent-bubbles apply starship --mode light'));
+  assert.ok(cliTest.zhState.srStatus.includes('npx agent-bubbles sync starship --mode light'));
+  assert.match(cliTest.zhState.srStatus, /--write/);
 
   assert.equal(cliTest.fallback.fallbackVisible, true);
-  assert.equal(cliTest.fallback.fallbackValue, 'npx agent-bubbles apply nord-aurora --mode light');
+  assert.equal(cliTest.fallback.fallbackValue, 'npx agent-bubbles sync nord-aurora --mode light');
   assert.equal(cliTest.fallback.fallbackFocusedInput, true);
   assert.equal(cliTest.fallback.restoredFocus, true);
 
@@ -506,7 +510,7 @@ test('Chromium E2E: / focuses search, Escape clears it, and ?q/?cat/?sort/?mode 
   assert.equal(params.get('mode'), 'light');
   assert.ok(beforeReload.slugs.length >= 2, 'Expected sakura-glass-caret and sakura-breeze to match');
   assert.ok(beforeReload.wcagModes.every(m => m === 'light'));
-  assert.ok(beforeReload.cliCommands.every(cmd => cmd.endsWith(' --mode light')));
+  assert.ok(beforeReload.cliCommands.every(cmd => cmd.startsWith('npx agent-bubbles sync ') && cmd.endsWith(' --mode light') && !cmd.includes('--dry-run')));
 
   // Reload page -> exact filter/sort/mode state AND ?compare= arena restore cleanly!
   await run('window.__abReloadMarker = true; location.reload()');

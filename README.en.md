@@ -24,17 +24,17 @@ One portable JSON recipe to freely mix <strong>glassmorphism chat bubbles, live 
   <a href="LICENSE"><img src="https://img.shields.io/static/v1?label=license&message=MIT&color=475569&labelColor=262937" alt="MIT License"></a>
 </p>
 
-<!-- Promo video showcase slot: upload/embed agent-bubbles-v020-bubbles-1080p30-github.mp4 here on GitHub -->
+</div>
 
-<p>
+https://github.com/user-attachments/assets/968cf5ff-7c18-46df-a679-ab777e35a06a
+
+<p align="center">
   <a href="https://fly-pluche.github.io/agent-bubbles/">
     <img src="https://raw.githubusercontent.com/Fly-Pluche/agent-bubbles/main/docs/showcase-triptych.png" width="760" alt="Agent Bubbles across three desktop harnesses: Antigravity (Obsidian Starlight Cyber + Gemini Starlight Cat), Codex Desktop (Night Sakura Velvet + ChatGPT Silver Dragon), and DSH Harness (Arctic Frost Whale + DeepSeek Azure Whale &amp; whale tail)">
   </a><br>
   <sub><strong>Agent Bubbles (Default Q-Version Chibi Companions · Pure-MIT 0-WebP Option · &lt; 1 MB npm package)</strong><br>
   One recipe skins Online Studio, the MV3 web chat extension, and desktop harnesses. Ships with 13 credited chibi portraits by default (<a href="assets/chibi/ATTRIBUTION.md">ATTRIBUTION.md</a>), plus <code>--mascot builtin-svg --lean</code> and <code>harness-focus</code> for 100% pure-MIT zero-WebP builds.</sub>
 </p>
-
-</div>
 
 ---
 

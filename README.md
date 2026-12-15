@@ -24,17 +24,17 @@
   <a href="LICENSE"><img src="https://img.shields.io/static/v1?label=license&message=MIT&color=475569&labelColor=262937" alt="MIT License"></a>
 </p>
 
-<!-- Promo video showcase slot: upload/embed agent-bubbles-v020-bubbles-1080p30-github.mp4 here on GitHub -->
+</div>
 
-<p>
+https://github.com/user-attachments/assets/968cf5ff-7c18-46df-a679-ab777e35a06a
+
+<p align="center">
   <a href="https://fly-pluche.github.io/agent-bubbles/">
     <img src="https://raw.githubusercontent.com/Fly-Pluche/agent-bubbles/main/docs/showcase-triptych.png" width="760" alt="Agent Bubbles 三端实机视觉预览：Antigravity（星夜黑曜石 + Gemini 星夜猫）、Codex Desktop（夜樱物语 + ChatGPT 银龙）与 DSH（极地鲸霜 + DeepSeek 蓝鲸与鲸尾挂件）">
   </a><br>
   <sub><strong>Agent Bubbles（默认内置 Q 版同人角色 · 亦支持纯 MIT 零 WebP 模式 · &lt; 1 MB npm 包）</strong><br>
   同一套配方同时驱动在线 Studio、网页 AI 扩展与三大桌面端；默认配备 13 张 Q 版同人角色（见 <a href="assets/chibi/ATTRIBUTION.md">ATTRIBUTION.md</a>），也支持 <code>--mascot builtin-svg --lean</code> 与 <code>harness-focus</code> 输出 100% 纯 MIT 零 WebP 产物。</sub>
 </p>
-
-</div>
 
 ---
 

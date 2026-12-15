@@ -506,7 +506,7 @@ test('live theme switching preserves drafts and real companion assets, all scene
   await run('pick("winter-snow")');
   await page.waitFor('location.pathname.endsWith("/winter-snow/")');
   await run('history.back()');
-  await page.waitFor('document.documentElement.dataset.themeSlug === "frost"');
+  await page.waitFor('document.documentElement?.dataset?.themeSlug === "frost"');
   await run('pick("retro-arcade-pop")');
   await page.waitFor('el("model").value === "qwen"');
   assert.equal(await run('el("input").textContent'), 'Local draft');

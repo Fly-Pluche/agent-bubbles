@@ -100,7 +100,7 @@ test('Before/After Split Curtain and ⌘K Command Palette work end-to-end on /th
   const { url, httpErrors } = await serveBuiltSite(t, out, '/agent-bubbles/');
 
   const page = await openTestPage(t, url + 'themes/tokyo-rain/', { monitor: true });
-  await page.waitFor('document.body.dataset.ready === "true" && document.querySelector("#try-card:enabled") !== null');
+  await page.waitFor('document.body?.dataset?.ready === "true" && document.querySelector("#try-card:enabled") !== null');
 
   // Switch to EN for deterministic label checks
   await page.evaluate(`
@@ -235,7 +235,7 @@ test('Before/After Split Curtain and ⌘K Command Palette work end-to-end on /th
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   })()`);
-  await page.waitFor('location.pathname.endsWith("/themes/starship/") && document.documentElement.dataset.themeSlug === "starship"');
+  await page.waitFor('location.pathname.endsWith("/themes/starship/") && document.documentElement?.dataset?.themeSlug === "starship"');
   assert.equal(await page.evaluate('document.querySelectorAll("[data-ab-runtime=mounted]").length'), 1);
 
   assert.deepEqual([...httpErrors, ...page.errors], []);
@@ -247,7 +247,7 @@ test('Try page Split Curtain and ⌘K Command Palette have zero horizontal overf
   const { url, httpErrors } = await serveBuiltSite(t, out, '/agent-bubbles/');
 
   const host = await openTestPage(t, url + 'themes/tokyo-rain/', { monitor: true });
-  await host.waitFor('document.body.dataset.ready === "true"');
+  await host.waitFor('document.body?.dataset?.ready === "true"');
 
   const matrix = await host.evaluate(`(async () => {
     const results = [];
@@ -256,12 +256,16 @@ test('Try page Split Curtain and ⌘K Command Palette have zero horizontal overf
       for (const mode of ['dark', 'light']) {
         const frame = document.createElement('iframe');
         frame.style.cssText = 'position:fixed;left:0;top:0;height:820px;border:0;width:' + width + 'px';
+        const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
         frame.src = targetPath;
         document.body.append(frame);
-        await new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
-        const doc = frame.contentDocument;
-        for (let i = 0; i < 160 && doc.body?.dataset.ready !== 'true'; i++) {
+        await loaded;
+        for (let i = 0; i < 160 && frame.contentDocument?.body?.dataset?.ready !== 'true'; i++) {
           await new Promise(r => setTimeout(r, 25));
+        }
+        const doc = frame.contentDocument;
+        if (doc?.body?.dataset?.ready !== 'true') {
+          throw new Error('Timed out waiting for iframe ready at ' + width + 'px ' + mode);
         }
         if (doc.documentElement.dataset.mode !== mode) doc.getElementById('try-mode').click();
         const overflowBase = doc.documentElement.scrollWidth - doc.documentElement.clientWidth;
@@ -313,7 +317,7 @@ test('Multi-aspect Share Cards render crisp 16:9, 4:3, and 1:1 PNGs with live sw
   const { url, httpErrors } = await serveBuiltSite(t, out, '/agent-bubbles/');
 
   const page = await openTestPage(t, url + 'themes/tokyo-rain/', { monitor: true });
-  await page.waitFor('document.body.dataset.ready === "true" && document.querySelector("#try-card:enabled") !== null');
+  await page.waitFor('document.body?.dataset?.ready === "true" && document.querySelector("#try-card:enabled") !== null');
 
   await page.evaluate(`
     if (document.documentElement.lang !== 'en') document.getElementById('try-lang').click();
@@ -456,7 +460,7 @@ test('Live Typing FX switcher, WCAG 2.1 contrast badge, Quick-Use snippets, and 
   const cyberNeonLightAudit = auditRecipeContrast(normalizeRecipe({ basePreset: 'cyber-neon' }), { mode: 'light' });
 
   const page = await openTestPage(t, url + 'themes/tokyo-rain/', { monitor: true });
-  await page.waitFor('document.body.dataset.ready === "true" && document.querySelector("#try-quick-use:enabled") !== null && document.querySelector("#try-remix")?.hash.startsWith("#r=v1.")');
+  await page.waitFor('document.body?.dataset?.ready === "true" && document.querySelector("#try-quick-use:enabled") !== null && document.querySelector("#try-remix")?.hash.startsWith("#r=v1.")');
 
   // Ensure EN for deterministic checks
   await page.evaluate(`if (document.documentElement.lang !== 'en') document.getElementById('try-lang').click();`);
@@ -613,7 +617,7 @@ test('Live Typing FX switcher, WCAG 2.1 contrast badge, Quick-Use snippets, and 
 
   // 4. Switching theme resets Typing FX override and updates AAA WCAG badge on cyber-neon
   await page.evaluate(`document.querySelector('[data-try-theme="cyber-neon"]').click()`);
-  await page.waitFor(`document.documentElement.dataset.themeSlug === 'cyber-neon'`);
+  await page.waitFor(`document.documentElement?.dataset?.themeSlug === 'cyber-neon'`);
   const cyberState = await page.evaluate(`(() => {
     const b = document.getElementById('try-wcag');
     const fx = document.getElementById('try-fx');
@@ -654,7 +658,7 @@ test('Live Typing FX switcher, WCAG 2.1 contrast badge, Quick-Use snippets, and 
 
   // 5. Gallery keyboard navigation ([ / ] and j / k) wraps cleanly and NEVER intercepts typing in #try-input or open dialogs
   await page.evaluate(`document.querySelector('[data-try-theme="harness-focus"]').click()`);
-  await page.waitFor(`document.documentElement.dataset.themeSlug === 'harness-focus'`);
+  await page.waitFor(`document.documentElement?.dataset?.themeSlug === 'harness-focus'`);
   assert.equal(THEME_PAGES[0].slug, 'harness-focus');
   const lastSlug = THEME_PAGES.at(-1).slug;
   const secondSlug = THEME_PAGES[1].slug;
@@ -664,17 +668,17 @@ test('Live Typing FX switcher, WCAG 2.1 contrast badge, Quick-Use snippets, and 
     document.activeElement?.blur?.();
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '[', bubbles: true, cancelable: true }));
   })()`);
-  await page.waitFor(`document.documentElement.dataset.themeSlug === ${JSON.stringify(lastSlug)}`);
+  await page.waitFor(`document.documentElement?.dataset?.themeSlug === ${JSON.stringify(lastSlug)}`);
 
   // Press ']' to wrap from last theme back to first theme
   await page.evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ']', bubbles: true, cancelable: true }))`);
-  await page.waitFor(`document.documentElement.dataset.themeSlug === 'harness-focus'`);
+  await page.waitFor(`document.documentElement?.dataset?.themeSlug === 'harness-focus'`);
 
   // Press 'j' -> next theme, then 'k' -> previous theme (harness-focus)
   await page.evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true }))`);
-  await page.waitFor(`document.documentElement.dataset.themeSlug === ${JSON.stringify(secondSlug)}`);
+  await page.waitFor(`document.documentElement?.dataset?.themeSlug === ${JSON.stringify(secondSlug)}`);
   await page.evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true }))`);
-  await page.waitFor(`document.documentElement.dataset.themeSlug === 'harness-focus'`);
+  await page.waitFor(`document.documentElement?.dataset?.themeSlug === 'harness-focus'`);
 
   // Focus #try-input: pressing j, k, [, ] must NOT change the theme!
   const ignoredInInput = await page.evaluate(`(async () => {
@@ -711,7 +715,7 @@ test('Upgraded Try page and Quick-Use dialog have zero horizontal overflow in EN
   const { url, httpErrors } = await serveBuiltSite(t, out, '/agent-bubbles/');
 
   const host = await openTestPage(t, url + 'themes/tokyo-rain/', { monitor: true });
-  await host.waitFor('document.body.dataset.ready === "true"');
+  await host.waitFor('document.body?.dataset?.ready === "true"');
 
   const matrix = await host.evaluate(`(async () => {
     const results = [];
@@ -720,12 +724,16 @@ test('Upgraded Try page and Quick-Use dialog have zero horizontal overflow in EN
       for (const targetLang of ['en', 'zh']) {
         const frame = document.createElement('iframe');
         frame.style.cssText = 'position:fixed;left:0;top:0;height:800px;border:0;width:' + width + 'px';
+        const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
         frame.src = targetPath;
         document.body.append(frame);
-        await new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
-        const doc = frame.contentDocument;
-        for (let i = 0; i < 160 && doc.body?.dataset.ready !== 'true'; i++) {
+        await loaded;
+        for (let i = 0; i < 160 && frame.contentDocument?.body?.dataset?.ready !== 'true'; i++) {
           await new Promise(r => setTimeout(r, 25));
+        }
+        const doc = frame.contentDocument;
+        if (doc?.body?.dataset?.ready !== 'true') {
+          throw new Error('Timed out waiting for iframe ready at ' + width + 'px ' + targetLang);
         }
         if (doc.documentElement.lang !== targetLang) doc.getElementById('try-lang').click();
         const overflowBase = doc.documentElement.scrollWidth - doc.documentElement.clientWidth;
@@ -848,7 +856,7 @@ test('Try Side-by-Side Compare renders pure-DOM cards with live WCAG contrast pi
   ]);
 
   const page = await openTestPage(t, url + 'themes/tokyo-rain/', { monitor: true });
-  await page.waitFor('document.body.dataset.ready === "true"');
+  await page.waitFor('document.body?.dataset?.ready === "true"');
   const cdp = await connectCdp(t, page.debuggingPort, url);
   await cdp.setViewport(1280, 900, 2);
 

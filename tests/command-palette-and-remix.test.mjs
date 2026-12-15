@@ -425,7 +425,7 @@ test('Online Studio & Theme Market ⌘K keyboard navigation, theme switching, an
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   })()`);
-  await market.waitFor('location.pathname.endsWith("/themes/starship/") && document.documentElement.dataset.themeSlug === "starship"');
+  await market.waitFor('location.pathname.endsWith("/themes/starship/") && document.documentElement?.dataset?.themeSlug === "starship"');
 
   // 2. Responsive layout & zero horizontal overflow matrix across 320, 390, 1280, 1440 in dark & light for Studio & Market
   const host = await openTestPage(t, url, { monitor: true });
@@ -441,14 +441,15 @@ test('Online Studio & Theme Market ⌘K keyboard navigation, theme switching, an
         for (const mode of ['dark', 'light']) {
           const frame = document.createElement('iframe');
           frame.style.cssText = 'position:fixed;left:0;top:0;height:820px;border:0;width:' + width + 'px';
+          const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
           frame.src = target.path;
           document.body.append(frame);
-          await new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
-          const doc = frame.contentDocument;
+          await loaded;
           const readySel = target.name === 'studio' ? '#ab-cmdk-dialog' : '#ab-cmdk-dialog';
-          for (let i = 0; i < 160 && !doc.querySelector(readySel); i++) {
+          for (let i = 0; i < 160 && !frame.contentDocument?.querySelector(readySel); i++) {
             await new Promise(r => setTimeout(r, 25));
           }
+          const doc = frame.contentDocument;
           if (target.name === 'studio') {
             doc.querySelector('[name=mode][value=' + mode + ']').click();
           } else {

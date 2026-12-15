@@ -438,6 +438,10 @@ test('release.yml verifies slim < 1 MB npm tarball with credited chibi pack, 0-W
   const verifyRuns = verifySteps.map(step => step.run ?? '').join('\n');
   assert.ok(verifyRuns.includes('npm run check'), 'release.yml must run npm run check');
   assert.ok(verifyRuns.includes('npm run validate:recipes'), 'release.yml must run npm run validate:recipes');
+  assert.ok(
+    verifyRuns.includes('node --test --test-concurrency=1 tests/*.test.mjs'),
+    'release.yml must run full test suite sequentially with --test-concurrency=1',
+  );
   assert.ok(verifyRuns.includes('npm pack'), 'release.yml must pack npm tarball');
   assert.ok(verifyRuns.includes('1048576'), 'release.yml must enforce < 1 MB tarball size check');
   assert.ok(verifyRuns.includes('^package/assets/chibi/.*\\.webp$'), 'release.yml must verify the 13 credited assets/chibi/*.webp files inside npm tarball');

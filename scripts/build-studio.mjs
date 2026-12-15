@@ -113,7 +113,10 @@ export async function buildStudio({ out = 'dist-studio', shareBase = process.env
     await writeFile(join(stage, 'icon.svg'), studioIconSvg());
     await writeFile(join(stage, '.nojekyll'), '');
     const entries = await readdir(stage, { recursive: true, withFileTypes: true });
-    const files = entries.filter(entry => entry.isFile()).map(entry => relative(stage, join(entry.parentPath, entry.name))).sort();
+    const files = entries
+      .filter(entry => entry.isFile())
+      .map(entry => relative(stage, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
+      .sort();
     await rm(out, { recursive: true, force: true });
     await rename(stage, out);
     return { out, files };

@@ -163,6 +163,7 @@ test('distributable builds (Studio, Chromium & Firefox extensions + packaged ZIP
   const studioOut = join(dir, 'dist-studio');
   const studio = await buildStudio({ out: studioOut, shareBase: '' });
   const studioWebps = studio.files.filter(f => /\.webp$/i.test(f)).sort();
+  assert.ok(studio.files.every(f => !f.includes('\\')), 'dist-studio file list must use POSIX forward slashes');
   assert.equal(studioWebps.length, 13, `dist-studio must include all 13 assets/chibi/*.webp files (got ${studioWebps.length})`);
   assert.ok(studio.files.includes('assets/chibi/ATTRIBUTION.md'));
   assert.equal(

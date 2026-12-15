@@ -27,6 +27,7 @@ async function serveBuiltSite(t, out, prefix = '/sub/site/') {
   const types = {
     '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
     '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8',
+    '.webmanifest': 'application/manifest+json',
     '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml',
   };
   const server = createServer(async (req, res) => {
@@ -35,9 +36,16 @@ async function serveBuiltSite(t, out, prefix = '/sub/site/') {
       assert.ok(path.startsWith(prefix));
       const file = resolve(out, path.slice(prefix.length) + (path.endsWith('/') ? 'index.html' : ''));
       assert.ok(file.startsWith(out + sep));
-      res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }).end(await readFile(file));
+      const data = await readFile(file);
+      if (res.destroyed || res.writableEnded) return;
+      if (!res.headersSent) {
+        res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' });
+      }
+      if (!res.writableEnded) res.end(data);
     } catch {
-      res.writeHead(404).end();
+      if (res.destroyed || res.writableEnded) return;
+      if (!res.headersSent) res.writeHead(404);
+      if (!res.writableEnded) res.end();
     }
   });
   await new Promise(done => server.listen(0, '127.0.0.1', done));

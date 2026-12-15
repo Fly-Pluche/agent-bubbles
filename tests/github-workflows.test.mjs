@@ -430,7 +430,7 @@ test('validate-theme-pr.yml validates recipes, WCAG contrast & XSS safety, write
   assert.ok(badReport.includes('### Failures'), 'Failure summary must include Failures section');
 });
 
-test('release.yml verifies slim zero-WebP npm tarball + SHA256SUMS and omits unverified extension ZIPs', () => {
+test('release.yml verifies slim zero-WebP npm tarball + Chromium & Firefox extension ZIPs + SHA256SUMS', () => {
   const wf = parseYamlFile(join(WORKFLOWS_DIR, 'release.yml'));
   const verifySteps = wf.jobs.verify?.steps ?? [];
   const releaseSteps = wf.jobs.release?.steps ?? [];
@@ -440,19 +440,25 @@ test('release.yml verifies slim zero-WebP npm tarball + SHA256SUMS and omits unv
   assert.ok(verifyRuns.includes('npm run validate:recipes'), 'release.yml must run npm run validate:recipes');
   assert.ok(verifyRuns.includes('npm pack'), 'release.yml must pack npm tarball');
   assert.ok(verifyRuns.includes('1048576'), 'release.yml must enforce < 1 MB tarball size check');
-  assert.ok(verifyRuns.includes('\\.webp$'), 'release.yml must reject .webp files inside npm tarball');
+  assert.ok(verifyRuns.includes('\\.webp$'), 'release.yml must reject .webp files inside release archives');
   assert.ok(verifyRuns.includes('grep -rlEi \'data:image/webp[;,]\' "$smoke_dir/package"'), 'release.yml must reject embedded data:image/webp anywhere in unpacked npm tarball');
-  assert.ok(verifyRuns.includes('sha256sum'), 'release.yml must generate and verify SHA256SUMS.txt');
+  assert.ok(verifyRuns.includes('npm run package:extension'), 'release.yml must package Chromium MV3 extension ZIP');
+  assert.ok(verifyRuns.includes('npm run package:extension:firefox'), 'release.yml must package Firefox MV3 extension ZIP');
+  assert.ok(verifyRuns.includes('unzip -Z1 "$zip_path" | grep -i \'\\.webp$\''), 'release.yml must reject .webp files inside extension ZIPs');
+  assert.ok(verifyRuns.includes('grep -rlEi \'data:image/webp[;,]\' "$unpack_dir"'), 'release.yml must reject embedded data:image/webp anywhere inside unpacked extension ZIPs');
+  assert.ok(verifyRuns.includes('sha256sum agent-bubbles-*.tgz agent-bubbles-extension.zip agent-bubbles-extension-firefox.zip > SHA256SUMS.txt'), 'release.yml must hash npm tarball and both extension ZIPs');
 
   const uploadStep = verifySteps.find(step => typeof step.uses === 'string' && step.uses.startsWith('actions/upload-artifact@'));
   assert.ok(uploadStep, 'release.yml verify job must upload release artifacts');
   assert.match(uploadStep.with?.path ?? '', /agent-bubbles-\*\.tgz/);
+  assert.match(uploadStep.with?.path ?? '', /agent-bubbles-extension\.zip/);
+  assert.match(uploadStep.with?.path ?? '', /agent-bubbles-extension-firefox\.zip/);
   assert.match(uploadStep.with?.path ?? '', /SHA256SUMS\.txt/);
-  assert.doesNotMatch(uploadStep.with?.path ?? '', /extension.*\.zip/i, 'release.yml must not attach unverified extension ZIPs');
 
   const ghRelease = releaseSteps.find(step => typeof step.uses === 'string' && step.uses.startsWith('softprops/action-gh-release@'));
   assert.ok(ghRelease, 'release.yml release job must run softprops/action-gh-release');
   assert.match(ghRelease.with?.files ?? '', /agent-bubbles-\*\.tgz/);
+  assert.match(ghRelease.with?.files ?? '', /agent-bubbles-extension\.zip/);
+  assert.match(ghRelease.with?.files ?? '', /agent-bubbles-extension-firefox\.zip/);
   assert.match(ghRelease.with?.files ?? '', /SHA256SUMS\.txt/);
-  assert.doesNotMatch(ghRelease.with?.files ?? '', /extension.*\.zip/i, 'GitHub Release must not attach unverified extension ZIPs');
 });

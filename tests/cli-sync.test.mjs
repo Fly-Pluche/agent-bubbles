@@ -467,14 +467,13 @@ test('UI-generated CLI command audit: registered subcommands only and zero --dry
     assert.match(I18N[locale].colorSyncCopied, /--write/);
   }
 
-  // 3. Card CLI helper & Setup Desktop CDP helper only emit valid registered commands.
-  assert.equal(resolveCardCliCommand({ slug: 'catppuccin-mocha' }), 'npx agent-bubbles sync catppuccin-mocha');
+  // 3. Card CLI helper & Setup Desktop CDP helper only emit valid registered safe preview commands.
+  assert.equal(resolveCardCliCommand({ slug: 'catppuccin-mocha' }), 'npx agent-bubbles apply catppuccin-mocha --dry-run');
   assert.equal(resolveCardCliCommand(null), 'npx agent-bubbles preview');
   assert.equal(resolveCardCliCommand({ slug: '../bad' }), 'npx agent-bubbles preview');
   for (const page of THEME_PAGES) {
     const cardCmd = resolveCardCliCommand(page);
-    assert.equal(cardCmd, `npx agent-bubbles sync ${page.slug}`);
-    assert.equal(cardCmd.includes('--dry-run'), false);
+    assert.equal(cardCmd, `npx agent-bubbles apply ${page.slug} --dry-run`);
   }
   const setupCmd = buildQuickCliApplyCommand({ recipe: { basePreset: 'winter-snow' } });
   assert.equal(setupCmd.command, 'npx agent-bubbles apply winter-snow --dry-run');
@@ -488,6 +487,7 @@ test('UI-generated CLI command audit: registered subcommands only and zero --dry
     ['sync', 'catppuccin-mocha', '--home-dir', home],
     ['sync', 'catppuccin-mocha', '--mode', 'light', '--write', '--home-dir', home],
     ['apply', 'winter-snow', '--dry-run'],
+    ['apply', 'tokyo-rain', '--mode', 'light', '--typing-fx', 'ink-ripple', '--dry-run'],
   ]) {
     const res = runCli(args);
     assert.equal(res.status, 0, `UI command failed (${args.join(' ')}): ${res.stderr}`);

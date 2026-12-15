@@ -50,12 +50,12 @@ test('dual mode helpers, CLI footer resolution, Markdown embed, and static secur
   assert.equal(resolveCardMode('dual'), 'dual');
   assert.equal(resolveCardMode('unknown'), 'single');
 
-  assert.equal(resolveCardCliCommand({ slug: 'catppuccin-mocha' }), 'npx agent-bubbles sync catppuccin-mocha');
+  assert.equal(resolveCardCliCommand({ slug: 'catppuccin-mocha' }), 'npx agent-bubbles apply catppuccin-mocha --dry-run');
   assert.equal(resolveCardCliCommand({ slug: '../evil' }), 'npx agent-bubbles preview');
   assert.equal(resolveCardCliCommand(null), 'npx agent-bubbles preview');
   assert.equal(
-    resolveCardCliCommand({ slug: 'sakura' }, { cliCommand: 'npx agent-bubbles sync sakura --mode dark' }),
-    'npx agent-bubbles sync sakura --mode dark',
+    resolveCardCliCommand({ slug: 'sakura' }, { cliCommand: 'npx agent-bubbles apply sakura --mode dark --dry-run' }),
+    'npx agent-bubbles apply sakura --mode dark --dry-run',
   );
 
   assert.equal(
@@ -80,7 +80,7 @@ test('dual mode helpers, CLI footer resolution, Markdown embed, and static secur
   });
   assert.match(mdEn, /\[!\[Agent Bubbles — Catppuccin Mocha \(Dark \+ Light\)\]\(\.\/agent-bubbles-catppuccin-mocha-16x9-dual\.png\)\]\(https:\/\/fly-pluche\.github\.io\/agent-bubbles\/themes\/catppuccin-mocha\/\)/);
   assert.match(mdEn, /Try & Remix Catppuccin Mocha/);
-  assert.match(mdEn, /```bash\nnpx agent-bubbles sync catppuccin-mocha\n```/);
+  assert.match(mdEn, /```bash\nnpx agent-bubbles apply catppuccin-mocha --dry-run\n```/);
 
   const mdZh = buildMarkdownEmbed({
     page: { slug: 'catppuccin-mocha' },
@@ -91,7 +91,7 @@ test('dual mode helpers, CLI footer resolution, Markdown embed, and static secur
   });
   assert.match(mdZh, /卡布奇诺摩卡（深浅双拼）/);
   assert.match(mdZh, /在线试玩与二次创作：卡布奇诺摩卡/);
-  assert.match(mdZh, /npx agent-bubbles sync catppuccin-mocha/);
+  assert.match(mdZh, /npx agent-bubbles apply catppuccin-mocha --dry-run/);
 
   const mdCustom = buildMarkdownEmbed({
     page: null,
@@ -268,7 +268,7 @@ test('Dual Dark+Light Split posters render distinct dark/light luminance in 16:9
   assert.equal(dual16x9.width, 1200);
   assert.equal(dual16x9.height, 675);
   assert.equal(dual16x9.cardMode, 'dual');
-  assert.equal(dual16x9.cli, 'npx agent-bubbles sync catppuccin-mocha');
+  assert.equal(dual16x9.cli, 'npx agent-bubbles apply catppuccin-mocha --dry-run');
   assert.equal(dual16x9.download, 'agent-bubbles-catppuccin-mocha-16x9-dual.png');
   assert.equal(dual16x9.dualPressed, 'true');
   assert.equal(dual16x9.singlePressed, 'false');
@@ -285,7 +285,7 @@ test('Dual Dark+Light Split posters render distinct dark/light luminance in 16:9
   assert.match(dual16x9.texts, /\bLIGHT\b/);
   assert.match(dual16x9.texts, /Dark (AAA|AA) · \d+\.\d:1/);
   assert.match(dual16x9.texts, /Light (AAA|AA) · \d+\.\d:1/);
-  assert.match(dual16x9.texts, /npx agent-bubbles sync catppuccin-mocha/);
+  assert.match(dual16x9.texts, /npx agent-bubbles apply catppuccin-mocha --dry-run/);
 
   // 1-Click Copy Markdown button: clipboard success + Copied! visual feedback
   const mdCopyOk = await page.evaluate(`(async () => {
@@ -302,7 +302,7 @@ test('Dual Dark+Light Split posters render distinct dark/light luminance in 16:9
   })()`);
   assert.match(mdCopyOk.copiedText, /agent-bubbles-catppuccin-mocha-16x9-dual\.png/);
   assert.match(mdCopyOk.copiedText, /https:\/\/fly-pluche\.github\.io\/agent-bubbles\/themes\/catppuccin-mocha\//);
-  assert.match(mdCopyOk.copiedText, /npx agent-bubbles sync catppuccin-mocha/);
+  assert.match(mdCopyOk.copiedText, /npx agent-bubbles apply catppuccin-mocha --dry-run/);
   assert.equal(mdCopyOk.btnLabel, 'Copied!');
   assert.equal(mdCopyOk.btnCopiedAttr, 'true');
   assert.match(mdCopyOk.status, /Markdown/i);
@@ -333,7 +333,7 @@ test('Dual Dark+Light Split posters render distinct dark/light luminance in 16:9
   assert.ok(dualTall.bottomHalf.mean > 185, `Expected light bottom half mean > 185, got ${dualTall.bottomHalf.mean}`);
   assert.ok(dualTall.topHalf.std > 8);
   assert.ok(dualTall.bottomHalf.std > 8);
-  assert.match(dualTall.texts, /npx agent-bubbles sync catppuccin-mocha/);
+  assert.match(dualTall.texts, /npx agent-bubbles apply catppuccin-mocha --dry-run/);
 
   // Test Copy Markdown accessible fallback when clipboard writeText rejects
   const mdFallback = await page.evaluate(`(async () => {
@@ -351,7 +351,7 @@ test('Dual Dark+Light Split posters render distinct dark/light luminance in 16:9
   })()`);
   assert.equal(mdFallback.fallbackHidden, false);
   assert.match(mdFallback.fallbackValue, /agent-bubbles-catppuccin-mocha-tall-dual\.png/);
-  assert.match(mdFallback.fallbackValue, /npx agent-bubbles sync catppuccin-mocha/);
+  assert.match(mdFallback.fallbackValue, /npx agent-bubbles apply catppuccin-mocha --dry-run/);
   assert.match(mdFallback.status, /Markdown/i);
 
   // Test unnamed custom remix in Dual mode -> shows npx agent-bubbles preview and zero leaked private text

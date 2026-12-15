@@ -1,7 +1,7 @@
 {
   "name": "agent-bubbles",
   "version": "0.2.0",
-  "description": "Zero-dependency OKLCH color harmony & zero-injection native theme sync for AI coding tools (Zed, Ghostty, OpenCode, Warp, Kitty, Alacritty, WezTerm, Codex, VS Code) + Harness Focus HUD.",
+  "description": "Zero-dependency modular AI chat bubble & theme customization engine — glassmorphism bubbles, live particle backdrops, typing FX & pure-MIT SVG companions for web AI chats, Antigravity, Codex Desktop & DSH, plus optional editor/terminal color sync.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -117,23 +117,27 @@
     "uninstall-codex": "node bin/cli.mjs uninstall-codex-theme"
   },
   "keywords": [
-    "oklch",
-    "theme-sync",
-    "wcag",
-    "color-harmony",
-    "ghostty",
-    "zed",
-    "opencode",
-    "warp",
-    "kitty",
-    "alacritty",
-    "wezterm",
-    "codex",
-    "vscode",
-    "harness-hud",
     "ai-chat",
+    "chat-bubbles",
     "theme-engine",
+    "glassmorphism",
+    "typing-fx",
+    "browser-extension",
+    "chatgpt",
+    "gemini",
+    "claude",
+    "deepseek",
+    "antigravity",
+    "codex",
+    "dsh",
+    "web-component",
+    "harness-hud",
     "zero-dependency",
-    "antigravity"
+    "oklch",
+    "wcag",
+    "theme-sync",
+    "zed",
+    "ghostty",
+    "vscode"
   ]
 }

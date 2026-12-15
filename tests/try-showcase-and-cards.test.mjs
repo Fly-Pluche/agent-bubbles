@@ -575,10 +575,10 @@ test('Live Typing FX switcher, WCAG 2.1 contrast badge, Quick-Use snippets, and 
     };
   })()`);
   assert.equal(snippetDark.closedAfter, true);
-  assert.equal(snippetDark.cliCode, 'npx agent-bubbles sync tokyo-rain');
-  assert.equal(snippetDark.cliCode.includes('--dry-run'), false);
-  assert.match(snippetDark.cliDesc, /dry-run/i);
-  assert.match(snippetDark.cliDesc, /--write/);
+  assert.equal(snippetDark.cliCode, 'npx agent-bubbles apply tokyo-rain --dry-run');
+  assert.match(snippetDark.cliDesc, /--dry-run/);
+  assert.match(snippetDark.cliDesc, /--target codex\|dsh/);
+  assert.match(snippetDark.cliDesc, /zero \.app mutation/i);
   assert.match(snippetDark.cliCopiedStatus, /copied/i);
   assert.equal(snippetDark.wcVisible, true);
   assert.equal(snippetDark.wcCode, '<agent-bubbles-chat preset="tokyo-rain" mode="dark" typing-fx="neon-pulse"></agent-bubbles-chat>');
@@ -605,10 +605,8 @@ test('Live Typing FX switcher, WCAG 2.1 contrast badge, Quick-Use snippets, and 
     document.getElementById('try-snippet-dialog').close();
     return result;
   })()`);
-  // Zero-injection sync omits unsupported --typing-fx while WC and Extension snippets preserve ink-ripple.
-  assert.equal(snippetLightCustom.cli, 'npx agent-bubbles sync tokyo-rain --mode light');
-  assert.equal(snippetLightCustom.cli.includes('--dry-run'), false);
-  assert.equal(snippetLightCustom.cli.includes('--typing-fx'), false);
+  // Chat-theme apply preserves --mode light, custom --typing-fx ink-ripple, and safe --dry-run preview.
+  assert.equal(snippetLightCustom.cli, 'npx agent-bubbles apply tokyo-rain --mode light --typing-fx ink-ripple --dry-run');
   assert.equal(snippetLightCustom.wc, '<agent-bubbles-chat preset="tokyo-rain" mode="light" typing-fx="ink-ripple"></agent-bubbles-chat>');
   assert.equal(snippetLightCustom.ext, snippetLightCustom.remixHash);
   assert.equal((await decodeShareRecipe(snippetLightCustom.ext)).recipe.typingFx.effect, 'ink-ripple');

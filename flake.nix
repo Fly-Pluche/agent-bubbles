@@ -1,5 +1,5 @@
 {
-  description = "Zero-dependency OKLCH color harmony & zero-injection native theme sync for AI coding tools (Zed, Ghostty, OpenCode, Warp, Kitty, Alacritty, WezTerm, Codex, VS Code) + Harness Focus HUD.";
+  description = "Zero-dependency modular AI chat bubble & theme customization engine — glassmorphism bubbles, live particle backdrops, typing FX & pure-MIT SVG companions for web AI chats, Antigravity, Codex Desktop & DSH, plus optional editor/terminal color sync.";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -58,7 +58,7 @@
             '';
 
             meta = with pkgs.lib; {
-              description = "Zero-dependency OKLCH color harmony & zero-injection native theme sync for AI coding tools (Zed, Ghostty, OpenCode, Warp, Kitty, Alacritty, WezTerm, Codex, VS Code) + Harness Focus HUD.";
+              description = "Zero-dependency modular AI chat bubble & theme customization engine — glassmorphism bubbles, live particle backdrops, typing FX & pure-MIT SVG companions for web AI chats, Antigravity, Codex Desktop & DSH, plus optional editor/terminal color sync.";
               homepage = "https://github.com/Fly-Pluche/agent-bubbles#readme";
               license = licenses.mit;
               mainProgram = "agent-bubbles";

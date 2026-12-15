@@ -29,8 +29,8 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-# Note: Browser extension ZIPs are intentionally NOT attached to v0.2.0 GitHub
-# Releases until real-site verification beyond ChatGPT/Gemini is complete.
+# GitHub Releases attach the slim (< 1 MB) pure-MIT npm tarball, the verified
+# zero-WebP MV3 browser extension ZIPs (Chrome/Edge + Firefox), and SHA256SUMS.txt.
 # Maintainers can publish the verified npm tarball manually after tagging:
 #   npm publish --provenance --access public
 # (or wire npm Trusted Publishing / OIDC in a future release once configured).
@@ -100,6 +100,7 @@ jobs:
           mkdir -p "$smoke_dir/home"
           HOME="$smoke_dir/home" node "$smoke_dir/package/bin/cli.mjs" --version
           HOME="$smoke_dir/home" node "$smoke_dir/package/bin/cli.mjs" info --json > /dev/null
+          HOME="$smoke_dir/home" node "$smoke_dir/package/bin/cli.mjs" apply night-sakura-velvet --dry-run > /dev/null
           HOME="$smoke_dir/home" node "$smoke_dir/package/bin/cli.mjs" sync catppuccin-mocha > /dev/null
           HOME="$smoke_dir/home" node "$smoke_dir/package/bin/cli.mjs" build --out "$smoke_dir/build-out" > /dev/null
           if grep -q 'data:image/webp' "$smoke_dir/build-out/agent-bubbles.css" "$smoke_dir/build-out/agent-bubbles.js"; then
@@ -107,11 +108,38 @@ jobs:
             exit 1
           fi
 
+      - name: Package MV3 browser extensions (Chromium & Firefox) and verify hygiene
+        run: |
+          set -euo pipefail
+          mkdir -p release-dist
+          npm run package:extension
+          npm run package:extension:firefox
+          cp dist/agent-bubbles-extension.zip release-dist/agent-bubbles-extension.zip
+          cp dist/agent-bubbles-extension-firefox.zip release-dist/agent-bubbles-extension-firefox.zip
+          ext_smoke_dir="$(mktemp -d)"
+          trap 'rm -rf "$ext_smoke_dir"' EXIT
+          for zip_name in agent-bubbles-extension.zip agent-bubbles-extension-firefox.zip; do
+            zip_path="release-dist/$zip_name"
+            test -f "$zip_path"
+            if unzip -Z1 "$zip_path" | grep -i '\.webp$'; then
+              echo "::error::Unlicensed .webp asset found inside $zip_name"
+              exit 1
+            fi
+            unpack_dir="$ext_smoke_dir/${zip_name%.zip}"
+            mkdir -p "$unpack_dir"
+            unzip -q "$zip_path" -d "$unpack_dir"
+            test -f "$unpack_dir/manifest.json"
+            if grep -rlEi 'data:image/webp[;,]' "$unpack_dir" || grep -rli 'data:image/webp' "$unpack_dir"; then
+              echo "::error::Embedded data:image/webp blob found inside $zip_name"
+              exit 1
+            fi
+          done
+
       - name: Generate and verify SHA-256 checksums
         run: |
           set -euo pipefail
           cd release-dist
-          sha256sum agent-bubbles-*.tgz > SHA256SUMS.txt
+          sha256sum agent-bubbles-*.tgz agent-bubbles-extension.zip agent-bubbles-extension-firefox.zip > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
           cat SHA256SUMS.txt
 
@@ -121,6 +149,8 @@ jobs:
           name: release-artifacts
           path: |
             release-dist/agent-bubbles-*.tgz
+            release-dist/agent-bubbles-extension.zip
+            release-dist/agent-bubbles-extension-firefox.zip
             release-dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
@@ -192,4 +222,6 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             release-dist/agent-bubbles-*.tgz
+            release-dist/agent-bubbles-extension.zip
+            release-dist/agent-bubbles-extension-firefox.zip
             release-dist/SHA256SUMS.txt

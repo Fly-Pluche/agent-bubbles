@@ -160,6 +160,14 @@ function assertBalancedNixSyntax(source) {
 // ---------------------------------------------------------------------------
 
 test('flake.nix is syntactically balanced, zero-dep, and synced to package.json', () => {
+  assert.equal(PKG.version, '0.2.0');
+  assert.match(PKG.description, /modular AI chat bubble/i);
+  assert.match(PKG.description, /theme customization engine/i);
+  assert.match(PKG.description, /color sync/i);
+  for (const kw of ['ai-chat', 'chat-bubbles', 'theme-engine', 'glassmorphism', 'typing-fx', 'browser-extension']) {
+    assert.ok(PKG.keywords.includes(kw), `package.json keywords missing "${kw}"`);
+  }
+
   const flakePath = join(REPO_ROOT, 'flake.nix');
   assert.ok(existsSync(flakePath), 'Missing flake.nix');
   const flake = readFileSync(flakePath, 'utf8');

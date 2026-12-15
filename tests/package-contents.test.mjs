@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { buildWebManifest } from '../bin/studio-pages.mjs';
 import { buildExtension } from '../scripts/build-extension.mjs';
+import { packageExtension, verifyZipBuffer } from '../scripts/package-extension.mjs';
 import { buildStudio } from '../scripts/build-studio.mjs';
 import { planNativeSync } from '../src/adapters/native-sync.mjs';
 import { compileRuntimeScript, compileThemeCss } from '../src/core/compile.mjs';
@@ -131,7 +132,7 @@ test('missing default chibi WebPs gracefully fall back to pure-MIT SVG in CSS an
   assert.deepEqual(browserBuiltinAvatars(), {});
 });
 
-test('distributable builds (Studio, Chromium extension, Firefox extension) contain 0 .webp files and 0 data:image/webp', async t => {
+test('distributable builds (Studio, Chromium & Firefox extensions + packaged ZIPs) contain 0 .webp files and 0 data:image/webp', async t => {
   const dir = makeTempDir(t, 'ab-dist-zero-webp-');
 
   const manifest = buildWebManifest('https://example.org/studio');
@@ -140,6 +141,11 @@ test('distributable builds (Studio, Chromium extension, Firefox extension) conta
   const studioOut = join(dir, 'dist-studio');
   const studio = await buildStudio({ out: studioOut, shareBase: '' });
   assert.deepEqual(studio.files.filter(f => /\.webp$/i.test(f)), [], 'dist-studio must contain 0 .webp files');
+  for (const file of studio.files) {
+    if (/\.(?:png|jpe?g|gif|ico)$/i.test(file)) continue;
+    const text = readFileSync(join(studioOut, file), 'utf8');
+    assert.equal(/data:image\/webp[;,]/i.test(text), false, `dist-studio/${file} must contain 0 data:image/webp`);
+  }
   assert.equal(readFileSync(join(studioOut, 'playground/theme.css'), 'utf8').includes('data:image/webp'), false);
   assert.equal(readFileSync(join(studioOut, 'src/modules/ornaments/ornaments.css'), 'utf8').includes('data:image/webp'), false);
 
@@ -147,8 +153,16 @@ test('distributable builds (Studio, Chromium extension, Firefox extension) conta
     const extOut = join(dir, `dist-extension-${target}`);
     const built = await buildExtension({ target, out: extOut });
     assert.deepEqual(built.files.filter(f => /\.webp$/i.test(f)), [], `dist-extension (${target}) must contain 0 .webp files`);
-    assert.equal(readFileSync(join(extOut, 'runtime/theme.css'), 'utf8').includes('data:image/webp'), false);
-    assert.equal(readFileSync(join(extOut, 'runtime/runtime.js'), 'utf8').includes('data:image/webp'), false);
+    for (const file of built.files) {
+      if (/\.(?:png|jpe?g|gif|ico)$/i.test(file)) continue;
+      const text = readFileSync(join(extOut, file), 'utf8');
+      assert.equal(/data:image\/webp/i.test(text), false, `dist-extension (${target})/${file} must contain 0 data:image/webp`);
+    }
+    const zipPath = join(dir, target === 'firefox' ? 'agent-bubbles-extension-firefox.zip' : 'agent-bubbles-extension.zip');
+    const packaged = await packageExtension({ target, extensionDir: extOut, out: zipPath });
+    const archived = verifyZipBuffer(readFileSync(zipPath), built.files);
+    assert.deepEqual(archived.filter(f => /\.webp$/i.test(f)), [], `${target} extension ZIP must contain 0 .webp files`);
+    assert.equal(packaged.files.length, built.files.length);
   }
 });
 

@@ -77,7 +77,7 @@ export function resolveCardCliCommand(page, { cliCommand } = {}) {
   }
   const slug = typeof page?.slug === 'string' ? page.slug.trim() : '';
   if (slug && SAFE_SLUG_RE.test(slug)) {
-    return 'npx agent-bubbles sync ' + slug;
+    return 'npx agent-bubbles apply ' + slug + ' --dry-run';
   }
   return 'npx agent-bubbles preview';
 }

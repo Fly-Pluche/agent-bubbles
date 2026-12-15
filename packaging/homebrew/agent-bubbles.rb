@@ -5,7 +5,7 @@
 #   curl -sL https://github.com/Fly-Pluche/agent-bubbles/archive/refs/tags/v0.2.0.tar.gz | shasum -a 256
 
 class AgentBubbles < Formula
-  desc "Zero-dependency OKLCH color harmony & zero-injection native theme sync for AI coding tools (Zed, Ghostty, OpenCode, Warp, Kitty, Alacritty, WezTerm, Codex, VS Code) + Harness Focus HUD."
+  desc "Zero-dependency modular AI chat bubble & theme customization engine — glassmorphism bubbles, live particle backdrops, typing FX & pure-MIT SVG companions for web AI chats, Antigravity, Codex Desktop & DSH, plus optional editor/terminal color sync."
   homepage "https://github.com/Fly-Pluche/agent-bubbles#readme"
   url "https://github.com/Fly-Pluche/agent-bubbles/archive/refs/tags/v0.2.0.tar.gz"
   version "0.2.0"

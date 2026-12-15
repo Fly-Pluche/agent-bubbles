@@ -18,9 +18,12 @@
 Run any command immediately with zero installation:
 
 ```bash
-npx agent-bubbles sync catppuccin-mocha
-npx agent-bubbles info --json
+npx agent-bubbles preview
+npx agent-bubbles apply night-sakura-velvet --dry-run
 npx agent-bubbles themes
+npx agent-bubbles info --json
+# Bonus: preview optional zero-injection editor/terminal color sync
+npx agent-bubbles sync catppuccin-mocha
 ```
 
 Or install globally:
@@ -39,9 +42,10 @@ agent-bubbles --version
 ### Run directly without installing
 
 ```bash
-nix run github:Fly-Pluche/agent-bubbles -- sync catppuccin-mocha
-nix run github:Fly-Pluche/agent-bubbles -- info --json
+nix run github:Fly-Pluche/agent-bubbles -- preview
+nix run github:Fly-Pluche/agent-bubbles -- apply night-sakura-velvet --dry-run
 nix run github:Fly-Pluche/agent-bubbles -- themes
+nix run github:Fly-Pluche/agent-bubbles -- info --json
 ```
 
 ### Install into your Nix profile
@@ -124,7 +128,7 @@ scoop install .\packaging\scoop\agent-bubbles.json
 
 # Verify on Windows PowerShell / CMD
 agent-bubbles info --json
-agent-bubbles sync catppuccin-mocha
+agent-bubbles apply night-sakura-velvet --dry-run
 ```
 
 ### Maintainer checklist for publishing a future Scoop bucket

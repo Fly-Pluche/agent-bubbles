@@ -22,7 +22,7 @@ Embed **Agent Bubbles** directly into any web chat application, Next.js 15 / Rea
 
 ### Ready-to-Use Ecosystem Starters
 
-Browse the full [16-entry catalog](../examples/README.md) (including vanilla [Web Embed](../examples/web-embed/README.md), [`<agent-bubbles-chat>` Web Component demo](../examples/web-component-demo/README.md), [23 portable JSON recipes](../examples/recipes/), and [Node host integration](../examples/codex-theme-host-integration.mjs)):
+Browse the full [16-entry catalog](../examples/README.md) (including vanilla [Web Embed](../examples/web-embed/README.md), [`<agent-bubbles-chat>` Web Component demo](../examples/web-component-demo/README.md), [24 portable JSON recipes](../examples/recipes/), and [Node host integration](../examples/codex-theme-host-integration.mjs)):
 
 | Stack | Starter Directory | Highlights |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ Browse the full [16-entry catalog](../examples/README.md) (including vanilla [We
 | **SolidJS / SolidStart** | [`examples/solid-starter/`](../examples/solid-starter/README.md) | Fine-grained `createAgentBubbles` primitive, `createAgentBubblesDirective` (`use:agentBubbles`), `<AgentBubblesChat.jsx>` wrapper using `splitProps`, `onContrast` WCAG auditing, and leak-free `onCleanup` teardown. |
 | **Astro 4 / 5 Islands** | [`examples/astro-starter/`](../examples/astro-starter/README.md) | Zero-framework `<AgentBubblesChat.astro>` wrapper around `<agent-bubbles-chat>` with typed `Props`, View Transitions compatibility, zero-CLS host styles, and no `client:load` JS framework overhead. |
 | **Tailwind CSS v4 `@theme`** | [`examples/tailwind-v4-starter/`](../examples/tailwind-v4-starter/README.md) | Pure-Node token generator (`generate-tokens.mjs`) emitting WCAG-verified `@theme` + `:root` semantic utilities (`bg-chat-user`, `text-chat-ink`, `rounded-chat`, `backdrop-blur-chat`) plus interactive zero-CDN demo. |
-| **Open WebUI / LibreChat / LobeChat** | [`examples/open-webui-theme/`](../examples/open-webui-theme/README.md) | Pure-Node CSS theme generator (`generate.mjs`) outputting WCAG-checked `--ab-*` tokens, platform bridges, and pure-SVG scoped core CSS for all **30 catalog themes** or custom recipe JSONs. |
+| **Open WebUI / LibreChat / LobeChat** | [`examples/open-webui-theme/`](../examples/open-webui-theme/README.md) | Pure-Node CSS theme generator (`generate.mjs`) outputting WCAG-checked `--ab-*` tokens, platform bridges, and pure-SVG scoped core CSS for all **31 catalog themes** or custom recipe JSONs. |
 | **HTMX / Alpine.js / SSR HTML** | [`examples/htmx-alpine-starter/`](../examples/htmx-alpine-starter/README.md) | Zero-build server-rendered HTML starter using `<agent-bubbles-chat>` with HTMX swaps and Alpine.js state, no bundler required. |
 | **Dotfiles / Terminal & Editor Ricing** | [`examples/dotfiles-rice-workflow/`](../examples/dotfiles-rice-workflow/README.md) | `sync-rice.mjs` turns one OKLCH seed color (`generateHarmonyTheme`) into a WCAG AA recipe, a `SUMMARY.md`, and all 12 native editor/terminal configs. |
 | **Raycast / Alfred / `fzf` (`catalog.json`)** | [`examples/catalog-api-consumer/`](../examples/catalog-api-consumer/README.md) | Node CLI that reads a local or GitHub Pages `catalog.json` and emits searchable theme lists with WCAG grades, `#r=` hashes, and CLI snippets. |
@@ -99,7 +99,7 @@ When serving `src/` directly in the browser, [`src/modules/mascot/builtin-assets
 
 ## 2. `<agent-bubbles-chat>` Web Component (<10 Lines of HTML)
 
-For zero-boilerplate HTML integration, `agent-bubbles/web-component` ([`src/web-component.mjs`](../src/web-component.mjs)) provides the `<agent-bubbles-chat>` Custom Element with **23 synchronous built-in themes** (all **7 base presets**, **6 flagship scenes**, and all **10 Developer Classics**), reactive attributes, automatic WCAG contrast auditing, custom runtime theme registration (`registerTheme`), and SSR-safe loading (a safe no-op in Node.js when `HTMLElement` / `customElements` are absent). See [`examples/web-component-demo/index.html`](../examples/web-component-demo/index.html) and its [demo README](../examples/web-component-demo/README.md).
+For zero-boilerplate HTML integration, `agent-bubbles/web-component` ([`src/web-component.mjs`](../src/web-component.mjs)) provides the `<agent-bubbles-chat>` Custom Element with **24 synchronous built-in themes** (all **7 base presets**, **6 flagship scenes**, and all **11 Developer Classics** led by `harness-focus`), reactive attributes, automatic WCAG contrast auditing, custom runtime theme registration (`registerTheme`), and SSR-safe loading (a safe no-op in Node.js when `HTMLElement` / `customElements` are absent). See [`examples/web-component-demo/index.html`](../examples/web-component-demo/index.html) and its [demo README](../examples/web-component-demo/README.md).
 
 ```html
 <link rel="stylesheet" href="./node_modules/agent-bubbles/src/modules/theme.css">
@@ -116,7 +116,7 @@ For zero-boilerplate HTML integration, `agent-bubbles/web-component` ([`src/web-
 
 | Attribute | Values | Description |
 | --- | --- | --- |
-| `theme` (or `preset`) | All 10 Developer Classics (`catppuccin-mocha`, `tokyo-night-storm`, `rose-pine-moon`, `nord-aurora`, `gruvbox-warm`, `dracula-prism`, `one-dark-pro`, `solarized-dusk`, `monokai-pro`, `everforest-moss`), 6 flagship scenes (`starship`, `whale-fall`, `tokyo-rain`, `kyoto-autumn`, `firefly-forest`, `liquid-glass`), or any of the 7 base presets | Loads a built-in theme recipe synchronously. |
+| `theme` (or `preset`) | All 11 Developer Classics (`harness-focus`, `catppuccin-mocha`, `tokyo-night-storm`, `rose-pine-moon`, `nord-aurora`, `gruvbox-warm`, `dracula-prism`, `one-dark-pro`, `solarized-dusk`, `monokai-pro`, `everforest-moss`), 6 flagship scenes (`starship`, `whale-fall`, `tokyo-rain`, `kyoto-autumn`, `firefly-forest`, `liquid-glass`), or any of the 7 base presets | Loads a built-in theme recipe synchronously. |
 | `mode` | `auto` \| `dark` \| `light` | Color scheme override. |
 | `typing-fx` | `none` \| `sparkles` \| `sakura-burst` \| `frost-melt` \| `pixel-pop` \| `neon-pulse` \| `bubble-rise` \| `maple-fall` \| `prism` \| `aurora-ribbon` \| `matrix-glyph` \| `ink-ripple` | Caret or composer-rim typing particle effect. |
 | `mascot` | `builtin-svg` \| `builtin-chibi` \| `custom` \| `off` | Companion avatar asset pack or toggle. |
@@ -137,7 +137,7 @@ import {
   registerTheme,
 } from 'agent-bubbles/web-component';
 
-console.log(listBuiltinThemes()); // 23 synchronous built-in theme IDs
+console.log(listBuiltinThemes()); // 24 synchronous built-in theme IDs
 
 const chat = document.querySelector('agent-bubbles-chat');
 chat.addEventListener('ab-change', event => {
@@ -266,7 +266,7 @@ if (imported.ok) {
   console.log(imported.format, imported.contrast.grade, imported.recipe);
 }
 
-// Terminal themes (Ghostty, Kitty, Alacritty) also auto-detect and round-trip symmetrically (180/180 across 30 themes × 3 formats × dark/light)
+// Terminal themes (Ghostty, Kitty, Alacritty) also auto-detect and round-trip symmetrically (186/186 across 31 themes × 3 formats × dark/light)
 const ghosttyImported = importExternalTheme('background = #1e1e2e\nforeground = #cdd6f4\ncursor-color = #cba6f7\n');
 
 // Structured, non-throwing validation with path-indexed errors, warnings & normalized output
@@ -525,9 +525,9 @@ Every static Studio build (`npm run build:studio`, implemented in [`scripts/buil
 
 | Artifact | Endpoint | Contents |
 | --- | --- | --- |
-| **Catalog API** | `<shareBase>/catalog.json` | Machine-readable index (`schemaVersion: 1`) of all **30 themes** with dark/light swatches, WCAG 2.1 contrast scores, `#r=` share hashes, and CLI / Web Component snippets. |
-| **Per-Theme Recipes** | `<shareBase>/recipes/<slug>.json` | Strict normalized `ThemeRecipe v2` JSON files for all 30 themes. |
-| **SEO & Discovery** | `<shareBase>/sitemap.xml`, `<shareBase>/robots.txt` | **32-URL** XML sitemap (Studio root, Market, and all 30 `/themes/<slug>/` pages with `<lastmod>` and `<priority>`) plus `robots.txt` pointing to the canonical sitemap. |
+| **Catalog API** | `<shareBase>/catalog.json` | Machine-readable index (`schemaVersion: 1`) of all **31 themes** with dark/light swatches, WCAG 2.1 contrast scores, `#r=` share hashes, and CLI / Web Component snippets. |
+| **Per-Theme Recipes** | `<shareBase>/recipes/<slug>.json` | Strict normalized `ThemeRecipe v2` JSON files for all 31 themes. |
+| **SEO & Discovery** | `<shareBase>/sitemap.xml`, `<shareBase>/robots.txt` | **33-URL** XML sitemap (Studio root, Market, and all 31 `/themes/<slug>/` pages with `<lastmod>` and `<priority>`) plus `robots.txt` pointing to the canonical sitemap. |
 | **PWA & Canonical** | `<shareBase>/manifest.webmanifest`, `<shareBase>/icon.svg` | Standalone PWA manifest, maskable SVG icon, and `<link rel="canonical">` + `<meta name="theme-color">` across every page. |
 
 #### `catalog.json` Schema (`schemaVersion: 1`)
@@ -536,9 +536,9 @@ Every static Studio build (`npm run build:studio`, implemented in [`scripts/buil
 {
   "schemaVersion": 1,
   "generator": "agent-bubbles",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "baseUrl": "https://fly-pluche.github.io/agent-bubbles/",
-  "themeCount": 30,
+  "themeCount": 31,
   "themes": [
     {
       "slug": "catppuccin-mocha",
@@ -583,7 +583,7 @@ Consume `<shareBase>/catalog.json` from any client or build script:
 
 ```js
 const res = await fetch('https://fly-pluche.github.io/agent-bubbles/catalog.json');
-const catalog = await res.json(); // schemaVersion === 1, themeCount === 30
+const catalog = await res.json(); // schemaVersion === 1, themeCount === 31
 const mocha = catalog.themes.find(t => t.slug === 'catppuccin-mocha');
 const recipe = await fetch(mocha.urls.recipe).then(r => r.json());
 ```

@@ -1,7 +1,7 @@
 {
   "name": "agent-bubbles",
   "version": "0.2.0",
-  "description": "Zero-dependency modular AI chat bubble & theme customization engine — glassmorphism bubbles, live particle backdrops, typing FX & pure-MIT SVG companions for web AI chats, Antigravity, Codex Desktop & DSH, plus optional editor/terminal color sync.",
+  "description": "Zero-dependency modular AI chat bubble & theme customization engine — glassmorphism bubbles, live particle backdrops, typing FX & chibi/pure-MIT SVG companions for web AI chats, Antigravity, Codex Desktop & DSH, plus optional editor/terminal color sync.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -17,8 +17,7 @@
     "src/",
     "types/",
     "schemas/",
-    "assets/chibi/ATTRIBUTION.md",
-    "assets/chibi/character-pack.json",
+    "assets/chibi/",
     "playground/*.html",
     "playground/*.css",
     "playground/*.mjs",

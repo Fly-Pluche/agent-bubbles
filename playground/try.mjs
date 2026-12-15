@@ -45,7 +45,7 @@ const copy = {
     snippetManualStatus: 'Copy the selected snippet manually.',
     snippetHashPending: 'Generating live share recipe…',
     snippetDesktop: 'Full desktop setup →',
-    navHint: 'Prev / Next', navHintTitle: 'Press [ / ] or J / K to browse all 30 themes',
+    navHint: 'Prev / Next', navHintTitle: 'Press [ / ] or J / K to browse all 31 themes',
     wcagDark: 'dark mode', wcagLight: 'light mode',
   },
   zh: {
@@ -79,7 +79,7 @@ const copy = {
     snippetManualStatus: '请手动复制下方选中的代码片段。',
     snippetHashPending: '正在生成实时分享配方…',
     snippetDesktop: '桌面端完整安装指南 →',
-    navHint: '切换主题', navHintTitle: '按 [ / ] 或 J / K 键快速切换全部 30 套主题',
+    navHint: '切换主题', navHintTitle: '按 [ / ] 或 J / K 键快速切换全部 31 套主题',
     wcagDark: '深色模式', wcagLight: '浅色模式',
   },
 };

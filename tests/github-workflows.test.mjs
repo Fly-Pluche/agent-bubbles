@@ -430,7 +430,7 @@ test('validate-theme-pr.yml validates recipes, WCAG contrast & XSS safety, write
   assert.ok(badReport.includes('### Failures'), 'Failure summary must include Failures section');
 });
 
-test('release.yml verifies slim zero-WebP npm tarball + Chromium & Firefox extension ZIPs + SHA256SUMS', () => {
+test('release.yml verifies slim < 1 MB npm tarball with credited chibi pack, 0-WebP lean SVG build, Chromium & Firefox extension ZIPs + SHA256SUMS', () => {
   const wf = parseYamlFile(join(WORKFLOWS_DIR, 'release.yml'));
   const verifySteps = wf.jobs.verify?.steps ?? [];
   const releaseSteps = wf.jobs.release?.steps ?? [];
@@ -440,12 +440,15 @@ test('release.yml verifies slim zero-WebP npm tarball + Chromium & Firefox exten
   assert.ok(verifyRuns.includes('npm run validate:recipes'), 'release.yml must run npm run validate:recipes');
   assert.ok(verifyRuns.includes('npm pack'), 'release.yml must pack npm tarball');
   assert.ok(verifyRuns.includes('1048576'), 'release.yml must enforce < 1 MB tarball size check');
-  assert.ok(verifyRuns.includes('\\.webp$'), 'release.yml must reject .webp files inside release archives');
-  assert.ok(verifyRuns.includes('grep -rlEi \'data:image/webp[;,]\' "$smoke_dir/package"'), 'release.yml must reject embedded data:image/webp anywhere in unpacked npm tarball');
+  assert.ok(verifyRuns.includes('^package/assets/chibi/.*\\.webp$'), 'release.yml must verify the 13 credited assets/chibi/*.webp files inside npm tarball');
+  assert.ok(verifyRuns.includes('package/assets/chibi/ATTRIBUTION.md'), 'release.yml must verify ATTRIBUTION.md inside npm tarball');
+  assert.ok(verifyRuns.includes('build --mascot builtin-svg --lean'), 'release.yml must smoke-test --mascot builtin-svg --lean pure-SVG build');
+  assert.ok(verifyRuns.includes("grep -q 'data:image/webp' \"$smoke_dir/build-svg/agent-bubbles.css\" \"$smoke_dir/build-svg/agent-bubbles.js\""), 'release.yml must verify --mascot builtin-svg --lean emits 0 data:image/webp in CSS and JS');
   assert.ok(verifyRuns.includes('npm run package:extension'), 'release.yml must package Chromium MV3 extension ZIP');
   assert.ok(verifyRuns.includes('npm run package:extension:firefox'), 'release.yml must package Firefox MV3 extension ZIP');
-  assert.ok(verifyRuns.includes('unzip -Z1 "$zip_path" | grep -i \'\\.webp$\''), 'release.yml must reject .webp files inside extension ZIPs');
-  assert.ok(verifyRuns.includes('grep -rlEi \'data:image/webp[;,]\' "$unpack_dir"'), 'release.yml must reject embedded data:image/webp anywhere inside unpacked extension ZIPs');
+  assert.ok(verifyRuns.includes('test -f "$unpack_dir/ATTRIBUTION.md"'), 'release.yml must verify ATTRIBUTION.md inside extension ZIPs');
+  assert.ok(verifyRuns.includes('test -f "$unpack_dir/LICENSE"'), 'release.yml must verify LICENSE inside extension ZIPs');
+  assert.ok(verifyRuns.includes('assets/avatars/${persona}-idle.webp'), 'release.yml must verify bundled chibi WebP avatars inside extension ZIPs');
   assert.ok(verifyRuns.includes('sha256sum agent-bubbles-*.tgz agent-bubbles-extension.zip agent-bubbles-extension-firefox.zip > SHA256SUMS.txt'), 'release.yml must hash npm tarball and both extension ZIPs');
 
   const uploadStep = verifySteps.find(step => typeof step.uses === 'string' && step.uses.startsWith('actions/upload-artifact@'));

@@ -32,7 +32,8 @@ export const FIREFOX_GECKO_SETTINGS = Object.freeze({
 });
 const ICON_SIZES = [16, 32, 48, 128];
 const POPUP_FILES = ['popup.html', 'popup.css', 'popup.mjs', 'controller.mjs', 'recipe-import.mjs', 'i18n.mjs'];
-const AVATAR_PERSONAS = ['gemini', 'claude', 'chatgpt', 'deepseek', 'qwen', 'grok', 'kimi'];
+const WEBP_PERSONAS = ['gemini', 'claude', 'chatgpt', 'deepseek'];
+const SVG_PERSONAS = ['qwen', 'grok', 'kimi'];
 const FLAGSHIP_SCENES = Object.freeze({
   starship,
   'whale-fall': whaleFall,
@@ -126,13 +127,17 @@ function serializeAssets(assets) {
 
 function buildRuntimeBundle() {
   const settings = resolveBuildOptions({ target: 'generic', bundleAllModules: true });
-  const builtinAvatars = runtimeAssets(settings, { characterPack: false });
+  const builtinAvatars = runtimeAssets(settings, {});
   const fragment = bundleRuntime({ target: 'generic', browserExtension: true, bundleAllModules: true });
   if (!/\bconst attachRuntime\s*=/.test(fragment)) {
     throw new Error('Unexpected runtime fragment: missing final attachRuntime binding');
   }
+  const credits = Object.keys(builtinAvatars).length
+    ? '/*! Bundled WebP portraits: AI Gijinka gallery, https://genderswapai.com/zh-CN/ai-gijinka (see ATTRIBUTION.md). */\n'
+    : '';
   return (
     licenseBanner +
+    credits +
     ';(() => {\n' +
     '  "use strict";\n' +
     '  if (typeof globalThis.__AB_EXT_MOUNT__ === "function") return;\n' +
@@ -196,8 +201,9 @@ function resolveSceneMeta(recipe) {
 }
 
 function resolveAvatarPath(personaId) {
-  if (AVATAR_PERSONAS.includes(personaId)) return `../assets/avatars/${personaId}-idle.svg`;
-  return '../assets/avatars/gemini-idle.svg';
+  if (WEBP_PERSONAS.includes(personaId)) return `../assets/avatars/${personaId}-idle.webp`;
+  if (SVG_PERSONAS.includes(personaId)) return `../assets/avatars/${personaId}-idle.svg`;
+  return '../assets/avatars/gemini-idle.webp';
 }
 
 async function extractVistaScenes() {
@@ -293,12 +299,15 @@ export async function buildExtension({ target = 'chromium', out } = {}) {
     await mkdir(join(stage, 'src/presets'), { recursive: true });
 
     await writeFile(join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-    await writeFile(join(stage, 'runtime/theme.css'), compileThemeCss({ target: 'generic', bundleAllModules: true, characterPack: false }));
+    await writeFile(join(stage, 'runtime/theme.css'), compileThemeCss({ target: 'generic', bundleAllModules: true }));
     await writeFile(join(stage, 'runtime/runtime.js'), buildRuntimeBundle());
     await writeFile(join(stage, 'runtime/auto-apply.js'), await buildAutoApplyBundle());
     await writeFile(join(stage, 'popup/catalog.mjs'), await buildCatalogModule());
 
-    for (const persona of AVATAR_PERSONAS) {
+    for (const persona of WEBP_PERSONAS) {
+      await cp(join(root, 'assets/chibi', `${persona}-idle.webp`), join(stage, 'assets/avatars', `${persona}-idle.webp`));
+    }
+    for (const persona of SVG_PERSONAS) {
       // Normalize renderChibiSvg's process-local counter so repeated builds are byte-for-byte deterministic.
       const svg = renderChibiSvg(persona, 'idle', { size: 96, idSuffix: 'ext' })
         .replaceAll(/ab-hair-([a-z0-9-]+)-\d+-ext\b/g, 'ab-hair-$1-ext');

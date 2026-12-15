@@ -6,7 +6,7 @@
 
 ### 1. 31 套主题与开发者经典配色（11 套）
 
-主题市场与在线 Studio、试玩页和 12 站点浏览器扩展共享同一套 **31 主题目录**（7 套内置风格预设 + 24 套精选配方）：
+主题市场与在线 Studio、试玩页和 12 站点浏览器扩展共享同一套 **31 主题目录**（7 套内置风格预设 + 24 套精选配方），默认展示高颜值 Q 版同人角色（`builtin-chibi`，出处见 [`ATTRIBUTION.md`](../assets/chibi/ATTRIBUTION.md)），并支持一键切换至纯 MIT 原创矢量角色（`builtin-svg`）或极简无角色模式（如 `harness-focus`）：
 
 - **开发者经典配色合集（`经典配色 11`）**：包含默认旗舰 **Harness Focus HUD** 以及 10 套源自经典编辑器与终端的标志性主题——**卡布奇诺摩卡（Catppuccin Mocha）**、**东京之夜·风暴（Tokyo Night Storm）**、**玫瑰松·暮月（Rosé Pine Moon）**、**北欧极光（Nord Aurora）**、**复古暖棕（Gruvbox Warm）**、**德古拉棱镜（Dracula Prism）**、**原子暗夜（One Dark Pro）**、**日蚀暮蓝（Solarized Dusk）**、**摩诺凯暗金（Monokai Pro）**与**常青苔森（Everforest Moss）**。每套配备专属定制矢量封面（`playground/covers/<slug>.svg`）、`经典` 徽章，并通过深浅双模 WCAG AA/AAA 对比度校验。点击顶部 `经典配色 11` 筛选胶囊即可进入 11 色板横幅视图。
 - **全站 `⌘K` / `Ctrl+K` 命令面板**：在主题市场、在线 Studio 与任意主题试玩页均可按 `⌘K`（Windows/Linux 为 `Ctrl+K`）或点击顶部 `命令面板` 按钮，用键盘模糊检索全部 31 套主题、切换页面明暗与中/英文，或直接跳转到 Studio、市场、深浅同屏预览、色觉障碍无障碍模拟（CVD）、主题混搭、7 格式编辑器/终端主题导入与 12 大生态导出。
@@ -60,7 +60,7 @@
 
 ### 1. 31 Live Themes & the Developer Classics Collection (11)
 
-The Theme Market, Online Studio, Try pages, and the 12-host browser extension share one unified **31-theme catalog** (7 built-in presets + 24 curated recipes):
+The Theme Market, Online Studio, Try pages, and the 12-host browser extension share one unified **31-theme catalog** (7 built-in presets + 24 curated recipes), showcasing the default Q-version chibi companions (`builtin-chibi`, credited in [`ATTRIBUTION.md`](../assets/chibi/ATTRIBUTION.md)) with 1-click switching to pure-MIT original vector SVG portraits (`builtin-svg`) or zero-mascot minimal themes like `harness-focus`:
 
 - **Developer Classics (`Classics 11`)**: Flagship **Harness Focus HUD** plus ten iconic editor/terminal color schemes adapted for AI chat—**Catppuccin Mocha**, **Tokyo Night Storm**, **Rosé Pine Moon**, **Nord Aurora**, **Gruvbox Warm**, **Dracula Prism**, **One Dark Pro**, **Solarized Dusk**, **Monokai Pro**, and **Everforest Moss**—each paired with bespoke vector cover art (`playground/covers/<slug>.svg`), a `Classic` badge, and verified WCAG AA/AAA contrast in both dark and light modes. Click the **Classics 11** filter pill to open the 11-swatch spotlight banner and browse them all together.
 - **Universal `⌘K` / `Ctrl+K` Command Palette**: Available across the Theme Market, Studio, and every Try page. Press `⌘K` (or `Ctrl+K`) to jump straight to any of the 31 themes, switch appearance or language, toggle Dual Dark + Light Preview, activate CVD color-vision simulation modes, open Theme Mixer / 7-Format IDE & Terminal Importer / all 12 Export Colors targets in Studio, or run quick actions without leaving the keyboard.

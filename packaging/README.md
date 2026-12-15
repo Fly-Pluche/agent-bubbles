@@ -4,7 +4,7 @@
 
 | Channel | Status | Notes |
 | --- | --- | --- |
-| **npx / npm** (`agent-bubbles`) | Primary distribution | Slim `< 1 MB` pure-MIT tarball (0 `.webp` assets) |
+| **npx / npm** (`agent-bubbles`) | Primary distribution | Slim `< 1 MB` tarball (MIT code + credited default chibi pack; `--mascot builtin-svg --lean` for 0-WebP) |
 | **Nix Flake** ([`flake.nix`](../flake.nix)) | Available from GitHub | Pure offline `nodejs_22` derivation |
 | **Homebrew Tap** ([`packaging/homebrew/agent-bubbles.rb`](./homebrew/agent-bubbles.rb)) | **Unreleased template (not yet published)** | Template only — no public `Fly-Pluche/homebrew-tap` repo exists yet |
 | **Windows Scoop Bucket** ([`packaging/scoop/agent-bubbles.json`](./scoop/agent-bubbles.json)) | **Unreleased template (not yet published)** | Template only — no public `Fly-Pluche/scoop-bucket` repo exists yet |

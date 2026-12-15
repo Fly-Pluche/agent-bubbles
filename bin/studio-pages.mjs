@@ -187,6 +187,12 @@ export function buildWebManifest(base = '') {
         type: 'image/svg+xml',
         purpose: 'any maskable',
       },
+      {
+        src: './assets/chibi/gemini-idle.webp',
+        sizes: '126x160',
+        type: 'image/webp',
+        purpose: 'any',
+      },
     ],
   };
 }

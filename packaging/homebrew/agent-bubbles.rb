@@ -5,7 +5,7 @@
 #   curl -sL https://github.com/Fly-Pluche/agent-bubbles/archive/refs/tags/v0.2.0.tar.gz | shasum -a 256
 
 class AgentBubbles < Formula
-  desc "Zero-dependency modular AI chat bubble & theme customization engine — glassmorphism bubbles, live particle backdrops, typing FX & pure-MIT SVG companions for web AI chats, Antigravity, Codex Desktop & DSH, plus optional editor/terminal color sync."
+  desc "Zero-dependency modular AI chat bubble & theme customization engine — glassmorphism bubbles, live particle backdrops, typing FX & chibi/pure-MIT SVG companions for web AI chats, Antigravity, Codex Desktop & DSH, plus optional editor/terminal color sync."
   homepage "https://github.com/Fly-Pluche/agent-bubbles#readme"
   url "https://github.com/Fly-Pluche/agent-bubbles/archive/refs/tags/v0.2.0.tar.gz"
   version "0.2.0"
@@ -18,7 +18,6 @@ class AgentBubbles < Formula
   def install
     libexec.install "bin", "src", "types", "schemas", "assets", "playground",
                     "examples", "package.json", "theme-pack.json", "LICENSE"
-    rm_f Dir[libexec/"assets/chibi/*.webp"]
 
     (bin/"agent-bubbles").write <<~EOS
       #!/bin/sh

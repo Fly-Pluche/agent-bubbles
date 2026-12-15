@@ -10,7 +10,7 @@ Agent Bubbles 提供一个**零依赖、纯本地运行**的 Manifest V3 跨浏�
 
 **当前暂未上架 Chrome Web Store / Edge Add-ons / Firefox 扩展商店**，提供两种免门槛加载方式：
 
-- **方式 A · 直接下载 v0.2.0 GitHub Release 预构建纯 MIT 零 WebP ZIP（无需克隆仓库）**：前往 [GitHub Releases](https://github.com/Fly-Pluche/agent-bubbles/releases) 下载对应浏览器的压缩包与校验清单 `SHA256SUMS.txt`——Chrome / Edge 下载 **`agent-bubbles-extension.zip`**，Firefox 121+ 下载 **`agent-bubbles-extension-firefox.zip`**（构建门禁强制验证 0 `.webp` 文件、0 内嵌 WebP 数据），解压后按下方第 2 节在开发者模式加载即可。
+- **方式 A · 直接下载 v0.2.0 GitHub Release 预构建 ZIP（无需克隆仓库）**：前往 [GitHub Releases](https://github.com/Fly-Pluche/agent-bubbles/releases) 下载对应浏览器的压缩包与校验清单 `SHA256SUMS.txt`——Chrome / Edge 下载 **`agent-bubbles-extension.zip`**，Firefox 121+ 下载 **`agent-bubbles-extension-firefox.zip`**（构建门禁自动校验 `manifest.json`、`LICENSE`、`ATTRIBUTION.md` 与内置角色资源完整），解压后按下方第 2 节在开发者模式加载即可。
 - **方式 B · 本地源码零依赖构建**（需要 Node.js 22.13 或更高版本，无需 `npm install`）：
 
 ```bash
@@ -21,7 +21,7 @@ npm run build:extension
 npm run build:extension:firefox
 ```
 
-构建产物完全自包含，内置 `manifest.json`、弹窗界面、运行时脚本、本地编译 CSS、31 套双语主题目录、纯 MIT 矢量 SVG 头像（**0 `.webp` 资源**）、图标以及 `LICENSE` / `ATTRIBUTION.md`。Firefox 构建会额外写入 `browser_specific_settings.gecko`（ID `agent-bubbles@fly-pluche.github.io`、`strict_min_version: "121.0"` 及 `data_collection_permissions.required: ["none"]`）。
+构建产物完全自包含，内置 `manifest.json`、弹窗界面、运行时脚本、本地编译 CSS、31 套双语主题目录、4 张默认 Q 版同人 WebP 头像（Gemini / Claude / ChatGPT / DeepSeek，出处见 `ATTRIBUTION.md`）+ 3 张纯 MIT 矢量 SVG 头像（Qwen / Grok / Kimi）、图标以及 `LICENSE` / `ATTRIBUTION.md`。Firefox 构建会额外写入 `browser_specific_settings.gecko`（ID `agent-bubbles@fly-pluche.github.io`、`strict_min_version: "121.0"` 及 `data_collection_permissions.required: ["none"]`）。
 
 如需本地生成确定性、纯 Node.js 打包并自动校验 CRC-32 与中央目录的 zip 归档（零外部 `zip` 命令依赖），运行：
 
@@ -33,7 +33,7 @@ npm run package:extension
 npm run package:extension:firefox
 ```
 
-GitHub Releases（v0.2.0+）与 CI `push` 均会自动附带经校验的纯 MIT 零 WebP ZIP 归档，解压后可直接通过开发者模式加载。
+GitHub Releases（v0.2.0+）与 CI `push` 均会自动附带经 SHA-256 校验的 ZIP 归档（含 `LICENSE` 与 `ATTRIBUTION.md`），解压后可直接通过开发者模式加载。
 
 ### 2. 在浏览器中加载扩展
 
@@ -112,7 +112,7 @@ Agent Bubbles ships a **zero-dependency, local-only** Manifest V3 cross-browser 
 
 The extension is **not yet listed on Chrome Web Store, Edge Add-ons, or Firefox AMO**. Two easy ways to load it:
 
-- **Option A · Download prebuilt pure-MIT zero-WebP ZIPs (v0.2.0 GitHub Releases, no repo clone needed)**: Download **`agent-bubbles-extension.zip`** (Chrome / Edge) or **`agent-bubbles-extension-firefox.zip`** (Firefox 121+) together with **`SHA256SUMS.txt`** from [GitHub Releases](https://github.com/Fly-Pluche/agent-bubbles/releases) (release gates enforce strictly `0` `.webp` files and `0` embedded WebP blobs), unzip, and load via Section 2 below.
+- **Option A · Download prebuilt Release ZIPs (v0.2.0 GitHub Releases, no repo clone needed)**: Download **`agent-bubbles-extension.zip`** (Chrome / Edge) or **`agent-bubbles-extension-firefox.zip`** (Firefox 121+) together with **`SHA256SUMS.txt`** from [GitHub Releases](https://github.com/Fly-Pluche/agent-bubbles/releases) (release gates verify `manifest.json`, `LICENSE`, `ATTRIBUTION.md`, and bundled companion assets), unzip, and load via Section 2 below.
 - **Option B · Build from source with zero dependencies** (requires Node.js 22.13+, no `npm install` needed):
 
 ```bash
@@ -123,7 +123,7 @@ npm run build:extension
 npm run build:extension:firefox
 ```
 
-Each build outputs a self-contained unpacked directory with `manifest.json`, popup UI, bundled runtime, compiled local CSS, the generated 31-theme catalog, pure-MIT vector SVG avatars (**0 `.webp` assets**), icons, `LICENSE`, and `ATTRIBUTION.md`. Firefox builds inject `browser_specific_settings.gecko` (`id: "agent-bubbles@fly-pluche.github.io"`, `strict_min_version: "121.0"`, and `data_collection_permissions.required: ["none"]`).
+Each build outputs a self-contained unpacked directory with `manifest.json`, popup UI, bundled runtime, compiled local CSS, the generated 31-theme catalog, the 4 default Q-version chibi WebP avatars (Gemini / Claude / ChatGPT / DeepSeek, credited in `ATTRIBUTION.md`) plus 3 pure-MIT vector SVG avatars (Qwen / Grok / Kimi), icons, `LICENSE`, and `ATTRIBUTION.md`. Firefox builds inject `browser_specific_settings.gecko` (`id: "agent-bubbles@fly-pluche.github.io"`, `strict_min_version: "121.0"`, and `data_collection_permissions.required: ["none"]`).
 
 To build a deterministic, CRC-32 verified zip archive locally using pure Node.js (zero external `zip` binary needed):
 
@@ -135,7 +135,7 @@ npm run package:extension
 npm run package:extension:firefox
 ```
 
-GitHub Releases (v0.2.0+) and CI runs publish verified pure-MIT zero-WebP zip archives that can be unzipped and loaded in Developer mode identically.
+GitHub Releases (v0.2.0+) and CI runs publish SHA-256 verified zip archives (including `LICENSE` and `ATTRIBUTION.md`) that can be unzipped and loaded in Developer mode identically.
 
 ### 2. Load the Extension
 

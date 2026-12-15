@@ -1,5 +1,5 @@
 {
-  description = "Zero-dependency modular AI chat bubble & theme customization engine — glassmorphism bubbles, live particle backdrops, typing FX & pure-MIT SVG companions for web AI chats, Antigravity, Codex Desktop & DSH, plus optional editor/terminal color sync.";
+  description = "Zero-dependency modular AI chat bubble & theme customization engine — glassmorphism bubbles, live particle backdrops, typing FX & chibi/pure-MIT SVG companions for web AI chats, Antigravity, Codex Desktop & DSH, plus optional editor/terminal color sync.";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -49,7 +49,6 @@
                 theme-pack.json \
                 LICENSE \
                 "$out/lib/agent-bubbles/"
-              rm -f "$out/lib/agent-bubbles/assets/chibi/"*.webp
 
               makeWrapper "${pkgs.nodejs_22}/bin/node" "$out/bin/agent-bubbles" \
                 --add-flags "$out/lib/agent-bubbles/bin/cli.mjs"
@@ -58,7 +57,7 @@
             '';
 
             meta = with pkgs.lib; {
-              description = "Zero-dependency modular AI chat bubble & theme customization engine — glassmorphism bubbles, live particle backdrops, typing FX & pure-MIT SVG companions for web AI chats, Antigravity, Codex Desktop & DSH, plus optional editor/terminal color sync.";
+              description = "Zero-dependency modular AI chat bubble & theme customization engine — glassmorphism bubbles, live particle backdrops, typing FX & chibi/pure-MIT SVG companions for web AI chats, Antigravity, Codex Desktop & DSH, plus optional editor/terminal color sync.";
               homepage = "https://github.com/Fly-Pluche/agent-bubbles#readme";
               license = licenses.mit;
               mainProgram = "agent-bubbles";

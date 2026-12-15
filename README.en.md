@@ -3,7 +3,7 @@
 <h1>Agent Bubbles</h1>
 
 <p><strong>Zero-dependency modular AI chat bubble &amp; theme customization engine.</strong><br>
-One portable JSON recipe to freely mix <strong>glassmorphism chat bubbles, live particle backdrops (snowfall / sakura / starlight / aurora / fireflies), caret typing FX, ornaments &amp; pure-MIT original vector companions</strong> — play instantly in Online Studio, skin <strong>ChatGPT / Gemini &amp; web AI chats (MV3 Extension)</strong> or <strong>Antigravity / Codex Desktop / DSH</strong>, switch to the calm <strong>Harness Focus HUD</strong>, and optionally sync the same palette to your editors &amp; terminals.</p>
+One portable JSON recipe to freely mix <strong>glassmorphism chat bubbles, live particle backdrops (snowfall / sakura / starlight / aurora / fireflies), caret typing FX, ornaments &amp; adorable Q-version chibi companions (plus 1-click pure-MIT SVG mode)</strong> — play instantly in Online Studio, skin <strong>ChatGPT / Gemini &amp; web AI chats (MV3 Extension)</strong> or <strong>Antigravity / Codex Desktop / DSH</strong>, switch to the calm <strong>Harness Focus HUD</strong>, and optionally sync the same palette to your editors &amp; terminals.</p>
 
 <p>
   <a href="https://fly-pluche.github.io/agent-bubbles/"><strong>Open Online Studio</strong></a> ·
@@ -28,10 +28,10 @@ One portable JSON recipe to freely mix <strong>glassmorphism chat bubbles, live 
 
 <p>
   <a href="https://fly-pluche.github.io/agent-bubbles/">
-    <img src="https://raw.githubusercontent.com/Fly-Pluche/agent-bubbles/main/docs/hero-studio.png" width="760" alt="Agent Bubbles Online Studio showing 31 AI chat bubble themes, live glassmorphism blur and opacity sliders, side-by-side Dark + Light preview, CVD simulation, and live WCAG AAA contrast readout">
+    <img src="https://raw.githubusercontent.com/Fly-Pluche/agent-bubbles/main/docs/showcase-triptych.png" width="760" alt="Agent Bubbles across three desktop harnesses: Antigravity (Obsidian Starlight Cyber + Gemini Starlight Cat), Codex Desktop (Night Sakura Velvet + ChatGPT Silver Dragon), and DSH Harness (Arctic Frost Whale + DeepSeek Azure Whale &amp; whale tail)">
   </a><br>
-  <sub><strong>Agent Bubbles Online Studio (Pure MIT · 0 WebP · &lt; 1 MB npm package)</strong><br>
-  Live-mix bubble materials, particle backdrops, and 11 typing FX with side-by-side Dark + Light preview, OKLCH seed palettes, CVD simulation, and 1-click sharing.</sub>
+  <sub><strong>Agent Bubbles (Default Q-Version Chibi Companions · Pure-MIT 0-WebP Option · &lt; 1 MB npm package)</strong><br>
+  One recipe skins Online Studio, the MV3 web chat extension, and desktop harnesses. Ships with 13 credited chibi portraits by default (<a href="assets/chibi/ATTRIBUTION.md">ATTRIBUTION.md</a>), plus <code>--mascot builtin-svg --lean</code> and <code>harness-focus</code> for 100% pure-MIT zero-WebP builds.</sub>
 </p>
 
 </div>
@@ -44,7 +44,13 @@ One portable JSON recipe to freely mix <strong>glassmorphism chat bubbles, live 
 
 No setup required — open [Online Studio](https://fly-pluche.github.io/agent-bubbles/) or the [31-Theme Market](https://fly-pluche.github.io/agent-bubbles/market/) to type directly inside live themed conversations and mix layers freely:
 
-- **6 decoupled visual layers**: bubble shape, corner radius, **frosted glass blur & per-role opacity** (User / Reply / Composer independently), **5 live particle backdrops** (`snowfall`, `sakura-rain`, `starlight`, `aurora`, `fireflies`), **11 caret typing FX** (`sparkles`, `sakura-burst`, `prism`, `ink-ripple`, `matrix-glyph`, and more), subtle ornaments, **pure-MIT original SVG companions**, and 1-key Zen quiet mode.
+<p align="center">
+  <a href="https://fly-pluche.github.io/agent-bubbles/">
+    <img src="https://raw.githubusercontent.com/Fly-Pluche/agent-bubbles/main/docs/hero-studio.png" width="760" alt="Agent Bubbles Online Studio showing 31 AI chat bubble themes, live glassmorphism blur and opacity sliders, side-by-side Dark + Light preview, CVD simulation, and live WCAG AAA contrast readout">
+  </a>
+</p>
+
+- **6 decoupled visual layers**: bubble shape, corner radius, **frosted glass blur & per-role opacity** (User / Reply / Composer independently), **5 live particle backdrops** (`snowfall`, `sakura-rain`, `starlight`, `aurora`, `fireflies`), **11 caret typing FX** (`sparkles`, `sakura-burst`, `prism`, `ink-ripple`, `matrix-glyph`, and more), subtle ornaments, **default Q-version chibi companions (`builtin-chibi`, with 1-click switch to pure-MIT original SVG `builtin-svg` or custom packs)**, and 1-key Zen quiet mode.
 - **31 ready-to-play themes**: atmospheric favorites ([Night Sakura](https://fly-pluche.github.io/agent-bubbles/themes/sakura/), [Liquid Glass](https://fly-pluche.github.io/agent-bubbles/themes/liquid-glass/), [Obsidian Starlight](https://fly-pluche.github.io/agent-bubbles/themes/starlight/), [Tokyo Rain](https://fly-pluche.github.io/agent-bubbles/themes/tokyo-rain/), [Arctic Frost](https://fly-pluche.github.io/agent-bubbles/themes/frost/)), 11 Developer Classics (Catppuccin Mocha, Tokyo Night, Rosé Pine, Nord, Gruvbox, Dracula, One Dark, and more), plus the ultra-clean [Harness Focus HUD](https://fly-pluche.github.io/agent-bubbles/themes/harness-focus/).
 - **Built-in design & sharing workbench**: side-by-side **Dark + Light Preview**, 2–3 theme **Mirrored-Typing Compare Arena** (`?compare=`), **OKLCH Seed Color Harmony Lab**, **Color-Vision Deficiency (CVD) Simulator**, zero-API-key offline AI theme prompt synthesis, stateless `#r=` share links, and Dual Dark + Light PNG share cards.
 
@@ -70,7 +76,7 @@ Bring all 31 chat bubble themes, live Fine-Tune sliders (opacity / glass blur / 
 - **Zero default host permissions, zero background worker, zero network calls**: requests only `activeTab`, `scripting`, and `storage` with `connect-src 'none'`; opt in per site to **Auto-apply on this site** (`optional_host_permissions`, granted one host at a time and revocable in one click).
 - **Honest compatibility scope**: **ChatGPT (`chatgpt.com`) and Gemini (`gemini.google.com`) are real-site verified**; **10 additional hosts** (Claude, DeepSeek, Perplexity, Grok, Qwen, Mistral, Poe, Kimi, Copilot, Meta AI) ship as experimental adapters verified against synthetic layouts.
 - **Two easy ways to load** (**not yet listed on browser extension stores**):
-  1. **Download prebuilt ZIPs**: grab the **pure-MIT, zero-WebP** Chromium (`agent-bubbles-extension.zip`) or Firefox (`agent-bubbles-extension-firefox.zip`) archive + `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Fly-Pluche/agent-bubbles/releases), unzip, and load in Developer mode (`chrome://extensions`, `edge://extensions`, or Firefox `about:debugging`).
+  1. **Download prebuilt ZIPs**: grab the Chromium (`agent-bubbles-extension.zip`) or Firefox (`agent-bubbles-extension-firefox.zip`) archive + `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Fly-Pluche/agent-bubbles/releases) (shipping default chibi & SVG companions alongside `LICENSE` and `ATTRIBUTION.md`), unzip, and load in Developer mode (`chrome://extensions`, `edge://extensions`, or Firefox `about:debugging`).
   2. **Build from source with zero dependencies**:
 
 ```sh
@@ -158,4 +164,4 @@ Zero-dependency ESM with [TypeScript declarations](types/index.d.ts), [JSON Sche
 
 ## License
 
-Code is released under the [MIT License](LICENSE). Published npm packages (`< 1 MB`), Online Studio builds, prebuilt & source-built MV3 extension packages, and all default themes are **pure MIT with 0 bundled WebP assets**; attribution notes for optional source-only historical assets live in [ATTRIBUTION.md](assets/chibi/ATTRIBUTION.md).
+Source code and original vector SVG portraits are released under the [MIT License](LICENSE). The default `< 1 MB` npm package, Online Studio, and MV3 browser extension ship the 13 credited Q-version chibi fan-art portraits (`builtin-chibi`, see [ATTRIBUTION.md](assets/chibi/ATTRIBUTION.md)). For **100% pure-MIT zero-WebP builds**, select `builtin-svg` in Studio, use `harness-focus`, or compile with `npx agent-bubbles build --mascot builtin-svg --lean`.

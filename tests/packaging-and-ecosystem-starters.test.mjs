@@ -294,7 +294,7 @@ test('packaging/README.md, examples/README.md (16 starters), and tarball hygiene
   const packagingReadme = readFileSync(join(REPO_ROOT, 'packaging', 'README.md'), 'utf8');
   assert.match(packagingReadme, /unreleased template/i, 'packaging/README.md should mark Homebrew/Scoop as unreleased templates');
 
-  // Verify flake.nix, packaging/, WebPs, heavy PNGs/covers, and non-recipe starters stay out of npm tarball
+  // Verify flake.nix, packaging/, heavy PNGs/covers, and non-recipe starters stay out of npm tarball, while the 13 credited chibi WebPs ship inside assets/chibi/
   const cache = makeTempDir(t, 'ab-pack-check-');
   const [pack] = JSON.parse(
     execSync('npm pack --dry-run --json --ignore-scripts', {
@@ -306,7 +306,10 @@ test('packaging/README.md, examples/README.md (16 starters), and tarball hygiene
   const paths = new Set(pack.files.map(file => file.path));
   assert.equal(paths.has('flake.nix'), false, 'flake.nix must NOT leak into npm tarball');
   assert.equal([...paths].some(p => p.startsWith('packaging/')), false, 'packaging/ must NOT leak into npm tarball');
-  assert.equal([...paths].some(p => /\.webp$/i.test(p)), false, '.webp assets must NOT leak into npm tarball');
+  const packedWebps = [...paths].filter(p => /\.webp$/i.test(p));
+  assert.equal(packedWebps.length, 13, `Expected 13 credited assets/chibi/*.webp files in npm tarball (got ${packedWebps.length})`);
+  assert.ok(packedWebps.every(p => p.startsWith('assets/chibi/')), 'Only assets/chibi/*.webp may ship in npm tarball');
+  assert.ok(paths.has('assets/chibi/ATTRIBUTION.md'), 'assets/chibi/ATTRIBUTION.md must ship with npm tarball');
   assert.ok(paths.has('examples/README.md'), 'examples/README.md should ship with npm tarball');
   assert.ok(paths.has('examples/recipes/harness-focus.json'), 'examples/recipes/ must ship with npm tarball');
   for (const starterFile of [

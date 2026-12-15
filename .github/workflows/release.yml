@@ -29,8 +29,9 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-# GitHub Releases attach the slim (< 1 MB) pure-MIT npm tarball, the verified
-# zero-WebP MV3 browser extension ZIPs (Chrome/Edge + Firefox), and SHA256SUMS.txt.
+# GitHub Releases attach the slim (< 1 MB) npm tarball (MIT code + credited default chibi
+# pack; pure-MIT zero-WebP `--mascot builtin-svg --lean` build verified in CI), the MV3
+# browser extension ZIPs (Chrome/Edge + Firefox, with LICENSE & ATTRIBUTION.md), and SHA256SUMS.txt.
 # Maintainers can publish the verified npm tarball manually after tagging:
 #   npm publish --provenance --access public
 # (or wire npm Trusted Publishing / OIDC in a future release once configured).
@@ -86,25 +87,33 @@ jobs:
             echo "::error::npm tarball exceeds 1 MB compressed limit ($size_bytes bytes)"
             exit 1
           fi
-          if tar -tzf "$tarball_path" | grep -i '\.webp$'; then
-            echo "::error::Unlicensed .webp asset found inside npm tarball"
+          webp_list="$(tar -tzf "$tarball_path" | grep -i '\.webp$' | sort)"
+          webp_count="$(printf '%s\n' "$webp_list" | grep -c '^package/assets/chibi/.*\.webp$')"
+          total_webps="$(printf '%s\n' "$webp_list" | wc -l | tr -d ' ')"
+          if [ "$webp_count" -ne 13 ] || [ "$total_webps" -ne 13 ]; then
+            echo "::error::Expected exactly 13 credited assets/chibi/*.webp files inside npm tarball (found $webp_count / $total_webps)"
+            exit 1
+          fi
+          if ! tar -tzf "$tarball_path" | grep -qx 'package/assets/chibi/ATTRIBUTION.md'; then
+            echo "::error::Missing package/assets/chibi/ATTRIBUTION.md inside npm tarball"
             exit 1
           fi
           smoke_dir="$(mktemp -d)"
           trap 'rm -rf "$smoke_dir"' EXIT
           tar -xzf "$tarball_path" -C "$smoke_dir"
-          if grep -rlEi 'data:image/webp[;,]' "$smoke_dir/package" || grep -rli 'data:image/webp' "$smoke_dir/package/src" "$smoke_dir/package/bin" "$smoke_dir/package/playground"; then
-            echo "::error::Embedded data:image/webp blob found inside unpacked npm tarball"
-            exit 1
-          fi
           mkdir -p "$smoke_dir/home"
           HOME="$smoke_dir/home" node "$smoke_dir/package/bin/cli.mjs" --version
           HOME="$smoke_dir/home" node "$smoke_dir/package/bin/cli.mjs" info --json > /dev/null
           HOME="$smoke_dir/home" node "$smoke_dir/package/bin/cli.mjs" apply night-sakura-velvet --dry-run > /dev/null
           HOME="$smoke_dir/home" node "$smoke_dir/package/bin/cli.mjs" sync catppuccin-mocha > /dev/null
-          HOME="$smoke_dir/home" node "$smoke_dir/package/bin/cli.mjs" build --out "$smoke_dir/build-out" > /dev/null
-          if grep -q 'data:image/webp' "$smoke_dir/build-out/agent-bubbles.css" "$smoke_dir/build-out/agent-bubbles.js"; then
-            echo "::error::Tarball default build unexpectedly emitted data:image/webp"
+          HOME="$smoke_dir/home" node "$smoke_dir/package/bin/cli.mjs" build --out "$smoke_dir/build-default" > /dev/null
+          if ! grep -q 'data:image/webp' "$smoke_dir/build-default/agent-bubbles.js"; then
+            echo "::error::Tarball default build missing default chibi WebP portraits"
+            exit 1
+          fi
+          HOME="$smoke_dir/home" node "$smoke_dir/package/bin/cli.mjs" build --mascot builtin-svg --lean --out "$smoke_dir/build-svg" > /dev/null
+          if grep -q 'data:image/webp' "$smoke_dir/build-svg/agent-bubbles.css" "$smoke_dir/build-svg/agent-bubbles.js"; then
+            echo "::error::Tarball --mascot builtin-svg --lean build unexpectedly emitted data:image/webp"
             exit 1
           fi
 
@@ -121,18 +130,18 @@ jobs:
           for zip_name in agent-bubbles-extension.zip agent-bubbles-extension-firefox.zip; do
             zip_path="release-dist/$zip_name"
             test -f "$zip_path"
-            if unzip -Z1 "$zip_path" | grep -i '\.webp$'; then
-              echo "::error::Unlicensed .webp asset found inside $zip_name"
-              exit 1
-            fi
             unpack_dir="$ext_smoke_dir/${zip_name%.zip}"
             mkdir -p "$unpack_dir"
             unzip -q "$zip_path" -d "$unpack_dir"
             test -f "$unpack_dir/manifest.json"
-            if grep -rlEi 'data:image/webp[;,]' "$unpack_dir" || grep -rli 'data:image/webp' "$unpack_dir"; then
-              echo "::error::Embedded data:image/webp blob found inside $zip_name"
-              exit 1
-            fi
+            test -f "$unpack_dir/LICENSE"
+            test -f "$unpack_dir/ATTRIBUTION.md"
+            for persona in gemini claude chatgpt deepseek; do
+              test -f "$unpack_dir/assets/avatars/${persona}-idle.webp"
+            done
+            for persona in qwen grok kimi; do
+              test -f "$unpack_dir/assets/avatars/${persona}-idle.svg"
+            done
           done
 
       - name: Generate and verify SHA-256 checksums

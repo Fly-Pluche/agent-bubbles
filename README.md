@@ -3,7 +3,7 @@
 <h1>Agent Bubbles</h1>
 
 <p><strong>零依赖模块化 AI 对话气泡美化与换肤引擎</strong><br>
-一份便携 JSON 配方，自由混搭<strong>毛玻璃气泡材质、动态场景粒子（落雪 / 樱花 / 星空 / 极光 / 萤火）、光标打字特效、挂件与纯 MIT 原创矢量角色</strong>，一键开玩在线 Studio，覆盖 <strong>ChatGPT / Gemini 等网页版 AI（MV3 扩展）</strong> 与 <strong>Antigravity / Codex Desktop / DSH 桌面端</strong>——还支持极简克制的 <strong>Harness Focus HUD</strong>，以及顺手把配色同步到编辑器/终端。</p>
+一份便携 JSON 配方，自由混搭<strong>毛玻璃气泡材质、动态场景粒子（落雪 / 樱花 / 星空 / 极光 / 萤火）、光标打字特效、挂件与 Q 版萌系同人角色（亦支持一键切纯 MIT 原创矢量角色）</strong>，一键开玩在线 Studio，覆盖 <strong>ChatGPT / Gemini 等网页版 AI（MV3 扩展）</strong> 与 <strong>Antigravity / Codex Desktop / DSH 桌面端</strong>——还支持极简克制的 <strong>Harness Focus HUD</strong>，以及顺手把配色同步到编辑器/终端。</p>
 
 <p>
   <a href="https://fly-pluche.github.io/agent-bubbles/"><strong>打开在线 Studio</strong></a> ·
@@ -28,10 +28,10 @@
 
 <p>
   <a href="https://fly-pluche.github.io/agent-bubbles/">
-    <img src="https://raw.githubusercontent.com/Fly-Pluche/agent-bubbles/main/docs/hero-studio.png" width="760" alt="Agent Bubbles Online Studio：31 套 AI 对话气泡主题、实时毛玻璃材质与不透明度滑块、深浅同屏对比、色觉无障碍模拟与 WCAG AAA 对比度徽章">
+    <img src="https://raw.githubusercontent.com/Fly-Pluche/agent-bubbles/main/docs/showcase-triptych.png" width="760" alt="Agent Bubbles 三端实机视觉预览：Antigravity（星夜黑曜石 + Gemini 星夜猫）、Codex Desktop（夜樱物语 + ChatGPT 银龙）与 DSH（极地鲸霜 + DeepSeek 蓝鲸与鲸尾挂件）">
   </a><br>
-  <sub><strong>Agent Bubbles Online Studio（纯 MIT · 零 WebP · &lt; 1 MB npm 包）</strong><br>
-  在线实时调气泡材质、背景粒子与 11 种打字特效，支持深浅双模同屏对比、OKLCH 种子配色、色觉模拟（CVD）与一键分享。</sub>
+  <sub><strong>Agent Bubbles（默认内置 Q 版同人角色 · 亦支持纯 MIT 零 WebP 模式 · &lt; 1 MB npm 包）</strong><br>
+  同一套配方同时驱动在线 Studio、网页 AI 扩展与三大桌面端；默认配备 13 张 Q 版同人角色（见 <a href="assets/chibi/ATTRIBUTION.md">ATTRIBUTION.md</a>），也支持 <code>--mascot builtin-svg --lean</code> 与 <code>harness-focus</code> 输出 100% 纯 MIT 零 WebP 产物。</sub>
 </p>
 
 </div>
@@ -44,7 +44,13 @@
 
 不需要安装任何软件，打开 [在线 Studio](https://fly-pluche.github.io/agent-bubbles/) 或 [31 套主题市场](https://fly-pluche.github.io/agent-bubbles/market/) 就能直接打字试玩，按图层自由混搭属于你的 AI 对话皮肤：
 
-- **6 大解耦视觉模块**：气泡形状/圆角与**毛玻璃模糊/不透明度**（支持用户气泡、AI 回复与输入框独立微调）、**5 种动态场景背景**（落雪 `snowfall` / 樱花 `sakura-rain` / 星空 `starlight` / 极光 `aurora` / 萤火 `fireflies`）、**11 种光标打字特效**（星辉 / 樱瓣 / 棱镜 / 墨韵涟漪 / 矩阵字符等）、挂件饰条、**纯 MIT 原创矢量角色**与专注策略（`Zen` 静音一键切换）。
+<p align="center">
+  <a href="https://fly-pluche.github.io/agent-bubbles/">
+    <img src="https://raw.githubusercontent.com/Fly-Pluche/agent-bubbles/main/docs/hero-studio.png" width="760" alt="Agent Bubbles Online Studio：31 套 AI 对话气泡主题、实时毛玻璃材质与不透明度滑块、深浅同屏对比、色觉无障碍模拟与 WCAG AAA 对比度徽章">
+  </a>
+</p>
+
+- **6 大解耦视觉模块**：气泡形状/圆角与**毛玻璃模糊/不透明度**（支持用户气泡、AI 回复与输入框独立微调）、**5 种动态场景背景**（落雪 `snowfall` / 樱花 `sakura-rain` / 星空 `starlight` / 极光 `aurora` / 萤火 `fireflies`）、**11 种光标打字特效**（星辉 / 樱瓣 / 棱镜 / 墨韵涟漪 / 矩阵字符等）、挂件饰条、**默认 Q 版同人角色（`builtin-chibi`，可一键切换纯 MIT 原创矢量 `builtin-svg` 或自定义角色包）**与专注策略（`Zen` 静音一键切换）。
 - **31 套开箱即玩主题**：覆盖高颜值氛围系（[夜樱物语](https://fly-pluche.github.io/agent-bubbles/themes/sakura/)、[液态玻璃](https://fly-pluche.github.io/agent-bubbles/themes/liquid-glass/)、[星夜黑曜石](https://fly-pluche.github.io/agent-bubbles/themes/starlight/)、[东京雨夜](https://fly-pluche.github.io/agent-bubbles/themes/tokyo-rain/)、[极地鲸霜](https://fly-pluche.github.io/agent-bubbles/themes/frost/)）、11 套开发者经典（Catppuccin Mocha、Tokyo Night、Rosé Pine、Nord、Gruvbox、Dracula、One Dark 等）以及极简克制的 [Harness Focus HUD](https://fly-pluche.github.io/agent-bubbles/themes/harness-focus/)。
 - **实时创作与分享工具链**：内置**深浅双模同屏对比**、2–3 套主题镜像打字对比台（`?compare=`）、**OKLCH 种子配色实验**、**色觉障碍无障碍模拟（CVD）**、本地离线 AI 提示词配色，以及一键生成无状态 `#r=` 分享链接或深浅双拼 PNG 展示卡。
 
@@ -70,7 +76,7 @@ npx agent-bubbles preview
 - **默认零站点权限、零后台、零联网**：仅声明 `activeTab`、`scripting`、`storage`，弹窗 CSP 强制 `connect-src 'none'`；支持按站可选开启 **「此站点刷新后自动保持」**（`optional_host_permissions`，单站授权、一键撤销）。
 - **实测范围诚实说明**：**ChatGPT（`chatgpt.com`）与 Gemini（`gemini.google.com`）已完成真实站点验证**；另含 Claude、DeepSeek、Perplexity、Grok、Qwen、Mistral、Poe、Kimi、Copilot、Meta AI 共 **10 个站点的实验性适配**（基于隔离合成布局验证）。
 - **两种免门槛加载方式**（当前**暂未上架浏览器扩展商店**）：
-  1. **直接下载预构建 ZIP**：从 [GitHub Releases](https://github.com/Fly-Pluche/agent-bubbles/releases) 下载对应浏览器的**纯 MIT 零 WebP 预构建包**（`agent-bubbles-extension.zip` 或 `agent-bubbles-extension-firefox.zip`，附 `SHA256SUMS.txt`），解压后在 `chrome://extensions` / `edge://extensions` 开启开发者模式加载，或在 Firefox `about:debugging` 临时载入。
+  1. **直接下载预构建 ZIP**：从 [GitHub Releases](https://github.com/Fly-Pluche/agent-bubbles/releases) 下载对应浏览器的预构建压缩包（`agent-bubbles-extension.zip` 或 `agent-bubbles-extension-firefox.zip`，内含默认 Q 版同人角色、原创 SVG 角色、`LICENSE`、`ATTRIBUTION.md` 及校验清单 `SHA256SUMS.txt`），解压后在 `chrome://extensions` / `edge://extensions` 开启开发者模式加载，或在 Firefox `about:debugging` 临时载入。
   2. **本地源码零依赖构建**：
 
 ```sh
@@ -158,4 +164,4 @@ npx agent-bubbles sync --seed "#7c3aed" --harmony triadic --vibe midnight --writ
 
 ## 许可协议
 
-代码采用 [MIT License](LICENSE)。发布的 npm 包（`< 1 MB`）、在线 Studio、预构建及源码构建的 MV3 浏览器扩展产物以及全部默认主题均为**纯 MIT 且 0 内置 WebP 资源**；源码仓库内历史可选资源的归属说明见 [ATTRIBUTION.md](assets/chibi/ATTRIBUTION.md)。
+全部源码与原创矢量 SVG 头像采用 [MIT License](LICENSE)。默认 `< 1 MB` npm 包、在线 Studio 与 MV3 浏览器扩展内置 13 张社区 Q 版同人角色图（`builtin-chibi`，出处署名见 [ATTRIBUTION.md](assets/chibi/ATTRIBUTION.md)）；如需 **100% 纯 MIT 零 WebP 产物**，在 Studio 切到 `builtin-svg`、选用 `harness-focus` 主题，或通过 `npx agent-bubbles build --mascot builtin-svg --lean` 构建即可。

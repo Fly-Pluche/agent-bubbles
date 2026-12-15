@@ -45,7 +45,7 @@ function isRepoOnlyReadmeLink(cleanPath) {
   return false;
 }
 
-test('npm tarball includes the public API, Studio, recipes and docs while staying < 1 MB with 0 WebPs', t => {
+test('npm tarball includes the public API, Studio, recipes, credited default chibi pack and docs while staying < 1 MB', t => {
   const cache = makeTempDir(t, 'ab-pack-');
   const [pack] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', {
     cwd: root, encoding: 'utf8', env: { ...process.env, npm_config_cache: cache },
@@ -83,8 +83,13 @@ test('npm tarball includes the public API, Studio, recipes and docs while stayin
     assert.ok(paths.has(clean) || [...paths].some(file => file.startsWith(clean + '/')), 'Missing from tarball: ' + path);
   }
 
-  // Enforce zero unlicensed WebP art (both .webp files and embedded data:image/webp), zero heavy PNGs/covers, and zero non-recipe starters in npm tarball.
-  assert.deepEqual([...paths].filter(file => /\.webp$/i.test(file)), [], 'npm tarball must contain 0 .webp files');
+  // Verify exactly the 13 credited assets/chibi/*.webp files ship inside the < 1 MB npm tarball, while heavy PNGs/covers and non-recipe starters stay excluded.
+  const packedWebps = [...paths].filter(file => /\.webp$/i.test(file)).sort();
+  assert.equal(packedWebps.length, 13, `Expected 13 credited assets/chibi/*.webp files in npm tarball (got ${packedWebps.length})`);
+  assert.ok(
+    packedWebps.every(file => /^assets\/chibi\/[a-z]+-[a-z]+\.webp$/.test(file)),
+    `Unexpected .webp file outside assets/chibi/: ${packedWebps.join(', ')}`,
+  );
   assert.deepEqual([...paths].filter(file => /^docs\/.*\.png$/i.test(file)), [], 'npm tarball must exclude docs/*.png');
   assert.deepEqual([...paths].filter(file => file.startsWith('playground/covers/')), [], 'npm tarball must exclude playground/covers/');
   assert.deepEqual(
@@ -93,19 +98,30 @@ test('npm tarball includes the public API, Studio, recipes and docs while stayin
     'npm tarball must exclude non-recipe examples/* starters',
   );
 
-  const filesWithInlineWebp = [];
+  const unexpectedInlineWebp = [];
   for (const path of paths) {
     assert.ok(
       pkg.files.some(entry => matchesFilesEntry(path, entry)) || path === 'package.json',
       'File outside the allowlist: ' + path,
     );
     assert.doesNotMatch(path, /(?:^|\/)(?:tests|scripts|node_modules|\.git|dist|\.DS_Store)(?:\/|$)|^docs\/retro(?:\/|$)|(?:\.log|\.tmp|~)$/i);
+    if (path.endsWith('.webp')) continue;
     const content = readFileSync(new URL(path, root), 'utf8');
-    if (/data:image\/webp[;,]/i.test(content) || (!path.endsWith('.md') && /data:image\/webp/i.test(content))) {
-      filesWithInlineWebp.push(path);
+    if (/data:image\/webp[;,]/i.test(content)) {
+      if (path !== 'src/modules/ornaments/ornaments.css') unexpectedInlineWebp.push(path);
     }
   }
-  assert.deepEqual(filesWithInlineWebp, [], 'npm tarball must contain 0 embedded data:image/webp blobs');
+  assert.deepEqual(unexpectedInlineWebp, [], 'Only ornaments.css ab-webp-only block may contain inline data:image/webp');
+  assert.equal(
+    compileThemeCss({ recipe: { mascot: { enabled: true, assetPack: 'builtin-svg' } }, lean: true }).includes('data:image/webp'),
+    false,
+    '--mascot builtin-svg --lean CSS must emit 0 data:image/webp',
+  );
+  assert.equal(
+    compileRuntimeScript({ recipe: { mascot: { enabled: true, assetPack: 'builtin-svg' } }, lean: true }).includes('data:image/webp'),
+    false,
+    '--mascot builtin-svg --lean JS must emit 0 data:image/webp',
+  );
 });
 
 test('missing default chibi WebPs gracefully fall back to pure-MIT SVG in CSS and JS without crashing', t => {
@@ -128,40 +144,55 @@ test('missing default chibi WebPs gracefully fall back to pure-MIT SVG in CSS an
     assert.match(css, /--ab-qq-tail:\s*url\("data:image\/svg\+xml,/, `${target}: fallback CSS keeps SVG DeepSeek tail`);
   }
 
-  // Browser ESM builtin avatars never point at unlicensed WebPs.
-  assert.deepEqual(browserBuiltinAvatars(), {});
+  // Browser ESM builtin avatars map the default 4 chibi personas to assets/chibi/*.webp when shipped.
+  assert.equal(hasDefaultChibiAssets(), true);
+  const browserMap = browserBuiltinAvatars();
+  for (const id of ['gemini', 'claude', 'chatgpt', 'deepseek']) {
+    assert.match(browserMap[id]?.idle ?? '', new RegExp(`assets/chibi/${id}-idle\\.webp$`));
+    assert.equal(browserMap[id]?.default, browserMap[id]?.idle);
+  }
 });
 
-test('distributable builds (Studio, Chromium & Firefox extensions + packaged ZIPs) contain 0 .webp files and 0 data:image/webp', async t => {
-  const dir = makeTempDir(t, 'ab-dist-zero-webp-');
+test('distributable builds (Studio, Chromium & Firefox extensions + packaged ZIPs) include credited chibi assets, ATTRIBUTION.md & LICENSE', async t => {
+  const dir = makeTempDir(t, 'ab-dist-chibi-');
 
   const manifest = buildWebManifest('https://example.org/studio');
-  assert.equal(manifest.icons.some(icon => /\.webp$/i.test(icon.src) || icon.type === 'image/webp'), false);
+  assert.ok(manifest.icons.some(icon => icon.src === './icon.svg' && icon.type === 'image/svg+xml'));
+  assert.ok(manifest.icons.some(icon => icon.src === './assets/chibi/gemini-idle.webp' && icon.type === 'image/webp'));
 
   const studioOut = join(dir, 'dist-studio');
   const studio = await buildStudio({ out: studioOut, shareBase: '' });
-  assert.deepEqual(studio.files.filter(f => /\.webp$/i.test(f)), [], 'dist-studio must contain 0 .webp files');
-  for (const file of studio.files) {
-    if (/\.(?:png|jpe?g|gif|ico)$/i.test(file)) continue;
-    const text = readFileSync(join(studioOut, file), 'utf8');
-    assert.equal(/data:image\/webp[;,]/i.test(text), false, `dist-studio/${file} must contain 0 data:image/webp`);
-  }
-  assert.equal(readFileSync(join(studioOut, 'playground/theme.css'), 'utf8').includes('data:image/webp'), false);
-  assert.equal(readFileSync(join(studioOut, 'src/modules/ornaments/ornaments.css'), 'utf8').includes('data:image/webp'), false);
+  const studioWebps = studio.files.filter(f => /\.webp$/i.test(f)).sort();
+  assert.equal(studioWebps.length, 13, `dist-studio must include all 13 assets/chibi/*.webp files (got ${studioWebps.length})`);
+  assert.ok(studio.files.includes('assets/chibi/ATTRIBUTION.md'));
+  assert.equal(
+    readFileSync(join(studioOut, 'playground/theme.css'), 'utf8'),
+    compileThemeCss({ target: 'generic', bundleAllModules: true }),
+  );
+  assert.equal(readFileSync(join(studioOut, 'src/modules/ornaments/ornaments.css'), 'utf8').includes('ab-webp-only:start'), true);
 
   for (const target of ['chromium', 'firefox']) {
     const extOut = join(dir, `dist-extension-${target}`);
     const built = await buildExtension({ target, out: extOut });
-    assert.deepEqual(built.files.filter(f => /\.webp$/i.test(f)), [], `dist-extension (${target}) must contain 0 .webp files`);
-    for (const file of built.files) {
-      if (/\.(?:png|jpe?g|gif|ico)$/i.test(file)) continue;
-      const text = readFileSync(join(extOut, file), 'utf8');
-      assert.equal(/data:image\/webp/i.test(text), false, `dist-extension (${target})/${file} must contain 0 data:image/webp`);
-    }
+    const extWebps = built.files.filter(f => /\.webp$/i.test(f)).sort();
+    assert.deepEqual(
+      extWebps,
+      [
+        'assets/avatars/chatgpt-idle.webp',
+        'assets/avatars/claude-idle.webp',
+        'assets/avatars/deepseek-idle.webp',
+        'assets/avatars/gemini-idle.webp',
+      ],
+      `dist-extension (${target}) must include the 4 default chibi idle WebP avatars`,
+    );
+    assert.ok(built.files.includes('LICENSE'), `${target} extension must include LICENSE`);
+    assert.ok(built.files.includes('ATTRIBUTION.md'), `${target} extension must include ATTRIBUTION.md`);
     const zipPath = join(dir, target === 'firefox' ? 'agent-bubbles-extension-firefox.zip' : 'agent-bubbles-extension.zip');
     const packaged = await packageExtension({ target, extensionDir: extOut, out: zipPath });
     const archived = verifyZipBuffer(readFileSync(zipPath), built.files);
-    assert.deepEqual(archived.filter(f => /\.webp$/i.test(f)), [], `${target} extension ZIP must contain 0 .webp files`);
+    assert.ok(archived.includes('LICENSE'));
+    assert.ok(archived.includes('ATTRIBUTION.md'));
+    assert.deepEqual(archived.filter(f => /\.webp$/i.test(f)).sort(), extWebps);
     assert.equal(packaged.files.length, built.files.length);
   }
 });

@@ -93,7 +93,7 @@ engine.toggleZen();
 // engine.destroy();
 ```
 
-Published npm packages, Online Studio builds, and MV3 extension packages ship with **zero bundled WebP portraits**: [`browserBuiltinAvatars()`](../src/modules/mascot/builtin-assets.mjs) returns `{}` and recipes automatically fall back to the pure-MIT original vector portraits from [`src/personas/chibi-svg.mjs`](../src/personas/chibi-svg.mjs) (`mascot: { assetPack: 'builtin-svg' }`). To supply your own custom raster avatars in a private app, pass `builtinAvatars` in engine options or inline data URLs inside your private recipe.
+By default, the `< 1 MB` npm package, Online Studio, and MV3 extension ship the 13 credited Q-version chibi portraits (`assets/chibi/*.webp`, credited in [`ATTRIBUTION.md`](../assets/chibi/ATTRIBUTION.md)) mapped by [`browserBuiltinAvatars()`](../src/modules/mascot/builtin-assets.mjs). For **100% pure-MIT zero-WebP builds**, set `mascot: { assetPack: 'builtin-svg' }` (or build with `--mascot builtin-svg --lean`), which renders original vector portraits from [`src/personas/chibi-svg.mjs`](../src/personas/chibi-svg.mjs) and emits `0` `data:image/webp` bytes (the compiler also falls back cleanly to `builtin-svg` if local `.webp` files are absent). To supply custom raster avatars in a private app, pass `builtinAvatars` in engine options or inline data URLs inside your private recipe.
 
 ---
 

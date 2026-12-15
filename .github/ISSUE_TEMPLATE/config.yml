@@ -2,13 +2,13 @@ blank_issues_enabled: false
 contact_links:
   - name: "🎨 Try Online Studio & 31-Theme Market / 在线工作台与 31 套主题市场"
     url: https://fly-pluche.github.io/agent-bubbles/market/
-    about: "Mix glassmorphism chat bubbles, particle backdrops, 11 typing FX, and pure-MIT vector companions directly in your browser."
+    about: "Mix glassmorphism chat bubbles, particle backdrops, 11 typing FX, and Q-version chibi or pure-MIT SVG companions directly in your browser."
   - name: "💬 GitHub Discussions (Theme Showcases, Q&A & Ideas) / 社区晒图与讨论"
     url: https://github.com/Fly-Pluche/agent-bubbles/discussions
     about: "Share chat bubble screenshots, custom #r= recipes, browser/desktop setups, or ideas with the community."
   - name: "📖 Browser Extension & Desktop Setup Guides / 扩展与桌面端接入指南"
     url: https://github.com/Fly-Pluche/agent-bubbles/blob/main/docs/extension.md
-    about: "Load prebuilt zero-WebP MV3 extension ZIPs for ChatGPT/Gemini+, configure Antigravity/Codex/DSH, or explore bonus editor/terminal sync."
+    about: "Load prebuilt MV3 extension ZIPs for ChatGPT/Gemini+, configure Antigravity/Codex/DSH, or explore bonus editor/terminal sync."
   - name: "🔒 Report a Security Vulnerability / 私密上报安全漏洞"
     url: https://github.com/Fly-Pluche/agent-bubbles/security/advisories/new
     about: "Report security bugs privately via GitHub Security Advisories instead of opening a public issue."

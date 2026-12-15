@@ -93,6 +93,10 @@ jobs:
           smoke_dir="$(mktemp -d)"
           trap 'rm -rf "$smoke_dir"' EXIT
           tar -xzf "$tarball_path" -C "$smoke_dir"
+          if grep -rlEi 'data:image/webp[;,]' "$smoke_dir/package" || grep -rli 'data:image/webp' "$smoke_dir/package/src" "$smoke_dir/package/bin" "$smoke_dir/package/playground"; then
+            echo "::error::Embedded data:image/webp blob found inside unpacked npm tarball"
+            exit 1
+          fi
           mkdir -p "$smoke_dir/home"
           HOME="$smoke_dir/home" node "$smoke_dir/package/bin/cli.mjs" --version
           HOME="$smoke_dir/home" node "$smoke_dir/package/bin/cli.mjs" info --json > /dev/null

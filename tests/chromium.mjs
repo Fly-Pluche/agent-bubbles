@@ -68,14 +68,20 @@ export async function openTestPage(t, url, { monitor = false } = {}) {
   child.stderr?.on('data', chunk => {
     if (stderr.length < 4096) stderr += chunk;
   });
-  const closed = once(child, 'close');
+  const exited = once(child, 'exit');
   let ws;
   t.after(async () => {
     ws?.close();
+    child.stderr?.destroy();
     if (child.exitCode === null && !child.signalCode) child.kill();
-    const timeout = setTimeout(() => child.kill('SIGKILL'), 4000).unref();
-    try { await closed; } finally {
+    const timeout = setTimeout(() => {
+      if (child.exitCode === null && !child.signalCode) child.kill('SIGKILL');
+    }, 4000).unref();
+    try {
+      if (child.exitCode === null && !child.signalCode) await exited;
+    } finally {
       clearTimeout(timeout);
+      child.stderr?.destroy();
       await rm(dir, { recursive: true, force: true, maxRetries: 4 });
     }
   });

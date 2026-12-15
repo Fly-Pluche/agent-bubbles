@@ -86,12 +86,13 @@ test('pure-SVG guarantee: --mascot builtin-svg --lean emits zero data:image/webp
   }
 });
 
-test('CSS and JS WebP inclusion stay aligned while keeping default builtin-chibi mode backward-compatible', () => {
+test('compiled CSS stays pure-SVG with 0 WebP while JS WebP inclusion follows mascot pack when local assets exist', () => {
   for (const target of TARGETS) {
     const defaultCss = compileThemeCss({ target });
     const defaultJs = compileRuntimeScript({ target });
-    assert.equal(defaultCss.includes('data:image/webp'), true, `${target} default CSS keeps WebP DeepSeek tail`);
-    assert.equal(defaultJs.includes('data:image/webp'), true, `${target} default JS keeps WebP portraits`);
+    assert.equal(defaultCss.includes('data:image/webp'), false, `${target} default CSS must contain 0 data:image/webp`);
+    assert.match(extractDeepSeekBlock(defaultCss), /--ab-qq-tail:\s*url\("data:image\/svg\+xml,/, `${target} default CSS keeps MIT SVG DeepSeek tail`);
+    assert.equal(defaultJs.includes('data:image/webp'), true, `${target} default JS keeps local WebP portraits in source checkout`);
   }
 
   for (const [enabled, assetPack, bundleAllModules, expected] of [
@@ -104,7 +105,7 @@ test('CSS and JS WebP inclusion stay aligned while keeping default builtin-chibi
     const opts = { recipe: { mascot: { enabled, assetPack } }, bundleAllModules };
     const css = compileThemeCss(opts);
     const js = compileRuntimeScript(opts);
-    assert.equal(css.includes('data:image/webp'), expected, `CSS WebP mismatch for [${enabled}, ${assetPack}, ${bundleAllModules}]`);
+    assert.equal(css.includes('data:image/webp'), false, `CSS must never embed data:image/webp for [${enabled}, ${assetPack}, ${bundleAllModules}]`);
     assert.equal(js.includes('data:image/webp'), expected, `JS WebP mismatch for [${enabled}, ${assetPack}, ${bundleAllModules}]`);
   }
 
@@ -249,10 +250,11 @@ test('export-css writes standalone CSS to stdout and safely to --out with pure-S
   assert.ok(recipeRes.stdout.includes('[data-ab-skin="cyber-neon"]'));
   assert.equal(recipeRes.stdout.includes('data:image/webp'), false);
 
-  // 3. Default mascot preserves default WebP DeepSeek tail
+  // 3. Default export-css also emits pure-MIT SVG with 0 data:image/webp
   const defaultRes = runCli(['export-css', '--preset', 'qq-chibi']);
   assert.equal(defaultRes.status, 0, defaultRes.stderr);
-  assert.equal(defaultRes.stdout.includes('data:image/webp'), true);
+  assert.equal(defaultRes.stdout.includes('data:image/webp'), false);
+  assert.match(extractDeepSeekBlock(defaultRes.stdout), /--ab-qq-tail:\s*url\("data:image\/svg\+xml,/);
 
   // 4. Safe atomic write to nested --out path matches stdout exactly
   const outFile = join(dir, 'nested', 'css', 'cyber-neon.css');

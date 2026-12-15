@@ -82,7 +82,7 @@ test('npm tarball includes the public API, Studio, recipes and docs while stayin
     assert.ok(paths.has(clean) || [...paths].some(file => file.startsWith(clean + '/')), 'Missing from tarball: ' + path);
   }
 
-  // Enforce zero unlicensed WebP art, zero heavy PNGs/covers, and zero non-recipe starters in npm tarball.
+  // Enforce zero unlicensed WebP art (both .webp files and embedded data:image/webp), zero heavy PNGs/covers, and zero non-recipe starters in npm tarball.
   assert.deepEqual([...paths].filter(file => /\.webp$/i.test(file)), [], 'npm tarball must contain 0 .webp files');
   assert.deepEqual([...paths].filter(file => /^docs\/.*\.png$/i.test(file)), [], 'npm tarball must exclude docs/*.png');
   assert.deepEqual([...paths].filter(file => file.startsWith('playground/covers/')), [], 'npm tarball must exclude playground/covers/');
@@ -92,13 +92,19 @@ test('npm tarball includes the public API, Studio, recipes and docs while stayin
     'npm tarball must exclude non-recipe examples/* starters',
   );
 
+  const filesWithInlineWebp = [];
   for (const path of paths) {
     assert.ok(
       pkg.files.some(entry => matchesFilesEntry(path, entry)) || path === 'package.json',
       'File outside the allowlist: ' + path,
     );
     assert.doesNotMatch(path, /(?:^|\/)(?:tests|scripts|node_modules|\.git|dist|\.DS_Store)(?:\/|$)|^docs\/retro(?:\/|$)|(?:\.log|\.tmp|~)$/i);
+    const content = readFileSync(new URL(path, root), 'utf8');
+    if (/data:image\/webp[;,]/i.test(content) || (!path.endsWith('.md') && /data:image\/webp/i.test(content))) {
+      filesWithInlineWebp.push(path);
+    }
   }
+  assert.deepEqual(filesWithInlineWebp, [], 'npm tarball must contain 0 embedded data:image/webp blobs');
 });
 
 test('missing default chibi WebPs gracefully fall back to pure-MIT SVG in CSS and JS without crashing', t => {

@@ -441,6 +441,7 @@ test('release.yml verifies slim zero-WebP npm tarball + SHA256SUMS and omits unv
   assert.ok(verifyRuns.includes('npm pack'), 'release.yml must pack npm tarball');
   assert.ok(verifyRuns.includes('1048576'), 'release.yml must enforce < 1 MB tarball size check');
   assert.ok(verifyRuns.includes('\\.webp$'), 'release.yml must reject .webp files inside npm tarball');
+  assert.ok(verifyRuns.includes('grep -rlEi \'data:image/webp[;,]\' "$smoke_dir/package"'), 'release.yml must reject embedded data:image/webp anywhere in unpacked npm tarball');
   assert.ok(verifyRuns.includes('sha256sum'), 'release.yml must generate and verify SHA256SUMS.txt');
 
   const uploadStep = verifySteps.find(step => typeof step.uses === 'string' && step.uses.startsWith('actions/upload-artifact@'));

@@ -26,7 +26,7 @@
 
 - **实时打字特效快切（`#try-fx`）**：在输入框下方工具栏直接切换全部 **11 款打字特效**（含 `ink-ripple`、`aurora-ribbon`、`matrix-glyph` 等）或恢复主题默认特效/关闭特效，实时作用于模拟聊天引擎并同步更新「编辑同款」、分享链接（`?fx=...#r=...`）与快速使用代码片段。
 - **实时 WCAG 2.1 对比度徽章（`#try-wcag`）**：标题栏实时显示当前主题在当前深/浅模式下的 WCAG 2.1 评级（`AAA` / `AA` / `FAIL`）与最低对比度比值，切换深浅模式即时刷新。
-- **1 键快速使用代码弹窗（Quick Use · `#try-snippet-dialog`）**：点击顶部 **「快速使用 / Quick Use」** 打开三页签接入弹窗——**命令行 CLI**（默认安全的零注入同步命令 `npx agent-bubbles sync <slug>`，浅色预览时自动附带 `--mode light`）、**Web 组件**（`<agent-bubbles-chat preset="<slug>" ...>`）与 **浏览器扩展**（实时生成的 `#r=v1...` 配方哈希），每页均支持一键复制、剪贴板降级与跳转桌面端安装指南。
+- **1 键快速使用代码弹窗（Quick Use · `#try-snippet-dialog`）**：点击顶部 **「快速使用 / Quick Use」** 打开三页签接入弹窗——**命令行 CLI**（默认安全的预览命令 `npx agent-bubbles apply <slug> --dry-run`，浅色预览时自动附带 `--mode light`，切换打字特效时附带 `--typing-fx <fx>`）、**Web 组件**（`<agent-bubbles-chat preset="<slug>" ...>`）与 **浏览器扩展**（实时生成的 `#r=v1...` 配方哈希），每页均支持一键复制、剪贴板降级与跳转桌面端安装指南。
 - **31 套主题键盘极速切题（`[`/`]` 与 `J`/`K`）**：在非输入区域按 **`[` / `]`** 或 **`J` / `K`** 即可快速浏览上下一套主题（左侧栏底部附带快捷键提示）。
 - **Before / After 前后对比滑帘**：点击顶部 **「原版对比 / Before / After」**，用鼠标拖动或键盘方向键移动分屏手柄，实时对比「原版界面（Plain Native）」与「Agent Bubbles」在气泡、背景、代码与输入框上的差异。
 - **同步打字与三端同屏对比**：可在试玩页直接打字体验全部 **11 款打字特效**及 **5 种氛围背景层**（含 `aurora` 极光天幕与 `fireflies` 萤火夏夜），切换多轮示例、模型与状态、播放演示，或点击「三端同屏」并排试用三端效果。
@@ -47,11 +47,9 @@
 
 ### 5. 主题市场 Pro 发现体验：实时 WCAG 徽章、对比度排序、一键复制 CLI 与可分享筛选链接
 
-![主题市场按「最高对比度 (WCAG)」排序：每张卡片的实时 WCAG 2.1 徽章、复制 CLI 按钮、/ 键搜索与开发者经典横幅](theme-market.png)
-
 - **全部 31 张卡片的实时 WCAG 2.1 对比度徽章**：每张卡片直接调用 `auditRecipeContrast` 计算当前预览模式下的 `AAA` / `AA` 评级与最低对比度（如 `AAA 9.1:1`），悬停可查看对应模式与最薄弱的配色角色；切换明暗筛选后徽章同步更新。
 - **两种新排序**：在「编辑推荐」「最新收录」之外新增 **「最高对比度 (WCAG)」**（按实测最低对比度从高到低）与 **「名称 A → Z」**。
-- **一键复制 CLI**：每张卡片都有 **「复制 CLI」** 按钮，一键复制该主题的命令行片段（浅色预览时自动附带 `--mode light`），剪贴板不可用时回退为可选中的文本框。
+- **一键复制 CLI**：每张卡片都有 **「复制 CLI」** 按钮，一键复制安全预览命令 `npx agent-bubbles apply <slug> --dry-run`（浅色预览时自动附带 `--mode light`），剪贴板不可用时回退为可选中的文本框。
 - **键盘搜索**：在页面任意非输入区按 **`/`** 聚焦搜索框，按 **`Escape`** 清空搜索。
 - **可分享的筛选链接**：搜索词、分类、排序与明暗筛选实时同步到 URL 参数 **`?q=`**、**`?cat=`**、**`?sort=`**、**`?mode=`**，复制地址即可把同一视图分享给他人（与 `?list=`、`?compare=` 互不干扰）。
 - **高对比度与减少动态效果**：市场完整适配 `@media (forced-colors: active)`（仅色块保留 `forced-color-adjust: none`）、`@media (prefers-contrast: more)` 与 `@media (prefers-reduced-motion: reduce)`，并提供清晰的键盘焦点环。
@@ -82,7 +80,7 @@ Open any theme card to launch its live Try page (`/themes/<slug>/`):
 
 - **Live Typing FX quick-switcher (`#try-fx`)**: Swap between all **11 typing effects** (including `ink-ripple`, `aurora-ribbon`, `matrix-glyph`, etc.), `Theme FX` default, or `No typing FX` right in the composer toolbar—live-updating the preview engine, the **Remix in Studio** link, `?fx=...#r=...` share URLs, and Quick-Use snippets.
 - **Live WCAG 2.1 contrast badge (`#try-wcag`)**: Displays the active theme's real-time WCAG grade (`AAA` / `AA` / `FAIL`) and minimum contrast ratio for the active Dark or Light mode directly beside the theme title.
-- **1-click Quick-Use snippet dialog (`#try-quick-use` / `#try-snippet-dialog`)**: Three accessible tabs with 1-click copy (plus manual selection fallback and a **Desktop setup guide →** link): **CLI** (safe zero-injection `npx agent-bubbles sync <slug>`, synced with `--mode light` when light mode is active), **Web Component** (`<agent-bubbles-chat preset="<slug>" ...>`), and **Browser Extension** (live `#r=v1...` share recipe string).
+- **1-click Quick-Use snippet dialog (`#try-quick-use` / `#try-snippet-dialog`)**: Three accessible tabs with 1-click copy (plus manual selection fallback and a **Desktop setup guide →** link): **CLI** (safe preview command `npx agent-bubbles apply <slug> --dry-run`, synced with `--mode light` when light mode is active and `--typing-fx <fx>` when a custom typing effect is selected), **Web Component** (`<agent-bubbles-chat preset="<slug>" ...>`), and **Browser Extension** (live `#r=v1...` share recipe string).
 - **31-theme keyboard gallery nav (`[`/`]` & `j`/`k`)**: Press **`[` / `]`** or **`j` / `k`** outside text inputs to browse previous/next across all 31 themes (hinted in the sidebar via `#try-nav-hint`).
 - **Before / After split curtain**: Click **Before / After** and drag the handle (or focus it and use arrow keys) to compare **Plain Native** vs. **Agent Bubbles** side-by-side over the same live conversation.
 - **Live typing & side-by-side comparison**: Type directly in the composer to feel all **11 typing effects** and **5 ambient backdrops** (including polar **`aurora`** and **`fireflies`**), switch models/status/samples, run **Play demo**, or open **Side by side** to compare three hosts at once.
@@ -103,11 +101,9 @@ Open any theme card to launch its live Try page (`/themes/<slug>/`):
 
 ### 5. Theme Market Pro Discovery: Live WCAG Badges, Contrast Sorting, 1-Click Copy CLI & Shareable Filter URLs
 
-![Theme Market with live WCAG 2.1 badges and Copy CLI buttons on every card, / search, and the Developer Classics banner](theme-market.en.png)
-
 - **Live WCAG 2.1 contrast badges on all 31 cards**: Each card runs `auditRecipeContrast` for the active preview mode and shows the `AAA` / `AA` grade with the minimum ratio (e.g. `AAA 9.1:1`); hover for the mode and weakest color role. Badges update when you switch the Dark/Light filter.
 - **Two new sort orders**: Alongside **Recommended** and **Newest**, sort by **Highest Contrast (WCAG)** (measured minimum ratio, high to low) or **A → Z**.
-- **1-click Copy CLI**: Every card has a **Copy CLI** button that copies the theme's command-line snippet (adding `--mode light` when previewing light mode), with a selectable-text fallback when the clipboard is unavailable.
+- **1-click Copy CLI**: Every card has a **Copy CLI** button that copies the safe preview snippet `npx agent-bubbles apply <slug> --dry-run` (adding `--mode light` when previewing light mode), with a selectable-text fallback when the clipboard is unavailable.
 - **Keyboard search**: Press **`/`** anywhere outside a text field to focus search, and **`Escape`** to clear it.
 - **Shareable filter URLs**: Search, category, sort, and mode filters stay in sync with **`?q=`**, **`?cat=`**, **`?sort=`**, and **`?mode=`**, so copying the address shares the exact view (independent of `?list=` and `?compare=`).
 - **High contrast & reduced motion**: The market supports `@media (forced-colors: active)` (swatch-only `forced-color-adjust: none`), `@media (prefers-contrast: more)`, and `@media (prefers-reduced-motion: reduce)`, with visible keyboard focus rings.

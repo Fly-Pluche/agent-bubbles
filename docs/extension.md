@@ -6,44 +6,47 @@
 
 Agent Bubbles 提供一个**零依赖、纯本地运行**的 Manifest V3 跨浏览器扩展，支持 **Chrome / Edge** 与 **Firefox（121+）**，可在 **12 个主流网页版 AI 聊天站点**上按需切换全部 **31 套内置主题**（含默认旗舰 **Harness Focus HUD** 与 10 套开发者经典配色），支持按站可选刷新自动保持（`optional_host_permissions`）、实时迷你聊天预览、折叠式微调迷你工作台、OKLCH 种子配色、一键粘贴/复制 `#r=` 分享链接或导入本地 Studio 导出的 `recipe.json` 配方。
 
-### 1. 构建与打包扩展
+### 1. 获取预构建包或从源码构建
 
-需要 Node.js 22.13 或更高版本（无需 `npm install`）：
+**当前暂未上架 Chrome Web Store / Edge Add-ons / Firefox 扩展商店**，提供两种免门槛加载方式：
+
+- **方式 A · 直接下载 v0.2.0 GitHub Release 预构建纯 MIT 零 WebP ZIP（无需克隆仓库）**：前往 [GitHub Releases](https://github.com/Fly-Pluche/agent-bubbles/releases) 下载对应浏览器的压缩包与校验清单 `SHA256SUMS.txt`——Chrome / Edge 下载 **`agent-bubbles-extension.zip`**，Firefox 121+ 下载 **`agent-bubbles-extension-firefox.zip`**（构建门禁强制验证 0 `.webp` 文件、0 内嵌 WebP 数据），解压后按下方第 2 节在开发者模式加载即可。
+- **方式 B · 本地源码零依赖构建**（需要 Node.js 22.13 或更高版本，无需 `npm install`）：
 
 ```bash
 # Chrome / Edge（默认 target: chromium，输出到 dist-extension/）
 npm run build:extension
 
 # Firefox MV3（自动写入 browser_specific_settings.gecko，输出到 dist-extension-firefox/）
-npm run build:extension -- --target firefox
+npm run build:extension:firefox
 ```
 
-构建产物完全自包含，内置 `manifest.json`、弹窗界面、运行时脚本、本地编译 CSS、31 套双语主题目录、纯 MIT 矢量 SVG 头像（**0 `.webp` 资源**）、图标以及 `LICENSE` / `ATTRIBUTION.md`（当前仅支持源码构建，**未上架 Chrome Web Store / Edge / Firefox 扩展商店**）。Firefox 构建会额外写入 `browser_specific_settings.gecko`（ID `agent-bubbles@fly-pluche.github.io`、`strict_min_version: "121.0"` 及 `data_collection_permissions.required: ["none"]`）。
+构建产物完全自包含，内置 `manifest.json`、弹窗界面、运行时脚本、本地编译 CSS、31 套双语主题目录、纯 MIT 矢量 SVG 头像（**0 `.webp` 资源**）、图标以及 `LICENSE` / `ATTRIBUTION.md`。Firefox 构建会额外写入 `browser_specific_settings.gecko`（ID `agent-bubbles@fly-pluche.github.io`、`strict_min_version: "121.0"` 及 `data_collection_permissions.required: ["none"]`）。
 
-如需生成确定性、纯 Node.js 打包并自动校验 CRC-32 与中央目录的 zip 归档（零外部 `zip` 命令依赖），运行：
+如需本地生成确定性、纯 Node.js 打包并自动校验 CRC-32 与中央目录的 zip 归档（零外部 `zip` 命令依赖），运行：
 
 ```bash
 # Chrome / Edge -> dist/agent-bubbles-extension.zip
 npm run package:extension
 
 # Firefox MV3 -> dist/agent-bubbles-extension-firefox.zip
-npm run package:extension -- --target firefox
+npm run package:extension:firefox
 ```
 
-CI 在 `push` 时也会自动构建并上传归档产物。解压后同样可通过开发者模式加载。
+GitHub Releases（v0.2.0+）与 CI `push` 均会自动附带经校验的纯 MIT 零 WebP ZIP 归档，解压后可直接通过开发者模式加载。
 
-### 2. 从源码加载扩展
+### 2. 在浏览器中加载扩展
 
 #### Chrome / Edge
 1. 打开 `chrome://extensions`（Chrome）或 `edge://extensions`（Edge）。
 2. 开启右上角的**开发者模式（Developer mode）**。
-3. 点击**加载已解压的扩展程序（Load unpacked）**，选择 `dist-extension/` 目录。
+3. 点击**加载已解压的扩展程序（Load unpacked）**，选择解压后的 Release 目录或本地构建的 `dist-extension/` 目录。
 4. 可在浏览器工具栏中固定 **Agent Bubbles**，方便一键打开弹窗。
 
 #### Firefox（121+）
-1. 先执行 `npm run build:extension -- --target firefox` 生成 `dist-extension-firefox/`。
+1. 解压 Release 的 `agent-bubbles-extension-firefox.zip`，或本地执行 `npm run build:extension:firefox` 生成 `dist-extension-firefox/`。
 2. 打开 `about:debugging#/runtime/this-firefox`。
-3. 点击**临时载入附加组件（Load Temporary Add-on…）**，选择 `dist-extension-firefox/manifest.json`。
+3. 点击**临时载入附加组件（Load Temporary Add-on…）**，选择目录中的 `manifest.json`。
 
 ### 3. 支持的网站与弹窗功能
 
@@ -105,44 +108,47 @@ CI 在 `push` 时也会自动构建并上传归档产物。解压后同样可通
 
 Agent Bubbles ships a **zero-dependency, local-only** Manifest V3 cross-browser extension for **Chrome / Edge** and **Firefox (121+)** that applies all **31 built-in themes** (including the flagship **Harness Focus HUD** and 10 Developer Classics)—with optional per-site refresh persistence (`optional_host_permissions`), a live mini-chat preview, collapsible Fine-Tune Mini-Studio, OKLCH Seed Color generator, 1-click `#r=` share link paste/copy, or imported local `recipe.json`—across **12 AI web chat hosts**.
 
-### 1. Build & Package the Extension
+### 1. Download Prebuilt Release ZIPs or Build from Source
 
-Requires Node.js 22.13+ (no `npm install` needed):
+The extension is **not yet listed on Chrome Web Store, Edge Add-ons, or Firefox AMO**. Two easy ways to load it:
+
+- **Option A · Download prebuilt pure-MIT zero-WebP ZIPs (v0.2.0 GitHub Releases, no repo clone needed)**: Download **`agent-bubbles-extension.zip`** (Chrome / Edge) or **`agent-bubbles-extension-firefox.zip`** (Firefox 121+) together with **`SHA256SUMS.txt`** from [GitHub Releases](https://github.com/Fly-Pluche/agent-bubbles/releases) (release gates enforce strictly `0` `.webp` files and `0` embedded WebP blobs), unzip, and load via Section 2 below.
+- **Option B · Build from source with zero dependencies** (requires Node.js 22.13+, no `npm install` needed):
 
 ```bash
 # Chrome / Edge (default target: chromium -> dist-extension/)
 npm run build:extension
 
 # Firefox MV3 (adds browser_specific_settings.gecko -> dist-extension-firefox/)
-npm run build:extension -- --target firefox
+npm run build:extension:firefox
 ```
 
-Each build outputs a self-contained unpacked directory with `manifest.json`, popup UI, bundled runtime, compiled local CSS, the generated 31-theme catalog, pure-MIT vector SVG avatars (**0 `.webp` assets**), icons, `LICENSE`, and `ATTRIBUTION.md` (source-built only — **not yet listed on Chrome Web Store, Edge Add-ons, or Firefox AMO**). Firefox builds inject `browser_specific_settings.gecko` (`id: "agent-bubbles@fly-pluche.github.io"`, `strict_min_version: "121.0"`, and `data_collection_permissions.required: ["none"]`).
+Each build outputs a self-contained unpacked directory with `manifest.json`, popup UI, bundled runtime, compiled local CSS, the generated 31-theme catalog, pure-MIT vector SVG avatars (**0 `.webp` assets**), icons, `LICENSE`, and `ATTRIBUTION.md`. Firefox builds inject `browser_specific_settings.gecko` (`id: "agent-bubbles@fly-pluche.github.io"`, `strict_min_version: "121.0"`, and `data_collection_permissions.required: ["none"]`).
 
-To build a deterministic, CRC-32 verified zip archive using pure Node.js (zero external `zip` binary needed):
+To build a deterministic, CRC-32 verified zip archive locally using pure Node.js (zero external `zip` binary needed):
 
 ```bash
 # Chrome / Edge -> dist/agent-bubbles-extension.zip
 npm run package:extension
 
 # Firefox MV3 -> dist/agent-bubbles-extension-firefox.zip
-npm run package:extension -- --target firefox
+npm run package:extension:firefox
 ```
 
-CI also builds and uploads extension packages on `push`. Unzipped archives can be loaded in Developer mode identically.
+GitHub Releases (v0.2.0+) and CI runs publish verified pure-MIT zero-WebP zip archives that can be unzipped and loaded in Developer mode identically.
 
-### 2. Load from Source
+### 2. Load the Extension
 
 #### Chrome / Edge
 1. Open `chrome://extensions` (Chrome) or `edge://extensions` (Edge).
 2. Enable **Developer mode**.
-3. Click **Load unpacked** and select `dist-extension/`.
+3. Click **Load unpacked** and select the unzipped release folder or your local `dist-extension/` directory.
 4. Optionally pin **Agent Bubbles** to your toolbar for one-click access.
 
 #### Firefox (121+)
-1. Build the Firefox target first: `npm run build:extension -- --target firefox`.
+1. Unzip `agent-bubbles-extension-firefox.zip` from GitHub Releases, or build locally with `npm run build:extension:firefox` (`dist-extension-firefox/`).
 2. Navigate to `about:debugging#/runtime/this-firefox`.
-3. Click **Load Temporary Add-on…** and select `dist-extension-firefox/manifest.json`.
+3. Click **Load Temporary Add-on…** and select `manifest.json` inside that directory.
 
 ### 3. Supported Sites & Popup Features
 

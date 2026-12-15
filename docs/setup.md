@@ -6,7 +6,7 @@
 
 ### 1. 本地 Studio Setup Pro（图形化桌面设置）
 
-从项目根目录执行 `npm run preview`（默认 `127.0.0.1:4173`，加 `-- --port 0` 自动选空闲端口），打开终端给出的本机地址，选择或导入配方。在「用在电脑上」设置对话框中可以看到本机自动检测到的桌面客户端（Antigravity、Codex Desktop、DSH Harness）并选择目标应用，打开该客户端的聊天窗口。调试已开启时点**临时应用**；端口默认自动查找，填写端口则只连接指定端口，成功后会保留该端口便于原路还原。
+从项目根目录执行 `npm run preview`（或任意目录免安装运行 `npx agent-bubbles preview`，默认 `127.0.0.1:4173`，加 `--port 0` 自动选空闲端口），打开终端给出的本机地址，选择或导入配方。在「用在电脑上」设置对话框中可以看到本机自动检测到的桌面客户端（Antigravity、Codex Desktop、DSH Harness）并选择目标应用，打开该客户端的聊天窗口。调试已开启时点**临时应用**；端口默认自动查找，填写端口则只连接指定端口，成功后会保留该端口便于原路还原。
 
 本地 Studio Setup Pro 对话框（以下仅本地 Studio 可见，在线版不显示）内置四项进阶桌面保护、迁移与诊断工具：
 
@@ -39,8 +39,8 @@
 
 | 命令 | 作用与常用参数 |
 | --- | --- |
-| `node bin/cli.mjs sync [<slug\|preset\|recipe> \| --seed <#hex> \| --from <file>] [--targets auto\|all\|...] [--mode dark\|light\|both] [--write] [--out-dir <dir>] [--json]` | 零注入全栈配色同步（默认 dry-run 预览，加 `--write` 带 `.bak` 备份原子写入各工具 `themes/` 目录；绝不改写 VS Code `settings.json`，详见[原生配色指南](native-themes.md)）。 |
-| `node bin/cli.mjs apply <slug\|preset\|file\|#r-token> [--mode dark\|light\|auto] [--target antigravity\|codex\|dsh\|all] [--typing-fx <fx>] [--dry-run] [--no-backup] [--json]` | 解析内置主题、`#r=` 分享码或本地 JSON 配方，自动备份并应用到桌面端宿主。 |
+| `node bin/cli.mjs apply <slug\|preset\|file\|#r-token> [--mode dark\|light\|auto] [--target antigravity\|codex\|dsh\|all] [--typing-fx <fx>] [--dry-run] [--no-backup] [--json]` | 解析内置主题、`#r=` 分享码或本地 JSON 配方，推荐先加 `--dry-run` 预览（市场卡片、试玩页与分享卡默认复制 `npx agent-bubbles apply <slug> --dry-run`），确认后自动备份并应用到桌面端宿主。 |
+| `node bin/cli.mjs sync [<slug\|preset\|recipe> \| --seed <#hex> \| --from <file>] [--targets auto\|all\|...] [--mode dark\|light\|both] [--write] [--out-dir <dir>] [--json]` | **彩蛋功能**：零注入全栈配色同步（默认 dry-run 预览，加 `--write` 带 `.bak` 备份原子写入各工具 `themes/` 目录；绝不改写 VS Code `settings.json`，详见[原生配色指南](native-themes.md)）。 |
 | `node bin/cli.mjs info [--json]` | 输出版本、运行环境、桌面与 12 网页宿主、31 套主题目录、**12 种原生配色导出格式**及 **7 种外部主题导入格式**元数据。 |
 | `node bin/cli.mjs themes [--preview <id>] [--mode dark\|light] [--no-color] [--json]` | 列出全部 7 套内置预设与 24 套示例配方（共 31 套）及实时 WCAG 评级；传入 `--preview <id>`（如 `harness-focus`、`catppuccin-mocha` 或 `tokyo-rain`）直接在终端渲染 **24 位真彩 ANSI 色板卡片与模拟聊天气泡预览**，自动遵守 `NO_COLOR` 环境变量与 `--no-color` 降级为纯文本。 |
 | `node bin/cli.mjs import-theme <file> [--format auto\|vscode\|zed\|base16\|css-vars\|ghostty\|kitty\|alacritty] [--theme-index <n>] [--name <title>] [--out <file>] [--force] [--json]` | 将 **7 种外部主题格式**（VS Code/Cursor JSONC、Zed v0.2.0、Base16/Base24 YAML/JSON、CSS `:root` / Tailwind v4 `@theme`、Ghostty、Kitty、Alacritty TOML）一键转换为带 `$schema` 关联、自动提升至 WCAG AA+ 对比度的 `ThemeRecipe v2` 配方（186/186 终端往返对称验证）。 |
@@ -59,8 +59,11 @@
 **跨平台运行方式。** 除 Git 克隆外，推荐通过 `npx agent-bubbles <命令>` 免安装运行，或通过 Nix Flake 直接调用（仓库内的 [`packaging/`](https://github.com/Fly-Pluche/agent-bubbles/blob/main/packaging/README.md) 目录仅包含尚未发布到正式 Tap / Bucket 的维护者 Homebrew / Scoop 模板）：
 
 ```sh
-npx agent-bubbles sync harness-focus                        # 任意平台（默认 dry-run）
-npx agent-bubbles doctor                                    # 任意平台（桌面端诊断）
+npx agent-bubbles preview                                   # 任意平台启动本地 Studio
+npx agent-bubbles apply night-sakura-velvet --dry-run       # 预览桌面氛围主题（零磁盘写入）
+npx agent-bubbles apply harness-focus --target codex --dry-run # 预览极简 Harness Focus HUD
+npx agent-bubbles doctor                                    # 桌面端只读诊断
+npx agent-bubbles sync catppuccin-mocha                     # 彩蛋：编辑器/终端配色同步预览（默认 dry-run）
 nix run github:Fly-Pluche/agent-bubbles -- doctor           # Nix Flake（NixOS / nix-darwin / Linux / macOS）
 ```
 
@@ -79,7 +82,7 @@ nix run github:Fly-Pluche/agent-bubbles -- doctor           # Nix Flake（NixOS 
 
 ### 1. Local Studio Setup Pro (Guided Desktop Setup)
 
-Run `npm run preview` from the repository root (defaults to `127.0.0.1:4173`; pass `-- --port 0` for a free port), open the loopback URL printed in your terminal, and pick or import a recipe. Open **Use on desktop** to see desktop apps detected on your machine (Antigravity, Codex Desktop, DSH Harness) and pick your target. With an open chat and local debugging enabled, select **Apply temporarily**. Leave the port blank for auto-discovery, or enter an explicit port; the successful port is kept for clean removal.
+Run `npm run preview` from the repository root (or `npx agent-bubbles preview` anywhere; defaults to `127.0.0.1:4173`, pass `--port 0` for a free port), open the loopback URL printed in your terminal, and pick or import a recipe. Open **Use on desktop** to see desktop apps detected on your machine (Antigravity, Codex Desktop, DSH Harness) and pick your target. With an open chat and local debugging enabled, select **Apply temporarily**. Leave the port blank for auto-discovery, or enter an explicit port; the successful port is kept for clean removal.
 
 Local Studio Setup Pro includes four built-in safety, portability, and diagnostics panels (visible only in Local Studio, never in Online Studio):
 
@@ -112,8 +115,8 @@ Alongside desktop commands, the CLI ships zero-dependency tools for theme author
 
 | Command | Purpose & Flags |
 | --- | --- |
-| `node bin/cli.mjs sync [<slug\|preset\|recipe> \| --seed <#hex> \| --from <file>] [--targets auto\|all\|...] [--mode dark\|light\|both] [--write] [--out-dir <dir>] [--json]` | Zero-injection full-stack color sync (dry-run by default; `--write` writes atomically with `.bak` backups into tool `themes/` directories and never edits VS Code `settings.json`; see [native theme guide](native-themes.md)). |
-| `node bin/cli.mjs apply <slug\|preset\|file\|#r-token> [--mode dark\|light\|auto] [--target antigravity\|codex\|dsh\|all] [--typing-fx <fx>] [--dry-run] [--no-backup] [--json]` | Resolves a catalog slug, preset, `#r=` share token, or local JSON recipe, backs up existing config, and applies it to desktop host(s). |
+| `node bin/cli.mjs apply <slug\|preset\|file\|#r-token> [--mode dark\|light\|auto] [--target antigravity\|codex\|dsh\|all] [--typing-fx <fx>] [--dry-run] [--no-backup] [--json]` | Resolves a catalog slug, preset, `#r=` share token, or local JSON recipe — start with `--dry-run` (Market cards, Try Quick-Use, and Share Cards copy `npx agent-bubbles apply <slug> --dry-run`), then remove `--dry-run` to back up and apply to desktop host(s). |
+| `node bin/cli.mjs sync [<slug\|preset\|recipe> \| --seed <#hex> \| --from <file>] [--targets auto\|all\|...] [--mode dark\|light\|both] [--write] [--out-dir <dir>] [--json]` | **Bonus**: zero-injection full-stack color sync (dry-run by default; `--write` writes atomically with `.bak` backups into tool `themes/` directories and never edits VS Code `settings.json`; see [native theme guide](native-themes.md)). |
 | `node bin/cli.mjs info [--json]` | Prints version, Node/OS info, desktop + 12 web chat targets, 31-theme catalog metadata, all **12 native export formats**, and all **7 external import formats**. |
 | `node bin/cli.mjs themes [--preview <id>] [--mode dark\|light] [--no-color] [--json]` | Lists all 7 built-in presets and 24 example recipes (31 themes) with live WCAG contrast grades; pass `--preview <id>` (e.g., `harness-focus`, `catppuccin-mocha`, or `tokyo-rain`) to render a **24-bit truecolor ANSI swatch card and simulated chat-bubble preview** right in your terminal (honors `NO_COLOR` and `--no-color`). |
 | `node bin/cli.mjs import-theme <file> [--format auto\|vscode\|zed\|base16\|css-vars\|ghostty\|kitty\|alacritty] [--theme-index <n>] [--name <title>] [--out <file>] [--force] [--json]` | Converts any of **7 external formats** (VS Code/Cursor JSONC, Zed v0.2.0, Base16/Base24 YAML/JSON, CSS `:root` / Tailwind v4 `@theme`, Ghostty, Kitty, Alacritty TOML) into a schema-linked, automatically WCAG AA+ upgraded `ThemeRecipe v2` (186/186 terminal round-trip symmetry verified). |
@@ -132,8 +135,11 @@ Alongside desktop commands, the CLI ships zero-dependency tools for theme author
 **Cross-platform usage.** Besides cloning, run any command directly with `npx agent-bubbles <command>` or via the Nix Flake (note that [`packaging/`](https://github.com/Fly-Pluche/agent-bubbles/blob/main/packaging/README.md) holds unreleased maintainer templates for Homebrew and Scoop — no public Homebrew tap or Scoop bucket is published yet):
 
 ```sh
-npx agent-bubbles sync harness-focus                        # any platform (dry-run by default)
-npx agent-bubbles doctor                                    # any platform (desktop diagnostics)
+npx agent-bubbles preview                                   # launch Local Studio anywhere
+npx agent-bubbles apply night-sakura-velvet --dry-run       # preview desktop atmospheric theme (zero disk writes)
+npx agent-bubbles apply harness-focus --target codex --dry-run # preview calm Harness Focus HUD
+npx agent-bubbles doctor                                    # read-only desktop diagnostics
+npx agent-bubbles sync catppuccin-mocha                     # bonus: editor/terminal color sync preview (dry-run)
 nix run github:Fly-Pluche/agent-bubbles -- doctor           # Nix Flake (NixOS / nix-darwin / Linux / macOS)
 ```
 

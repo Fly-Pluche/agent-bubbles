@@ -14,17 +14,17 @@ body:
     attributes:
       label: "Affected component / 涉及模块"
       options:
-        - "Zero-Injection Native Sync (`sync` / `export-native` / `import-theme`)"
-        - "Harness Focus HUD (`harness-focus` / `status-signal`)"
-        - "Core Theme Engine (src/core, src/modules)"
         - "Online or Local Studio (playground/)"
-        - "Theme Market (/market/)"
-        - "CLI & Setup / Backup / Autostart (bin/cli.mjs)"
+        - "Theme Market & Try Pages (/market/, /themes/)"
+        - "Chrome / Edge / Firefox MV3 Browser Extension (extension/)"
+        - "Core Theme Engine (bubbles, backdrops, typing FX, ornaments, SVG mascots)"
         - "Antigravity Desktop Adapter"
         - "Codex Desktop Adapter"
         - "DSH Harness Desktop Adapter"
-        - "Chrome / Edge / Firefox Browser Extension (extension/)"
-        - "SDK, Build, or Documentation"
+        - "Harness Focus HUD (`harness-focus` / `status-signal`)"
+        - "CLI & Setup / Backup / Autostart (bin/cli.mjs)"
+        - "Bonus: Zero-Injection Native Sync (`sync` / `export-native` / `import-theme`)"
+        - "Web SDK, Web Component, Build, or Documentation"
     validations:
       required: true
   - type: textarea
@@ -41,7 +41,7 @@ body:
       label: "Steps to reproduce / 复现步骤"
       description: "Minimal steps to reproduce the issue (commands, clicks, mode, or sample recipe). 请提供最小复现步骤。"
       placeholder: |
-        1. Run `npx agent-bubbles sync harness-focus` (or `npm run preview` / load extension)
+        1. Run `npx agent-bubbles preview` or `npx agent-bubbles apply night-sakura-velvet --dry-run` (or load the MV3 extension)
         2. Select theme / preset '...'
         3. Observe error or visual issue
     validations:

@@ -93,7 +93,7 @@ engine.toggleZen();
 // engine.destroy();
 ```
 
-When serving `src/` directly in the browser, [`src/modules/mascot/builtin-assets.mjs`](../src/modules/mascot/builtin-assets.mjs) resolves built-in WebP chibi portraits relative to `import.meta.url` (`assets/chibi/`). If you bundle without copying `assets/chibi/`, either pass `builtinAvatars` in options or set `mascot: { assetPack: 'builtin-svg' }` to use the zero-asset MIT vector portraits from [`src/personas/chibi-svg.mjs`](../src/personas/chibi-svg.mjs).
+Published npm packages, Online Studio builds, and MV3 extension packages ship with **zero bundled WebP portraits**: [`browserBuiltinAvatars()`](../src/modules/mascot/builtin-assets.mjs) returns `{}` and recipes automatically fall back to the pure-MIT original vector portraits from [`src/personas/chibi-svg.mjs`](../src/personas/chibi-svg.mjs) (`mascot: { assetPack: 'builtin-svg' }`). To supply your own custom raster avatars in a private app, pass `builtinAvatars` in engine options or inline data URLs inside your private recipe.
 
 ---
 

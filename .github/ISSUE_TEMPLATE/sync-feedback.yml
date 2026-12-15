@@ -1,5 +1,5 @@
-name: "Sync feedback (worked / failed) / 配色同步实测反馈"
-description: "Report whether 'npx agent-bubbles sync' worked or failed on your editor or terminal (with OS & tool version). 反馈零注入配色同步在你本机编辑器/终端上的实测结果。"
+name: "Bonus: Editor / terminal sync feedback / 彩蛋：编辑器与终端配色同步实测"
+description: "Report whether the bonus 'npx agent-bubbles sync' command worked or failed on your editor or terminal (for chat bubbles / Studio / Extension / Desktop feedback, use the Chat theme & client feedback form). 反馈顺手彩蛋 `sync` 在本机编辑器/终端上的实测结果。"
 title: "[Sync]: "
 labels: ["sync-feedback"]
 body:

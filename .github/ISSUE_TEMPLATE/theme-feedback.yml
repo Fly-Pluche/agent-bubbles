@@ -1,0 +1,71 @@
+name: "Chat theme & client feedback / 对话气泡与客户端实测反馈"
+description: "Report how Agent Bubbles looks & works on ChatGPT, Gemini, Studio, Antigravity, Codex Desktop, DSH, Web SDK, or bonus editor/terminal sync. 反馈对话气泡、浏览器扩展、桌面客户端、Studio 或顺手配色同步的实测体验。"
+title: "[Feedback]: "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying **Agent Bubbles**! Both **"it looks great on my chat"** reports and **"selector / contrast / blur / sync hiccup"** reports help us refine real-world compatibility across browsers, desktop AI clients, and optional editor/terminal sync.
+
+        感谢实测 **Agent Bubbles**！无论是**聊天气泡观感良好**，还是在 **ChatGPT / Gemini、其他网页 AI、Studio、Antigravity / Codex / DSH 桌面端或顺手 `sync` 同步**中遇到布局、对比度或加载问题，都欢迎快速反馈（请勿包含真实聊天记录、个人凭证或隐私路径）。
+  - type: checkboxes
+    id: surfaces
+    attributes:
+      label: "Where did you test Agent Bubbles? / 实测场景"
+      description: "Select all surfaces you tested. 勾选你实测过的全部场景。"
+      options:
+        - label: "Online Studio / 31-Theme Market (`fly-pluche.github.io/agent-bubbles`)"
+        - label: "Local Studio (`npx agent-bubbles preview`)"
+        - label: "MV3 Browser Extension — ChatGPT (`chatgpt.com`)"
+        - label: "MV3 Browser Extension — Gemini (`gemini.google.com`)"
+        - label: "MV3 Browser Extension — Experimental web AI host (Claude / DeepSeek / Perplexity / Grok / Qwen / Mistral / Poe / Kimi / Copilot / Meta AI)"
+        - label: "Desktop AI Client — Antigravity"
+        - label: "Desktop AI Client — Codex Desktop"
+        - label: "Desktop AI Client — DSH Harness Desktop"
+        - label: "Web SDK / `<agent-bubbles-chat>` Web Component"
+        - label: "Bonus: Zero-Injection Editor / Terminal Sync (`npx agent-bubbles sync`)"
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: "Overall result / 实测结果"
+      options:
+        - "Looked great & worked cleanly / 观感与运行均正常"
+        - "Worked, but visuals, blur, or contrast need polish / 可用但视觉、毛玻璃或对比度可优化"
+        - "Web AI chat or desktop layout / selector mismatch / 网页 AI 或桌面端布局或选择器适配异常"
+        - "Browser extension load or per-site auto-apply issue / 扩展加载或按站自动保持问题"
+        - "Desktop CLI (`apply` / `doctor` / `clean-inject`) or CDP issue / 桌面 CLI 或本机 CDP 连接/还原问题"
+        - "Bonus `sync` target detection or activation friction / 彩蛋 `sync` 目录探测或工具激活问题"
+        - "Request support for another AI chat client or tool / 希望新增支持的 AI 客户端或工具"
+    validations:
+      required: true
+  - type: input
+    id: theme
+    attributes:
+      label: "Theme(s) or recipe tested / 实测主题或配方"
+      description: "Preset/catalog slug, mode (`dark` / `light`), typing FX, or custom OKLCH seed. 注明主题名、深浅模式或打字特效。"
+      placeholder: "night-sakura-velvet (dark, sakura-burst) / liquid-glass / harness-focus / catppuccin-mocha"
+    validations:
+      required: false
+  - type: input
+    id: environment
+    attributes:
+      label: "OS, browser / desktop app version & Node.js version / 系统、客户端或浏览器版本与 Node 版本"
+      placeholder: "macOS 15.3 (arm64) · Chrome 134 / ChatGPT · Codex Desktop · Node v22.14.0"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: "What looked great, what broke, or notes / 实测详情、截图或改进建议"
+      description: "Share visual impressions, any command you ran (e.g. `npx agent-bubbles apply ... --dry-run` or `npx agent-bubbles sync ...`), or redacted error output. Screenshots using sample text are very welcome!"
+      placeholder: "Example: Loaded the v0.2.0 Chromium extension ZIP on ChatGPT with Night Sakura Velvet — frosted bubbles and per-site auto-apply worked smoothly across refresh..."
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: "Before submitting / 提交前确认"
+      options:
+        - label: "I redacted real chat transcripts, personal file paths, tokens, and credentials. 我已移除真实聊天内容、个人敏感路径、令牌与凭证。"
+          required: true

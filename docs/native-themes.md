@@ -4,11 +4,11 @@
 
 **Static color & token export only.** `exportNativeTheme()` and `agent-bubbles export-native` convert any Agent Bubbles recipe into 12 developer and terminal ecosystem formats: Codex Desktop, OpenCode, VS Code / Cursor / Windsurf, Zed, plain CSS Custom Properties, Tailwind CSS v4 `@theme`, Base16 YAML, Ghostty, Alacritty, WezTerm, Kitty, and Warp. Companion `importExternalTheme()` and `agent-bubbles import-theme` support 7 external theme formats (`vscode`, `zed`, `base16`, `css-vars`, `ghostty`, `kitty`, `alacritty`) with automatic format detection and round-trip symmetry. Export and import are **text-only, zero-dependency, and browser + Node safe** — they never touch desktop apps, modify local settings, or embed images. Back up your current theme before importing.
 
-## 一键零注入全栈配色同步 / Zero-Injection Full-Stack Sync (`agent-bubbles sync`)
+## 彩蛋功能：一键零注入配色同步到编辑器与终端 / Bonus: Zero-Injection Editor & Terminal Sync (`agent-bubbles sync`)
 
-如果你不想开启 CDP 调试端口、不想重启任何桌面客户端，或主力使用 OpenCode / Zed / Cursor / Ghostty / Kitty / Alacritty / WezTerm / Warp / Neovim，推荐直接使用 **`agent-bubbles sync`**。它默认以 `--dry-run` 预览所有计划写入路径与 WCAG 对比度，显式加 `--write` 后才原子写入目标的 `themes/` / `colors/` 子目录（覆写已有文件前自动创建同目录备份），并严格拒绝符号链接、越界路径与 `.app` 应用包，且**绝不自动改写你的 VS Code / Cursor `settings.json`**。
+除了把 Agent Bubbles 的毛玻璃气泡、粒子背景与打字特效直接应用到 AI 聊天窗口（在线 Studio、网页扩展或桌面客户端 `npx agent-bubbles apply <slug> --dry-run`），你还可以通过顺手彩蛋命令 **`agent-bubbles sync`** 把同一套经过 WCAG 校验的聊天气泡配色同步到 OpenCode / Zed / Cursor / Ghostty / Kitty / Alacritty / WezTerm / Warp / Neovim——无需 CDP 端口、无需重启客户端，默认以 `--dry-run` 预览所有计划写入路径与对比度，显式加 `--write` 后才原子写入目标的 `themes/` / `colors/` 子目录（覆写已有文件前自动创建同目录 `.bak` 备份），并严格拒绝符号链接、越界路径与 `.app` 应用包，且**绝不自动改写你的 VS Code / Cursor `settings.json`**。
 
-Use **`agent-bubbles sync`** to distribute one WCAG-verified color system across all your local editors and terminals with **zero CDP ports and zero app restarts**. It defaults to `--dry-run` (zero disk writes), writes atomically with automatic same-directory backups only when `--write` is passed, rejects symlinks and path traversal, and **never mutates VS Code / Cursor `settings.json`**.
+Alongside styling AI chat windows directly in Online Studio, the MV3 browser extension, or desktop clients (`npx agent-bubbles apply <slug> --dry-run`), **`agent-bubbles sync`** is a zero-injection bonus tool that carries your favorite chat bubble palette (or any OKLCH seed color) across your editors and terminals with **zero CDP ports and zero app restarts**. It defaults to `--dry-run` (zero disk writes), writes atomically with automatic same-directory `.bak` backups only when `--write` is passed, rejects symlinks and path traversal, and **never mutates VS Code / Cursor `settings.json`**.
 
 ```sh
 # 1. 从 31 套目录主题或 7 个基础预设同步（默认 dry-run 预览）
@@ -552,7 +552,7 @@ Open **Settings → Appearance → Themes** in Warp and pick `Agent Bubbles — 
 ## 映射范围与诚实边界 / Scope & Honest Limitations
 
 - **会导出什么 / What carries over**：全局材质（`surface.palette`）、明暗模式（`light` / `dark`）、颜色来源（`follow-model` / `custom` / `neutral`）、显式指定的模型强调色、语义 diff/状态色、16 色 ANSI / Base16 调色板，以及（在 `css-vars` / `tailwind` 中）圆角、模糊度与用户气泡自定义色。所有核心前景/背景、光标、标签栏与选区色对均保证 `>= 4.5:1` 对比度，且 `name` / `slug` 会经过严格白名单净化与转义，杜绝 CSS / YAML / TOML / 配置文件注入。
-- **不会导出什么 / What requires the Engine or Extension**：气泡尖角与装饰件（`ornaments`）、打字粒子特效（`typingFx`）、背景动态粒子与壁纸（`backdrop`）、随模型切换的 Q 版角色与多状态动画（`mascot`），以及实时 DOM 注入能力。这些视觉与交互特性需要运行 [Agent Bubbles 引擎 / SDK](sdk.md) 或[浏览器扩展](extension.md)。
+- **不会导出什么 / What requires the Engine or Extension**：气泡尖角与装饰件（`ornaments`）、打字粒子特效（`typingFx`）、背景动态粒子与壁纸（`backdrop`）、随模型切换的原创矢量角色与多状态动画（`mascot`），以及实时 DOM 注入能力。这些视觉与交互特性需要运行 [Agent Bubbles 引擎 / SDK](sdk.md) 或[浏览器扩展](extension.md)。
 - **单向快照与双向往返 / Snapshots vs Round-Trip**：`vscode`、`zed`、`base16`、`css-vars`、`tailwind`、`ghostty`、`kitty` 与 `alacritty` 全部支持通过 `agent-bubbles import-theme` / `importExternalTheme()` 双向往返为严格合规且符合 WCAG AA+ 的配方（但会丢失动效、饰件等非色彩层）；`codex`、`opencode`、`wezterm` 与 `warp` 为单向静态配色快照。若要在 Studio 中保留完整动效并继续二次编辑，请始终另存完整的 `recipe.json`。
 - **验证边界 / Verification Scope**：所有 12 种导出格式与 7 种导入格式均经过自动化结构解析（含 Python `tomllib` 验证 Alacritty / WezTerm TOML 与 Ruby `YAML.safe_load` 验证 Base16 / Warp YAML）、防注入与抗 ReDoS 安全测试，以及全部 31 套主题 × 明暗双模式（62 组）的 WCAG 2.1 AA 对比度验证与 **186/186 终端往返对称验证**（全部 31 主题 × Ghostty / Kitty / Alacritty × 深浅双模式，外加 Base16、VS Code、Zed、CSS 往返）；各生态格式均依据公开文档与官方 Schema 生成，不同客户端版本间仍建议在导入前做好备份。
 
